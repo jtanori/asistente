@@ -1,0 +1,35 @@
+# Production reverse proxy. Site address comes from DOMAIN in .env.production
+# (Caddy obtains and renews the TLS certificate automatically).
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Fastify API: Meta webhook (verify + inbound) and probes.
+	# reverse_proxy sets X-Forwarded-For / X-Forwarded-Proto / X-Forwarded-Host.
+	@api {
+		path /webhooks/* /health /ready
+	}
+	handle @api {
+		reverse_proxy api:3001
+	}
+
+	# Everything else — pages, /api/session, /api/logout, /api/backend/* —
+	# is served by the dashboard (Next.js), which proxies to the API itself.
+	handle {
+		reverse_proxy dashboard:3000
+	}
+
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+	}
+}

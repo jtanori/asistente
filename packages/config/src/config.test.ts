@@ -1,0 +1,137 @@
+import { describe, expect, it } from "vitest";
+import { validateDraftConfig, validatePublishConfig } from "./validate.ts";
+import type { TenantConfig } from "./schema.ts";
+import type { ValidationResult } from "./validate.ts";
+
+function baseConfig() {
+  return {
+    schemaVersion: 1,
+    business: {
+      name: "Casa Pelícano (Demo)",
+      languages: ["es", "en"],
+      defaultLanguage: "es",
+    },
+    assistant: {
+      enabled: true,
+      tone: "friendly",
+      fallback: "polite_decline",
+      autoReplyEnabled: true,
+    },
+    modules: {
+      faq: true,
+      leadCapture: true,
+      humanHandoff: true,
+      vacationRental: true,
+      tours: false,
+      restaurant: false,
+    },
+    lead: { requiredFields: ["name", "service", "date", "partySize"] },
+    handoff: { enabled: false, businessHoursOnly: false },
+    notifications: {},
+  };
+}
+
+function expectOk(result: ValidationResult): TenantConfig {
+  if (!result.ok) {
+    throw new Error(`expected ok, got: ${JSON.stringify(result.issues)}`);
+  }
+  return result.config;
+}
+
+function expectIssues(result: ValidationResult): string[] {
+  if (result.ok) throw new Error("expected failure, got ok");
+  return result.issues.map((issue) => issue.path);
+}
+
+describe("validateDraftConfig", () => {
+  it("accepts a valid config and applies defaults", () => {
+    const config = expectOk(validateDraftConfig(baseConfig()));
+
+    expect(config.schemaVersion).toBe(1);
+    expect(config.business.timezone).toBe("America/Hermosillo");
+    expect(config.assistant.maxReplyLength).toBe(900);
+    expect(config.lead.requiredFields).toEqual(["name", "service", "date", "partySize"]);
+  });
+
+  it("rejects a defaultLanguage that is not in languages", () => {
+    const input = {
+      ...baseConfig(),
+      business: { ...baseConfig().business, languages: ["es"], defaultLanguage: "en" },
+    };
+
+    const result = validateDraftConfig(input);
+    expect(result.ok).toBe(false);
+    expect(expectIssues(result)).toEqual(["business.defaultLanguage"]);
+  });
+
+  it("rejects a malformed config with the offending path", () => {
+    const input = { ...baseConfig(), assistant: { ...baseConfig().assistant, maxReplyLength: 10 } };
+    const result = validateDraftConfig(input);
+
+    expect(result.ok).toBe(false);
+    expect(expectIssues(result)).toEqual(["assistant.maxReplyLength"]);
+  });
+
+  it("rejects a handoff webhook url that is not a url", () => {
+    const input = {
+      ...baseConfig(),
+      handoff: { enabled: true, notifyWebhookUrl: "not-a-url", businessHoursOnly: false },
+    };
+
+    expect(validateDraftConfig(input).ok).toBe(false);
+  });
+});
+
+describe("validatePublishConfig", () => {
+  it("publishes a draft that has no handoff webhook url", () => {
+    const config = expectOk(validatePublishConfig(baseConfig()));
+    expect(config.handoff.enabled).toBe(false);
+  });
+
+  it("blocks publishing when handoff is enabled without a webhook url", () => {
+    const input = { ...baseConfig(), handoff: { enabled: true, businessHoursOnly: false } };
+
+    expect(validateDraftConfig(input).ok).toBe(true);
+    expect(expectIssues(validatePublishConfig(input))).toEqual(["handoff.notifyWebhookUrl"]);
+  });
+
+  it("blocks publishing when human_handoff fallback is set but handoff is disabled", () => {
+    const input = {
+      ...baseConfig(),
+      assistant: { ...baseConfig().assistant, fallback: "human_handoff" },
+    };
+
+    expect(validateDraftConfig(input).ok).toBe(true);
+    expect(expectIssues(validatePublishConfig(input))).toEqual(["assistant.fallback"]);
+  });
+
+  it("blocks publishing when handoff is enabled but the module is off", () => {
+    const input = {
+      ...baseConfig(),
+      modules: { ...baseConfig().modules, humanHandoff: false },
+      handoff: {
+        enabled: true,
+        notifyWebhookUrl: "https://hooks.make.com/abc",
+        businessHoursOnly: false,
+      },
+    };
+
+    expect(expectIssues(validatePublishConfig(input))).toEqual(["modules.humanHandoff"]);
+  });
+
+  it("publishes a fully consistent handoff configuration", () => {
+    const input = {
+      ...baseConfig(),
+      assistant: { ...baseConfig().assistant, fallback: "human_handoff" },
+      handoff: {
+        enabled: true,
+        notifyWebhookUrl: "https://hooks.make.com/abc",
+        businessHoursOnly: true,
+      },
+    };
+
+    const config = expectOk(validatePublishConfig(input));
+    expect(config.handoff.notifyWebhookUrl).toBe("https://hooks.make.com/abc");
+    expect(config.assistant.fallback).toBe("human_handoff");
+  });
+});

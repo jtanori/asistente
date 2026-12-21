@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: automation_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d automation_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/automation
+      DATABASE_URL_TEST: postgresql://postgres:postgres@127.0.0.1:5432/automation_test
+      # Dev placeholders so env validation passes in CI — production boot
+      # rejects these (see apps/api/src/env.ts).
+      META_APP_SECRET: ci-meta-app-secret-0123456789
+      META_VERIFY_TOKEN: ci-verify-token
+      WHATSAPP_ACCESS_TOKEN: ci-token-not-a-real-token
+      WHATSAPP_API_VERSION: v21.0
+      OPENAI_API_KEY: sk-dev-ci-placeholder-key
+      OPENAI_MODEL: gpt-4o-mini
+      JWT_SECRET: ci-jwt-secret-0123456789-abcdefghijklmnop
+      MAKE_WEBHOOK_SIGNING_SECRET: ci-make-signing-secret
+      API_PORT: 3001
+      API_BASE_URL: http://localhost:3001
+      DASHBOARD_URL: http://localhost:3000
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # pnpm comes from corepack (package.json "packageManager"), not an action.
+      - name: Enable pnpm via corepack
+        run: corepack enable
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # Same steps as `pnpm ci:local` — one definition, two runners.
+      - name: CI checks
+        run: pnpm ci:local
+
+      - name: Secret scan (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

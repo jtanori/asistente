@@ -1,0 +1,73 @@
+export type Owner = "automated" | "handoff_requested" | "human_owned";
+
+export interface Summary {
+  openConversations: number;
+  automatedConversations: number;
+  activeHandoffs: number;
+  newLeads: number;
+  failedMessages: number;
+  lastEventAt: string | null;
+}
+
+export interface ConversationListItem {
+  id: string;
+  owner: Owner;
+  status: string;
+  lastMessageAt: string | null;
+  contactName: string | null;
+  phone: string;
+  lastMessage: { body: string; createdAt: string } | null;
+}
+
+export interface MessageItem {
+  id: string;
+  sender: string;
+  direction: string;
+  status: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface ConversationDetail {
+  conversation: {
+    id: string;
+    owner: Owner;
+    status: string;
+    lastMessageAt: string | null;
+    createdAt: string;
+    contactName: string | null;
+    phone: string;
+  };
+  messages: MessageItem[];
+}
+
+export interface Lead {
+  id: string;
+  status: string;
+  payload: Record<string, unknown>;
+  createdAt: string;
+  contactName: string | null;
+  phone: string;
+}
+
+export interface KnowledgeItem {
+  id: string;
+  locale: string;
+  category: string;
+  question: string;
+  answer: string;
+  status: string;
+  updatedAt: string;
+}
+
+export interface SettingsResponse {
+  published: Record<string, unknown> | null;
+  publishedVersion: number | null;
+  draft: Record<string, unknown> | null;
+  draftVersion: number | null;
+}
+
+export interface ApiIssue {
+  path: string;
+  message: string;
+}

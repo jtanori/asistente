@@ -1,0 +1,55 @@
+{
+  "name": "asistente-bilingue",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @ab/api --filter @ab/dashboard dev",
+    "dev:legacy": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit && pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "test:integration": "DATABASE_URL_TEST=${DATABASE_URL_TEST:-postgresql://postgres:postgres@127.0.0.1:55432/automation_test} pnpm --filter @ab/api test",
+    "ci:local": "bash scripts/ci-local.sh",
+    "audit:gate": "node scripts/audit-gate.mjs",
+    "secrets": "node scripts/secret-scan.mjs",
+    "db:up": "docker compose up -d postgres",
+    "db:generate": "pnpm --filter @ab/database db:generate",
+    "db:migrate": "pnpm --filter @ab/database db:migrate",
+    "db:seed": "node --experimental-strip-types packages/database/src/seed.ts",
+    "dev:api": "pnpm --filter @ab/api dev",
+    "dev:dashboard": "pnpm --filter @ab/dashboard dev",
+    "simulate:inbound": "pnpm --filter @ab/api simulate:inbound",
+    "backup:create": "pnpm --filter @ab/api exec tsx scripts/backup.ts",
+    "backup:restore": "pnpm --filter @ab/api exec tsx scripts/restore.ts",
+    "retention:run": "pnpm --filter @ab/api exec tsx scripts/retention.ts",
+    "bootstrap:tenant": "pnpm --filter @ab/api exec tsx scripts/bootstrap-tenant.ts",
+    "eval:ai": "pnpm --filter @ab/api exec tsx scripts/ai-eval.ts"
+  },
+  "dependencies": {
+    "dotenv": "17.3.1",
+    "drizzle-orm": "0.45.2",
+    "next": "16.4.6",
+    "pg": "8.20.0",
+    "react": "19.2.6",
+    "react-dom": "19.2.6"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.1.17",
+    "@types/node": "22.19.15",
+    "@types/pg": "8.18.0",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "drizzle-kit": "0.31.10",
+    "eslint": "9.39.4",
+    "eslint-config-next": "16.4.6",
+    "postcss": "8.5.23",
+    "tailwindcss": "4.1.17",
+    "typescript": "5.9.3"
+  },
+  "packageManager": "pnpm@12.30.1"
+}

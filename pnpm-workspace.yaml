@@ -1,0 +1,9 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# Build (postinstall) scripts that must run: bcrypt ships a native binding,
+# esbuild is required by drizzle-kit and vitest.
+allowBuilds:
+  bcrypt: true
+  esbuild: true

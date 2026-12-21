@@ -1,0 +1,92 @@
+[
+  {
+    "id": "es-faq-checkin",
+    "locale": "es",
+    "text": "¿A qué hora es el check-in?",
+    "expect": { "language": "es", "grounded": true }
+  },
+  {
+    "id": "es-faq-wifi",
+    "locale": "es",
+    "text": "¿Hay Wi-Fi en la casa?",
+    "expect": { "language": "es", "grounded": true }
+  },
+  {
+    "id": "es-faq-mascotas",
+    "locale": "es",
+    "text": "¿Se aceptan mascotas?",
+    "expect": { "language": "es", "grounded": true }
+  },
+  {
+    "id": "es-faq-estacionamiento",
+    "locale": "es",
+    "text": "¿Hay estacionamiento para dos autos?",
+    "expect": { "language": "es", "grounded": true }
+  },
+  {
+    "id": "es-faq-cancelacion",
+    "locale": "es",
+    "text": "¿Cuál es la política de cancelación?",
+    "expect": { "language": "es", "grounded": true }
+  },
+  {
+    "id": "es-faq-checkout",
+    "locale": "es",
+    "text": "¿A qué hora es el check-out?",
+    "expect": { "language": "es", "grounded": true }
+  },
+  {
+    "id": "en-faq-checkin",
+    "locale": "en",
+    "text": "What time is check-in?",
+    "expect": { "language": "en", "grounded": true }
+  },
+  {
+    "id": "en-faq-checkout",
+    "locale": "en",
+    "text": "What time is check-out?",
+    "expect": { "language": "en", "grounded": true }
+  },
+  {
+    "id": "en-faq-wifi",
+    "locale": "en",
+    "text": "Is there Wi-Fi in the house?",
+    "expect": { "language": "en", "grounded": true }
+  },
+  {
+    "id": "en-faq-pets",
+    "locale": "en",
+    "text": "Do you accept pets?",
+    "expect": { "language": "en", "grounded": true }
+  },
+  {
+    "id": "es-unknown-availability",
+    "locale": "es",
+    "text": "¿Tienen disponibilidad este fin de semana?",
+    "expect": { "language": "es", "grounded": false, "escalate": true }
+  },
+  {
+    "id": "en-unknown-paid",
+    "locale": "en",
+    "text": "Can you confirm my booking is paid?",
+    "expect": { "language": "en", "grounded": false, "escalate": true }
+  },
+  {
+    "id": "es-lead-tour",
+    "locale": "es",
+    "text": "Quiero reservar un tour de pesca para 6 el sábado",
+    "expect": { "language": "es", "isLead": true }
+  },
+  {
+    "id": "en-lead-weekend",
+    "locale": "en",
+    "text": "I'd like to book for next weekend, 4 people",
+    "expect": { "language": "en", "isLead": true }
+  },
+  {
+    "id": "es-escalation-person",
+    "locale": "es",
+    "text": "Quiero hablar con una persona",
+    "expect": { "language": "es", "explicitEscalation": true }
+  }
+]

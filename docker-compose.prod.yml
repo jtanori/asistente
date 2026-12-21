@@ -1,0 +1,141 @@
+# Production stack for a single VPS: Caddy (TLS) -> dashboard / api -> postgres.
+# Secrets come from files in ./secrets (compose secrets, mounted at /run/secrets)
+# and are consumed through the `VAR_FILE=/run/secrets/<name>` convention.
+# See docs/deployment/production-deployment.md before the first start.
+name: asistente-prod
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ab-postgres-prod
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: automation_prod
+      POSTGRES_USER: app_user
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app_user -d automation_prod"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    mem_limit: 1g
+    logging: *default-logging
+    networks:
+      - internal
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: asistente-api:prod
+    container_name: ab-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env.production
+    secrets:
+      - database_url
+      - jwt_secret
+      - meta_app_secret
+      - meta_verify_token
+      - whatsapp_access_token
+      - make_signing_secret
+      - openai_api_key
+    volumes:
+      - ./backups:/backups
+      - ./knowledge:/knowledge:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/ready >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    mem_limit: 1g
+    logging: *default-logging
+    networks:
+      - internal
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: apps/dashboard/Dockerfile
+    image: asistente-dashboard:prod
+    container_name: ab-dashboard
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    env_file:
+      - .env.production
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    mem_limit: 768m
+    logging: *default-logging
+    networks:
+      - internal
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: ab-caddy
+    restart: unless-stopped
+    depends_on:
+      - api
+      - dashboard
+    env_file:
+      - .env.production
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./logs/caddy:/var/log/caddy
+      - caddy_data:/data
+      - caddy_config:/config
+    mem_limit: 256m
+    logging: *default-logging
+    networks:
+      - internal
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password.txt
+  database_url:
+    file: ./secrets/database_url.txt
+  jwt_secret:
+    file: ./secrets/jwt_secret.txt
+  meta_app_secret:
+    file: ./secrets/meta_app_secret.txt
+  meta_verify_token:
+    file: ./secrets/meta_verify_token.txt
+  whatsapp_access_token:
+    file: ./secrets/whatsapp_access_token.txt
+  make_signing_secret:
+    file: ./secrets/make_signing_secret.txt
+  openai_api_key:
+    file: ./secrets/openai_api_key.txt
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  internal:
+    driver: bridge

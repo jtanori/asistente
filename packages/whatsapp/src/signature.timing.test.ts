@@ -1,0 +1,43 @@
+import { createHmac } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { verifySignature } from "./signature.ts";
+
+/**
+ * §1.1: a wrong signature must cost the same as a right one, otherwise the
+ * comparison itself becomes an oracle. Best-of-3 batches keep CI noise out.
+ */
+describe("verifySignature timing", () => {
+  const secret = "timing-secret-0123456789";
+  const raw = JSON.stringify({ hello: "world", n: 42 });
+  const valid = `sha256=${createHmac("sha256", secret).update(raw).digest("hex")}`;
+  const invalid = `sha256=${"ab".repeat(32)}`;
+
+  function bestOf(runs: number, batches: number, fn: () => void): number {
+    let best = Number.POSITIVE_INFINITY;
+    for (let batch = 0; batch < batches; batch += 1) {
+      const started = performance.now();
+      for (let i = 0; i < runs; i += 1) fn();
+      best = Math.min(best, performance.now() - started);
+    }
+    return best;
+  }
+
+  it("valid vs invalid differs by less than 5ms over 100 runs", () => {
+    // warm up
+    for (let i = 0; i < 20; i += 1) {
+      verifySignature(raw, valid, secret);
+      verifySignature(raw, invalid, secret);
+    }
+
+    const validMs = bestOf(100, 3, () => verifySignature(raw, valid, secret));
+    const invalidMs = bestOf(100, 3, () => verifySignature(raw, invalid, secret));
+    const delta = Math.abs(validMs - invalidMs);
+
+    expect(delta).toBeLessThan(5);
+  });
+
+  it("both paths return the right verdict while timing", () => {
+    expect(verifySignature(raw, valid, secret)).toBe(true);
+    expect(verifySignature(raw, invalid, secret)).toBe(false);
+  });
+});

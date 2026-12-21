@@ -1,0 +1,28 @@
+# Local development database only. Isolated from other projects on this machine:
+#   - project name `asistente-local` (namespaces network + volumes)
+#   - container `ab-postgres`, volume `ab-pgdata`
+#   - host port 55432 (loopback only), never the default 5432
+# Production uses docker-compose.prod.yml (Postgres is never published there).
+name: asistente-local
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ab-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: automation
+    ports:
+      - "127.0.0.1:${AB_POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - ab-pgdata:/var/lib/postgresql/data
+      - ./scripts/postgres-init.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d automation"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  ab-pgdata:

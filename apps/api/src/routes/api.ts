@@ -1,0 +1,658 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { InvalidTransitionError } from "@ab/core";
+import { validateDraftConfig, validatePublishConfig } from "@ab/config";
+import {
+  configVersions,
+  contacts,
+  conversations,
+  events,
+  knowledgeItems,
+  leads,
+  messages,
+  tenants,
+  users,
+} from "@ab/database";
+import { writeAudit } from "../audit.ts";
+import { ConflictError, NotFoundError, OutsideServiceWindowError } from "../errors.ts";
+import { SERVICE_WINDOW_MESSAGE } from "../copy.ts";
+import type { AppDeps } from "../app-types.ts";
+import type { AuthContext } from "../types.ts";
+import { sendStaffMessage } from "../services/reply-sender.ts";
+import { z } from "zod";
+
+const ownerValues = ["automated", "handoff_requested", "human_owned"] as const;
+const conversationStatusValues = ["open", "closed"] as const;
+const leadStatusValues = ["new", "contacted", "converted", "lost"] as const;
+
+const conversationsQuerySchema = z.object({
+  owner: z.enum(ownerValues).optional(),
+  status: z.enum(conversationStatusValues).optional(),
+});
+
+const leadsQuerySchema = z.object({
+  status: z.enum(leadStatusValues).optional(),
+});
+
+const knowledgeQuerySchema = z.object({
+  locale: z.enum(["es", "en"]).optional(),
+  status: z.enum(["active", "draft", "published", "archived"]).optional(),
+});
+
+const staffMessageSchema = z.object({
+  text: z.string().trim().min(1).max(2000),
+});
+
+const leadStatusSchema = z.object({ status: z.enum(leadStatusValues) });
+
+const createKnowledgeSchema = z.object({
+  locale: z.enum(["es", "en"]),
+  category: z.string().trim().min(1).max(48),
+  question: z.string().trim().min(1).max(500),
+  answer: z.string().trim().min(1).max(4000),
+  status: z.enum(["draft", "published"]).optional(),
+});
+
+const patchKnowledgeSchema = createKnowledgeSchema.partial();
+
+const draftSchema = z.object({ config: z.unknown() });
+
+function authOf(request: FastifyRequest): AuthContext {
+  if (!request.auth) throw new Error("authenticate preHandler did not run");
+  return request.auth;
+}
+
+
+
+async function notFound(reply: FastifyReply): Promise<FastifyReply> {
+  return reply.code(404).send({ error: "not_found" });
+}
+
+export function registerApiRoutes(
+  app: FastifyInstance,
+  deps: AppDeps,
+  authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>,
+): void {
+  const { db } = deps;
+
+  app.register(
+    async (api) => {
+      api.addHook("preHandler", authenticate);
+
+      /* ---------------------------------------------------------- account */
+
+      api.get("/me", async (request) => {
+        const auth = authOf(request);
+        const rows = await db
+          .select({
+            id: users.id,
+            email: users.email,
+            fullName: users.fullName,
+            role: users.role,
+            tenantId: users.tenantId,
+            tenantName: tenants.name,
+          })
+          .from(users)
+          .innerJoin(tenants, eq(users.tenantId, tenants.id))
+          .where(and(eq(users.id, auth.userId), eq(users.tenantId, auth.tenantId)))
+          .limit(1);
+
+        return { user: rows[0] ?? null };
+      });
+
+      /* --------------------------------------------------------- dashboard */
+
+      api.get("/dashboard/summary", async (request) => {
+        const { tenantId } = authOf(request);
+
+        // §3.1: one statement instead of six round trips (conditional subqueries).
+        const rows = await deps.db.execute(sql`
+          select
+            (select count(*)::int from conversations
+              where tenant_id = ${tenantId} and status = 'open') as open_conversations,
+            (select count(*)::int from conversations
+              where tenant_id = ${tenantId} and status = 'open' and owner = 'automated') as automated_conversations,
+            (select count(*)::int from conversations
+              where tenant_id = ${tenantId} and status = 'open'
+                and owner in ('handoff_requested', 'human_owned')) as active_handoffs,
+            (select count(*)::int from leads
+              where tenant_id = ${tenantId} and status = 'new') as new_leads,
+            (select count(*)::int from messages m
+              join conversations c on c.id = m.conversation_id
+              where c.tenant_id = ${tenantId} and m.status = 'failed') as failed_messages,
+            (select extract(epoch from max(e.created_at)) * 1000 from events e
+              where e.tenant_id = ${tenantId}) as last_event_ms
+        `);
+
+        const row = (rows[0] ?? {}) as Record<string, unknown>;
+        const lastEventMs = row.last_event_ms === null || row.last_event_ms === undefined
+          ? null
+          : Number(row.last_event_ms);
+
+        return {
+          openConversations: Number(row.open_conversations ?? 0),
+          automatedConversations: Number(row.automated_conversations ?? 0),
+          activeHandoffs: Number(row.active_handoffs ?? 0),
+          newLeads: Number(row.new_leads ?? 0),
+          failedMessages: Number(row.failed_messages ?? 0),
+          lastEventAt: lastEventMs ? new Date(lastEventMs).toISOString() : null,
+        };
+      });
+
+      /* ----------------------------------------------------- conversations */
+
+      api.get("/conversations", async (request) => {
+        const { tenantId } = authOf(request);
+        const query = conversationsQuerySchema.parse(request.query ?? {});
+
+        const rows = await db
+          .select({
+            id: conversations.id,
+            owner: conversations.owner,
+            status: conversations.status,
+            lastMessageAt: conversations.lastMessageAt,
+            updatedAt: conversations.updatedAt,
+            contactName: contacts.name,
+            phone: contacts.phone,
+          })
+          .from(conversations)
+          .innerJoin(contacts, eq(conversations.contactId, contacts.id))
+          .where(
+            and(
+              eq(conversations.tenantId, tenantId),
+              query.owner ? eq(conversations.owner, query.owner) : undefined,
+              query.status ? eq(conversations.status, query.status) : undefined,
+            ),
+          )
+          .orderBy(desc(conversations.lastMessageAt))
+          .limit(100);
+
+        const ids = rows.map((row) => row.id);
+        const previews = new Map<string, { body: string; createdAt: Date }>();
+
+        if (ids.length > 0) {
+          // Newest first: the first row seen per conversation is its last message.
+          const recent = await db
+            .select({
+              conversationId: messages.conversationId,
+              body: messages.body,
+              createdAt: messages.createdAt,
+            })
+            .from(messages)
+            .where(inArray(messages.conversationId, ids))
+            .orderBy(desc(messages.createdAt))
+            .limit(1000);
+
+          for (const row of recent) {
+            if (!previews.has(row.conversationId)) {
+              previews.set(row.conversationId, { body: row.body, createdAt: row.createdAt });
+            }
+          }
+        }
+
+        return {
+          conversations: rows.map((row) => ({
+            id: row.id,
+            owner: row.owner,
+            status: row.status,
+            lastMessageAt: row.lastMessageAt ? row.lastMessageAt.toISOString() : null,
+            contactName: row.contactName,
+            phone: row.phone,
+            lastMessage: previews.get(row.id) ?? null,
+          })),
+        };
+      });
+
+      api.get("/conversations/:id", async (request, reply) => {
+        const { tenantId } = authOf(request);
+        const { id } = request.params as { id: string };
+
+        const rows = await db
+          .select({
+            id: conversations.id,
+            owner: conversations.owner,
+            status: conversations.status,
+            lastMessageAt: conversations.lastMessageAt,
+            createdAt: conversations.createdAt,
+            contactName: contacts.name,
+            phone: contacts.phone,
+          })
+          .from(conversations)
+          .innerJoin(contacts, eq(conversations.contactId, contacts.id))
+          .where(and(eq(conversations.id, id), eq(conversations.tenantId, tenantId)))
+          .limit(1);
+
+        const conversation = rows[0];
+        if (!conversation) return notFound(reply);
+
+        const thread = await db
+          .select({
+            id: messages.id,
+            sender: messages.sender,
+            direction: messages.direction,
+            status: messages.status,
+            body: messages.body,
+            createdAt: messages.createdAt,
+          })
+          .from(messages)
+          .where(eq(messages.conversationId, conversation.id))
+          .orderBy(asc(messages.createdAt))
+          .limit(200);
+
+        return {
+          conversation: {
+            id: conversation.id,
+            owner: conversation.owner,
+            status: conversation.status,
+            lastMessageAt: conversation.lastMessageAt
+              ? conversation.lastMessageAt.toISOString()
+              : null,
+            createdAt: conversation.createdAt.toISOString(),
+            contactName: conversation.contactName,
+            phone: conversation.phone,
+          },
+          messages: thread.map((row) => ({
+            id: row.id,
+            sender: row.sender,
+            direction: row.direction,
+            status: row.status,
+            body: row.body,
+            createdAt: row.createdAt.toISOString(),
+          })),
+        };
+      });
+
+      api.post("/conversations/:id/takeover", async (request, reply) => {
+        const auth = authOf(request);
+        const { id } = request.params as { id: string };
+
+        try {
+          const result = await deps.handoffService.takeover(auth.tenantId, id, auth.userId);
+          return { owner: result.owner };
+        } catch (error) {
+          if (error instanceof NotFoundError) return notFound(reply);
+          if (error instanceof InvalidTransitionError) {
+            return reply.code(409).send({ error: "invalid_transition", message: error.message });
+          }
+          throw error;
+        }
+      });
+
+      api.post("/conversations/:id/release", async (request, reply) => {
+        const auth = authOf(request);
+        const { id } = request.params as { id: string };
+
+        try {
+          const result = await deps.handoffService.release(auth.tenantId, id, auth.userId);
+          return { owner: result.owner };
+        } catch (error) {
+          if (error instanceof NotFoundError) return notFound(reply);
+          if (error instanceof InvalidTransitionError) {
+            return reply.code(409).send({ error: "invalid_transition", message: error.message });
+          }
+          throw error;
+        }
+      });
+
+      api.post("/conversations/:id/messages", async (request, reply) => {
+        const { tenantId } = authOf(request);
+        const { id } = request.params as { id: string };
+        const parsed = staffMessageSchema.safeParse(request.body ?? {});
+
+        if (!parsed.success) {
+          return reply.code(400).send({ error: "invalid_body", issues: parsed.error.issues });
+        }
+
+        try {
+          const result = await sendStaffMessage(deps.pipeline, {
+            tenantId,
+            conversationId: id,
+            text: parsed.data.text,
+          });
+          return { messageId: result.messageId };
+        } catch (error) {
+          if (error instanceof NotFoundError) return notFound(reply);
+          if (error instanceof OutsideServiceWindowError) {
+            return reply.code(409).send({
+              error: "outside_service_window",
+              message: SERVICE_WINDOW_MESSAGE.es,
+              messageEn: SERVICE_WINDOW_MESSAGE.en,
+              lastInboundAt: error.lastInboundAt.toISOString(),
+            });
+          }
+          if (error instanceof ConflictError) {
+            return reply.code(409).send({ error: "not_owned_by_person", message: error.message });
+          }
+          throw error;
+        }
+      });
+
+      /* -------------------------------------------------------------- leads */
+
+      api.get("/leads", async (request) => {
+        const { tenantId } = authOf(request);
+        const query = leadsQuerySchema.parse(request.query ?? {});
+
+        const rows = await db
+          .select({
+            id: leads.id,
+            status: leads.status,
+            payload: leads.payload,
+            createdAt: leads.createdAt,
+            contactName: contacts.name,
+            phone: contacts.phone,
+          })
+          .from(leads)
+          .innerJoin(contacts, eq(leads.contactId, contacts.id))
+          .where(
+            and(
+              eq(leads.tenantId, tenantId),
+              query.status ? eq(leads.status, query.status) : undefined,
+            ),
+          )
+          .orderBy(desc(leads.createdAt))
+          .limit(200);
+
+        return {
+          leads: rows.map((row) => ({
+            id: row.id,
+            status: row.status,
+            payload: row.payload,
+            createdAt: row.createdAt.toISOString(),
+            contactName: row.contactName,
+            phone: row.phone,
+          })),
+        };
+      });
+
+      api.patch("/leads/:id", async (request, reply) => {
+        const { tenantId } = authOf(request);
+        const { id } = request.params as { id: string };
+        const parsed = leadStatusSchema.safeParse(request.body ?? {});
+
+        if (!parsed.success) {
+          return reply.code(400).send({ error: "invalid_body", issues: parsed.error.issues });
+        }
+
+        const updated = await db
+          .update(leads)
+          .set({ status: parsed.data.status, updatedAt: new Date() })
+          .where(and(eq(leads.id, id), eq(leads.tenantId, tenantId)))
+          .returning({ id: leads.id });
+
+        if (updated.length === 0) return notFound(reply);
+        return { ok: true, status: parsed.data.status };
+      });
+
+      /* ---------------------------------------------------------- knowledge */
+
+      api.get("/knowledge", async (request) => {
+        const { tenantId } = authOf(request);
+        const query = knowledgeQuerySchema.parse(request.query ?? {});
+        const status = query.status ?? "active";
+
+        const rows = await db
+          .select()
+          .from(knowledgeItems)
+          .where(
+            and(
+              eq(knowledgeItems.tenantId, tenantId),
+              query.locale ? eq(knowledgeItems.locale, query.locale) : undefined,
+              status === "active"
+                ? ne(knowledgeItems.status, "archived")
+                : eq(knowledgeItems.status, status),
+            ),
+          )
+          .orderBy(asc(knowledgeItems.category), asc(knowledgeItems.question))
+          .limit(500);
+
+        return {
+          items: rows.map((row) => ({
+            id: row.id,
+            locale: row.locale,
+            category: row.category,
+            question: row.question,
+            answer: row.answer,
+            status: row.status,
+            updatedAt: row.updatedAt.toISOString(),
+          })),
+        };
+      });
+
+      api.post("/knowledge", async (request, reply) => {
+        const auth = authOf(request);
+        const parsed = createKnowledgeSchema.safeParse(request.body ?? {});
+
+        if (!parsed.success) {
+          return reply.code(422).send({ error: "validation_failed", issues: parsed.error.issues });
+        }
+
+        const inserted = await db
+          .insert(knowledgeItems)
+          .values({
+            tenantId: auth.tenantId,
+            locale: parsed.data.locale,
+            category: parsed.data.category,
+            question: parsed.data.question,
+            answer: parsed.data.answer,
+            status: parsed.data.status ?? "published",
+          })
+          .returning({ id: knowledgeItems.id });
+
+        const id = inserted[0]?.id;
+        if (!id) throw new Error("knowledge insert failed");
+
+        await writeAudit(db, {
+          tenantId: auth.tenantId,
+          actorUserId: auth.userId,
+          action: "knowledge.created",
+          entityType: "knowledge_item",
+          entityId: id,
+          details: { locale: parsed.data.locale, category: parsed.data.category },
+        });
+
+        return reply.code(201).send({ id });
+      });
+
+      api.patch("/knowledge/:id", async (request, reply) => {
+        const auth = authOf(request);
+        const { id } = request.params as { id: string };
+        const parsed = patchKnowledgeSchema.safeParse(request.body ?? {});
+
+        if (!parsed.success) {
+          return reply.code(422).send({ error: "validation_failed", issues: parsed.error.issues });
+        }
+
+        const patch: Partial<typeof knowledgeItems.$inferInsert> = {};
+        if (parsed.data.locale !== undefined) patch.locale = parsed.data.locale;
+        if (parsed.data.category !== undefined) patch.category = parsed.data.category;
+        if (parsed.data.question !== undefined) patch.question = parsed.data.question;
+        if (parsed.data.answer !== undefined) patch.answer = parsed.data.answer;
+        if (parsed.data.status !== undefined) patch.status = parsed.data.status;
+
+        const updated = await db
+          .update(knowledgeItems)
+          .set({ ...patch, updatedAt: new Date() })
+          .where(and(eq(knowledgeItems.id, id), eq(knowledgeItems.tenantId, auth.tenantId)))
+          .returning({ id: knowledgeItems.id });
+
+        if (updated.length === 0) return notFound(reply);
+
+        await writeAudit(db, {
+          tenantId: auth.tenantId,
+          actorUserId: auth.userId,
+          action: "knowledge.updated",
+          entityType: "knowledge_item",
+          entityId: id,
+          details: { fields: Object.keys(patch) },
+        });
+
+        return { ok: true };
+      });
+
+      api.delete("/knowledge/:id", async (request, reply) => {
+        const auth = authOf(request);
+        const { id } = request.params as { id: string };
+
+        const updated = await db
+          .update(knowledgeItems)
+          .set({ status: "archived", updatedAt: new Date() })
+          .where(and(eq(knowledgeItems.id, id), eq(knowledgeItems.tenantId, auth.tenantId)))
+          .returning({ id: knowledgeItems.id });
+
+        if (updated.length === 0) return notFound(reply);
+
+        await writeAudit(db, {
+          tenantId: auth.tenantId,
+          actorUserId: auth.userId,
+          action: "knowledge.archived",
+          entityType: "knowledge_item",
+          entityId: id,
+        });
+
+        return { ok: true, status: "archived" };
+      });
+
+      /* ------------------------------------------------------------ settings */
+
+      api.get("/settings", async (request) => {
+        const { tenantId } = authOf(request);
+
+        const publishedRows = await db
+          .select({ config: configVersions.config, version: configVersions.version })
+          .from(configVersions)
+          .where(and(eq(configVersions.tenantId, tenantId), eq(configVersions.status, "published")))
+          .orderBy(desc(configVersions.version))
+          .limit(1);
+
+        const draftRows = await db
+          .select({ config: configVersions.config, version: configVersions.version })
+          .from(configVersions)
+          .where(and(eq(configVersions.tenantId, tenantId), eq(configVersions.status, "draft")))
+          .orderBy(desc(configVersions.version))
+          .limit(1);
+
+        return {
+          published: publishedRows[0]?.config ?? null,
+          publishedVersion: publishedRows[0]?.version ?? null,
+          draft: draftRows[0]?.config ?? null,
+          draftVersion: draftRows[0]?.version ?? null,
+        };
+      });
+
+      api.put("/settings/draft", async (request, reply) => {
+        const auth = authOf(request);
+        const parsed = draftSchema.safeParse(request.body ?? {});
+
+        if (!parsed.success) {
+          return reply.code(400).send({ error: "invalid_body" });
+        }
+
+        const validated = validateDraftConfig(parsed.data.config);
+        if (!validated.ok) {
+          return reply.code(422).send({ error: "validation_failed", issues: validated.issues });
+        }
+
+        const existing = await db
+          .select({ id: configVersions.id, version: configVersions.version })
+          .from(configVersions)
+          .where(and(eq(configVersions.tenantId, auth.tenantId), eq(configVersions.status, "draft")))
+          .orderBy(desc(configVersions.version))
+          .limit(1);
+
+        const now = new Date();
+        const draftRow = existing[0];
+
+        if (draftRow) {
+          await db
+            .update(configVersions)
+            .set({ config: validated.config, updatedAt: now })
+            .where(eq(configVersions.id, draftRow.id));
+          return { ok: true, version: draftRow.version };
+        }
+
+        const latest = await db
+          .select({ version: configVersions.version })
+          .from(configVersions)
+          .where(eq(configVersions.tenantId, auth.tenantId))
+          .orderBy(desc(configVersions.version))
+          .limit(1);
+
+        const version = (latest[0]?.version ?? 0) + 1;
+        await db.insert(configVersions).values({
+          tenantId: auth.tenantId,
+          version,
+          status: "draft",
+          config: validated.config,
+        });
+
+        return { ok: true, version };
+      });
+
+      api.post("/settings/publish", async (request, reply) => {
+        const auth = authOf(request);
+        const parsed = draftSchema.safeParse(request.body ?? {});
+
+        if (!parsed.success) {
+          return reply.code(400).send({ error: "invalid_body" });
+        }
+
+        const validated = validatePublishConfig(parsed.data.config);
+        if (!validated.ok) {
+          return reply.code(422).send({ error: "validation_failed", issues: validated.issues });
+        }
+
+        const version = await db.transaction(async (tx) => {
+          // C4: serialise publishes per tenant. Without this row lock two
+          // concurrent publishes race the partial unique index and the loser
+          // fails with a 500 instead of losing cleanly (last write wins).
+          const tenantRow = await tx
+            .select({ id: tenants.id })
+            .from(tenants)
+            .where(eq(tenants.id, auth.tenantId))
+            .for("update")
+            .limit(1);
+          if (!tenantRow[0]) throw new NotFoundError("tenant not found");
+
+          const latest = await tx
+            .select({ version: configVersions.version })
+            .from(configVersions)
+            .where(eq(configVersions.tenantId, auth.tenantId))
+            .orderBy(desc(configVersions.version))
+            .limit(1);
+
+          const nextVersion = (latest[0]?.version ?? 0) + 1;
+
+          // Replace every previous row: the partial unique index guarantees
+          // that only one published version can exist per tenant (T-11).
+          await tx.delete(configVersions).where(eq(configVersions.tenantId, auth.tenantId));
+
+          await tx.insert(configVersions).values({
+            tenantId: auth.tenantId,
+            version: nextVersion,
+            status: "published",
+            config: validated.config,
+            publishedAt: new Date(),
+          });
+
+          await writeAudit(tx, {
+            tenantId: auth.tenantId,
+            actorUserId: auth.userId,
+            action: "settings.published",
+            entityType: "config_version",
+            entityId: `${auth.tenantId}:${nextVersion}`,
+            details: { version: nextVersion },
+          });
+
+          return nextVersion;
+        });
+
+        // §3.4: same-process invalidation so the next pipeline run sees it.
+        deps.configService.invalidate(auth.tenantId);
+
+        return { ok: true, version };
+      });
+    },
+    { prefix: "/api" },
+  );
+}

@@ -1,0 +1,22 @@
+# Build context for the production images (repo root).
+.git
+.github
+node_modules
+**/node_modules
+.next
+**/.next
+backups
+logs
+docs
+coverage
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+src
+scripts
+# Production images only need the app + packages sources and workspace config.
+**/*.test.ts
+**/*.test.tsx
+**/*.tsbuildinfo

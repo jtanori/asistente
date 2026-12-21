@@ -1,0 +1,116 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
+
+let dotenvLoaded = false;
+
+function loadDotEnv(): void {
+  if (dotenvLoaded) return;
+  dotenvLoaded = true;
+  const path = fileURLToPath(new URL("../../../.env", import.meta.url));
+  try {
+    if (typeof process.loadEnvFile === "function") {
+      process.loadEnvFile(path);
+      return;
+    }
+    // Node 20 (CI) has no process.loadEnvFile — minimal fallback parser.
+    for (const line of readFileSync(path, "utf8").split("\n")) {
+      const match = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
+      if (!match || match[1] === undefined) continue;
+      if (process.env[match[1]] !== undefined) continue;
+      process.env[match[1]] = (match[2] ?? "").replace(/^["']|["']$/g, "");
+    }
+  } catch {
+    // No .env file: rely on the process environment.
+  }
+}
+
+const envSchema = z.object({
+  DATABASE_URL: z.string().min(1),
+  META_APP_SECRET: z.string().min(1, "META_APP_SECRET is required to verify webhooks"),
+  META_VERIFY_TOKEN: z.string().min(1, "META_VERIFY_TOKEN is required for the handshake"),
+  WHATSAPP_ACCESS_TOKEN: z.string().min(1),
+  WHATSAPP_API_VERSION: z.string().min(1).default("v21.0"),
+  SEED_WA_PHONE_NUMBER_ID: z.string().optional().default(""),
+  OPENAI_API_KEY: z.string().optional().default(""),
+  OPENAI_MODEL: z.string().min(1).default("gpt-4o-mini"),
+  JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
+  MAKE_WEBHOOK_SIGNING_SECRET: z
+    .string()
+    .min(16, "MAKE_WEBHOOK_SIGNING_SECRET must be at least 16 characters"),
+  MAKE_HANDOFF_WEBHOOK_URL: z
+    .string()
+    .url()
+    .optional()
+    .or(z.literal("")),
+  API_PORT: z.coerce.number().int().positive().default(3001),
+  API_BASE_URL: z.string().url().default("http://localhost:3001"),
+  DASHBOARD_URL: z.string().url().default("http://localhost:3000"),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+/**
+ * Secret-manager injection (B5): `SOME_TOKEN_FILE=/path` reads the file and
+ * exposes its contents as `SOME_TOKEN`. Lets infrastructure keep real secrets
+ * out of the environment and out of the repository.
+ */
+function applyFileEnv(): void {
+  for (const key of Object.keys(process.env)) {
+    if (!key.endsWith("_FILE")) continue;
+    const path = process.env[key];
+    if (!path) continue;
+    try {
+      process.env[key.slice(0, -"_FILE".length)] = readFileSync(path, "utf8").trim();
+    } catch (error) {
+      throw new Error(`${key}: cannot read secret file "${path}"`);
+    }
+  }
+}
+
+/** Known placeholder shapes that must never reach production (B5). */
+const PLACEHOLDER_PATTERN = /^(dev-|placeholder-|replace-me|changeme|choose-a-random|sk-dev-)/i;
+
+const SENSITIVE_KEYS = [
+  "META_APP_SECRET",
+  "META_VERIFY_TOKEN",
+  "WHATSAPP_ACCESS_TOKEN",
+  "JWT_SECRET",
+  "MAKE_WEBHOOK_SIGNING_SECRET",
+  "OPENAI_API_KEY",
+] as const;
+
+function assertNoPlaceholders(): void {
+  if (process.env.NODE_ENV !== "production") return;
+
+  const offenders = SENSITIVE_KEYS.filter((key) => {
+    const value = process.env[key] ?? "";
+    return value.length > 0 && PLACEHOLDER_PATTERN.test(value.trim());
+  });
+
+  if (offenders.length > 0) {
+    throw new Error(
+      `Refusing to start in production: placeholder values for ${offenders.join(", ")}. ` +
+        "Generate real secrets before deploying.",
+    );
+  }
+}
+
+/** Loads .env (once) and validates. Throws on the first invalid value. */
+export function loadEnv(): Env {
+  loadDotEnv();
+  applyFileEnv();
+
+  const parsed = envSchema.safeParse(process.env);
+  if (!parsed.success) {
+    const details = parsed.error.issues
+      .map((issue) => `  ${issue.path.join(".")}: ${issue.message}`)
+      .join("\n");
+    throw new Error(`Invalid environment:\n${details}`);
+  }
+
+  assertNoPlaceholders();
+
+  const env = parsed.data;
+  return { ...env, MAKE_HANDOFF_WEBHOOK_URL: env.MAKE_HANDOFF_WEBHOOK_URL || undefined };
+}

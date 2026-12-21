@@ -1,0 +1,33 @@
+# dependencies
+node_modules/
+
+# next.js
+.next/
+next-env.d.ts
+
+# env — never commit secrets (.env.example is tracked on purpose)
+.env
+.env.*
+!.env.example
+
+# production secrets mounted into the containers (see docs/deployment)
+secrets/
+
+# logs
+*.log
+npm-debug.log*
+
+# Build output
+dist/
+build/
+coverage/
+
+# Database dumps and logs (scripts/backup.ts defaults to ./backups)
+backups/
+logs/
+
+# editor / os
+.DS_Store
+.idea/
+.vscode/
+*.tsbuildinfo

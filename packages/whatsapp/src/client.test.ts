@@ -1,0 +1,88 @@
+import { describe, expect, it, vi } from "vitest";
+import { WhatsAppApiError, WhatsAppClient } from "./client.ts";
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+describe("WhatsAppClient", () => {
+  it("sends a text message and returns the provider message id", async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(url), init });
+      return jsonResponse({ messages: [{ id: "wamid.NEW" }] });
+    }) as unknown as typeof fetch;
+
+    const client = new WhatsAppClient({ accessToken: "token-1", fetchImpl });
+    const result = await client.sendText({
+      phoneNumberId: "17841401234567890",
+      to: "526381124471",
+      body: "Hola",
+    });
+
+    const first = calls[0];
+    expect(result).toEqual({ providerMessageId: "wamid.NEW" });
+    expect(first?.url).toBe("https://graph.facebook.com/v21.0/17841401234567890/messages");
+    expect(first?.init?.method).toBe("POST");
+    const headers = (first?.init?.headers ?? {}) as Record<string, string>;
+    expect(headers.Authorization).toBe("Bearer token-1");
+    expect(String(first?.init?.body)).toContain("Hola");
+  });
+
+  it("throws WhatsAppApiError with a retryable 429", async () => {
+    const fetchImpl = (async () =>
+      jsonResponse({ error: { message: "rate limited", code: 80004 } }, 429)) as unknown as typeof fetch;
+
+    const client = new WhatsAppClient({ accessToken: "t", fetchImpl });
+
+    await expect(
+      client.sendText({ phoneNumberId: "1", to: "2", body: "hola" }),
+    ).rejects.toThrow(WhatsAppApiError);
+
+    try {
+      await client.sendText({ phoneNumberId: "1", to: "2", body: "hola" });
+      expect.unreachable("should have thrown");
+    } catch (error) {
+      const typed = error as WhatsAppApiError;
+      expect(typed.status).toBe(429);
+      expect(typed.code).toBe(80004);
+      expect(typed.retryable).toBe(true);
+    }
+  });
+
+  it("marks retryable only for 429 and 5xx", () => {
+    expect(new WhatsAppApiError("x", 500, 1).retryable).toBe(true);
+    expect(new WhatsAppApiError("x", 503, 1).retryable).toBe(true);
+    expect(new WhatsAppApiError("x", 429, 1).retryable).toBe(true);
+    expect(new WhatsAppApiError("x", 400, 1).retryable).toBe(false);
+    expect(new WhatsAppApiError("x", 401, 1).retryable).toBe(false);
+    expect(new WhatsAppApiError("x", 0, "network_error").retryable).toBe(false);
+  });
+
+  it("never throws from markAsRead", async () => {
+    const fetchImpl = (async () => {
+      throw new Error("offline");
+    }) as unknown as typeof fetch;
+
+    const client = new WhatsAppClient({ accessToken: "t", fetchImpl });
+    await expect(
+      client.markAsRead({ phoneNumberId: "1", messageId: "wamid.1" }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("rejects an empty response body id", async () => {
+    const fetchImpl = (async () => jsonResponse({})) as unknown as typeof fetch;
+    const client = new WhatsAppClient({ accessToken: "t", fetchImpl });
+
+    await expect(
+      client.sendText({ phoneNumberId: "1", to: "2", body: "hola" }),
+    ).rejects.toThrow(WhatsAppApiError);
+  });
+
+  it("requires an access token", () => {
+    expect(() => new WhatsAppClient({ accessToken: "" })).toThrow("accessToken");
+  });
+});
