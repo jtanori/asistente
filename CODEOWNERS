@@ -1,0 +1,13 @@
+# CODEOWNERS - Propietarios de código que deben revisar cambios
+
+# Rutas críticas que requieren revisión
+/apps/api/*       @usuario-db
+/apps/dashboard/* @usuario-frontend
+/docs/*           @usuario-doc
+
+# Rutas de configuración crítica
+.env.production    @usuario-secrets
+.github/workflows/* @usuario-ci
+
+# Default (cualquier cambio requiere revisión)
+* @all-maintainers
