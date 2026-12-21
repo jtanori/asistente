@@ -35,4 +35,4 @@ WORKDIR /app
 COPY --from=build --chown=node:node /app /app
 USER node
 EXPOSE 3000
-CMD ["pnpm", "--filter", "@ab/dashboard", "start", "--", "-H", "0.0.0.0", "-p", "3000"]
+CMD ["pnpm", "--filter", "@ab/dashboard", "exec", "next", "start", "-H", "0.0.0.0", "-p", "3000"]
