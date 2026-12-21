@@ -1,0 +1,17 @@
+# Gitleaks configuration: extend the default rules and allowlist only known
+# fake credentials that live in test fixtures and CI placeholder env vars.
+# Real secrets anywhere else still fail the scan.
+title = "Asistente Bilingüe gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fake credentials in tests and the CI workflow placeholder"
+paths = [
+  '''apps/api/test/.*\.ts$''',
+  '''\.test\.ts$''',
+]
+regexes = [
+  '''ci-jwt-secret-0123456789-abcdefghijklmnop''',
+]
