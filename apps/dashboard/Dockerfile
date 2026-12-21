@@ -19,8 +19,9 @@ COPY packages/config/package.json packages/config/
 COPY packages/whatsapp/package.json packages/whatsapp/
 COPY packages/ai/package.json packages/ai/
 COPY packages/database/package.json packages/database/
-RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile --filter @ab/dashboard...
+# No BuildKit cache mount here: Railway's builder rejects cache ids without its
+# `s/<service-id>-` prefix, so keep the Dockerfile portable across builders.
+RUN pnpm install --frozen-lockfile --filter @ab/dashboard...
 
 # --- build: next build (non-standalone; `next start` serves the build) -----
 FROM deps AS build
