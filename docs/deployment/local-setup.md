@@ -2,7 +2,7 @@
 
 Esta guía deja el proyecto corriendo **solo en tu máquina**, aislado de otros
 proyectos (Postgres en el puerto `55432`, nunca el `5432`). Todo lo que se prueba
-aquí es lo mismo que luego se verifica en CI y se despliega a Oracle Cloud.
+aquí es lo mismo que luego se verifica en CI y se despliega a Railway.
 
 ## Requisitos
 
@@ -168,6 +168,5 @@ la API en el puerto 3001** (M7). No la arranques.
 | Aparece `[env] Ignoring legacy OPENAI_…` | corrige `.env` a `LLM_API_KEY` / `LLM_MODEL` |
 | `pnpm eval:ai` sale con código 1 | el modo efectivo es offline o hubo un mismatch del modelo; revisa la salida |
 
-Despliegue: `docs/deployment/production-deployment.md` (Oracle Cloud Always
-Free, con Railway Free como respaldo) y
+Despliegue: `docs/deployment/production-deployment.md` (Railway Hobby) y
 `docs/deployment/operations-runbook.md`.

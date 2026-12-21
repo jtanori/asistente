@@ -1,45 +1,45 @@
-# Despliegue a producción — Oracle Cloud Always Free (principal) y Railway Free (respaldo)
+# Despliegue a producción — Railway Hobby
 
-> **Estado:** guía operativa. La cuenta de Oracle, el dominio y los secretos los
-> provisiona el operador; el repositorio ya incluye todo lo demás (imágenes,
-> `docker-compose.prod.yml`, `Caddyfile`, workflow y script de despliegue).
+> **Estado:** guía operativa del stack en producción. Railway Hobby es el host
+> principal; Oracle Cloud quedó descartado. El repositorio incluye los
+> Dockerfiles, el workflow de CI y la configuración de servicios. La cuenta de
+> Railway, el dominio (`wasistant.com`), los DNS y las credenciales de
+> proveedores los provisiona el operador.
 
 ## Decisión de arquitectura
 
 | Pieza | Elección | Motivo |
 |---|---|---|
-| Host principal | **Oracle Cloud Always Free** — VM Ampere A1 **2 OCPU / 4 GB RAM**, ARM64, Ubuntu 24.04 | Único free tier que corre 24/7 el stack completo (Postgres + API + dashboard + Caddy), sin vencer, con 200 GB de disco y 10 TB/mes de egreso |
-| Respaldo / demo | **Railway Free** | Sin tarjeta, pero con $5 de crédito/mes, 3 servicios máx., 0.5 GB RAM por servicio, duerme sin tráfico y sin cron → solo demo/emergencia |
-| CI/CD | **GitHub Actions** (`.github/workflows/ci.yml`) | `verify` → imágenes `linux/arm64` a GHCR → SSH al host Oracle; Railway solo por `workflow_dispatch` |
-| TLS / dominio | Caddy + `<ip-pública>.sslip.io` mientras no haya dominio | Certificado Let's Encrypt real sin comprar dominio; se cambia a dominio propio actualizando `DOMAIN` y `DASHBOARD_URL` |
+| Host | **Railway Hobby** (~$5/mes con crédito de uso incluido) | Dominios propios sobre contenedores, servicios siempre activos, Postgres gestionado con volumen, despliegue desde CI |
+| Servicios | `Postgres`, `api`, `dashboard` (proyecto `asistente`, environment `production`) | Un proyecto = tres servicios; la API y el dashboard se construyen desde sus Dockerfiles |
+| CI/CD | **GitHub Actions** (`.github/workflows/ci.yml`) | `verify` → `deploy-railway` en cada push a `main` (condicionado a `DEPLOY_ENABLED=true`) o por disparo manual |
+| Dominios | `app.wasistant.com` (dashboard) y `api.wasistant.com` (API/webhooks) | DNS en Spaceship; TLS gestionado por Railway. No tocar raíz, `www` ni MX |
+| Base de datos | **Railway Postgres** (plantilla oficial, volumen persistente) | Red privada de Railway (`${{Postgres.DATABASE_URL}}`), migraciones Drizzle en pre-deploy de la API |
+| LLM | API OpenAI-compatible externa (p. ej. NVIDIA NIM) | `LLM_MODE=live`, `LLM_ENDPOINT`, `LLM_MODEL` y `LLM_API_KEY` desde variables de Railway |
 | Vercel / serverless | **Descartado** | La API es Fastify de larga vida (`queueMicrotask` tras el ACK, barrido cada 60 s, Postgres como cola, `pg_dump`/`pg_restore`); no cabe en funciones serverless sin re-arquitectura |
+| Oracle Cloud Always Free | **Descartado** | Capacidad Ampere A1 no disponible en la región local; se conservan `docker-compose.prod.yml`, `Caddyfile`, `scripts/deploy-oracle.sh` y `secrets/` solo como referencia histórica: el CI ya no los usa |
 
-Otras opciones descartadas como host gratuito: Render Free (Postgres vence a los
-30 días y 750 h/mes no alcanzan para dos servicios siempre activos), Koyeb (sin
-free para cuentas nuevas), Northflank Sandbox (2 servicios + 1 DB ≈ $28 > $20 de
-crédito), Fly.io (requiere tarjeta y ~2 máquinas + DB superan los $5/mes), GCP
-`e2-micro` (1 GB, IPv4 externa facturada), o máquina propia + Cloudflare
-Tunnel (solo mientras la máquina esté encendida y con túnel estable).
-
-### Arquitectura en el host Oracle
+### Arquitectura en Railway
 
 ```
-Internet ── 80/443 ──► Caddy (TLS, Let's Encrypt)
-                         ├── /webhooks/*, /health, /ready ──► api:3001 (Fastify)
-                         └── todo lo demás ───────────────► dashboard:3000 (Next.js)
-                                                             └── /api/backend/*, /api/session ──► api:3001
-api:3001 ──► postgres:5432 (red interna de Compose; Postgres NO se publica)
-backups/ (volumen del host) ◄── pg_dump nocturno / pre-migración ── api
+Internet ──TLS──► app.wasistant.com ──► dashboard :3000 (Next.js)
+                                             └── /api/backend/*, /api/session ──HTTPS──► api.wasistant.com
+Meta ─────TLS──► api.wasistant.com/webhooks/whatsapp ──► api :3001 (Fastify) ──► Postgres :5432
+                                                             (red privada de Railway, sin puerto público)
 ```
 
-- `API_BASE_URL` es la URL **interna** `http://api:3001`: el dashboard llama a
-  la API por la red de Compose. Si se pusiera la URL pública, `/api/backend/*`
-  entraría de nuevo por Caddy y haría un bucle.
-- La API y el dashboard corren como usuario `node` (uid `1000`); por eso
-  `./backups` debe pertenecer a `1000:1000`.
-- Los secretos viven **solo en el host** (`/opt/asistente/.env.production` +
-  `secrets/*.txt`), nunca en GitHub. GitHub solo guarda credenciales de
-  despliegue.
+- `API_BASE_URL` del dashboard en producción es `https://api.wasistant.com`:
+  los route handlers server-side (`/api/backend/*` y `/api/session`) llaman a
+  la API por su dominio público. La API valida URLs al arrancar.
+- El dashboard no necesita secretos de base de datos, Meta ni LLM.
+- La API escucha en `API_PORT=3001`; Railway necesita además `PORT=3001`
+  (dashboard: `PORT=3000`) para enrutar tráfico y ejecutar el healthcheck en el
+  puerto correcto. Sin `PORT`, Railway prueba `:8080` y el deploy falla con
+  `healthcheck failed: ... connect: connection refused`.
+- El *pre-deploy command* de `api` aplica migraciones antes de arrancar la
+  versión nueva; si falla, Railway aborta el deploy.
+- El barrido de la API corre cada 60 s, así que el Postgres permanece activo;
+  Railway Hobby no duerme los servicios con tráfico ni los limita como Free.
 
 ## 0. Antes de desplegar: compuertas en local
 
@@ -68,344 +68,358 @@ Repo `jtanori/asistente` (público), rama `main`.
 
 | Secret | Uso |
 |---|---|
-| `SSH_HOST` | IP pública o DNS de la VM Oracle |
-| `SSH_USER` | Usuario SSH de la VM (en Ubuntu de Oracle: `ubuntu`) |
-| `SSH_PRIVATE_KEY` | Clave privada ed25519 **dedicada al despliegue** (sin passphrase para CI) |
-| `SSH_KNOWN_HOSTS` | Salida de `ssh-keyscan -H <IP>` (verificada contra la consola de Oracle) |
-| `RAILWAY_TOKEN` | Solo si se usa el respaldo Railway: *Project Token* del proyecto Railway |
+| `RAILWAY_TOKEN` | **Project Token** de Railway limitado al environment `production`; lo usa `railway up` en CI. Se crea en Railway → proyecto `asistente` → Settings → Tokens |
+
+No guardes en GitHub credenciales de runtime (Meta, LLM, JWT, Postgres): esas
+viven en las variables de los servicios de Railway.
+
+```bash
+gh secret set RAILWAY_TOKEN   # pega el Project Token cuando lo pida; no lo pases por argumento
+```
 
 ### Variables (`Variables`)
 
 | Variable | Valor | Efecto |
 |---|---|---|
-| `DEPLOY_ENABLED` | `false` al inicio; `true` cuando la VM ya está lista | Con `true`, cada push a `main` (tras `verify`) construye imágenes y despliega. `false` = solo CI |
-| `RAILWAY_PROJECT_ID`, `RAILWAY_ENVIRONMENT_ID` | solo Railway | IDs para `railway up` del job manual |
-
-- El job `deploy-oracle` usa el *environment* `production`: puedes exigir
-  aprobación manual en **Settings → Environments → production**.
-- El job manual `workflow_dispatch → target` permite `none` (solo verificar),
-  `oracle` (forzar despliegue) o `railway` (respaldo).
-
-## 2. Provisionar Oracle Cloud Always Free
-
-1. Crea la cuenta en Oracle Cloud. La verificación pide tarjeta de
-   crédito/débito (no prepago/virtual); no se cobra por recursos *Always Free*.
-2. Elige la **región local (home region)** cerca de Sonora (p. ej. Querétaro o
-   US West). **No se puede cambiar después**.
-3. Crea una instancia **Ampere A1 (ARM64)**, Ubuntu 24.04:
-   - **2 OCPU / 4 GB RAM** (la cuenta permite hasta 2 OCPU / 12 GB; 4 GB es
-     suficiente y deja margen).
-   - Volumen de arranque ~100 GB (límite total 200 GB).
-   - Red: VCN con subred pública, **IPv4 pública** asignada.
-   - Si responde *"out of host capacity"*, reintenta en otro *availability
-     domain* o más tarde.
-4. **Idle reclamation:** Oracle puede reclamar una VM Always Free si durante 7
-   días tiene simultáneamente CPU p95 < 20 %, red < 20 % y memoria < 20 % (la
-   regla de memoria aplica a A1). Con 4 GB asignados y ~1–1.5 GB en uso el
-   umbral de memoria no se cumple; aun así mantén respaldos fuera del host.
-5. Reglas de red (Security List / NSG de la VCN):
-   - Entrada TCP `22` solo desde tu IP de administración.
-   - Entrada TCP `80` y `443` desde `0.0.0.0/0`.
-   - Salida por defecto (necesaria para Meta, Let's Encrypt, GHCR y tu proveedor
-     LLM).
-6. **Firewall del host (imágenes Ubuntu de Oracle):** por defecto iptables
-   rechaza lo que no esté permitido. Revisa y agrega `ACCEPT` para 80/443 antes
-   de la regla `REJECT` (el número de regla puede variar; verifica primero):
-
-   ```bash
-   sudo iptables -L INPUT -n --line-numbers
-   sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
-   sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
-   command -v netfilter-persistent || sudo apt-get install -y iptables-persistent
-   sudo netfilter-persistent save
-   ```
-
-7. **Docker Engine + Compose v2** en la VM (ARM64):
-
-   ```bash
-   curl -fsSL https://get.docker.com | sudo sh     # script oficial de Docker; puedes revisarlo antes
-   sudo usermod -aG docker ubuntu
-   # cierra la sesión SSH y vuelve a entrar
-   docker version && docker compose version
-   ```
-
-8. **Clave SSH de despliegue** (desde tu máquina, no reutilices tu clave
-   personal):
-
-   ```bash
-   ssh-keygen -t ed25519 -C "asistente-deploy" -f ~/.ssh/asistente_deploy -N ""
-   # agrega ~/.ssh/asistente_deploy.pub a ~/.ssh/authorized_keys de ubuntu en la VM
-   ```
-
-   Guarda `~/.ssh/asistente_deploy` en el secret `SSH_PRIVATE_KEY`. Obtén
-   `SSH_KNOWN_HOSTS` con `ssh-keyscan -H <IP>` y compara la huella con la que
-   muestra la consola de Oracle antes de guardarla. `SSH_HOST=<IP>`,
-   `SSH_USER=ubuntu`.
-
-## 3. Preparar el host `/opt/asistente`
-
-Conéctate como `ubuntu` y crea la estructura:
+| `DEPLOY_ENABLED` | `false` al inicio; `true` cuando el environment `production` esté listo | Con `true`, cada push a `main` (tras `verify`) despliega `api` y `dashboard` en Railway. `false` = solo CI |
+| `RAILWAY_PROJECT_ID` | ID del proyecto `asistente` (Railway → Project Settings) | Lo usa `deploy-railway` |
+| `RAILWAY_ENVIRONMENT_ID` | ID del environment `production` | Lo usa `deploy-railway` |
 
 ```bash
-sudo install -d -o ubuntu -g ubuntu -m 755 /opt/asistente /opt/asistente/scripts /opt/asistente/logs /opt/asistente/logs/caddy /opt/asistente/knowledge /opt/asistente/secrets
-sudo install -d -o 1000 -g 1000 -m 750 /opt/asistente/backups
-sudo chown -R ubuntu:ubuntu /opt/asistente
-sudo chown -R 1000:1000 /opt/asistente/backups
-chmod 700 /opt/asistente/secrets
-cd /opt/asistente
+gh variable set RAILWAY_PROJECT_ID --body "<project-id>"
+gh variable set RAILWAY_ENVIRONMENT_ID --body "<environment-id>"
+gh variable set DEPLOY_ENABLED --body false
 ```
 
-`docker-compose.prod.yml`, `Caddyfile`, `scripts/deploy-oracle.sh` y
-`.env.production.example` los sube el CI en cada despliegue. **No** subas
-`.env.production` ni `secrets/`.
+- El job `deploy-railway` usa el *environment* `production` de GitHub: puedes
+  exigir aprobación manual en **Settings → Environments → production**.
+- El disparo manual `workflow_dispatch → target=railway` fuerza el despliegue
+  aunque `DEPLOY_ENABLED=false`; `target=none` solo ejecuta `verify`.
 
-### 3.1 Configuración no secreta: `.env.production`
+## 2. Provisionar Railway Hobby
 
-```bash
-cd /opt/asistente
-cp .env.production.example .env.production    # si aún no existe tras el primer upload
-chmod 600 .env.production
-nano .env.production
-```
+1. Crea la cuenta/workspace en Railway y activa el plan **Hobby**.
+2. Crea el proyecto `asistente` con environment `production` (Railway crea un
+   environment por defecto; renómbralo a `production` si hace falta).
+3. **Postgres:** añade un servicio desde la plantilla *PostgreSQL* y deja su
+   volumen persistente. Railway expone `DATABASE_URL` (red privada) y las
+   variables `PG*`.
+4. Crea dos servicios vacíos, sin conectar repositorio de GitHub:
+   **`api`** y **`dashboard`**. El código los sube el CI con `railway up`.
+5. En tu máquina, vincula el CLI al proyecto/environment para los comandos de
+   este documento:
 
-Valores a completar (el resto ya viene correcto):
+   ```bash
+   railway login
+   railway link --project <project-id> --environment <environment-id>
+   railway status
+   ```
 
-| Variable | Valor |
+   Usa siempre el proyecto/environment correctos si tienes varios vinculados
+   (`--project`, `--environment`, `--service`).
+
+### 2.1 Variables de `api`
+
+Configúralas en Railway → servicio `api` → Variables (o con `railway variable
+set`, ver §2.4). Valores actuales de producción:
+
+| Variable | Valor / notas |
 |---|---|
-| `DOMAIN` | `<ip-con-guiones>.sslip.io` (p. ej. `203-0-113-10.sslip.io`) |
-| `DASHBOARD_URL` | `https://<mismo-host>` |
-| `API_BASE_URL` | `http://api:3001` — **no cambiar a la URL pública** |
-| `LLM_MODE` | `live` (en producción el arranque falla si la clave falta o es placeholder) |
-| `LLM_ENDPOINT`, `LLM_MODEL` | endpoint OpenAI-compatible y modelo elegidos |
-| `LLM_API_KEY_FILE` | `/run/secrets/llm_api_key` (ya presente) |
-| `BACKUP_DIR` | `/backups` |
-| `BACKUP_REMOTE_DIR` | opcional: ruta/volumen montado fuera del host |
+| `RAILWAY_DOCKERFILE_PATH` | `/apps/api/Dockerfile` |
+| `NODE_ENV` | `production` |
+| `SEED_ENV` | `production` (el seed demo se niega a correr) |
+| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` (referencia de Railway; en shell entrecomíllala para que no la expanda tu shell) |
+| `API_PORT` | `3001` (puerto donde escucha Fastify) |
+| `PORT` | `3001` (**obligatorio** para el healthcheck y enrutamiento de Railway) |
+| `API_BASE_URL` | `https://api.wasistant.com` |
+| `DASHBOARD_URL` | `https://app.wasistant.com` |
+| `WHATSAPP_API_VERSION` | `v21.0` |
+| `LLM_MODE` | `live` (en producción el arranque falla si `LLM_API_KEY` está vacía o es placeholder) |
+| `LLM_ENDPOINT` | endpoint OpenAI-compatible, p. ej. `https://integrate.api.nvidia.com/v1` |
+| `LLM_MODEL` | modelo con salida estructurada (`json_schema` estricto) y temperatura; p. ej. `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning` |
+| `LLM_API_KEY` | credencial real del proveedor LLM |
+| `JWT_SECRET` | secreto aleatorio ≥ 32 caracteres |
+| `MAKE_WEBHOOK_SIGNING_SECRET` | secreto aleatorio ≥ 16 caracteres |
+| `META_VERIFY_TOKEN` | token aleatorio que luego se pega en Meta |
+| `META_APP_SECRET` | App Secret de Meta (credencial real) |
+| `WHATSAPP_ACCESS_TOKEN` | token de acceso de WhatsApp Business (credencial real) |
+| `SEED_WA_PHONE_NUMBER_ID` | opcional; solo para simulaciones |
+| `MAKE_HANDOFF_WEBHOOK_URL` | opcional; URL del webhook de handoff de Make |
 
-### 3.2 Secretos en archivos (`secrets/*.txt`)
+Configuración del servicio `api` (Settings → Deploy, o vía GraphQL):
 
-Genera los aleatorios directamente a archivo (sin imprimirlos) y captura los de
-terceros con `read -s` (sin dejarlos en el historial):
-
-```bash
-cd /opt/asistente && umask 077
-mkdir -p secrets && cd secrets
-
-DB_PASS="$(openssl rand -hex 24)"
-printf '%s' "$DB_PASS" > postgres_password.txt
-printf 'postgresql://app_user:%s@postgres:5432/automation_prod' "$DB_PASS" > database_url.txt
-unset DB_PASS
-
-openssl rand -hex 48 > jwt_secret.txt                 # ≥ 32 caracteres
-openssl rand -hex 32 > meta_verify_token.txt          # el mismo valor se pega en Meta
-openssl rand -hex 32 > make_signing_secret.txt
-
-read -rs -p 'META_APP_SECRET (Meta App Dashboard): ' V && printf '%s' "$V" > meta_app_secret.txt; unset V; echo
-read -rs -p 'WHATSAPP_ACCESS_TOKEN (token permanente): ' V && printf '%s' "$V" > whatsapp_access_token.txt; unset V; echo
-read -rs -p 'LLM_API_KEY (proveedor real): ' V && printf '%s' "$V" > llm_api_key.txt; unset V; echo
-
-chmod 600 *.txt
-ls -l
-```
-
-- `database_url.txt` usa el mismo `app_user` y contraseña que
-  `postgres_password.txt`; la base `automation_prod` coincide con
-  `POSTGRES_DB` del compose.
-- `META_APP_SECRET`, `WHATSAPP_ACCESS_TOKEN` y `LLM_API_KEY` son credenciales
-  reales de los proveedores; no las generes con `openssl`.
-- `LLM_MODE=live` rechaza claves vacías o con prefijo placeholder (`dev-`,
-  `placeholder-`, `replace-me`, `changeme`, `choose-a-random`, `sk-dev-`).
-
-### 3.3 Acceso a GHCR
-
-El CI publica las imágenes con `GITHUB_TOKEN` (`packages: write`). Aunque el
-repo es público, los paquetes de GHCR nacen privados por defecto; la VM
-necesita permiso de lectura (o cambia cada paquete a público en GitHub →
-Packages → Package settings). Crea un **PAT clásico** en GitHub con solo
-`read:packages` y regístralo una vez en el host:
+- **Pre-deploy command:** `pnpm --filter @ab/database db:migrate`
+- **Pre-deploy timeout:** `300` segundos
+- **Healthcheck path:** `/health`
+- **Healthcheck timeout:** `30` segundos
 
 ```bash
-read -rs -p 'GHCR PAT (read:packages): ' GHCR_PAT
-printf '%s' "$GHCR_PAT" | docker login ghcr.io -u <tu-usuario-github> --password-stdin
-unset GHCR_PAT
+# Ejemplo con el CLI de Railway (IDs en Railway → Project Settings / servicio)
+railway api 'mutation($serviceId:String!,$environmentId:String!,$input:ServiceInstanceUpdateInput!){ serviceInstanceUpdate(serviceId:$serviceId, environmentId:$environmentId, input:$input) }' \
+  --variables '{"serviceId":"<api-service-id>","environmentId":"<environment-id>","input":{"preDeployCommand":["pnpm --filter @ab/database db:migrate"],"preDeployTimeoutSeconds":300,"healthcheckPath":"/health","healthcheckTimeout":30}}'
 ```
 
-### 3.4 Cron del host
+### 2.2 Variables de `dashboard`
 
-Respaldos diarios, retención y copia fuera del host (el respaldo corre dentro de
-la API porque es quien tiene `pg_dump`/`pg_restore` y los secretos):
+| Variable | Valor / notas |
+|---|---|
+| `RAILWAY_DOCKERFILE_PATH` | `/apps/dashboard/Dockerfile` |
+| `API_BASE_URL` | `https://api.wasistant.com` |
+| `PORT` | `3000` (**obligatorio** para el healthcheck y enrutamiento de Railway) |
+
+Configuración del servicio `dashboard`:
+
+- **Healthcheck path:** `/api/health`
+- **Healthcheck timeout:** `30` segundos
 
 ```bash
-crontab -e
-# m h  dom mon dow   comando
-0 3 * * *  cd /opt/asistente && docker compose -f docker-compose.prod.yml exec -T api pnpm backup:create >> logs/backup.log 2>&1
-30 3 * * * cd /opt/asistente && docker compose -f docker-compose.prod.yml exec -T api pnpm retention:run >> logs/retention.log 2>&1
+railway api 'mutation($serviceId:String!,$environmentId:String!,$input:ServiceInstanceUpdateInput!){ serviceInstanceUpdate(serviceId:$serviceId, environmentId:$environmentId, input:$input) }' \
+  --variables '{"serviceId":"<dashboard-service-id>","environmentId":"<environment-id>","input":{"healthcheckPath":"/api/health","healthcheckTimeout":30}}'
 ```
 
-- `BACKUP_REMOTE_DIR` debe apuntar a un volumen/directorio realmente fuera del
-  host (o configurar una copia periódica con `rclone`, etc.). Un dump que solo
-  vive en esta VM no es un respaldo.
-- El script de backup no poda dumps antiguos: borra manualmente los más viejos
-  o rota por fecha para no llenar el disco.
-
-## 4. Primer despliegue
-
-1. Revisa que `verify` esté verde en GitHub (y resuelto el tema de billing).
-2. En GitHub: **Actions → CI → Run workflow**, `target = oracle`. Esto ejecuta
-   `verify → images → deploy-oracle`, aunque `DEPLOY_ENABLED` aún sea `false`.
-3. Qué hace `deploy-oracle`:
-   - Sube por `scp` `docker-compose.prod.yml`, `Caddyfile`,
-     `.env.production.example` y `scripts/deploy-oracle.sh` a `/opt/asistente/`.
-   - Por SSH ejecuta `scripts/deploy-oracle.sh <sha>`:
-     - preflight de archivos y secretos,
-     - `docker compose pull api dashboard` (imágenes `linux/arm64` con tag
-       `<sha>` desde GHCR),
-     - backup pre-migración (solo si la API ya estaba corriendo),
-     - `pnpm --filter @ab/database db:migrate` dentro de la imagen nueva,
-     - `docker compose up -d --remove-orphans`,
-     - espera `healthy` en `ab-api` y `ab-dashboard` (hasta 150 s; si falla,
-       imprime logs y el comando de rollback),
-     - registra la fecha y el tag en `/opt/asistente/.deploy-history`.
-4. Cuando el primer despliegue funcione, pon la variable `DEPLOY_ENABLED=true`
-   para que cada push a `main` despliegue automáticamente tras `verify`.
-
-### 4.1 Crear el tenant real (sin seed demo)
-
-`SEED_ENV=production` hace que `pnpm db:seed` se niegue a crear el tenant demo.
-El tenant real se crea con `bootstrap:tenant`; guarda el JSON de conocimiento en
-`/opt/asistente/knowledge/faq.json` (se monta como `/knowledge:ro`):
+### 2.3 Variables públicas (`railway variable set`)
 
 ```bash
-cd /opt/asistente
-docker compose -f docker-compose.prod.yml exec -T api pnpm bootstrap:tenant \
-  --name "Nombre del negocio" \
-  --phone-number-id 17841401234567890 \
-  --email owner@negocio.mx \
-  --languages es,en \
-  --knowledge /knowledge/faq.json
+railway variable set \
+  RAILWAY_DOCKERFILE_PATH=/apps/api/Dockerfile \
+  NODE_ENV=production \
+  SEED_ENV=production \
+  API_PORT=3001 \
+  PORT=3001 \
+  API_BASE_URL=https://api.wasistant.com \
+  DASHBOARD_URL=https://app.wasistant.com \
+  WHATSAPP_API_VERSION=v21.0 \
+  LLM_MODE=live \
+  LLM_ENDPOINT=https://integrate.api.nvidia.com/v1 \
+  LLM_MODEL=nvidia/nemotron-3-nano-omni-30b-a3b-reasoning \
+  'DATABASE_URL=${{Postgres.DATABASE_URL}}' \
+  --service api --skip-deploys
+
+railway variable set \
+  RAILWAY_DOCKERFILE_PATH=/apps/dashboard/Dockerfile \
+  API_BASE_URL=https://api.wasistant.com \
+  PORT=3000 \
+  --service dashboard --skip-deploys
 ```
 
-Imprime la contraseña inicial del owner **una sola vez**; el owner debe
-cambiarla al primer login. Si no hay conocimiento todavía, omite `--knowledge`.
-El script es idempotente por `phone_number_id` y correo.
+> `railway variable list` imprime los valores **resueltos**, incluidos secretos
+> y la contraseña de Postgres. No lo ejecutes en pantallas compartidas ni
+> pegues su salida en tickets/chat. Para verificar, filtra solo nombres o
+> variables no secretas.
 
-### 4.2 Verificación posterior
+### 2.4 Secretos desde `.env.production` local
+
+En tu máquina, `.env.production` (raíz del repo, `chmod 600`, ignorado por git)
+es la fuente local de los valores para Railway. Usa valores directos
+(`LLM_API_KEY=...`), no el formato `*_FILE` de Oracle. `apps/api/src/env.ts`
+valida el esquema al arrancar y rechaza placeholders en producción.
 
 ```bash
-curl -fsS https://<host>/health          # {"ok":true}   (Caddy → API)
-curl -fsS https://<host>/ready           # select 1       (Caddy → API)
-curl -fsS https://<host>/api/health      # {"ok":true}   (Caddy → dashboard)
-
-ssh -i ~/.ssh/asistente_deploy ubuntu@<IP> \
-  'cd /opt/asistente && docker compose -f docker-compose.prod.yml ps'
-
-ssh -i ~/.ssh/asistente_deploy ubuntu@<IP> \
-  'cd /opt/asistente && docker compose -f docker-compose.prod.yml logs --tail=80 api'
+umask 077
+cp .env.production.example .env.production
+# edita .env.production y llena las credenciales reales; no lo commitees
+chmod 600 .env.production
 ```
 
-- Abre `https://<host>` e inicia sesión con el owner; cambia la contraseña.
-- **Meta:** configura el webhook `https://<host>/webhooks/whatsapp`, pega como
-  *Verify Token* el contenido de `secrets/meta_verify_token.txt` y suscribe el
-  campo `messages`. El "Verify" de Meta debe responder 200; un mensaje real debe
-  crear un `wamid.*` (no `wamid.SIM.*`).
-- **Evaluación real antes del piloto** (consume tokens del proveedor):
+Genera los secretos aleatorios una vez y guárdalos directamente en el archivo
+(sin imprimirlos):
+
+```bash
+# ejemplo con python para no depender de openssl en macOS
+python3 - <<'PY'
+import secrets
+for key in ("JWT_SECRET", "MAKE_WEBHOOK_SIGNING_SECRET", "META_VERIFY_TOKEN"):
+    print(f"{key}={secrets.token_hex(32)}")
+PY
+```
+
+Pasa cada secreto a Railway por stdin, sin exponerlo en `argv` ni en el
+historial:
+
+```bash
+set -a; . ./.env.production; set +a
+for KEY in JWT_SECRET MAKE_WEBHOOK_SIGNING_SECRET META_VERIFY_TOKEN META_APP_SECRET WHATSAPP_ACCESS_TOKEN LLM_API_KEY; do
+  VAL="${!KEY}"
+  if [ -z "$VAL" ]; then echo "$KEY: vacío, omitido"; continue; fi
+  printf '%s' "$VAL" | railway variable set "$KEY" --stdin --service api --skip-deploys
+done
+unset KEY VAL
+```
+
+- `META_APP_SECRET` y `WHATSAPP_ACCESS_TOKEN` son credenciales reales de Meta:
+  no las generes; si faltan, la API no arranca (`Invalid environment`).
+- `LLM_MODE=live` exige una `LLM_API_KEY` real y no placeholder; el proveedor
+  debe soportar `response_format: json_schema` estricto y `temperature`.
+- Para rotar un secreto: actualiza `.env.production`, repite el `printf ... |
+  railway variable set` sin `--skip-deploys` (Railway redespliega el servicio)
+  o usa `--skip-deploys` y luego `railway redeploy --service api -y`.
+
+## 3. Dominios y DNS en Spaceship
+
+Crea los dominios personalizados en Railway apuntando al puerto del servicio:
+
+```bash
+railway domain app.wasistant.com --service dashboard --port 3000 --json
+railway domain api.wasistant.com --service api --port 3001 --json
+```
+
+Para consultar los registros exactos requeridos (CNAME y token de verificación):
+
+```bash
+railway domain status app.wasistant.com --service dashboard --json
+railway domain status api.wasistant.com --service api --json
+```
+
+En **Spaceship → Domain Manager → wasistant.com → DNS → Advanced DNS**, agrega
+(usa etiquetas relativas, sin repetir `wasistant.com`; TTL por defecto):
+
+| Host (relativo) | Tipo | Valor | Servicio |
+|---|---|---|---|
+| `app` | `CNAME` | valor de `requiredValue` para `app.wasistant.com` (p. ej. `rsjjdv4i.up.railway.app`) | dashboard :3000 |
+| `_railway-verify.app` | `TXT` | valor de `verification.token` para `app.wasistant.com` (`railway-verify=…`) | verificación dashboard |
+| `api` | `CNAME` | valor de `requiredValue` para `api.wasistant.com` (p. ej. `vfbjttpt.up.railway.app`) | API :3001 |
+| `_railway-verify.api` | `TXT` | valor de `verification.token` para `api.wasistant.com` (`railway-verify=…`) | verificación API |
+
+- **No** modifiques los registros de la raíz (`@`), `www` ni los registros
+  `MX`/correo.
+- No actives proxys de terceros: los registros deben resolver directo a Railway
+  (DNS-only).
+- El CNAME de cada servicio y los tokens de verificación son valores públicos
+  de DNS, pero `verification.token` puede cambiar si recreas el dominio: cópialos
+  de `railway domain status`, no los inventes.
+- Espera a que `railway domain status` muestre `verified: true` y el
+  certificado activo; Railway emite TLS automáticamente tras la verificación.
+  Mientras propaga el DNS puedes probar el dashboard por su dominio
+  `*.up.railway.app` generado por Railway; la API puede no tener dominio
+  `*.up.railway.app` si Railway falla al generarlo, así que su prueba pública
+  usa `https://api.wasistant.com`.
+
+Verificación:
+
+```bash
+curl -fsS https://api.wasistant.com/health        # {"ok":true}
+curl -fsS https://api.wasistant.com/ready         # select 1 a Postgres
+curl -fsS https://app.wasistant.com/api/health    # {"ok":true}
+```
+
+## 4. CI/CD: despliegue automático y manual
+
+`.github/workflows/ci.yml`:
+
+- `verify` corre en push, pull request y `workflow_dispatch`.
+- `deploy-railway` corre tras `verify` cuando:
+  - push a `main` **y** `vars.DEPLOY_ENABLED == 'true'`, o
+  - `workflow_dispatch` con `inputs.target == 'railway'`.
+- El job usa el environment `production`, instala `@railway/cli`, verifica que
+  `RAILWAY_TOKEN` exista y ejecuta:
 
   ```bash
-  cd /opt/asistente
-  docker compose -f docker-compose.prod.yml exec -T api pnpm eval:ai --tenant <slug>
+  railway up --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" --service api --ci
+  railway up --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" --service dashboard --ci
   ```
 
-  Sale con código 1 ante cualquier mismatch o error. Si el modo efectivo fuera
-  offline, se niega a correr.
+- Railway construye cada servicio desde su Dockerfile (`linux/amd64`) usando
+  `RAILWAY_DOCKERFILE_PATH`; no se publican imágenes en GHCR. En `api`, Railway
+  ejecuta el pre-deploy `pnpm --filter @ab/database db:migrate` antes de exponer
+  la réplica nueva.
+- Cuando el primer despliegue de ambos servicios esté sano, activa:
 
-### 4.3 Cambiar a un dominio propio
+  ```bash
+  gh variable set DEPLOY_ENABLED --body true
+  ```
 
-Cuando compres el dominio: crea un registro `A` apuntando a la IP de la VM,
-edita `DOMAIN` y `DASHBOARD_URL` en `.env.production`, y recrea Caddy y la API
-(CORS usa `DASHBOARD_URL`):
+  A partir de ahí, cada push a `main` que pase `verify` despliega solo. Para
+  pausar, vuelve a `DEPLOY_ENABLED=false`.
 
-```bash
-cd /opt/asistente
-docker compose -f docker-compose.prod.yml up -d --force-recreate caddy api
-```
+- **Probar el despliegue antes de activar el automático:**
 
-Caddy obtiene el certificado automáticamente. Actualiza la URL del webhook en
-Meta. (Antes del dominio, `<ip>.sslip.io` con guiones funciona igual.)
+  ```bash
+  gh workflow run ci.yml -f target=railway
+  # o localmente, con el proyecto vinculado:
+  railway up --service api --project <project-id> --environment <environment-id> --ci
+  railway up --service dashboard --project <project-id> --environment <environment-id> --ci
+  ```
 
-## 5. Respaldo: Railway Free (solo demo / contingencia)
+- Si un servicio no cambia, `railway up` igual construye y despliega una
+  revisión nueva; usa `railway redeploy --service <svc> -y` si solo cambiaste
+  variables/configuración y quieres reutilizar la imagen existente (por ejemplo,
+  tras fijar `PORT`).
 
-Railway **no** es apto para el piloto con clientes reales: su plan Free tiene
-$5 de crédito mensual, 3 servicios como máximo, 0.5 GB RAM / 1 vCPU por
-servicio, 0.5 GB de volumen, sin cron, sin dominio propio para contenedores y
-duerme los servicios tras 5–10 min sin tráfico. El barrido de la API cada 60 s
-mantiene `api` despierta y consume el crédito; además el cold start puede hacer
-que Meta corte el webhook. Úsalo para una demo o mientras Oracle no esté
-disponible, nunca como producción principal.
+## 5. Primer despliegue y tenant real
 
-### 5.1 Provisionar Railway (una vez)
+1. Revisa que `verify` esté verde en GitHub.
+2. Despliega primero `api` y luego `dashboard` (el job automático ya lo hace en
+   ese orden). Confirma en Railway que ambos deployments terminan `SUCCESS` y
+   que los healthchecks pasan (`/health` y `/api/health`).
+3. Verifica logs:
 
-1. Crea cuenta y un proyecto `asistente` (1 proyecto = 3 servicios):
-   `Postgres`, `api` y `dashboard` (servicios vacíos; el código lo sube el CI).
-2. **Postgres:** añade el servicio desde el catálogo; usa su `DATABASE_URL`
-   (referencia `${{Postgres.DATABASE_URL}}`).
-3. **`api`**:
-   - Variable `RAILWAY_DOCKERFILE_PATH=/apps/api/Dockerfile`.
-   - Variables de runtime:
-     `DATABASE_URL=${{Postgres.DATABASE_URL}}`,
-     `JWT_SECRET`, `META_APP_SECRET`, `META_VERIFY_TOKEN`,
-     `WHATSAPP_ACCESS_TOKEN`, `MAKE_WEBHOOK_SIGNING_SECRET`,
-     `LLM_MODE=live`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_ENDPOINT`,
-     `API_PORT=3001`, `DASHBOARD_URL=https://<dominio-del-dashboard>`,
-     `API_BASE_URL=http://api.railway.internal:3001`.
-   - *Pre-deploy command:* `pnpm --filter @ab/database db:migrate`.
-   - Red pública: genera dominio `*.up.railway.app` con puerto objetivo `3001`.
-4. **`dashboard`**:
-   - Variable `RAILWAY_DOCKERFILE_PATH=/apps/dashboard/Dockerfile`.
-   - `API_BASE_URL=http://api.railway.internal:3001` (red privada de Railway;
-     el dashboard server-side es quien llama a la API).
-   - Red pública: dominio `*.up.railway.app` con puerto objetivo `3000`.
-   - No necesita secretos de DB, Meta ni LLM.
-5. El dominio del dashboard solo se conoce tras el primer deploy: crea primero
-   el servicio, genera su dominio, y carga `DASHBOARD_URL` en `api`. La API
-   valida URLs al arrancar.
+   ```bash
+   railway logs --service api --lines 100
+   railway logs --service dashboard --lines 100
+   railway deployment list --service api --json
+   railway deployment list --service dashboard --json
+   ```
 
-### 5.2 Desplegar con CI
+4. Crea el tenant real (sin seed demo). El script es idempotente por
+   `phone_number_id` y correo del owner; imprime la contraseña inicial del owner
+   **una sola vez**:
 
-- Guarda el *Project Token* de Railway en el secret `RAILWAY_TOKEN` y los IDs en
-  las variables `RAILWAY_PROJECT_ID` y `RAILWAY_ENVIRONMENT_ID`.
-- **Actions → CI → Run workflow → target = railway**. El job `deploy-railway`
-  corre `railway up --project … --environment … --service api --ci` y luego lo
-  mismo para `dashboard`; Railway construye cada Dockerfile en `linux/amd64`
-  (no usa las imágenes de GHCR).
-- Si el CLI falla con `Not signed in` usando `RAILWAY_TOKEN` (regresión conocida
-  de `@railway/cli` 5.3.0), fija la versión en el workflow:
-  `npm install --global @railway/cli@5.2.0`.
+   ```bash
+   railway ssh --project <project-id> --environment <environment-id> --service api -- \
+     pnpm bootstrap:tenant \
+       --name "Nombre del negocio" \
+       --phone-number-id <phone-number-id-de-meta> \
+       --email dev@wasistant.com \
+       --languages es,en \
+       --timezone America/Hermosillo \
+       --slug <slug>
+   ```
 
-### 5.3 Limitaciones operativas en Railway Free
+   - Sustituye `<phone-number-id-de-meta>` por el `phone_number_id` real de tu
+     app de WhatsApp (no el número visible).
+   - `--knowledge <ruta.json>` es opcional: el archivo debe existir **dentro**
+     del contenedor (la imagen no incluye un volumen de conocimiento por
+     defecto). Si no lo pasas, captura el conocimiento aprobado después desde
+     el dashboard o sube un volumen y vuelve a ejecutar/poblar.
+   - `--handoff-url` es opcional si usas handoff de Make.
+   - El owner debe cambiar la contraseña al primer login.
 
-- **Sin cron:** `backup:create` y `retention:run` deben ejecutarse manualmente
-  (p. ej. con `railway ssh --service api` o `railway run`) y el dump descargarse
-  fuera de Railway; no hay respaldo automático.
-- **Sin dominio propio en contenedores:** usa `*.up.railway.app`.
-- Al agotar el crédito o dormir el servicio, el webhook y el barrido se
-  detienen; al volver a Oracle, desactiva/elimina los servicios Railway para no
-  consumir crédito.
-- El respaldo no se actualiza automáticamente con cada push a `main`; se
-  despliega a mano con `workflow_dispatch → railway`.
+5. Abre `https://app.wasistant.com`, inicia sesión con `dev@wasistant.com` y
+   cambia la contraseña.
+6. **Meta / WhatsApp:** configura el webhook
+   `https://api.wasistant.com/webhooks/whatsapp`, pega como *Verify Token* el
+   valor de `META_VERIFY_TOKEN` (está en `.env.production` local, no lo pegues
+   en chat/tickets) y suscribe el campo `messages`. El "Verify" de Meta debe
+   responder 200; un mensaje real debe crear un `wamid.*` (no `wamid.SIM.*`).
+7. **Evaluación real antes del piloto** (consume tokens del proveedor):
+
+   ```bash
+   railway ssh --project <project-id> --environment <environment-id> --service api -- \
+     pnpm eval:ai --tenant <slug>
+   ```
+
+   Sale con código 1 ante cualquier mismatch o error. Debe verse que usa el
+   gateway configurado (no `offline classifier`). Con el modelo de razonamiento
+   actual cada llamada puede tardar ~7 s; el cliente corta a los 20 s y hace un
+   reintento, así que vigila latencias si el modelo cambia. Para cambiar de
+   modelo, actualiza `LLM_MODEL` (y `LLM_ENDPOINT`/`LLM_API_KEY` si aplica) en
+   `api`, y vuelve a ejecutar `eval:ai`.
 
 ## 6. Secretos: dónde vive cada cosa
 
 | Dónde | Qué |
 |---|---|
-| GitHub Secrets | `SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY`, `SSH_KNOWN_HOSTS`, `RAILWAY_TOKEN` (solo despliegue) |
+| GitHub Secrets | `RAILWAY_TOKEN` (Project Token de Railway, solo despliegue) |
 | GitHub Variables | `DEPLOY_ENABLED`, `RAILWAY_PROJECT_ID`, `RAILWAY_ENVIRONMENT_ID` |
-| GitHub Actions `GITHUB_TOKEN` | push a GHCR (`packages: write`); no es un secreto de runtime |
-| Host Oracle: `/opt/asistente/.env.production` | no secretos: `DOMAIN`, `DASHBOARD_URL`, `API_BASE_URL`, `LLM_MODE`, `LLM_MODEL`, `LLM_ENDPOINT`, `*_FILE`, `BACKUP_DIR` |
-| Host Oracle: `/opt/asistente/secrets/*.txt` | `postgres_password`, `database_url`, `jwt_secret`, `meta_app_secret`, `meta_verify_token`, `whatsapp_access_token`, `make_signing_secret`, `llm_api_key` |
-| Host Oracle: `~/.docker/config.json` | login GHCR con PAT `read:packages` |
-| Railway: variables del servicio | mismas credenciales de runtime de la API (`DATABASE_URL` gestionada por Railway) |
+| Local (tu máquina): `.env.production` | Fuente local `chmod 600`, ignorada por git: secretos y configuración para cargar en Railway. Nunca se sube al repo ni a la imagen |
+| Railway: variables de `api` | `DATABASE_URL` (referencia a Postgres), `JWT_SECRET`, `META_APP_SECRET`, `META_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `MAKE_WEBHOOK_SIGNING_SECRET`, `LLM_API_KEY`, `LLM_*`, URLs y puertos |
+| Railway: variables de `dashboard` | `RAILWAY_DOCKERFILE_PATH`, `API_BASE_URL`, `PORT` |
+| Railway: `Postgres` | Credenciales gestionadas por la plataforma (`DATABASE_URL` en red privada) |
+| Spaceship DNS | CNAME de tráfico y TXT de verificación; no contienen secretos de runtime |
 
 Ningún secreto de runtime se commitea ni se guarda en GitHub. `.env`,
 `.env.*` (salvo `.env.example` y `.env.production.example`), `secrets/`,
 `backups/`, `logs/` y `.deploy-history` están en `.gitignore`.
 
-Operación diaria, rollback y rotación: `docs/deployment/operations-runbook.md`.
+Operación diaria, rollback, respaldos y rotación:
+`docs/deployment/operations-runbook.md`.

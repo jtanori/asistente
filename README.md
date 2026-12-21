@@ -122,7 +122,7 @@ pilot.
 ## Deployment
 
 - `docs/deployment/local-setup.md` — isolated local stack, day-to-day commands, troubleshooting.
-- `docs/deployment/production-deployment.md` — Oracle Cloud Always Free (ARM64, primary) with Railway Free as fallback; GitHub Actions deploy.
+- `docs/deployment/production-deployment.md` — Railway Hobby (primary): Postgres, API and dashboard; custom domains and GitHub Actions auto-deploy.
 - `docs/deployment/operations-runbook.md` — deploy, rollback, backups, secret rotation, incidents.
 - `docs/operations/backup-restore.md` — backup/restore drill details.
 - `docs/security/privacy.md` (ES/EN), `docs/PRODUCTION-READINESS-AUDIT.md`.

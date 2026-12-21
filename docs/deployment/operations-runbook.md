@@ -1,297 +1,331 @@
 # Runbook de operaciones — Asistente Bilingüe
 
-Aplica al host de producción **Oracle Cloud Always Free** (`/opt/asistente`,
-Docker Compose + Caddy). El respaldo Railway Free está al final. La provisión
-inicial está en `docs/deployment/production-deployment.md`.
+Aplica a producción en **Railway Hobby**: proyecto `asistente`, environment
+`production`, servicios `Postgres`, `api` y `dashboard`, dominios
+`app.wasistant.com` (dashboard) y `api.wasistant.com` (API/webhooks). La
+provisión inicial está en `docs/deployment/production-deployment.md`.
 
-## 1. Mapa del host
+> Los archivos de Oracle (`docker-compose.prod.yml`, `Caddyfile`,
+> `scripts/deploy-oracle.sh`, `secrets/`) siguen en el repo como referencia
+> histórica, pero el CI y la operación actuales usan Railway.
 
-```
-/opt/asistente/
-├── docker-compose.prod.yml     # lo actualiza el CI por scp
-├── Caddyfile                   # lo actualiza el CI por scp
-├── .env.production.example     # plantilla (referencia)
-├── .env.production             # config del host (chmod 600; no versionado)
-├── scripts/deploy-oracle.sh    # lo actualiza el CI por scp
-├── secrets/*.txt               # 8 secretos (chmod 600; solo host)
-├── backups/                    # dumps de pg_dump (uid 1000; volumen del host)
-├── knowledge/                  # JSON de conocimiento (montado ro: /knowledge)
-├── logs/caddy/                 # logs de acceso de Caddy
-└── .deploy-history             # timestamp + tag de cada deploy exitoso
-```
+## 1. Mapa de servicios
 
-Contenedores: `ab-postgres-prod` (Postgres 16, sin puerto público),
-`ab-api` (Fastify :3001), `ab-dashboard` (Next.js :3000), `ab-caddy` (80/443).
+| Servicio | Origen | Puerto | Healthcheck | Dominio |
+|---|---|---|---|---|
+| `Postgres` | Plantilla PostgreSQL de Railway, volumen persistente | `5432` (solo red privada) | gestionado por Railway | — |
+| `api` | Dockerfile `apps/api/Dockerfile` | `3001` (`API_PORT=3001`, `PORT=3001`) | `GET /health` (timeout 30 s) | `api.wasistant.com` → 3001 |
+| `dashboard` | Dockerfile `apps/dashboard/Dockerfile` | `3000` (`PORT=3000`) | `GET /api/health` (timeout 30 s) | `app.wasistant.com` → 3000 |
 
-Atajo para todas las órdenes de este documento:
+- `api` ejecuta el pre-deploy `pnpm --filter @ab/database db:migrate`
+  (timeout 300 s) antes de arrancar la revisión nueva.
+- `dashboard` llama a la API server-side usando `API_BASE_URL`
+  (`https://api.wasistant.com`); no tiene secretos de DB, Meta ni LLM.
+- La API corre el barrido de la cola cada 60 s (`setInterval(sweep, 60_000)`),
+  por lo que el Postgres permanece activo.
+- **Los puertos `PORT` deben estar definidos en ambos servicios** para que
+  Railway enrute y ejecute el healthcheck en 3000/3001; si faltan, Railway
+  prueba `:8080` y el deploy falla con `connection refused`.
+
+En tu máquina, vinculación local y comandos base:
 
 ```bash
-ssh -i ~/.ssh/asistente_deploy ubuntu@<IP>
-cd /opt/asistente
-alias dc='docker compose -f docker-compose.prod.yml'
+railway login
+railway link --project <project-id> --environment <environment-id>
+railway status
+railway deployment list --service api --json | jq -r '.[0:5][] | "\(.id) \(.status) \(.createdAt)"'
 ```
+
+`.env.production` en la raíz del repo (ignorado por git, `chmod 600`) es la
+fuente local de valores para cargar en Railway. **Nunca** lo commitees.
 
 ## 2. Despliegue
 
 ### Automático
 
-Un push a `main` dispara `CI` en GitHub:
+Un push a `main` dispara `CI` en GitHub (`.github/workflows/ci.yml`):
 
 1. `verify` — typecheck, lint, tests unitarios e integración, build del
    dashboard, audit gate y escaneo de secretos.
-2. `images` — construye `ghcr.io/jtanori/asistente/api:<sha>` y
-   `.../dashboard:<sha>` (+ `:latest`) para `linux/arm64` y los publica en GHCR.
-   Solo corre si `DEPLOY_ENABLED=true` o si el disparo manual pide `oracle`.
-3. `deploy-oracle` — sube por `scp` compose/Caddyfile/plantilla/script y
-   ejecuta `scripts/deploy-oracle.sh <sha>` por SSH.
+2. `deploy-railway` — corre tras `verify` **solo** si
+   `vars.DEPLOY_ENABLED == 'true'` (o si un `workflow_dispatch` pide
+   `target=railway`). Usa el environment `production`, exige el secret
+   `RAILWAY_TOKEN` (Project Token) y ejecuta, en orden:
 
-El script:
+   ```bash
+   railway up --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" --service api --ci
+   railway up --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" --service dashboard --ci
+   ```
 
-- valida archivos y secretos, hace `pull` de las imágenes del tag,
-- toma un backup pre-migración si la API está corriendo,
-- aplica migraciones con la imagen nueva (`pnpm --filter @ab/database db:migrate`),
-- recrea los servicios (`up -d --remove-orphans`),
-- espera `healthy` en `ab-api` y `ab-dashboard` (150 s máx.),
-- registra `fecha tag` en `.deploy-history` y muestra el comando de rollback.
+Railway construye cada servicio desde su Dockerfile (`linux/amd64`), aplica la
+migración pre-deploy en `api` y espera el healthcheck. Si el pre-deploy o el
+healthcheck fallan, el deployment queda `FAILED` y la revisión anterior sigue
+sirviendo (hasta donde Railway mantenga el rollback de plataforma).
 
 ### Manual
 
 - **Forzar despliegue:** GitHub → Actions → CI → *Run workflow* →
-  `target=oracle`. Corre `verify → images → deploy-oracle` con el SHA de `main`.
-- **Desde el host** (solo si las imágenes del tag ya existen en GHCR):
+  `target=railway`. Corre `verify → deploy-railway` con el SHA de `main`.
+- **Pausar despliegues automáticos:** `gh variable set DEPLOY_ENABLED --body false`.
+- **Redesplegar la última revisión sin reconstruir** (útil tras cambiar
+  variables, configuración del servicio o fijar `PORT`):
 
   ```bash
-  cd /opt/asistente
-  bash scripts/deploy-oracle.sh <sha>
+  railway redeploy --service api -y
+  railway redeploy --service dashboard -y
   ```
 
-- **Pausar despliegues automáticos:** variable `DEPLOY_ENABLED=false`.
-- **Ver estado:** `dc ps`, `dc logs --tail=100 api`, `tail -n 5 .deploy-history`.
-- Si cambias una configuración que no está en el repo (`.env.production` o un
-  secreto), recrea el servicio afectado:
+- **Desplegar desde tu checkout local** (sube el árbol de trabajo actual):
 
   ```bash
-  dc up -d --force-recreate api        # o caddy / dashboard / postgres
+  railway up --service api --project <project-id> --environment <environment-id> --ci
+  railway up --service dashboard --project <project-id> --environment <environment-id> --ci
+  ```
+
+- **Ver estado y logs:**
+
+  ```bash
+  railway logs --service api --lines 100
+  railway logs --service dashboard --lines 100
+  railway logs --service api --deployment <deployment-id>
+  railway deployment list --service api --json | jq -r '.[0:5][] | "\(.id) \(.status) \(.createdAt)"'
+  ```
+
+- **Ver variables:** evita `railway variable list` sin filtrar porque imprime
+  valores resueltos (incluidos secretos y la contraseña de Postgres). Para
+  inspección usa solo nombres o no secretos:
+
+  ```bash
+  railway variable list --service api --json | jq -r 'keys[]'
+  railway variable list --service dashboard --json |
+    jq -r 'to_entries[] | select(.key|test("PORT|API_BASE_URL|DOCKERFILE")) | "\(.key)=\(.value)"'
   ```
 
 ## 3. Rollback
 
-Cada imagen se etiqueta con el SHA de git y permanece en GHCR; el host solo
-necesita redesplegar el tag anterior.
+El rollback de código se hace en Railway desplegando de nuevo una revisión
+anterior que esté `SUCCESS`:
 
-```bash
-cd /opt/asistente
-tail -n 5 .deploy-history                 # el último renglón es el deploy actual
-docker inspect -f '{{.Config.Image}}' ab-api   # imagen que corre ahora
-bash scripts/deploy-oracle.sh <tag-anterior>
-```
+1. Railway → proyecto `asistente` → environment `production` → servicio
+   (`api` o `dashboard`) → **Deployments**.
+2. Elige el deployment `SUCCESS` anterior → **Redeploy**.
+3. O vuelve a subir un commit anterior desde tu máquina:
 
-- El script vuelve a hacer backup pre-migración, aplica migraciones (idempotentes
-  si el esquema ya está al día) y espera health checks.
-- **Advertencia:** Drizzle no revierte migraciones. El rollback de código es
-  seguro si la migración nueva es compatible hacia atrás; si una release
+   ```bash
+   git checkout <sha-anterior>
+   railway up --service api --project <project-id> --environment <environment-id> --ci
+   railway up --service dashboard --project <project-id> --environment <environment-id> --ci
+   git checkout main
+   ```
+
+- **Advertencia:** Drizzle no revierte migraciones. Volver al código anterior
+  es seguro si la migración nueva fue compatible hacia atrás; si una release
   incluyó una migración destructiva, restaura la base desde el backup previo
-  (sección 4.3) en lugar de solo cambiar el tag.
-- Si el deploy nuevo deja la API en crash-loop, el script reporta health check
-  fallido con logs y el comando exacto para volver al tag anterior.
+  (§4.3) en lugar de solo redeployar la imagen anterior.
+- Si el deploy nuevo deja la API en crash-loop, revisa
+  `railway logs --service api --deployment <deployment-id>`. Las causas típicas
+  son: `Invalid environment` (secreto faltante/placeholder), migración fallida,
+  `LLM_MODE=live` con clave inválida o falta de conexión a Postgres.
+- Los deployments anteriores permanecen en Railway; los despliegues nuevos no
+  borran las revisiones anteriores. Si necesitas reconstruir un commit viejo,
+  usa `git worktree`/`git checkout` o revierte con un commit nuevo en `main`.
 
 ## 4. Respaldos, retención y restauración
 
+Los scripts viven en `apps/api/scripts/` y la imagen de `api` incluye
+`pg_dump`, `pg_restore` y `psql`. Railway Postgres tiene volumen persistente,
+pero este repo **no programa backups automáticos**: hay que ejecutar
+`backup:create` y `retention:run` manualmente o con un cron/runner externo.
+
 ### 4.1 Backup
 
-- Cron del host (instalado en la guía de despliegue):
+- El dump se escribe en `BACKUP_DIR` (por defecto `backups/` dentro del
+  contenedor, que es efímero entre despliegues). Para que persista en Railway:
+  1. Monta un volumen de Railway en `api` (p. ej. en `/backups`).
+  2. Define `BACKUP_DIR=/backups` en las variables de `api`.
+  3. Opcional: si montas otro volumen/ruta externa, define
+     `BACKUP_REMOTE_DIR`; el script copia el dump allí.
+- Ejecuta el backup dentro del contenedor `api`:
 
-  ```cron
-  0 3 * * *  cd /opt/asistente && docker compose -f docker-compose.prod.yml exec -T api pnpm backup:create >> logs/backup.log 2>&1
-  30 3 * * * cd /opt/asistente && docker compose -f docker-compose.prod.yml exec -T api pnpm retention:run >> logs/retention.log 2>&1
+  ```bash
+  railway ssh --project <project-id> --environment <environment-id> --service api -- \
+    pnpm backup:create
   ```
 
-- Manual: `dc exec -T api pnpm backup:create` → `/opt/asistente/backups/automation-<timestamp>.dump`
-  (dentro del contenedor es `/backups/...`).
-- Copia fuera del host: configura `BACKUP_REMOTE_DIR` en `.env.production`
-  apuntando a un volumen/directorio realmente externo (NFS, disco montado,
-  sincronización). Si no está configurado, el script imprime el `cp` manual.
-- Revisa `logs/backup.log` y `ls -lh backups/`; el script no rota dumps viejos,
-  bórralos cuando ya estén copiados fuera del host.
-- RPO del piloto: 24 h; RTO: ~5 min.
+  Genera `/backups/automation-<timestamp>.dump` (formato custom de
+  `pg_dump`). Si no configuraste volumen, copia el dump fuera del contenedor
+  inmediatamente; el log imprime la ruta y el comando sugerido.
+- Descarga/archiva el dump fuera de Railway (por ejemplo, canalizando el
+  archivo por `railway ssh` a tu máquina o copiándolo desde el volumen):
 
-### 4.2 Simulacro de restore (mensual y antes del piloto)
+  ```bash
+  railway ssh --project <project-id> --environment <environment-id> --service api -- \
+    cat /backups/automation-<timestamp>.dump > backups/automation-<timestamp>.dump
+  ```
 
-Restaura en una base temporal, sin tocar producción, y compara conteos:
+- RPO del piloto: define la frecuencia de backup (diaria como mínimo) y
+  verifica que cada dump quede copiado fuera de Railway. Revisa los logs del
+  último backup antes de darlo por bueno.
 
-```bash
-cd /opt/asistente
-dc exec -T postgres createdb -U app_user automation_restore
-dc run --rm --no-deps api sh -lc '
-  TARGET_URL="$(sed "s#/automation_prod#/automation_restore#" /run/secrets/database_url)"
-  pnpm --filter @ab/api exec tsx scripts/restore.ts /backups/<dump> "$TARGET_URL"
-'
-dc exec -T postgres dropdb -U app_user automation_restore
-```
+### 4.2 Retención
 
-Debe terminar con `[restore] PASS — all row counts match` (compara
-`tenants, users, contacts, conversations, messages, leads, knowledge_items,
-config_versions, tenant_channels`). Toma el dump justo antes del simulacro:
-si hubo escrituras posteriores al dump, los conteos pueden diferir y el script
-fallará aunque el restore sea válido. Registra la fecha y el resultado.
-
-### 4.3 Recuperación ante desastre (base de producción)
-
-Procedimiento destructivo: úsalo solo si la base está perdida/corrupta. Haz una
-copia del volumen o un dump del estado actual antes si es posible.
+Borra `messages` y `events` anteriores a `retentionDays` de cada tenant
+(`default` 90, mínimo 7), escribe `retention.run` en `audit_logs` y nunca borra
+`leads`, `knowledge_items`, `config_versions` ni `tenants`. Es seguro
+ejecutarlo manualmente; usa un advisory lock para evitar carreras.
 
 ```bash
-cd /opt/asistente
-dc stop api dashboard
-dc exec -T postgres dropdb -U app_user --if-exists automation_prod
-dc exec -T postgres createdb -U app_user automation_prod
-dc run --rm --no-deps api sh -lc '
-  TARGET_URL="$(cat /run/secrets/database_url)"
-  pg_restore --no-owner --clean --if-exists --exit-on-error --dbname="$TARGET_URL" /backups/<dump>
-'
-dc up -d api dashboard
-curl -fsS https://<host>/ready
+railway ssh --project <project-id> --environment <environment-id> --service api -- \
+  pnpm retention:run
 ```
 
+Programa `backup:create` y `retention:run` con un cron/runner externo o un
+servicio Railway Cron; si no, ejecútalos manualmente en cada ventana de
+mantenimiento.
+
+### 4.3 Simulacro de restore (mensual y antes del piloto)
+
+Restaura en una base temporal del mismo Postgres, sin tocar producción, y
+compara conteos; el script `restore.ts` imprime `PASS`/`FAIL` por tabla y sale
+con código distinto de cero si algo difiere. El dump debe estar disponible
+dentro del contenedor (volumen `/backups`):
+
+```bash
+railway ssh --project <project-id> --environment <environment-id> --service api -- sh -lc '
+  set -e
+  BASE="${DATABASE_URL%/*}"
+  TARGET="$BASE/railway_restore"
+  psql "$BASE/postgres" -c "CREATE DATABASE railway_restore"
+  pnpm --filter @ab/api exec tsx scripts/restore.ts /backups/<dump> "$TARGET"
+  psql "$BASE/postgres" -c "DROP DATABASE railway_restore"
+'
+```
+
+- Toma el dump justo antes del simulacro: si hubo escrituras posteriores, los
+  conteos pueden diferir y el script fallará aunque el restore sea válido.
+- Debe terminar con `[restore] PASS — all row counts match` y borrar la base
+  temporal (el `DROP DATABASE` va después; si el restore falla, bórrala a mano
+  con `psql "$BASE/postgres" -c "DROP DATABASE IF EXISTS railway_restore"`).
+- Registra fecha, dump usado y resultado en las notas de operación.
+
+### 4.4 Recuperación ante desastre (base de producción)
+
+Procedimiento destructivo: úsalo solo si la base está perdida o corrupta.
+Detén/reduce el tráfico de la API primero si es posible y haz una copia del
+estado actual antes de tocar producción.
+
+```bash
+railway ssh --project <project-id> --environment <environment-id> --service api -- sh -lc '
+  pg_restore --no-owner --clean --if-exists --exit-on-error \
+    --dbname="$DATABASE_URL" /backups/<dump>
+'
+```
+
+Después verifica `curl -fsS https://api.wasistant.com/ready`, el login del
+dashboard y los conteos con `psql` dentro del contenedor. Si se perdió el
+proyecto completo de Railway, reprovisiónalo según
+`docs/deployment/production-deployment.md`, restaura el último dump archivado
+fuera de Railway y actualiza el webhook de Meta si cambió el hostname.
 `restore.ts` no se usa aquí porque compara contra `DATABASE_URL` (la propia base
-afectada). Tras arrancar, verifica `/ready`, login del dashboard y conteos con
-`docker compose -f docker-compose.prod.yml exec -T postgres psql -U app_user -d automation_prod`
-(ver `docs/operations/useful-queries.md`). Si se perdió el host completo (por
-ejemplo reclamación de Oracle), reprovisiona una VM según la guía de despliegue,
-restaura el último dump copiado fuera del host y actualiza el webhook de Meta
-si cambió el hostname (`sslip.io` depende de la IP).
-
-### 4.4 Retención
-
-- `dc exec -T api pnpm retention:run` (cron 03:30). Borra `messages` y `events`
-  anteriores a `retentionDays` (mín. 7) por tenant, escribe `retention.run` en
-  `audit_logs`. Nunca borra `leads`, `knowledge_items`, `config_versions`.
-- Es seguro ejecutarlo manualmente; usa un advisory lock para evitar carreras.
+afectada).
 
 ## 5. Rotación de secretos y cambios de configuración
 
-Regla general: escribe el archivo en el host con `umask 077` y `chmod 600`,
-nunca en Git ni en el historial de shell, y recrea el servicio que lo lee al
-arrancar (`dc up -d --force-recreate <servicio>`).
-
-| Secreto / config | Archivo | Recrear | Notas |
-|---|---|---|---|
-| `LLM_API_KEY` | `secrets/llm_api_key.txt` | `api` | Si `LLM_MODE=live` y la clave es inválida/placeholder, la API no arranca (falla rápido). Verifica logs y `pnpm eval:ai` |
-| `LLM_ENDPOINT`, `LLM_MODEL`, `LLM_MODE` | `.env.production` | `api` | Mantén `LLM_MODE=live` en producción |
-| `META_APP_SECRET` | `secrets/meta_app_secret.txt` | `api` | Debe coincidir con Meta App Dashboard; si cambia, actualiza ambos |
-| `META_VERIFY_TOKEN` | `secrets/meta_verify_token.txt` | `api` | Actualiza también el webhook en Meta |
-| `WHATSAPP_ACCESS_TOKEN` | `secrets/whatsapp_access_token.txt` | `api` | Token permanente/vigente de Meta |
-| `MAKE_WEBHOOK_SIGNING_SECRET` | `secrets/make_signing_secret.txt` | `api` | Actualiza la firma en el escenario de Make |
-| `JWT_SECRET` | `secrets/jwt_secret.txt` | `api` | Invalida todas las sesiones activas; los usuarios vuelven a iniciar sesión |
-| `DASHBOARD_URL`, `DOMAIN` | `.env.production` | `caddy` y `api` | CORS y URLs de notificación; actualiza el webhook de Meta si cambia el dominio |
-| `API_BASE_URL` | `.env.production` | `dashboard` | Debe ser `http://api:3001` en el host Oracle |
-| `postgres_password` / `database_url` | `secrets/postgres_password.txt`, `secrets/database_url.txt` | `api`, `dashboard` | Ver abajo |
-| Clave SSH de despliegue | secreto `SSH_PRIVATE_KEY` en GitHub | — | Agrega la nueva pública a `~/.ssh/authorized_keys`, prueba y retira la vieja |
-| PAT de GHCR en el host | `~/.docker/config.json` | — | Regenera un PAT `read:packages`, repite `docker login` y elimina el anterior |
-
-Captura de tokens sin exponerlos:
+Regla general: actualiza `.env.production` local con `chmod 600`, pasa el valor
+a Railway por stdin y deja que el servicio se redespliegue o hazlo con
+`railway redeploy`. Nunca pongas secretos en `argv`, commits, tickets o chat.
+`railway variable list` sin filtrar imprime valores resueltos: evítalo.
 
 ```bash
-cd /opt/asistente/secrets && umask 077
-read -rs -p 'Nuevo valor: ' VALUE && printf '%s' "$VALUE" > <archivo>.txt; unset VALUE; echo
-cd /opt/asistente && dc up -d --force-recreate api
+set -a; . ./.env.production; set +a
+printf '%s' "$NUEVO_VALOR" | railway variable set KEY --stdin --service api
+# sin --skip-deploys, Railway dispara un redeploy del servicio
 ```
 
-### Rotar la contraseña de Postgres
+| Secreto / config | Servicio | Notas |
+|---|---|---|
+| `LLM_API_KEY` | `api` | Si `LLM_MODE=live` y la clave es inválida/placeholder, la API no arranca. Verifica logs y `eval:ai` |
+| `LLM_ENDPOINT`, `LLM_MODEL`, `LLM_MODE` | `api` | Mantén `LLM_MODE=live` en producción; el modelo debe aceptar `response_format: json_schema` estricto y `temperature` (0 y 0.3) |
+| `META_APP_SECRET` | `api` | Debe coincidir con Meta App Dashboard; si cambia, actualiza ambos |
+| `META_VERIFY_TOKEN` | `api` | Actualiza también el handshake/webhook en Meta |
+| `WHATSAPP_ACCESS_TOKEN` | `api` | Token permanente/vigente de Meta |
+| `MAKE_WEBHOOK_SIGNING_SECRET` | `api` | Actualiza la firma en el escenario de Make |
+| `JWT_SECRET` | `api` | Invalida todas las sesiones activas; los usuarios vuelven a iniciar sesión |
+| `DASHBOARD_URL`, `API_BASE_URL` | `api` / `dashboard` | CORS y URLs de notificación; actualiza el webhook de Meta si cambia el dominio. En `dashboard`, `API_BASE_URL` se usa server-side |
+| `Postgres` / `DATABASE_URL` | `Postgres` + referencia en `api` | Gestionado por Railway; `api` usa `${{Postgres.DATABASE_URL}}` (referencia, no pegues la URL). Si rotas credenciales en Railway, verifica que la referencia resuelva y redespliega `api` |
+| `RAILWAY_TOKEN` | GitHub Secret | Project Token del environment `production`; si se filtra o vence, genera otro en Railway y actualiza `gh secret set RAILWAY_TOKEN` |
 
-`POSTGRES_PASSWORD_FILE` solo se usa al inicializar el volumen; para cambiarla
-hay que alterar el rol en la base **y** actualizar los dos archivos:
+Rotar un secreto de `api` (ejemplo sin exponer el valor):
 
 ```bash
-cd /opt/asistente
-dc exec postgres psql -U app_user -d automation_prod
-# dentro de psql:  \password app_user   (pide la nueva dos veces, no queda en historial)
-# \q
-
-cd /opt/asistente/secrets && umask 077
-read -rs -p 'Nueva contraseña DB (hex o URL-safe): ' DB_PASS
-printf '%s' "$DB_PASS" > postgres_password.txt
-printf 'postgresql://app_user:%s@postgres:5432/automation_prod' "$DB_PASS" > database_url.txt
-unset DB_PASS
-cd /opt/asistente && dc up -d --force-recreate api dashboard
+read -rs -p 'Nuevo valor: ' NUEVO_VALOR; echo
+printf '%s' "$NUEVO_VALOR" | railway variable set META_APP_SECRET --stdin --service api
+unset NUEVO_VALOR
+railway logs --service api --lines 100
 ```
-
-Usa una contraseña URL-safe (por ejemplo `openssl rand -hex 24`); si contiene
-caracteres especiales, codifícala en `database_url.txt`.
 
 ### Comprobar el modo LLM
 
 ```bash
-dc logs --tail=100 api | grep -E 'configured LLM gateway|offline classifier|Ignoring legacy|LLM_MODE=live'
-dc exec -T api pnpm eval:ai --tenant <slug>     # 15 preguntas reales; exit 1 si algo no cuadra
+railway logs --service api --lines 200 | grep -E 'configured LLM gateway|offline classifier|Ignoring legacy|LLM_MODE=live'
+railway ssh --project <project-id> --environment <environment-id> --service api -- \
+  pnpm eval:ai --tenant <slug>
 ```
 
-En producción debe verse `using the configured LLM gateway`; si aparece
-`offline classifier` con `LLM_MODE=live`, la API no habría arrancado (revisa
-`dc ps` y logs). Nunca uses `LLM_MODE=offline` en el host de clientes.
+En producción debe verse el gateway configurado (`using the configured LLM
+gateway`), no `offline classifier`. Si aparece offline con `LLM_MODE=live`, la
+API no habría arrancado: revisa variables y logs. Nunca uses
+`LLM_MODE=offline` en producción. `eval:ai --tenant <slug>` hace 15 preguntas
+reales y consume tokens; sale con código 1 si hay mismatch o error. Con el
+modelo de razonamiento actual cada llamada puede tardar ~7 s; vigila los
+tiempos si cambias de modelo (timeout del cliente: 20 s + reintento).
 
 ## 6. Salud, monitoreo y mantenimiento
 
 ```bash
-cd /opt/asistente
-dc ps                                  # HEALTH de ab-api / ab-dashboard / ab-postgres-prod
-curl -fsS https://<host>/health        # API vía Caddy
-curl -fsS https://<host>/ready         # API + select 1 a Postgres
-curl -fsS https://<host>/api/health    # dashboard
-dc logs --tail=100 api | grep '\[ALERT\]'
-docker stats --no-stream
-df -h / && docker system df
+curl -fsS https://api.wasistant.com/health       # {"ok":true}
+curl -fsS https://api.wasistant.com/ready        # API + select 1 a Postgres
+curl -fsS https://app.wasistant.com/api/health   # {"ok":true}
+railway logs --service api --lines 200 | grep '\[ALERT\]'
+railway deployment list --service api --json | jq -r '.[0:5][] | "\(.id) \(.status) \(.createdAt)"'
+railway deployment list --service dashboard --json | jq -r '.[0:5][] | "\(.id) \(.status) \(.createdAt)"'
 ```
 
 - Alertas en logs: `[ALERT] reply.failed: classification failed`,
   `[ALERT] reply.failed: reply generation failed`, `[ALERT] sweeper failed`,
   `[ALERT]` de envío/notificación. Revisa `messages`/`events` con las consultas
   de `docs/operations/useful-queries.md`.
-- Cada deploy deja imágenes viejas en el host; tras confirmar que el nuevo
-  funciona: `docker image prune -af` (las imágenes en uso no se borran; GHCR
-  conserva los tags para rollback).
-- Revisa semanalmente `logs/backup.log`, `logs/retention.log`, espacio en disco
-  y la fecha del último simulacro de restore.
-- Actualizaciones del sistema: `sudo apt update && sudo apt upgrade -y` en una
-  ventana de mantenimiento; `dc pull` solo ocurre en despliegues.
+- En Railway → proyecto → Usage/Billing, vigila el consumo del plan Hobby; el
+  barrido cada 60 s mantiene Postgres y API activos. Un consumo excesivo o un
+  límite de uso puede pausar servicios.
+- Revisa semanalmente: último backup archivado fuera de Railway, retención
+  ejecutada, espacio del volumen Postgres, certificados/dominios activos en
+  `railway domain status` y la fecha del último simulacro de restore.
+- Monitorea la latencia del proveedor LLM: el cliente corta a los 20 s y hace
+  un reintento; cambios de modelo pueden afectar el tiempo de respuesta de
+  WhatsApp.
 
 ## 7. Incidentes comunes
 
 | Síntoma | Diagnóstico / acción |
 |---|---|
-| GitHub Actions no arranca ningún paso | Billing / Spending limit de GitHub; revisa **Settings → Billing and plans** |
-| Push a `main` no despliega | ¿`DEPLOY_ENABLED=true`? ¿`verify` verde? ¿environment `production` esperando aprobación? |
-| `deploy-oracle` falla en `pull` | Imágenes privadas: renueva login GHCR en la VM (PAT `read:packages`) y reintenta |
-| Deploy falla health check de `api` | `dc logs --tail=150 api`. Causas típicas: `LLM_MODE=live` con clave placeholder, Postgres no sano, secreto faltante, migración incompatible. Corrige y recrea o haz rollback al tag anterior |
-| Dashboard muestra "No se pudo conectar con el servidor" (503 `upstream_unavailable`) | La API no responde o `API_BASE_URL` del dashboard no es `http://api:3001`; `dc ps`, `curl localhost` no aplica (usa `dc exec -T dashboard wget -qO- http://api:3001/health`) |
-| `curl /health` falla o certificado inválido | Revisa DNS (`<ip>.sslip.io` debe resolver a la IP), puertos 80/443 en Security List **y** iptables del host, y `dc logs caddy` |
-| Webhook responde 403 | `META_APP_SECRET` no coincide con Meta o el payload no está firmado con ese secreto; verifica el archivo y recrea `api` |
-| Handshake de Meta falla | `META_VERIFY_TOKEN` en Meta distinto al archivo; recrea `api` |
-| Mensajes `failed` / `reply.failed` | `dc logs api | grep '\[ALERT\]'`; revisa `messages.status/error` y `events`; si es proveedor LLM, valida que soporte `json_schema` estricto y temperature 0/0.3; si es WhatsApp, token vencido o ventana de 24 h (`409 outside_service_window`) |
-| API en `offline classifier` en producción | No debería ocurrir con `LLM_MODE=live`; revisa `.env.production` y la clave; corrige y recrea `api` |
-| Disco lleno | `docker system df`; rota/borra dumps antiguos ya copiados fuera, `docker image prune -af`, comprime/rota `logs/caddy`; amplía el volumen de arranque (hasta 200 GB) si hace falta |
-| VM Oracle reclamada o perdida | Reprovisiona (misma guía), restaura el último dump off-host (4.3), recrea el tenant con `bootstrap:tenant` si hiciera falta y actualiza el webhook de Meta con el nuevo host/IP |
-| Crédito Railway agotado / servicios dormidos | Esperado en Free; usa Oracle como principal. Al volver a Oracle, elimina o detén los servicios Railway |
+| Deploy falla: `healthcheck failed: ... :8080/...: connection refused` | Falta `PORT` en el servicio: `dashboard=3000`, `api=3001`. Defínelo y `railway redeploy --service <svc> -y` |
+| Push a `main` no despliega | ¿`DEPLOY_ENABLED=true`? ¿`verify` verde? ¿environment `production` esperando aprobación? ¿`RAILWAY_PROJECT_ID`/`RAILWAY_ENVIRONMENT_ID` correctos? |
+| `deploy-railway` falla por token/`Not Authorized` | Revisa `RAILWAY_TOKEN` (Project Token del environment `production`); si el CLI da `Not signed in`, verifica versión o actualiza `@railway/cli` en el workflow |
+| API falla en pre-deploy (`db:migrate`) | `railway logs --service api --deployment <id>`. Causas típicas: Postgres caído/sin volumen, `DATABASE_URL` mal referenciada, migración incompatible |
+| API no arranca: `Invalid environment` | Falta `META_APP_SECRET`, `WHATSAPP_ACCESS_TOKEN`, `META_VERIFY_TOKEN`, `JWT_SECRET`, `MAKE_WEBHOOK_SIGNING_SECRET` o `LLM_MODE=live` con clave vacía/placeholder. Corrige variables y redeploy |
+| Dashboard muestra "No se pudo conectar con el servidor" (`502 upstream_unavailable`) | La API no responde o `API_BASE_URL` del dashboard no es `https://api.wasistant.com`; revisa `/health` de la API y DNS/TLS |
+| Webhook responde 403 | `META_APP_SECRET` no coincide con Meta o el payload no está firmado con ese secreto; corrige variable y redeploy `api` |
+| Handshake de Meta falla | `META_VERIFY_TOKEN` en Meta distinto al de Railway; corrige y redeploy `api` |
+| Mensajes `failed` / `reply.failed` | Revisa `railway logs --service api --lines 200` buscando `[ALERT]`; revisa `messages.status/error` y `events`; si es LLM, valida soporte de `json_schema` estricto, `temperature` y latencia; si es WhatsApp, token vencido o ventana de 24 h (`409 outside_service_window`) |
+| Dominio `CREATING` / certificado pendiente | Revisa que el CNAME y el TXT `_railway-verify.<host>` estén en Spaceship con etiquetas relativas, sin proxy y sin tocar raíz/www/MX; consulta `railway domain status <dominio> --service <svc> --json` |
+| `railway variable list` mostró valores en pantalla | No pegues la salida en tickets/chat; rota los secretos expuestos (incluida la contraseña de Postgres si apareció) |
+| Crédito/límite de Railway agotado | Revisa Usage/Billing del workspace; recarga o ajusta el plan. Hobby no duerme servicios por inactividad como Free |
+| Restore falla en simulacro | ¿El dump está dentro del contenedor (`/backups`)? ¿La base temporal se creó? ¿Hubo escrituras posteriores al dump? Toma un dump fresco y repite |
 
-## 8. Respaldo Railway Free (operación mínima)
+## 8. Referencias
 
-- Configuración y limitaciones: `docs/deployment/production-deployment.md` §5.
-- Despliegue manual: Actions → CI → *Run workflow* → `target=railway` (corre
-  `verify` y luego `railway up` para `api` y `dashboard`).
-- Railway construye sus propias imágenes `linux/amd64` desde los Dockerfiles;
-  no usa GHCR. El *pre-deploy command* de `api` aplica migraciones.
-- **Sin cron en Free:** ejecuta `backup:create` y `retention:run` a mano desde
-  Railway (`railway ssh --service api`, luego `pnpm backup:create` /
-  `pnpm retention:run`) y descarga el dump fuera de Railway. Los respaldos
-  automáticos solo existen en Oracle.
-- Si aparece `Not signed in` con `RAILWAY_TOKEN`, fija `@railway/cli@5.2.0` en
-  el workflow (regresión conocida de 5.3.0) o actualiza cuando Railway lo corrija.
-- Railway Free no tiene dominio propio para contenedores: usa los dominios
-  `*.up.railway.app` y actualiza el webhook de Meta al cambiar de host.
-
-## 9. Referencias
-
-- `docs/deployment/production-deployment.md` — provisión, secretos, dominio, Railway.
+- `docs/deployment/production-deployment.md` — provisión, variables, dominios, CI y tenant.
 - `docs/deployment/local-setup.md` — entorno local y troubleshooting.
 - `docs/operations/backup-restore.md` — detalles de backup/restore.
 - `docs/operations/useful-queries.md` — SQL de auditoría y diagnóstico.

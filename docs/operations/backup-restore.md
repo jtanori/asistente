@@ -13,15 +13,25 @@ pnpm backup:create
 ```
 
 - `BACKUP_DIR` cambia el directorio de salida (por defecto `backups/` en la raíz
-  del repo; en el contenedor de producción es `/backups`).
-- `BACKUP_REMOTE_DIR=/mnt/backups` copia cada dump fuera del host; sin ella el
-  script imprime el comando `cp` sugerido. **Un dump que solo vive en el host de
-  la base de datos no es un backup.**
-- En producción el script corre dentro del contenedor de la API con los secretos
-  montados por `_FILE`; el directorio `./backups` del host debe pertenecer al
-  uid `1000` (`node`), porque la imagen corre sin privilegios.
-- Horario sugerido: nocturno (`0 3 * * *`) y antes de cada migración. Ver
-  `docs/deployment/operations-runbook.md`.
+  del repo). En Railway el filesystem del contenedor es efímero: monta un
+  volumen en `api` (p. ej. `/backups`) y define `BACKUP_DIR=/backups` si quieres
+  que el dump sobreviva a redeploys.
+- `BACKUP_REMOTE_DIR=/mnt/backups` copia cada dump a otra ruta/volumen; sin ella
+  el script imprime el comando `cp` sugerido. **Un dump que solo vive en el
+  contenedor o en el host de la base de datos no es un backup**: descárgalo
+  fuera de Railway.
+- En producción se ejecuta dentro del contenedor `api` con sus variables
+  (incluida `DATABASE_URL` de Railway); el contenedor corre como usuario `node`
+  (uid `1000`), así que el volumen de backups debe ser escribible por ese uid.
+
+```bash
+railway ssh --project <project-id> --environment <environment-id> --service api -- \
+  pnpm backup:create
+```
+
+- Horario sugerido: nocturno (diario) y antes de cada migración riesgosa.
+  Railway no programa crons por sí solo para estos servicios: usa un runner
+  externo/servicio Railway Cron. Ver `docs/deployment/operations-runbook.md`.
 
 ## Restore (y simulacro)
 
@@ -40,23 +50,28 @@ knowledge_items, config_versions, tenant_channels` entre la base de origen
 (`DATABASE_URL` del entorno) y la restaurada, e imprime `PASS`/`FAIL` por tabla.
 Sale con código distinto de cero ante cualquier diferencia.
 
-En producción, el equivalente se ejecuta dentro del contenedor de la API contra
-una base temporal en el mismo Postgres (nunca contra `automation_prod`). La URL
-temporal se arma dentro del contenedor a partir del archivo de secreto, sin
-pegar contraseñas en la terminal:
+En producción (Railway), el equivalente se ejecuta dentro del contenedor `api`
+contra una base temporal en el mismo Postgres (nunca contra la base de
+producción `railway`). La URL temporal se arma dentro del contenedor a partir
+de `DATABASE_URL`, sin pegar contraseñas en la terminal:
 
 ```bash
-docker compose -f docker-compose.prod.yml exec -T postgres \
-  createdb -U app_user automation_restore
-docker compose -f docker-compose.prod.yml exec -T api sh -lc '
-  TARGET_URL="$(sed "s#/automation_prod#/automation_restore#" /run/secrets/database_url)"
-  pnpm --filter @ab/api exec tsx scripts/restore.ts /backups/automation-<timestamp>.dump "$TARGET_URL"
+railway ssh --project <project-id> --environment <environment-id> --service api -- sh -lc '
+  set -e
+  BASE="${DATABASE_URL%/*}"
+  TARGET="$BASE/railway_restore"
+  psql "$BASE/postgres" -c "CREATE DATABASE railway_restore"
+  pnpm --filter @ab/api exec tsx scripts/restore.ts /backups/automation-<timestamp>.dump "$TARGET"
+  psql "$BASE/postgres" -c "DROP DATABASE railway_restore"
 '
 ```
 
-Al terminar el simulacro borra la base temporal:
-`docker compose -f docker-compose.prod.yml exec -T postgres dropdb -U app_user automation_restore`.
-Ver `docs/deployment/operations-runbook.md` para el procedimiento completo.
+- El dump debe estar disponible dentro del contenedor (p. ej. volumen montado
+  en `/backups`).
+- Si el restore falla, borra la base temporal:
+  `psql "$BASE/postgres" -c "DROP DATABASE IF EXISTS railway_restore"` desde el
+  mismo contenedor.
+- Ver `docs/deployment/operations-runbook.md` para el procedimiento completo.
 
 ## Simulacro de restore (antes del piloto y luego mensual)
 
@@ -66,6 +81,7 @@ Ver `docs/deployment/operations-runbook.md` para el procedimiento completo.
 4. Registrar fecha y salida en las notas de operación/incidentes.
 5. Borrar la base temporal.
 
-**Objetivos de recuperación (piloto):** RPO = 24 h (dump nocturno), RTO ≈ 5 min
-(un `pg_restore` + verificación). Si el host muere con solo dumps locales, el RPO
-es el de la última copia fuera del host — de ahí `BACKUP_REMOTE_DIR`.
+**Objetivos de recuperación (piloto):** RPO = 24 h (dump diario archivado fuera
+de Railway), RTO ≈ 5 min (un `pg_restore` + verificación). Si el contenedor o el
+proyecto Railway muere con solo dumps locales, el RPO es el de la última copia
+fuera de Railway — de ahí `BACKUP_REMOTE_DIR` y la copia externa.
