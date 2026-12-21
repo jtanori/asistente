@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Términos del servicio — Asistente Casa Pelícano",
@@ -35,8 +36,8 @@ export default function TermsPage() {
         <strong>Tus datos.</strong> Tratamos tu número, tu nombre (si lo compartes) y el
         contenido de tus mensajes solo para responderte y, si lo pides, preparar una
         cotización. Los mensajes se conservan por defecto 90 días y luego se eliminan. El
-        detalle completo está en el <a href="/privacy-policy">aviso de privacidad</a> y tus
-        derechos en <a href="/data-rights">Tus derechos</a>.
+        detalle completo está en el <Link href="/privacy-policy">aviso de privacidad</Link> y tus
+        derechos en <Link href="/data-rights">Tus derechos</Link>.
       </p>
       <p>
         <strong>Uso aceptable.</strong> No envíes datos sensibles (contraseñas, datos
@@ -61,7 +62,7 @@ export default function TermsPage() {
           <strong>Your data.</strong> We process your number, your name (if you share it) and
           your message content only to reply and, if you ask, to prepare a quote. Messages are
           kept for 90 days by default and then deleted. See the{" "}
-          <a href="/privacy-policy">privacy notice</a> and <a href="/data-rights">your rights</a>.
+          <Link href="/privacy-policy">privacy notice</Link> and <Link href="/data-rights">your rights</Link>.
         </p>
         <p>
           <strong>Acceptable use.</strong> Do not send sensitive data (passwords, bank details,

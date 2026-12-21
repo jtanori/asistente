@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Aviso de privacidad — Asistente Casa Pelícano",
@@ -47,7 +48,7 @@ export default function PrivacyPolicyPage() {
       <p>
         <strong>Tus derechos:</strong> acceso, rectificación, cancelación y oposición
         (LFPDPPP). Solicítalos al negocio a este mismo número. Más detalle en{" "}
-        <a href="/data-rights">Tus derechos</a>.
+        <Link href="/data-rights">Tus derechos</Link>.
       </p>
 
       <div lang="en">
@@ -76,7 +77,7 @@ export default function PrivacyPolicyPage() {
         <p>
           <strong>Your rights:</strong> access, rectification, cancellation and objection
           (LFPDPPP). Request them from the business at this same number. See{" "}
-          <a href="/data-rights">Your rights</a>.
+          <Link href="/data-rights">Your rights</Link>.
         </p>
       </div>
     </article>
