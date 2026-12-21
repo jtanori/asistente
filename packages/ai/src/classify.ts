@@ -1,7 +1,7 @@
 import type { Classification, LeadDraft, LeadField } from "@ab/core";
 import { zodResponseFormat } from "openai/helpers/zod";
 import type { z } from "zod";
-import { getOpenAiClient, getModel } from "./client.ts";
+import { getLlmClient, getLlmModel } from "./client.ts";
 import type { UsageReport } from "./client.ts";
 import { AiResponseError } from "./client.ts";
 import { buildClassificationSystemPrompt } from "./prompts.ts";
@@ -62,8 +62,8 @@ export async function classify(
   requiredLeadFields: LeadField[],
   options?: ClassifyOptions,
 ): Promise<Classification> {
-  const completion = await getOpenAiClient().chat.completions.create({
-    model: getModel(),
+  const completion = await getLlmClient().chat.completions.create({
+    model: getLlmModel(),
     temperature: 0,
     messages: [
       { role: "system", content: buildClassificationSystemPrompt(requiredLeadFields) },

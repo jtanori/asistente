@@ -35,21 +35,22 @@ and is persisted as a `wamid.*` (not `wamid.SIM.*`) row.
 answer taken from that knowledge (no invention), with the used knowledge ids
 recorded.
 
-- **Status:** PARTIAL — offline gateway proven, real OpenAI **operator-gated: yes**
+- **Status:** PARTIAL — offline gateway proven, real LLM provider **operator-gated: yes**
 - **Reproduce:** `pnpm simulate:inbound "¿A qué hora es el check-in?"` then
   ```sql
   select direction, status, left(body,60) from messages order by created_at desc limit 2;
   ```
   and the API log line `reply.generated` with `usedKnowledgeIds`.
-  For the real-model number: `pnpm --filter @ab/api exec tsx scripts/ai-eval.ts`
-  (exits 1 until a real `OPENAI_API_KEY` is set).
+  For the real-model number: `pnpm eval:ai` (exits 1 until the effective mode is
+  live, i.e. `LLM_MODE=live` with a real `LLM_API_KEY`, or `auto` with a
+  non-placeholder key).
 
 ## T-03 — English reply grounded in approved knowledge
 
 **Definition.** Same as T-02 for an en question, answering in English from the
 `en` knowledge set.
 
-- **Status:** PARTIAL — offline gateway proven, real OpenAI **operator-gated: yes**
+- **Status:** PARTIAL — offline gateway proven, real LLM provider **operator-gated: yes**
 - **Reproduce:** `pnpm simulate:inbound "What time is check-out?"` → English
   answer from the `en` item; or `scripts/ai-eval.ts --dry-run`, which shows all
   four `en-faq-*` questions `grounded=true lang=en`.
@@ -61,7 +62,7 @@ answered with a fabricated fact: the assistant declines politely and offers a
 human, and the conversation moves to `handoff_requested`.
 
 - **Status:** PROVEN (software, offline gateway) — real-model equivalent is
-  **operator-gated: yes** (same OpenAI key as T-02)
+  **operator-gated: yes** (same `LLM_API_KEY` as T-02)
 - **Reproduce (this session):**
   ```
   $ pnpm simulate:inbound "¿Venden recargas de gasolina?" "+5263813330001"

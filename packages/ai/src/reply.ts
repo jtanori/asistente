@@ -1,7 +1,7 @@
 import type { SupportedLocale } from "@ab/core";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { parseStructuredOutput } from "./classify.ts";
-import { getModel, getOpenAiClient } from "./client.ts";
+import { getLlmClient, getLlmModel } from "./client.ts";
 import type { UsageReport } from "./client.ts";
 import { applyKnowledgeSafety } from "./knowledge.ts";
 import type { ChatTurn, KnowledgeEntry, ReplyResult } from "./knowledge.ts";
@@ -22,8 +22,8 @@ export interface GenerateReplyInput {
 
 /** Grounded reply. temperature 0.3, structured output, then the safety net. */
 export async function generateReply(input: GenerateReplyInput): Promise<ReplyResult> {
-  const completion = await getOpenAiClient().chat.completions.create({
-    model: getModel(),
+  const completion = await getLlmClient().chat.completions.create({
+    model: getLlmModel(),
     temperature: 0.3,
     messages: [
       {

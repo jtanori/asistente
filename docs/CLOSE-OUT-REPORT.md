@@ -1,5 +1,11 @@
 # Close-Out Pass Report — Final Software Tail Before Pilot Wiring
 
+> **Snapshot note (2026-12-21):** historical report. The LLM environment
+> variables were later renamed: `OPENAI_API_KEY` → `LLM_API_KEY`,
+> `OPENAI_MODEL` → `LLM_MODEL`, plus new `LLM_ENDPOINT` and `LLM_MODE`.
+> Legacy `OPENAI_*` names are ignored with a boot warning. Commands/outputs
+> below are kept as written when this pass ran.
+
 Seven tasks (C1–C7), seven commits, zero new dependencies, no ADR-003 item
 started. Commits: `0358912` (C1) · `8243d03` (C2) · `9fca60a` (C3) ·
 `9fd1398` (C4) · `148845b` (C5) · `178193a` (C6) · `575eff7` (C7).

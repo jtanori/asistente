@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 import { and, desc, eq } from "drizzle-orm";
 import { validatePublishConfig } from "@ab/config";
-import { classify, generateReply } from "@ab/ai";
+import { classify, generateReply, getLlmEndpoint, getLlmModel } from "@ab/ai";
 import type { ReplyResult, UsageReport } from "@ab/ai";
 import type { Classification, LeadField } from "@ab/core";
 import { configVersions, createDb, knowledgeItems, tenants } from "@ab/database";
-import { isOfflineApiKey } from "../src/services/ai-service.ts";
+import { warnLegacyLlmEnv } from "../src/env.ts";
+import { resolveLlmMode } from "../src/services/ai-service.ts";
+import type { LlmMode } from "../src/services/ai-service.ts";
 import { offlineAi } from "../src/services/offline-ai.ts";
 import { loadScriptEnv } from "./load-env.ts";
 
@@ -72,6 +74,16 @@ function parseArgs(argv: string[]): { dryRun: boolean; tenant?: string } {
   return { dryRun, tenant };
 }
 
+function readLlmMode(): LlmMode {
+  const raw = (process.env.LLM_MODE ?? "auto").trim().toLowerCase();
+  if (raw === "" || raw === "auto") return "auto";
+  if (raw === "live" || raw === "offline") return raw;
+  console.error(
+    `[ai-eval] invalid LLM_MODE="${process.env.LLM_MODE ?? ""}" — expected auto, live or offline`,
+  );
+  process.exit(2);
+}
+
 function loadQuestions(): Question[] {
   const parsed: unknown = JSON.parse(readFileSync(QUESTIONS_PATH, "utf8"));
   if (!Array.isArray(parsed)) {
@@ -109,13 +121,22 @@ function compare(question: Question, cls: Classification, reply: ReplyResult): s
 
 async function main(): Promise<void> {
   const { dryRun, tenant: tenantSlug } = parseArgs(process.argv.slice(2));
-  const offline = isOfflineApiKey(process.env.OPENAI_API_KEY);
+  warnLegacyLlmEnv();
+  const configuredMode = readLlmMode();
 
-  if (offline && !dryRun) {
+  let effectiveMode: "live" | "offline";
+  try {
+    effectiveMode = resolveLlmMode(configuredMode, process.env.LLM_API_KEY);
+  } catch (error) {
+    console.error(`[ai-eval] ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(1);
+  }
+
+  if (effectiveMode === "offline" && !dryRun) {
     console.error(
-      "[ai-eval] OPENAI_API_KEY is not a real credential — the offline gateway would be used " +
-        "and this harness would prove nothing.\n" +
-        "[ai-eval] Set a real key, or run with --dry-run to validate the wiring only.",
+      `[ai-eval] effective LLM mode is offline (LLM_MODE=${configuredMode}) — the offline gateway ` +
+        "would be used and this harness would prove nothing.\n" +
+        "[ai-eval] Set LLM_MODE=live with a real LLM_API_KEY, or run with --dry-run to validate the wiring only.",
     );
     process.exit(1);
   }
@@ -160,7 +181,8 @@ async function main(): Promise<void> {
   console.log(
     dryRun
       ? `[ai-eval] DRY RUN — offline gateway, no external calls. ${questions.length} questions.`
-      : `[ai-eval] REAL run — OpenAI gateway. ${questions.length} questions, tenant=${tenant.slug}.`,
+      : `[ai-eval] REAL run — configured LLM gateway (model=${getLlmModel()}, endpoint=${getLlmEndpoint()}). ` +
+          `${questions.length} questions, tenant=${tenant.slug}.`,
   );
 
   let matched = 0;

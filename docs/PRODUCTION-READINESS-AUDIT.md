@@ -1,5 +1,11 @@
 # Production Readiness Audit — Asistente Bilingüe
 
+> **Snapshot note (2026-12-21):** historical report. The LLM environment
+> variables were later renamed: `OPENAI_API_KEY` → `LLM_API_KEY`,
+> `OPENAI_MODEL` → `LLM_MODEL`, plus new `LLM_ENDPOINT` and `LLM_MODE`.
+> Legacy `OPENAI_*` names are ignored with a boot warning. Commands/outputs
+> below are kept as written when this audit ran.
+
 Audit date: current session. Scope: whole monorepo. Evidence commands and their raw
 outputs are pasted inline. Nothing in this report is inferred from "the code looks
 right"; every claim below is backed by a command output, a file:line, or an explicit

@@ -15,11 +15,13 @@
 | `events` | resúmenes (nombre del cliente, idioma, motivo) — nunca cuerpos de mensaje | notificar al negocio | PostgreSQL | `retentionDays` |
 | logs de la aplicación | teléfono solo como último número para depurar; nunca contraseñas ni tokens | operación | stdout / log shipping | según el transporte de logs |
 
-Los mensajes **no** se envían a ningún tercero salvo: OpenAI (respuesta) y la API
-de WhatsApp (entrega). No hay analítica, no hay cookies de rastreo.
+Los mensajes **no** se envían a ningún tercero salvo: el proveedor LLM
+configurado (`LLM_ENDPOINT`, por ejemplo OpenAI) para la respuesta, y la API de
+WhatsApp para la entrega. No hay analítica, no hay cookies de rastreo.
 
-Messages are only shared with two processors: OpenAI (reply generation) and the
-WhatsApp API (delivery). No analytics, no tracking cookies.
+Messages are only shared with two processors: the configured LLM provider
+(`LLM_ENDPOINT`, for example OpenAI) for reply generation and the WhatsApp API
+for delivery. No analytics, no tracking cookies.
 
 ## Retención / Retention
 
@@ -44,9 +46,12 @@ WhatsApp API (delivery). No analytics, no tracking cookies.
 
 ## Datos fuera de México / Data residency
 
-- PostgreSQL corre en el host del proyecto (ver `docker-compose.yml`).
-- OpenAI procesa el texto del mensaje para generar la respuesta; revisar el
-  acuerdo de datos de OpenAI antes de comprometerlo por escrito al cliente.
+- PostgreSQL corre en el host del proyecto (ver `docs/deployment/production-deployment.md`).
+- El proveedor LLM configurado procesa el texto del mensaje para generar la
+  respuesta. Si `LLM_ENDPOINT` apunta a OpenAI
+  (`https://api.openai.com/v1`), revisar su acuerdo de datos antes de
+  comprometerlo por escrito al cliente; si apunta a un endpoint propio, los
+  datos se quedan en esa infraestructura.
 - La API de WhatsApp recibe el número de teléfono y el cuerpo del mensaje.
 
 ## Consentimiento / Consent

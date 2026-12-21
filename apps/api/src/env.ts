@@ -32,8 +32,16 @@ const envSchema = z.object({
   WHATSAPP_ACCESS_TOKEN: z.string().min(1),
   WHATSAPP_API_VERSION: z.string().min(1).default("v21.0"),
   SEED_WA_PHONE_NUMBER_ID: z.string().optional().default(""),
-  OPENAI_API_KEY: z.string().optional().default(""),
-  OPENAI_MODEL: z.string().min(1).default("gpt-4o-mini"),
+  LLM_API_KEY: z.string().optional().default(""),
+  LLM_MODEL: z.string().min(1).default("gpt-4o-mini"),
+  LLM_ENDPOINT: z
+    .string()
+    .url("LLM_ENDPOINT must be a valid URL")
+    .or(z.literal(""))
+    .optional()
+    .default("https://api.openai.com/v1")
+    .transform((value) => value || "https://api.openai.com/v1"),
+  LLM_MODE: z.enum(["auto", "live", "offline"]).default("auto"),
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
   MAKE_WEBHOOK_SIGNING_SECRET: z
     .string()
@@ -71,22 +79,44 @@ function applyFileEnv(): void {
 /** Known placeholder shapes that must never reach production (B5). */
 const PLACEHOLDER_PATTERN = /^(dev-|placeholder-|replace-me|changeme|choose-a-random|sk-dev-)/i;
 
+/** True for a non-empty value that looks like a placeholder, not a real secret. */
+export function isPlaceholderSecret(value: string | undefined): boolean {
+  const trimmed = (value ?? "").trim();
+  return trimmed.length > 0 && PLACEHOLDER_PATTERN.test(trimmed);
+}
+
+/** True when the LLM key is empty or placeholder-shaped (offline under `LLM_MODE=auto`). */
+export function isOfflineLlmKey(apiKey: string | undefined): boolean {
+  const key = (apiKey ?? "").trim();
+  return key.length === 0 || isPlaceholderSecret(key);
+}
+
+const LEGACY_LLM_KEYS = ["OPENAI_API_KEY", "OPENAI_MODEL"] as const;
+
+/** Legacy variables are warn-and-ignore: they are never read as configuration. */
+export function warnLegacyLlmEnv(): void {
+  const legacy = LEGACY_LLM_KEYS.filter((key) => (process.env[key] ?? "").trim().length > 0);
+  if (legacy.length > 0) {
+    console.warn(
+      `[env] Ignoring legacy ${legacy.join(", ")} — configure LLM_API_KEY, LLM_MODEL, ` +
+        "LLM_ENDPOINT and LLM_MODE instead.",
+    );
+  }
+}
+
 const SENSITIVE_KEYS = [
   "META_APP_SECRET",
   "META_VERIFY_TOKEN",
   "WHATSAPP_ACCESS_TOKEN",
   "JWT_SECRET",
   "MAKE_WEBHOOK_SIGNING_SECRET",
-  "OPENAI_API_KEY",
+  "LLM_API_KEY",
 ] as const;
 
 function assertNoPlaceholders(): void {
   if (process.env.NODE_ENV !== "production") return;
 
-  const offenders = SENSITIVE_KEYS.filter((key) => {
-    const value = process.env[key] ?? "";
-    return value.length > 0 && PLACEHOLDER_PATTERN.test(value.trim());
-  });
+  const offenders = SENSITIVE_KEYS.filter((key) => isPlaceholderSecret(process.env[key]));
 
   if (offenders.length > 0) {
     throw new Error(
@@ -100,6 +130,7 @@ function assertNoPlaceholders(): void {
 export function loadEnv(): Env {
   loadDotEnv();
   applyFileEnv();
+  warnLegacyLlmEnv();
 
   const parsed = envSchema.safeParse(process.env);
   if (!parsed.success) {
@@ -112,5 +143,10 @@ export function loadEnv(): Env {
   assertNoPlaceholders();
 
   const env = parsed.data;
+  if (env.LLM_MODE === "live" && isOfflineLlmKey(env.LLM_API_KEY)) {
+    throw new Error(
+      "LLM_MODE=live requires a real LLM_API_KEY (empty or placeholder-shaped keys are not allowed).",
+    );
+  }
   return { ...env, MAKE_HANDOFF_WEBHOOK_URL: env.MAKE_HANDOFF_WEBHOOK_URL || undefined };
 }

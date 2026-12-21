@@ -19,7 +19,8 @@ Split the inbound path into a **durable half** and a **recoverable half**.
    the message insert with `ON CONFLICT (provider_id) DO NOTHING`. Pure database
    writes. The webhook **awaits** this before returning 200.
 2. `MessageProcessor.processInboundMessage()` — classify, lead capture, grounded
-   reply, handoff decisions. Runs after the ACK (it calls OpenAI and WhatsApp).
+   reply, handoff decisions. Runs after the ACK (it calls the configured LLM
+   provider and WhatsApp).
 3. `sweepStuckMessages()` — on boot and every 60s, re-enters the processor for
    inbound rows that never finished.
 

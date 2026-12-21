@@ -1,5 +1,11 @@
 # Optimization + Audit-Remediation Report
 
+> **Snapshot note (2026-12-21):** historical report. The LLM environment
+> variables were later renamed: `OPENAI_API_KEY` → `LLM_API_KEY`,
+> `OPENAI_MODEL` → `LLM_MODEL`, plus new `LLM_ENDPOINT` and `LLM_MODE`.
+> Legacy `OPENAI_*` names are ignored with a boot warning. Commands/outputs
+> below are kept as written when this pass ran.
+
 Pass executed against the audit (`docs/PRODUCTION-READINESS-AUDIT.md`) first, then
 the eleven optimization sections. Everything below was verified by running the
 command shown; nothing is claimed on inspection alone.

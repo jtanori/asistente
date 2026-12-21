@@ -14,6 +14,13 @@ export type {
 } from "./knowledge.ts";
 export { buildClassificationSystemPrompt, buildReplySystemPrompt } from "./prompts.ts";
 export { classificationSchema, replySchema, INTENTS } from "./schemas.ts";
-export { AiResponseError } from "./client.ts";
+export {
+  AiResponseError,
+  DEFAULT_LLM_ENDPOINT,
+  DEFAULT_LLM_MODEL,
+  getLlmClient,
+  getLlmEndpoint,
+  getLlmModel,
+} from "./client.ts";
 export type { UsageReport } from "./client.ts";
 export type { ClassifyOptions } from "./classify.ts";
