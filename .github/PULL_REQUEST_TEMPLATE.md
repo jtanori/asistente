@@ -1,36 +1,30 @@
-# Pull Request Template
+# Pull Request
 
-## Descripción de los cambios
-<!-- Qué cambió y por qué -->
+## Qué cambia y por qué
 
-### Contexto y Motivo
-<!-- Por qué es necesario este cambio, problema que resuelve -->
+<!-- Una o dos frases. Enlaza el issue: Closes #N / Fixes #N -->
 
-### Checklist:
-- [ ] He leído las guías de contribución del proyecto
-- [ ] He añadido/actualizado documentación según sea necesario
-- [ ] He verificado que los tests pasan (`pnpm test`, `pnpm build`)
-- [ ] He revisado que no hay breaking changes no intencionados
-- [ ] He revisado el impacto en el despliegue Railway
-- [ ] He añadido/actualizado el Definition of Done
+## Tipo de cambio
 
-### Checklist de Calidad:
-- [ ] Código formateado (`pnpm format` o `prettier`)
-- [ ] TypeScript types correctos (`pnpm typecheck`)
-- [ ] Sin warnings de ESLint críticos
-- [ ] Performance no degradada (checks básicos)
-- [ ] Seguridad: Sin secrets expuestos en commits/logs
+- [ ] `feat` (nueva funcionalidad)
+- [ ] `fix` (corrección de bug)
+- [ ] `docs` (documentación)
+- [ ] `refactor` (refactorización sin cambio de comportamiento)
+- [ ] `test` (solo tests)
+- [ ] `chore` (CI, configuración, dependencias)
 
-### Change Type:
-- ` Minor (agrega funcionalidad sin romper lo existente)`
-- ` Major (cambia comportamiento o API)`
-- ` Patch (arregla bug, sin cambios mayores)`
+## Definition of Done
 
-### Revisiones Solicitadas:
-@usuario1 @usuario2
+Ver `docs/definition-of-done.md`. Marca solo lo que verificaste:
 
-### Checks Obligatorios (GitHub Actions):
-- [ ] Railway CI passes
-- [ ] Gitleaks passes
-- [ ] TypeScript check passes
-- [ ] Lint passes
+- [ ] Enlaza el issue (o explica por qué no hay issue)
+- [ ] `pnpm typecheck` y `pnpm lint` pasan
+- [ ] `pnpm test` pasa; si toca API/BD, `pnpm test:integration` pasa
+- [ ] `pnpm audit:gate` y `pnpm secrets` pasan (sin advisories ni secretos nuevos)
+- [ ] Documentación actualizada si cambia un comando, variable o contrato
+- [ ] Probado en local (`pnpm dev`) o en Railway; build del dashboard si aplica
+- [ ] Sin breaking changes (o descritos arriba)
+
+## Revisión
+
+<!-- El CODEOWNER correspondiente aprueba según CODEOWNERS. No menciones usuarios placeholder. -->

@@ -98,6 +98,14 @@ export default function LoginPage() {
             {pending ? "Cargando…" : "Iniciar sesión"}
           </button>
         </form>
+
+        <p className="login-legal">
+          <a href="/privacy-policy">Privacidad</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/terms">Términos</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/data-rights">Tus derechos</a>
+        </p>
       </div>
     </main>
   );

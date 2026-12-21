@@ -1,0 +1,61 @@
+name: Bug report
+description: Reporta un error reproducible en apps/api o apps/dashboard
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Descripción
+      description: Qué falla, en una o dos frases.
+      placeholder: "Ej.: En /conversations/[id] los mensajes del asistente se ven idénticos a los del personal."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para reproducir
+      description: Pasos exactos, incluyendo entorno (local / Railway) y datos de prueba.
+      placeholder: |
+        1. …
+        2. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportamiento esperado
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Comportamiento actual
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidencia
+      description: "Archivo y línea, logs, captura o query que respalda el diagnóstico. Sin evidencia no hay bug."
+      placeholder: "Ej.: apps/dashboard/app/(app)/conversations/[id]/page.tsx — la clase message-staff se usa para sender=assistant."
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      options:
+        - dashboard (apps/dashboard)
+        - api (apps/api)
+        - packages (core/config/whatsapp/ai/database)
+        - ci / despliegue
+        - docs
+    validations:
+      required: true
+  - type: checkboxes
+    id: dod
+    attributes:
+      label: Checklist
+      options:
+        - label: "Reproducible en local con pnpm dev o en Railway (indicar cuál)"
+        - label: "Incluye criterios de aceptación verificables"
+        - label: "No toca la app legacy src/ (V1, no se ejecuta)"

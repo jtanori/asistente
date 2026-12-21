@@ -1,13 +1,27 @@
-# CODEOWNERS - Propietarios de código que deben revisar cambios
+# CODEOWNERS — único mantenedor del repositorio.
+# Las rutas críticas exigen revisión de @jtanori antes de fusionar.
+# (Los usuarios placeholder anteriores — @usuario-db, @all-maintainers, etc. —
+# no existen en GitHub y nunca dispararon revisión.)
 
-# Rutas críticas que requieren revisión
-/apps/api/*       @usuario-db
-/apps/dashboard/* @usuario-frontend
-/docs/*           @usuario-doc
+# API y paquetes compartidos
+/apps/api/**        @jtanori
+/packages/**         @jtanori
 
-# Rutas de configuración crítica
-.env.production    @usuario-secrets
-.github/workflows/* @usuario-ci
+# Dashboard
+/apps/dashboard/**  @jtanori
 
-# Default (cualquier cambio requiere revisión)
-* @all-maintainers
+# CI, despliegue y configuración sensible
+/.github/workflows/** @jtanori
+/docker-compose*.yml  @jtanori
+/Caddyfile           @jtanori
+/.env*.example       @jtanori
+
+# Documentación legal y de seguridad (requiere revisión explícita)
+docs/security/**     @jtanori
+docs/definition-of-done.md @jtanori
+
+# Resto de documentación
+/docs/**             @jtanori
+
+# Default: cualquier otro cambio requiere revisión
+* @jtanori

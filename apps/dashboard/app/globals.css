@@ -562,6 +562,13 @@ a:hover {
   align-items: flex-end;
 }
 
+/* Assistant replies are also business-side (right), but must be visually
+   distinct from human staff replies: accent-tinted bubble + left border. */
+.message-assistant {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
 .bubble {
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius);
