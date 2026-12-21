@@ -12,14 +12,10 @@ describe("verifySignature timing", () => {
   const valid = `sha256=${createHmac("sha256", secret).update(raw).digest("hex")}`;
   const invalid = `sha256=${"ab".repeat(32)}`;
 
-  function bestOf(runs: number, batches: number, fn: () => void): number {
-    let best = Number.POSITIVE_INFINITY;
-    for (let batch = 0; batch < batches; batch += 1) {
-      const started = performance.now();
-      for (let i = 0; i < runs; i += 1) fn();
-      best = Math.min(best, performance.now() - started);
-    }
-    return best;
+  function runBatch(runs: number, fn: () => void): number {
+    const started = performance.now();
+    for (let i = 0; i < runs; i += 1) fn();
+    return performance.now() - started;
   }
 
   it("valid vs invalid differs by less than 5ms over 100 runs", () => {
@@ -29,8 +25,14 @@ describe("verifySignature timing", () => {
       verifySignature(raw, invalid, secret);
     }
 
-    const validMs = bestOf(100, 3, () => verifySignature(raw, valid, secret));
-    const invalidMs = bestOf(100, 3, () => verifySignature(raw, invalid, secret));
+    // Interleaved best-of-N: a scheduler stall on a busy runner would
+    // otherwise land on only one path and fake a timing difference.
+    let validMs = Number.POSITIVE_INFINITY;
+    let invalidMs = Number.POSITIVE_INFINITY;
+    for (let batch = 0; batch < 9; batch += 1) {
+      validMs = Math.min(validMs, runBatch(100, () => verifySignature(raw, valid, secret)));
+      invalidMs = Math.min(invalidMs, runBatch(100, () => verifySignature(raw, invalid, secret)));
+    }
     const delta = Math.abs(validMs - invalidMs);
 
     expect(delta).toBeLessThan(5);
