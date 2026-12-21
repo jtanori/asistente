@@ -41,6 +41,8 @@
 - [ ] Si el cambio agrega comportamiento, agrega o actualiza tests que lo
       cubran. Un bug se cierra con un test o gate que reproduce el fallo
       (p. ej. `scripts/check-dashboard-routes.sh` para el middleware).
+- [ ] Un gate nuevo se vio **fallar** con el bug presente antes de darlo por
+      bueno (reintroduce el bug, observa el rojo, restaura).
 
 ## 4. Seguridad y dependencias
 

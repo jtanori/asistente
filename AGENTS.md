@@ -97,6 +97,11 @@ PR body (*Adversarial review* section). Attack your own change:
 5. **Docs:** did commands, env vars, or contracts change without doc updates?
 6. **Disposition:** every finding classified as fixed / deferred / rejected.
 
+**Prove a gate can fail.** A new check that has only ever been seen passing
+is unverified. Reintroduce the bug (or point the script at a stale server),
+watch the gate go red, then restore. Do this before claiming the gate works,
+and record the evidence in the PR (`✗ /terms -> 307` style output).
+
 ## Issues
 
 - One issue per PR. Issues need: description, reproduction steps, expected

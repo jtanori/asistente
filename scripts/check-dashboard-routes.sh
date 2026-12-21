@@ -9,20 +9,53 @@
 # Requires a prior `pnpm --filter @ab/dashboard build`. No network beyond
 # localhost. This is the automated gate for issue #1 (public legal pages);
 # without it the middleware allow-list is only verified by hand.
+#
+# Two failure modes this script must never have (both were observed while
+# writing it):
+#   * talking to a *stale* server on a fixed port and reporting the old
+#     build as green — so the port is chosen free, and an already-used
+#     DASHBOARD_SMOKE_PORT is a hard error;
+#   * hanging when `next start` dies (e.g. EADDRINUSE) — so the readiness
+#     loop aborts as soon as the child exits.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT/apps/dashboard"
-
-PORT="${DASHBOARD_SMOKE_PORT:-3107}"
-BASE="http://127.0.0.1:$PORT"
 
 if [ ! -d .next ]; then
   echo "!! dashboard build not found (.next). Run: pnpm --filter @ab/dashboard build" >&2
   exit 1
 fi
 
-# Start the production server in the background; always clean it up.
+port_in_use() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+
+free_port() {
+  if command -v node >/dev/null 2>&1; then
+    node -e 'const s=require("net").createServer();s.listen(0,"127.0.0.1",()=>{const p=s.address().port;s.close(()=>console.log(p))})'
+    return
+  fi
+  local candidate
+  for candidate in $(seq 3107 3160); do
+    if ! port_in_use "$candidate"; then
+      echo "$candidate"
+      return
+    fi
+  done
+  return 1
+}
+
+if [ -n "${DASHBOARD_SMOKE_PORT:-}" ]; then
+  PORT="$DASHBOARD_SMOKE_PORT"
+  if port_in_use "$PORT"; then
+    echo "!! DASHBOARD_SMOKE_PORT=$PORT is already in use." >&2
+    echo "   Refusing to test a server this script did not start (it could be a stale build)." >&2
+    exit 1
+  fi
+else
+  PORT="$(free_port)" || { echo "!! no free port for the smoke server" >&2; exit 1; }
+fi
+BASE="http://127.0.0.1:$PORT"
+
 LOG="$(mktemp -t dashboard-smoke.XXXXXX.log)"
 npx next start -p "$PORT" -H 127.0.0.1 >"$LOG" 2>&1 &
 SERVER_PID=$!
@@ -31,11 +64,17 @@ cleanup() {
   wait "$SERVER_PID" 2>/dev/null || true
   rm -f "$LOG"
 }
-trap cleanup EXIT
+trap cleanup EXIT INT TERM
 
-# Wait for the server to accept connections (max ~15 s).
+# Wait for the server to accept connections (max ~15 s), aborting early if it
+# died (bad port, broken build, missing env).
 ready=0
 for _ in $(seq 1 30); do
+  if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+    echo "!! dashboard server exited during startup; log:" >&2
+    cat "$LOG" >&2
+    exit 1
+  fi
   if curl -s -o /dev/null "$BASE/login" 2>/dev/null; then
     ready=1
     break
@@ -43,7 +82,7 @@ for _ in $(seq 1 30); do
   sleep 0.5
 done
 if [ "$ready" -ne 1 ]; then
-  echo "!! dashboard did not start; log:" >&2
+  echo "!! dashboard did not start on port $PORT; log:" >&2
   cat "$LOG" >&2
   exit 1
 fi

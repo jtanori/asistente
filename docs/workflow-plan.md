@@ -109,6 +109,7 @@ cuerpo del PR (sección *Adversarial review* del template, enforced por
 | 10 | Distinción solo por color | Caption "Asistente" + `data-sender` + `aria-label` por remitente; color no es el único canal |
 | 11 | *(encontrado por la revisión adversarial de **este** diff)* `pr-scope.yml` tenía las regex con los escapes duplicados (una barra invertida de más en cada escape de las regex), así que **ningún** PR habría podido enlazar un issue | Regex corregidas + `scripts/pr-scope-selftest.mjs`, que corre los fixtures como test y quedó cableado en `check-workflow.sh` (probado reintroduciendo el bug) |
 | 12 | *(mismo diff)* `verify.sh` corría `pnpm test` sin las variables de entorno que CI sí define: `shutdown.test.ts` fallaba por entorno, no por el cambio | Defaults de CI exportados en `verify.sh` + chequeo de paridad de entorno en `check-workflow.sh` |
+| 13 | *(mismo diff)* `check-dashboard-routes.sh` usaba un puerto fijo y solo esperaba un 200: con un servidor viejo escuchando ahí, **daba verde contra un build obsoleto**. El test negativo (quitar `/terms` del allow-list) pasó cuando debía fallar | Puerto efímero libre, error duro si `DASHBOARD_SMOKE_PORT` ya está ocupado, aborto si el servidor muere al arrancar. Reintroducido el bug: ahora falla `✗ /terms -> 307` |
 
 ## 6. Pendiente manual (fuera del repo)
 
