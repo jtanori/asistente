@@ -53,15 +53,16 @@ pnpm secrets
 `pnpm ci:local` requiere `pnpm db:up` (Postgres local en 55432). En GitHub, el
 job `verify` corre lo mismo contra su servicio Postgres.
 
-> **GitHub Actions debe estar habilitado en la cuenta.** El primer run del repo
-> falló sin pasos con: *"The job was not started because recent account payments
-> have failed or your spending limit needs to be increased"*. Revisa **GitHub →
-> Settings → Billing and plans → Spending limits** antes de continuar; sin eso
-> ni `verify` ni el despliegue corren.
+> **GitHub Actions y facturación.** El repo es **público**, así que Actions es
+> gratuito y `verify` corre sin consumir minutos. Si lo vuelves privado, la
+> cuenta debe tener el pago al día y límite de gasto suficiente; sin eso el
+> run falla sin ejecutar pasos con *"recent account payments have failed or
+> your spending limit needs to be increased"* (revisa **GitHub → Settings →
+> Billing and plans → Spending limits**).
 
 ## 1. Configuración del repositorio en GitHub
 
-Repo privado `jtanori/asistente`, rama `main`.
+Repo `jtanori/asistente` (público), rama `main`.
 
 ### Secrets (`Settings → Secrets and variables → Actions → Secrets`)
 
@@ -214,10 +215,12 @@ ls -l
 - `LLM_MODE=live` rechaza claves vacías o con prefijo placeholder (`dev-`,
   `placeholder-`, `replace-me`, `changeme`, `choose-a-random`, `sk-dev-`).
 
-### 3.3 Acceso a GHCR (imágenes privadas)
+### 3.3 Acceso a GHCR
 
-El CI publica las imágenes con `GITHUB_TOKEN` (`packages: write`); la VM
-necesita permiso de lectura. Crea un **PAT clásico** en GitHub con solo
+El CI publica las imágenes con `GITHUB_TOKEN` (`packages: write`). Aunque el
+repo es público, los paquetes de GHCR nacen privados por defecto; la VM
+necesita permiso de lectura (o cambia cada paquete a público en GitHub →
+Packages → Package settings). Crea un **PAT clásico** en GitHub con solo
 `read:packages` y regístralo una vez en el host:
 
 ```bash
