@@ -143,7 +143,7 @@ $ pnpm audit --prod
 | `scripts/ci-local.sh` + `ci:local` script | runs the local gate: typecheck → lint → unit → integration (`DATABASE_URL_TEST`) → dashboard build → audit gate → secret scan. **Superseded:** the definition now lives in `scripts/verify.sh` (`pnpm verify`) and `ci-local.sh` only execs it, so local and CI cannot drift | one definition, two runners |
 | `scripts/audit-gate.mjs` + `audit:gate` | runs `pnpm audit --prod --json`, fails on anything **not** in the C5 allow-list | a plain `pnpm audit` exits 1 on the 5 accepted findings and would make CI permanently red; a *new* advisory still fails |
 | `scripts/secret-scan.mjs` + `secrets` | local gitleaks equivalent over `git ls-files` (private keys, AWS/GitHub/Slack tokens, JWTs, hex secrets, quoted assignments, tracked `.env`) | `pnpm dlx gitleaks` ships no binary here; CI runs the real gitleaks action |
-| `.github/workflows/ci.yml` | Node **20**, **corepack** (`packageManager: pnpm@12.30.1`), Postgres 16 service + `pg_isready` health check, `DATABASE_URL_TEST` + full env wiring, then `pnpm ci:local` | matches the audit's requirements |
+| `.github/workflows/ci.yml` | Node **20**, **corepack** (`packageManager: pnpm@12.30.1`), Postgres 16 service + `pg_isready` health check, `DATABASE_URL_TEST` + full env wiring, then the full gate (the `scripts/verify.sh` steps; today enforced step-by-step and checked for parity by `scripts/check-workflow.sh`) | matches the audit's requirements |
 | `package.json` | `packageManager`, `verify`, `ci:local`, `audit:gate`, `secrets` | corepack pin + commands |
 | `apps/api/src/env.ts`, `apps/api/scripts/load-env.ts` | fallback parser when `process.loadEnvFile` is missing (Node 21.7+ only) | Node 20 CI would otherwise crash at boot |
 
