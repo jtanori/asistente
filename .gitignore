@@ -9,6 +9,7 @@ next-env.d.ts
 .env
 .env.*
 !.env.example
+!.env.production.example
 
 # production secrets mounted into the containers (see docs/deployment)
 secrets/
@@ -25,6 +26,7 @@ coverage/
 # Database dumps and logs (scripts/backup.ts defaults to ./backups)
 backups/
 logs/
+.deploy-history
 
 # editor / os
 .DS_Store

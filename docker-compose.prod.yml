@@ -1,7 +1,9 @@
 # Production stack for a single VPS: Caddy (TLS) -> dashboard / api -> postgres.
-# Secrets come from files in ./secrets (compose secrets, mounted at /run/secrets)
-# and are consumed through the `VAR_FILE=/run/secrets/<name>` convention.
-# See docs/deployment/production-deployment.md before the first start.
+# Images come from GHCR by default (tag = IMAGE_TAG, set by CI to the git SHA);
+# `docker compose -f docker-compose.prod.yml build` still works for a local
+# build. Secrets come from files in ./secrets (compose secrets, mounted at
+# /run/secrets) and are consumed through the `VAR_FILE=/run/secrets/<name>`
+# convention. See docs/deployment/production-deployment.md before the first start.
 name: asistente-prod
 
 x-logging: &default-logging
@@ -35,10 +37,10 @@ services:
       - internal
 
   api:
+    image: ${API_IMAGE:-ghcr.io/jtanori/asistente/api}:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-    image: asistente-api:prod
     container_name: ab-api
     restart: unless-stopped
     depends_on:
@@ -53,7 +55,7 @@ services:
       - meta_verify_token
       - whatsapp_access_token
       - make_signing_secret
-      - openai_api_key
+      - llm_api_key
     volumes:
       - ./backups:/backups
       - ./knowledge:/knowledge:ro
@@ -69,10 +71,10 @@ services:
       - internal
 
   dashboard:
+    image: ${DASHBOARD_IMAGE:-ghcr.io/jtanori/asistente/dashboard}:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: apps/dashboard/Dockerfile
-    image: asistente-dashboard:prod
     container_name: ab-dashboard
     restart: unless-stopped
     depends_on:
@@ -128,8 +130,8 @@ secrets:
     file: ./secrets/whatsapp_access_token.txt
   make_signing_secret:
     file: ./secrets/make_signing_secret.txt
-  openai_api_key:
-    file: ./secrets/openai_api_key.txt
+  llm_api_key:
+    file: ./secrets/llm_api_key.txt
 
 volumes:
   postgres_data:

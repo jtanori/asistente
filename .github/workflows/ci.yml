@@ -4,6 +4,13 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Deploy target (none = verify only)"
+        type: choice
+        options: [none, oracle, railway]
+        default: none
 
 jobs:
   verify:
@@ -33,8 +40,10 @@ jobs:
       META_VERIFY_TOKEN: ci-verify-token
       WHATSAPP_ACCESS_TOKEN: ci-token-not-a-real-token
       WHATSAPP_API_VERSION: v21.0
-      OPENAI_API_KEY: sk-dev-ci-placeholder-key
-      OPENAI_MODEL: gpt-4o-mini
+      # CI never calls a real provider; the eval harness refuses a non-dry run
+      # in this mode.
+      LLM_MODE: offline
+      LLM_MODEL: gpt-4o-mini
       JWT_SECRET: ci-jwt-secret-0123456789-abcdefghijklmnop
       MAKE_WEBHOOK_SIGNING_SECRET: ci-make-signing-secret
       API_PORT: 3001
@@ -63,3 +72,150 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Build the images for the Oracle VM (Ampere A1 = linux/arm64) and publish
+  # them to GHCR. Only runs once deployment is enabled on the repo.
+  images:
+    needs: verify
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true') ||
+      (github.event_name == 'workflow_dispatch' && inputs.target == 'oracle')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-qemu-action@v3
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push API image (linux/arm64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}/api:${{ github.sha }}
+            ghcr.io/${{ github.repository }}/api:latest
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+      - name: Build and push dashboard image (linux/arm64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/dashboard/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}/dashboard:${{ github.sha }}
+            ghcr.io/${{ github.repository }}/dashboard:latest
+          cache-from: type=gha,scope=dashboard
+          cache-to: type=gha,mode=max,scope=dashboard
+
+  # SSH deploy to the Oracle Cloud Always Free VM. Gated by repository variable
+  # DEPLOY_ENABLED=true so pushes do not try to deploy before the host exists.
+  deploy-oracle:
+    needs: images
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true') ||
+      (github.event_name == 'workflow_dispatch' && inputs.target == 'oracle')
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: deploy-oracle
+      cancel-in-progress: false
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Upload compose, Caddyfile and deploy script
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          scp -i ~/.ssh/deploy_key -o BatchMode=yes \
+            docker-compose.prod.yml Caddyfile .env.production.example \
+            "$SSH_USER@$SSH_HOST:/opt/asistente/"
+          scp -i ~/.ssh/deploy_key -o BatchMode=yes \
+            scripts/deploy-oracle.sh \
+            "$SSH_USER@$SSH_HOST:/opt/asistente/scripts/deploy-oracle.sh"
+
+      - name: Deploy on Oracle VM
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes "$SSH_USER@$SSH_HOST" \
+            "cd /opt/asistente && bash scripts/deploy-oracle.sh '$IMAGE_TAG'"
+
+  # Manual fallback. Railway builds each service from its Dockerfile, so this
+  # does not consume the GHCR images. Requires the Railway project/services and
+  # RAILWAY_TOKEN to be configured (see docs/deployment/production-deployment.md).
+  deploy-railway:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'railway'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: deploy-railway
+      cancel-in-progress: false
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Railway CLI
+        run: npm install --global @railway/cli
+
+      - name: Deploy API
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+          RAILWAY_ENVIRONMENT_ID: ${{ vars.RAILWAY_ENVIRONMENT_ID }}
+        run: |
+          railway up \
+            --project "$RAILWAY_PROJECT_ID" \
+            --environment "$RAILWAY_ENVIRONMENT_ID" \
+            --service api --ci
+
+      - name: Deploy dashboard
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+          RAILWAY_ENVIRONMENT_ID: ${{ vars.RAILWAY_ENVIRONMENT_ID }}
+        run: |
+          railway up \
+            --project "$RAILWAY_PROJECT_ID" \
+            --environment "$RAILWAY_ENVIRONMENT_ID" \
+            --service dashboard --ci

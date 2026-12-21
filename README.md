@@ -10,7 +10,7 @@ captures leads, and hands conversations to a human when it should.
 packages/core       state machine, lead logic, redaction        (pure, no I/O)
 packages/config     tenant config schema + draft/publish rules
 packages/whatsapp   Meta signature, webhook parsing, Graph client
-packages/ai         classification + grounded reply (OpenAI, offline fallback)
+packages/ai         classification + grounded reply (OpenAI-compatible LLM, offline gateway)
 packages/database   Drizzle schema, migrations, seed
 apps/api            Fastify: webhook → inbox → processor → reply; dashboard API
 apps/dashboard      Next.js 15 companion app (SPA, httpOnly JWT cookie)
@@ -21,22 +21,36 @@ Inbound path (durable): webhook verifies the Meta signature, **persists** the
 message (dedup on `provider_id`) and only then returns 200; processing runs
 afterwards and is re-run by a 60s sweeper for anything that crashed mid-flight.
 
-## Setup
+## Setup (local)
+
+Requirements: Node.js ≥ 20, Docker with Compose v2, and pnpm 12.30.1
+(`corepack enable` reads `packageManager` from `package.json`).
 
 ```bash
 pnpm install
 cp .env.example .env          # fill in secrets (lengths are enforced at boot)
-pnpm db:up                    # docker compose up -d postgres
-pnpm db:generate && pnpm db:migrate && pnpm db:seed
-pnpm dev:api                  # http://localhost:3001
-pnpm dev:dashboard            # http://localhost:3000
+pnpm db:up                    # PostgreSQL on 127.0.0.1:55432 (isolated local stack)
+pnpm db:migrate
+pnpm db:seed                  # demo tenant + 14 knowledge items + owner user
+pnpm dev                      # @ab/api :3001 and @ab/dashboard :3000 together
 ```
+
+- `pnpm db:up` uses `docker-compose.yml` (project `asistente-local`, container
+  `ab-postgres`, volume `ab-pgdata`). It binds **only** `127.0.0.1:55432`, never
+  the default `5432`, so it cannot collide with another project's Postgres. The
+  init script also creates `automation_test` for the integration tests.
+- `pnpm db:generate` regenerates SQL migrations after schema changes.
+- `pnpm db:seed` refuses to create the demo tenant when `SEED_ENV=production`;
+  production tenants are created with `pnpm bootstrap:tenant` (see below).
+- The legacy Next app at the repo root (`pnpm dev:legacy`, `src/`) is V1 with a
+  different DB/login and collides with the API on port 3001 (M7). **Do not run
+  it**; use `pnpm dev` only.
 
 Seeded login: `owner@demo.local` / `demo1234!` — **the seed forces a password
 change on first login** (`must_change_password`), the API answers `403
 password_change_required` until it is changed.
 
-## Simulator (local, no Meta account needed)
+Local webhook simulator (no Meta account needed):
 
 ```bash
 pnpm simulate:inbound "Hola, ¿a qué hora es el check-in?"
@@ -44,42 +58,80 @@ pnpm simulate:inbound "¿Tienen disponibilidad este fin de semana?" "+5263877700
 pnpm simulate:inbound "¿Hay Wi-Fi?" --id wamid.SIM.DUPTEST   # replay → dedup proof
 ```
 
+## LLM configuration
+
+`packages/ai` calls an OpenAI-compatible **Chat Completions** endpoint. The
+provider/model must support strict `json_schema` structured outputs
+(`zodResponseFormat`) and `temperature` `0` (classification) / `0.3` (reply).
+
+| Variable | Default | Notes |
+|---|---|---|
+| `LLM_MODE` | `auto` | `auto`: offline if the key is empty/placeholder-shaped, live otherwise · `live`: requires a real key or boot fails · `offline`: always offline, even with a key |
+| `LLM_API_KEY` | empty | Placeholder-shaped (case-insensitive prefix): `dev-`, `placeholder-`, `replace-me`, `changeme`, `choose-a-random`, `sk-dev-` |
+| `LLM_ENDPOINT` | `https://api.openai.com/v1` | Base URL; the SDK appends `/chat/completions` |
+| `LLM_MODEL` | `gpt-4o-mini` | Model name |
+
+- Legacy `OPENAI_API_KEY` / `OPENAI_MODEL` are **warn-and-ignore**: a warning is
+  logged at boot and their values are never read.
+- Local `.env` uses `LLM_MODE=auto` with an empty `LLM_API_KEY`: the API boots
+  with the deterministic offline gateway and logs a warning.
+- Production uses `LLM_MODE=live` with a real key; any non-placeholder key is
+  accepted so local OpenAI-compatible endpoints (Ollama/LM Studio/vLLM) work
+  too (for example `LLM_ENDPOINT=http://localhost:11434/v1`,
+  `LLM_API_KEY=ollama-local`). CI uses `LLM_MODE=offline`.
+- There is **no runtime fallback** from a live provider to the offline gateway:
+  if the configured LLM fails, classification marks the message `failed` and
+  raises an alert, or reply generation logs `[ALERT] reply.failed` and sends the
+  polite fallback text.
+
 ## Tests
 
 ```bash
-pnpm typecheck                                   # root + every workspace
+pnpm typecheck
 pnpm test                                        # unit tests (no DB needed)
-DATABASE_URL_TEST=postgresql://…/automation_test pnpm --filter @ab/api test
+pnpm test:integration                            # API integration suite vs 55432/automation_test
 pnpm lint
-pnpm audit --prod
+pnpm ci:local                                    # same gates as .github/workflows/ci.yml
+pnpm audit:gate
+pnpm secrets
 ```
 
-## AI evaluation (real OpenAI key required)
+## AI evaluation
 
 ```bash
-pnpm --filter @ab/api exec tsx scripts/ai-eval.ts             # refuses to run offline (exit 1)
-pnpm --filter @ab/api exec tsx scripts/ai-eval.ts --dry-run   # wiring check with the offline gateway
-pnpm --filter @ab/api exec tsx scripts/ai-eval.ts --tenant casa-pelicano-demo
+pnpm eval:ai --dry-run                           # offline gateway: validates wiring only
+pnpm eval:ai --tenant casa-pelicano-demo         # real provider; exits 1 while effective mode is offline
 ```
+
 Questions live in `docs/testing/eval-questions.json` (15 pilot questions with
-expected flags). Exit code 1 on any mismatch — this is the T-02/T-03 evidence.
+expected flags). A real run requires `LLM_MODE=live` (or `auto`) with a
+non-placeholder `LLM_API_KEY`; the harness exits 1 on any mismatch or error.
+This is the T-02/T-03 evidence; run it against the chosen provider before the
+pilot.
 
 ## Operations
 
 | Task | Command |
 |---|---|
-| Backup | `pnpm --filter @ab/api exec tsx scripts/backup.ts` |
-| Restore + verify | `pnpm --filter @ab/api exec tsx scripts/restore.ts <dump> <url>` |
-| Retention sweep | `pnpm --filter @ab/api exec tsx scripts/retention.ts` |
+| Backup | `pnpm backup:create` |
+| Restore + verify | `pnpm backup:restore <dump> <target-url>` |
+| Retention sweep | `pnpm retention:run` |
+| Bootstrap production tenant | `pnpm bootstrap:tenant --name … --phone-number-id … --email … [--knowledge faq.json]` |
 | Health / readiness | `GET /health` (static) · `GET /ready` (runs `select 1`) |
 
-Details: `docs/operations/backup-restore.md`, `docs/operations/useful-queries.md`,
-`docs/security/privacy.md` (ES/EN), `docs/PRODUCTION-READINESS-AUDIT.md`.
+## Deployment
+
+- `docs/deployment/local-setup.md` — isolated local stack, day-to-day commands, troubleshooting.
+- `docs/deployment/production-deployment.md` — Oracle Cloud Always Free (ARM64, primary) with Railway Free as fallback; GitHub Actions deploy.
+- `docs/deployment/operations-runbook.md` — deploy, rollback, backups, secret rotation, incidents.
+- `docs/operations/backup-restore.md` — backup/restore drill details.
+- `docs/security/privacy.md` (ES/EN), `docs/PRODUCTION-READINESS-AUDIT.md`.
 
 ## Meta wiring (operator)
 
 1. Create the WhatsApp Business Account + app, subscribe
-   `POST /webhooks/whatsapp` to `messages`.
+   `POST /webhooks/whatsapp` to `messages` (public URL
+   `https://<your-host>/webhooks/whatsapp`).
 2. Set `META_VERIFY_TOKEN` (generate one) — Meta's "Verify" click must succeed.
 3. Put the permanent token in `WHATSAPP_ACCESS_TOKEN` (or `…_FILE=/path`).
 4. Send one real message and confirm a `wamid.*` (not `wamid.SIM.*`) row lands.

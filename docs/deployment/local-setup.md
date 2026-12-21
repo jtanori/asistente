@@ -1,0 +1,173 @@
+# Entorno local — Asistente Bilingüe
+
+Esta guía deja el proyecto corriendo **solo en tu máquina**, aislado de otros
+proyectos (Postgres en el puerto `55432`, nunca el `5432`). Todo lo que se prueba
+aquí es lo mismo que luego se verifica en CI y se despliega a Oracle Cloud.
+
+## Requisitos
+
+| Herramienta | Versión / nota |
+|---|---|
+| Node.js | ≥ 20 (`engines` del `package.json`; CI usa 20) |
+| pnpm | `12.30.1` vía corepack (`packageManager` del `package.json`) |
+| Docker | Docker Desktop / Engine con Compose v2 |
+| Git | — |
+
+```bash
+corepack enable
+pnpm --version        # debe imprimir 12.30.1
+docker compose version
+```
+
+## Puesta en marcha (primera vez)
+
+```bash
+pnpm install
+cp .env.example .env
+pnpm db:up            # PostgreSQL 16 aislado en 127.0.0.1:55432
+pnpm db:migrate       # aplica las migraciones de packages/database
+pnpm db:seed          # tenant demo Casa Pelícano + 14 ítems de conocimiento
+pnpm dev              # @ab/api (:3001) + @ab/dashboard (:3000) en paralelo
+```
+
+Abre <http://localhost:3000>. Usuario sembrado: `owner@demo.local` /
+`demo1234!`. El seed marca `must_change_password=true`: la API responde
+`403 password_change_required` hasta cambiar la contraseña.
+
+Comprobaciones rápidas:
+
+```bash
+curl -fsS http://localhost:3001/health          # {"ok":true}
+curl -fsS http://localhost:3001/ready           # select 1 contra Postgres
+curl -fsS http://localhost:3000/api/health      # {"ok":true}
+```
+
+## Stack local aislado
+
+`docker-compose.yml` define un stack propio para no chocar con otros proyectos
+de la máquina:
+
+| Recurso | Nombre / valor |
+|---|---|
+| Proyecto Compose | `asistente-local` |
+| Contenedor | `ab-postgres` |
+| Volumen de datos | `ab-pgdata` |
+| Puerto en host | `127.0.0.1:55432` → `5432` (solo loopback) |
+| Bases | `automation` (desarrollo) y `automation_test` (tests de integración) |
+| Usuario / contraseña locales | `postgres` / `postgres` (solo desarrollo) |
+
+- El script `scripts/postgres-init.sql` crea `automation_test` **al inicializar
+  un volumen nuevo**. Si el volumen ya existía sin esa base:
+  `docker compose exec postgres createdb -U postgres automation_test`.
+- Si `55432` está ocupado, arranca con otro puerto y actualiza `DATABASE_URL` y
+  `DATABASE_URL_TEST` en `.env`:
+  `AB_POSTGRES_PORT=55433 pnpm db:up`.
+- `docker compose down` detiene el stack conservando datos; `docker compose down -v`
+  **borra** el volumen local (`ab-pgdata`) y obliga a migrar/sembrar de nuevo.
+
+## Variables de entorno locales
+
+`.env` no se versiona (`.gitignore`: `.env`, `.env.*`, `secrets/`). Referencia:
+`.env.example`.
+
+| Variable | Valor local | Nota |
+|---|---|---|
+| `DATABASE_URL` | `postgresql://postgres:postgres@127.0.0.1:55432/automation` | base de desarrollo |
+| `DATABASE_URL_TEST` | `…:55432/automation_test` | tests de integración |
+| `META_APP_SECRET`, `META_VERIFY_TOKEN` | `dev-…` locales | valores de desarrollo; en producción se rechazan placeholders |
+| `WHATSAPP_ACCESS_TOKEN` | `placeholder-token-dev` | el simulador no llama a Meta |
+| `JWT_SECRET` | ≥ 32 caracteres | firma de sesión |
+| `MAKE_WEBHOOK_SIGNING_SECRET` | ≥ 16 caracteres | handoff a Make.com |
+| `LLM_MODE` | `auto` | ver abajo |
+| `LLM_API_KEY` | vacío | sin clave → gateway offline determinista |
+| `LLM_MODEL` | `gpt-4o-mini` | — |
+| `LLM_ENDPOINT` | `https://api.openai.com/v1` | URL base OpenAI-compatible |
+| `API_PORT`, `API_BASE_URL`, `DASHBOARD_URL` | `3001`, `http://localhost:3001`, `http://localhost:3000` | el dashboard llama a la API vía `API_BASE_URL` |
+
+Cualquier `VAR_FILE=/ruta` en el entorno se lee al arrancar y se expone como
+`VAR` (lo aplican `apps/api/src/env.ts`, `apps/api/scripts/load-env.ts` y
+`packages/database/drizzle.config.ts`). En local no hace falta; en producción es
+el mecanismo de secretos de Docker.
+
+### LLM en local
+
+- Por defecto (`LLM_MODE=auto` + `LLM_API_KEY=` vacío) la API usa el **gateway
+  offline** determinista y lo avisa en el log. No hay llamadas externas.
+- Para usar un proveedor real OpenAI-compatible (OpenAI, Ollama/LM Studio/vLLM
+  local, etc.) pon en `.env` algo como:
+
+  ```ini
+  LLM_MODE=live
+  LLM_ENDPOINT=http://localhost:11434/v1
+  LLM_API_KEY=ollama-local
+  LLM_MODEL=llama3.2
+  ```
+
+  Con `LLM_MODE=live` la API **falla al arrancar** si la clave está vacía o
+  tiene forma de placeholder (`dev-`, `placeholder-`, `replace-me`, `changeme`,
+  `choose-a-random`, `sk-dev-`). Cualquier otra clave no vacía se acepta.
+- El proveedor debe soportar Chat Completions con `response_format:
+  {"type":"json_schema","strict":true}` y `temperature` 0 / 0.3. Si no, el
+  modelo no es compatible sin cambio de código.
+- No hay fallback automático a offline si el proveedor falla: la clasificación
+  marca el mensaje `failed` + alerta, y la respuesta registra
+  `[ALERT] reply.failed`.
+- Las variables antiguas `OPENAI_API_KEY` / `OPENAI_MODEL` se ignoran con un
+  aviso en el log.
+
+## Comandos del día a día
+
+| Tarea | Comando |
+|---|---|
+| API + dashboard | `pnpm dev` |
+| Solo API / solo dashboard | `pnpm dev:api` / `pnpm dev:dashboard` |
+| Tests unitarios (sin DB) | `pnpm test` |
+| Tests de integración (API vs `automation_test`) | `pnpm test:integration` |
+| Typecheck / lint | `pnpm typecheck` / `pnpm lint` |
+| Todas las compuertas de CI en local | `pnpm ci:local` |
+| Simular entrada (webhook firmado) | `pnpm simulate:inbound "Hola, ¿a qué hora es el check-in?"` |
+| Webhook firmado con `--id` | `pnpm simulate:inbound "¿Hay Wi-Fi?" --id wamid.SIM.DUPTEST` |
+| Eval IA sin llamadas (wiring) | `pnpm eval:ai --dry-run` |
+| Eval IA real (requiere modo live + clave) | `pnpm eval:ai --tenant casa-pelicano-demo` |
+| Backup local | `pnpm backup:create` |
+| Restore + verificación | `pnpm backup:restore <dump> <url-destino>` |
+| Retención | `pnpm retention:run` |
+| Bootstrap de tenant | `pnpm bootstrap:tenant --name … --phone-number-id … --email … --knowledge faq.json` |
+| Auditar dependencias / escanear secretos | `pnpm audit:gate` / `pnpm secrets` |
+| Regenerar migraciones tras cambiar el esquema | `pnpm db:generate && pnpm db:migrate` |
+
+`pnpm dev` ejecuta solo `@ab/api` y `@ab/dashboard`. La app Next.js legacy de la
+raíz (`pnpm dev:legacy`, `src/`) es V1: otra base de datos/login y **choca con
+la API en el puerto 3001** (M7). No la arranques.
+
+## Flujo de prueba de punta a punta (sin Meta)
+
+1. `pnpm dev`.
+2. `pnpm simulate:inbound "¿A qué hora es el check-in?"` — el simulador firma el
+   payload con `META_APP_SECRET`; la API lo acepta y el procesador responde.
+3. Verifica en la base local:
+
+   ```bash
+   docker compose exec postgres psql -U postgres -d automation -c \
+     "select direction, status, left(body,60) from messages order by created_at desc limit 4;"
+   ```
+
+4. Con el gateway offline las respuestas son deterministas; para probar el
+   modelo real usa `LLM_MODE=live` y ejecuta `pnpm eval:ai`.
+
+## Solución de problemas
+
+| Síntoma | Causa / acción |
+|---|---|
+| `test database is not reachable` | `pnpm db:up`; si el volumen es viejo, crea `automation_test` (ver arriba) |
+| `port is already allocated` en 55432 | usa `AB_POSTGRES_PORT=55433 pnpm db:up` y ajusta las dos URLs en `.env` |
+| `EADDRINUSE` en 3001 | otro proceso (¿la app legacy?) usa el puerto; detenlo, no uses `dev:legacy` |
+| Login muestra "No se pudo conectar con el servidor" | la API no está corriendo o `API_BASE_URL` está mal; el route handler devuelve `503 upstream_unavailable` |
+| Tras login la pantalla no cambia | recarga forzada; el arreglo usa navegación completa (`hardNavigate`) para invalidar la caché del App Router |
+| La API dice `LLM_MODE=live requires a real LLM_API_KEY` | define una clave real o no-placeholder, o usa `LLM_MODE=auto`/`offline` |
+| Aparece `[env] Ignoring legacy OPENAI_…` | corrige `.env` a `LLM_API_KEY` / `LLM_MODEL` |
+| `pnpm eval:ai` sale con código 1 | el modo efectivo es offline o hubo un mismatch del modelo; revisa la salida |
+
+Despliegue: `docs/deployment/production-deployment.md` (Oracle Cloud Always
+Free, con Railway Free como respaldo) y
+`docs/deployment/operations-runbook.md`.
