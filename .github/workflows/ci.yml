@@ -34,14 +34,10 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/automation
       DATABASE_URL_TEST: postgresql://postgres:postgres@127.0.0.1:5432/automation_test
-      # Dev placeholders so env validation passes in CI — production boot
-      # rejects these (see apps/api/src/env.ts).
       META_APP_SECRET: ci-meta-app-secret-0123456789
       META_VERIFY_TOKEN: ci-verify-token
       WHATSAPP_ACCESS_TOKEN: ci-token-not-a-real-token
       WHATSAPP_API_VERSION: v21.0
-      # CI never calls a real provider; the eval harness refuses a non-dry run
-      # in this mode.
       LLM_MODE: offline
       LLM_MODEL: gpt-4o-mini
       JWT_SECRET: ci-jwt-secret-0123456789-abcdefghijklmnop
@@ -53,24 +49,48 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # gitleaks needs the commit range base to resolve; a depth-1 clone
-          # fails with "ambiguous argument <sha>^..<sha>" on multi-commit pushes.
           fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      # pnpm comes from corepack (package.json "packageManager"), not an action.
       - name: Enable pnpm via corepack
         run: corepack enable
 
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      # Same steps as `pnpm ci:local` — one definition, two runners.
-      - name: CI checks
-        run: pnpm ci:local
+      # =========================================================
+      # Definition of DoD Checks
+      # =========================================================
+      - name: Run TypeCheck
+        run: pnpm typecheck
+
+      - name: Run Lint
+        run: pnpm lint
+
+      - name: Run Tests
+        run: pnpm test
+
+      - name: Verify DoD Compliance
+        run: |
+          echo "🔍 Verifying Definition of Done compliance..."
+          
+          # Check if .definition-of-done.md exists
+          if [ ! -f docs/definition-of-done.md ]; then
+            echo "❌ Missing: docs/definition-of-done.md"
+            exit 1
+          fi
+          
+          # Run pnpm validate if script exists
+          if [ -f package.json ]; then
+            if grep -q '"validate"' package.json; then
+              pnpm validate
+            fi
+          fi
+          
+          echo "✅ DoD compliance checks passed"
 
       - name: Secret scan (gitleaks)
         uses: gitleaks/gitleaks-action@v2
