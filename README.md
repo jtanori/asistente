@@ -87,14 +87,22 @@ provider/model must support strict `json_schema` structured outputs
 ## Tests
 
 ```bash
+pnpm verify                                      # THE gate: every check below, in CI order
 pnpm typecheck
 pnpm test                                        # unit tests (no DB needed)
 pnpm test:integration                            # API integration suite vs 55432/automation_test
 pnpm lint
-pnpm ci:local                                    # same gates as .github/workflows/ci.yml
+pnpm ci:local                                    # alias of pnpm verify
 pnpm audit:gate
 pnpm secrets
 ```
+
+`pnpm verify` is defined once in `scripts/verify.sh`, and CI runs the same
+steps (`scripts/check-workflow.sh` fails if the two lists drift). Without a
+reachable Postgres it stops with instructions; `SKIP_DB_TESTS=1 pnpm verify`
+runs everything else and reports the integration tests as **skipped**, never
+as passed. How to open a PR (scope contract, adversarial review):
+`AGENTS.md` + `.github/PULL_REQUEST_TEMPLATE.md`.
 
 ## AI evaluation
 

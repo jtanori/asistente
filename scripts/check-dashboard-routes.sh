@@ -23,11 +23,13 @@ if [ ! -d .next ]; then
 fi
 
 # Start the production server in the background; always clean it up.
-npx next start -p "$PORT" -H 127.0.0.1 >/tmp/dashboard-smoke.log 2>&1 &
+LOG="$(mktemp -t dashboard-smoke.XXXXXX.log)"
+npx next start -p "$PORT" -H 127.0.0.1 >"$LOG" 2>&1 &
 SERVER_PID=$!
 cleanup() {
   kill "$SERVER_PID" 2>/dev/null || true
   wait "$SERVER_PID" 2>/dev/null || true
+  rm -f "$LOG"
 }
 trap cleanup EXIT
 
@@ -42,7 +44,7 @@ for _ in $(seq 1 30); do
 done
 if [ "$ready" -ne 1 ]; then
   echo "!! dashboard did not start; log:" >&2
-  cat /tmp/dashboard-smoke.log >&2
+  cat "$LOG" >&2
   exit 1
 fi
 
@@ -69,6 +71,10 @@ check /data-rights 200 "public legal page without session"
 check /login 200 "login without session"
 check /conversations 307 "protected page redirects to login"
 check / 307 "protected root redirects to login"
+# Note: the middleware only checks that the session cookie is *present*; it
+# does not verify the JWT. That is deliberate (the API is the auth boundary:
+# every /api/* route and the Fastify API validate the token). This assertion
+# therefore documents presence-only behaviour — it is not a security check.
 check /login 307 "login with session redirects to /" "ab_token=smoke-test"
 
 if [ "$failures" -gt 0 ]; then

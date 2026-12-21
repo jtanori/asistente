@@ -31,6 +31,17 @@ for script in scripts/*.sh; do
   fi
 done
 
+# scripts/*.mjs: `node --check` parses without executing.
+if command -v node >/dev/null 2>&1; then
+  for script in scripts/*.mjs; do
+    if node --check "$script" >/dev/null 2>&1; then
+      pass "node --check $script"
+    else
+      bad "node --check $script (syntax error)"
+    fi
+  done
+fi
+
 # --- Definition of Done -----------------------------------------------------
 if [ -f docs/definition-of-done.md ]; then
   pass "docs/definition-of-done.md exists"
@@ -74,11 +85,16 @@ gate_commands=(
   "pnpm audit:gate"
   "pnpm secrets"
 )
+# Comments must not satisfy the check: strip them before matching, otherwise
+# "pnpm test   # TODO wire this up" would count as wired up.
+strip_comments() { sed -E 's/(^|[[:space:]])#.*$//' "$1"; }
+VERIFY_CODE="$(strip_comments scripts/verify.sh)"
+CI_CODE="$(strip_comments .github/workflows/ci.yml)"
 for cmd in "${gate_commands[@]}"; do
   in_verify=0
   in_ci=0
-  grep -Fq -- "$cmd" scripts/verify.sh && in_verify=1
-  grep -Fq -- "$cmd" .github/workflows/ci.yml && in_ci=1
+  grep -Fq -- "$cmd" <<<"$VERIFY_CODE" && in_verify=1
+  grep -Fq -- "$cmd" <<<"$CI_CODE" && in_ci=1
   if [ "$in_verify" -eq 1 ] && [ "$in_ci" -eq 1 ]; then
     pass "gate parity: $cmd"
   elif [ "$in_verify" -eq 1 ]; then
@@ -89,6 +105,34 @@ for cmd in "${gate_commands[@]}"; do
     bad "gate parity: '$cmd' is missing from BOTH verify.sh and CI"
   fi
 done
+
+# --- CI supplies the env verify.sh defaults --------------------------------
+# apps/api/src/env.ts validates these at import time; if CI forgot one, the
+# suite would fail there and pass locally (or the reverse).
+env_vars=(
+  DATABASE_URL DATABASE_URL_TEST META_APP_SECRET META_VERIFY_TOKEN
+  WHATSAPP_ACCESS_TOKEN JWT_SECRET MAKE_WEBHOOK_SIGNING_SECRET
+)
+for var in "${env_vars[@]}"; do
+  if grep -Eq "^[[:space:]]*$var:" <<<"$CI_CODE"; then
+    pass "CI env: $var"
+  else
+    bad "CI env: $var missing from .github/workflows/ci.yml env block"
+  fi
+done
+
+# --- pr-scope workflow logic ------------------------------------------------
+# The scope contract is JavaScript embedded in YAML: nothing else lints it,
+# and a broken regex either fails every PR or silently passes everything.
+if command -v node >/dev/null 2>&1; then
+  if node scripts/pr-scope-selftest.mjs >/dev/null 2>&1; then
+    pass "pr-scope workflow self-test (linked issue + 5 sections)"
+  else
+    bad "pr-scope workflow self-test failed (run: node scripts/pr-scope-selftest.mjs)"
+  fi
+else
+  echo "  ! node not available — skipping pr-scope self-test" >&2
+fi
 
 # --- CODEOWNERS has no placeholder users ------------------------------------
 # Only rule lines count: comment lines may legitimately mention the old

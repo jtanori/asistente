@@ -15,7 +15,12 @@ jobs:
       - uses: actions/github-script@v7
         with:
           script: |
-            const body = context.payload.pull_request.body || "";
+            // Strip fenced code blocks so a pasted template inside a fence
+            // cannot satisfy the contract.
+            const body = (context.payload.pull_request.body || "").replace(
+              /```[\s\S]*?```/g,
+              ""
+            );
             const missing = [];
 
             const linkedIssue =

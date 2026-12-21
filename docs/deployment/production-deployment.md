@@ -44,14 +44,16 @@ Meta ─────TLS──► api.wasistant.com/webhooks/whatsapp ──► a
 ## 0. Antes de desplegar: compuertas en local
 
 ```bash
-pnpm ci:local                       # typecheck, lint, unit, integración, build dashboard, audit, secretos
+pnpm verify                         # gate completo: typecheck, lint, unit, integración, build, audit, secretos
 pnpm eval:ai --dry-run              # wiring del gateway offline
 pnpm audit:gate
 pnpm secrets
 ```
 
-`pnpm ci:local` requiere `pnpm db:up` (Postgres local en 55432). En GitHub, el
-job `verify` corre lo mismo contra su servicio Postgres.
+`pnpm verify` requiere `pnpm db:up` (Postgres local en 55432); sin base falla
+con instrucciones, y `SKIP_DB_TESTS=1 pnpm verify` corre todo menos la
+integración (la reporta como *skipped*). En GitHub, el job `verify` corre los
+mismos pasos contra su servicio Postgres. `pnpm ci:local` es un alias.
 
 > **GitHub Actions y facturación.** El repo es **público**, así que Actions es
 > gratuito y `verify` corre sin consumir minutos. Si lo vuelves privado, la

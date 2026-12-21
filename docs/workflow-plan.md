@@ -37,8 +37,9 @@ contrato de alcance para fusionar.
 | `pr-scope.yml` | `.github/workflows/pr-scope.yml` — exige `Closes #` + secciones *Issue acceptance criteria / In scope / Out of scope / Verification / Adversarial review* |
 | `PULL_REQUEST_TEMPLATE.md` | Reescrito con la misma estructura + enlace a la DoD y sección de adversarial review |
 | `.coderabbit.yaml` | `.coderabbit.yaml` — `chill`, advisory, instrucciones de alcance + seguridad (aislamiento por tenant/RLS, firma de webhook WhatsApp, sin secretos/PII en logs), `code_guidelines`: `AGENTS.md`, DoD, ADRs |
-| `check_scripts.sh` | `scripts/check-workflow.sh` — `bash -n` en `scripts/*.sh`, existencia de la DoD, YAML válido de templates, sintaxis básica de `CODEOWNERS` |
+| `check_scripts.sh` | `scripts/check-workflow.sh` — `bash -n` en `scripts/*.sh`, `node --check` en `scripts/*.mjs`, existencia de la DoD, YAML válido de templates, **paridad del gate** (`verify.sh` ≡ CI), **paridad de entorno** (CI define todas las variables que valida `env.ts`), self-test de `pr-scope`, y `CODEOWNERS` sin placeholders |
 | (sin equivalente) | `scripts/check-dashboard-routes.sh` — smoke test HTTP del middleware: públicas 200 sin sesión, protegidas 307 a `/login`, `/login` con cookie → `/`. Cubre el bug de #1 con un gate, no solo con revisión manual |
+| (sin equivalente) | `scripts/pr-scope-selftest.mjs` — ejecuta el JavaScript embebido de `pr-scope.yml` contra fixtures (issue enlazado, URL de issue, sin issue, solo el enlace, template dentro de un bloque de código). Ningún linter mira ese YAML y su fallo es silencioso |
 | `ISSUE_IMPLEMENTATION_PLANS.md` | Este documento + regla en `AGENTS.md`: issue con criterios de aceptación antes de codificar |
 | Triage 3 buckets + regla de 2 rondas | Copiado a `AGENTS.md` y a la DoD |
 
@@ -106,6 +107,8 @@ cuerpo del PR (sección *Adversarial review* del template, enforced por
 | 8 | DoD: *"la misma que verifica el CI"* (CI solo chequea existencia) | Redacción honesta: CI enforced vs checklist manual |
 | 9 | `config.yml` → `blob/main` 404 hasta mergear | Aceptado (práctica estándar); se resuelve al fusionar |
 | 10 | Distinción solo por color | Caption "Asistente" + `data-sender` + `aria-label` por remitente; color no es el único canal |
+| 11 | *(encontrado por la revisión adversarial de **este** diff)* `pr-scope.yml` tenía las regex con los escapes duplicados (una barra invertida de más en cada escape de las regex), así que **ningún** PR habría podido enlazar un issue | Regex corregidas + `scripts/pr-scope-selftest.mjs`, que corre los fixtures como test y quedó cableado en `check-workflow.sh` (probado reintroduciendo el bug) |
+| 12 | *(mismo diff)* `verify.sh` corría `pnpm test` sin las variables de entorno que CI sí define: `shutdown.test.ts` fallaba por entorno, no por el cambio | Defaults de CI exportados en `verify.sh` + chequeo de paridad de entorno en `check-workflow.sh` |
 
 ## 6. Pendiente manual (fuera del repo)
 
