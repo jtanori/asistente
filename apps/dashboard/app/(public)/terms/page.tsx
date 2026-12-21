@@ -7,10 +7,9 @@ export const metadata: Metadata = {
 };
 
 /**
- * Borrador redactado a partir de docs/security/privacy.md (inventario de
- * datos, retención y encargados). No existe un documento de términos en
- * docs/; este texto es DRAFT y requiere revisión legal antes de usarse con
- * clientes reales, igual que el aviso de privacidad.
+ * Fuente: docs/security/terms.md (fuente de verdad; derivado de
+ * docs/security/privacy.md). DRAFT: requiere revisión legal antes de usarse
+ * con clientes reales, igual que el aviso de privacidad.
  */
 export default function TermsPage() {
   return (
@@ -45,29 +44,31 @@ export default function TermsPage() {
         atender conversaciones que incumplan estas condiciones.
       </p>
 
-      <h2 className="section-title">English</h2>
-      <p>
-        By messaging us on WhatsApp you agree that an automated assistant answers your
-        questions about Casa Pelícano services, prices and availability, and that a person
-        from the business may take over the conversation when the assistant cannot help.
-      </p>
-      <p>
-        <strong>Automated replies.</strong> The assistant answers from information approved by
-        the business. If it cannot find an answer, it says so and hands the conversation to a
-        person. Prices and availability may change; confirm final details with the business
-        before booking.
-      </p>
-      <p>
-        <strong>Your data.</strong> We process your number, your name (if you share it) and
-        your message content only to reply and, if you ask, to prepare a quote. Messages are
-        kept for 90 days by default and then deleted. See the{" "}
-        <a href="/privacy-policy">privacy notice</a> and <a href="/data-rights">your rights</a>.
-      </p>
-      <p>
-        <strong>Acceptable use.</strong> Do not send sensitive data (passwords, bank details,
-        ID documents) over this channel. The business may stop serving conversations that
-        breach these terms.
-      </p>
+      <div lang="en">
+        <h2 className="section-title">English</h2>
+        <p>
+          By messaging us on WhatsApp you agree that an automated assistant answers your
+          questions about Casa Pelícano services, prices and availability, and that a person
+          from the business may take over the conversation when the assistant cannot help.
+        </p>
+        <p>
+          <strong>Automated replies.</strong> The assistant answers from information approved by
+          the business. If it cannot find an answer, it says so and hands the conversation to a
+          person. Prices and availability may change; confirm final details with the business
+          before booking.
+        </p>
+        <p>
+          <strong>Your data.</strong> We process your number, your name (if you share it) and
+          your message content only to reply and, if you ask, to prepare a quote. Messages are
+          kept for 90 days by default and then deleted. See the{" "}
+          <a href="/privacy-policy">privacy notice</a> and <a href="/data-rights">your rights</a>.
+        </p>
+        <p>
+          <strong>Acceptable use.</strong> Do not send sensitive data (passwords, bank details,
+          ID documents) over this channel. The business may stop serving conversations that
+          breach these terms.
+        </p>
+      </div>
     </article>
   );
 }

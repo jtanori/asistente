@@ -45,28 +45,30 @@ export default function DataRightsPage() {
         el proveedor que genera las respuestas automáticas. Sin analítica ni rastreo.
       </p>
 
-      <h2 className="section-title">English</h2>
-      <p>
-        Under the LFPDPPP you have the right to <strong>access</strong> your personal data,{" "}
-        <strong>rectify</strong> it if inaccurate, <strong>cancel</strong> it (delete it) and{" "}
-        <strong>object</strong> to its processing.
-      </p>
-      <p>
-        <strong>How to exercise them:</strong> write to the business at this same WhatsApp
-        number stating which right you want to exercise. The operator can provide a copy of
-        your data (conversations, messages and related quotes) and, on request, delete it
-        entirely from the business database.
-      </p>
-      <p>
-        <strong>What we keep:</strong> your phone number, your name (if you shared it), your
-        message content and, if you requested a quote, the request details (name, dates,
-        service, group size). Messages are deleted automatically after the business retention
-        period (90 days by default).
-      </p>
-      <p>
-        <strong>Who it is shared with:</strong> only WhatsApp (message delivery) and the
-        provider that generates automated replies. No analytics, no tracking.
-      </p>
+      <div lang="en">
+        <h2 className="section-title">English</h2>
+        <p>
+          Under the LFPDPPP you have the right to <strong>access</strong> your personal data,{" "}
+          <strong>rectify</strong> it if inaccurate, <strong>cancel</strong> it (delete it) and{" "}
+          <strong>object</strong> to its processing.
+        </p>
+        <p>
+          <strong>How to exercise them:</strong> write to the business at this same WhatsApp
+          number stating which right you want to exercise. The operator can provide a copy of
+          your data (conversations, messages and related quotes) and, on request, delete it
+          entirely from the business database.
+        </p>
+        <p>
+          <strong>What we keep:</strong> your phone number, your name (if you shared it), your
+          message content and, if you requested a quote, the request details (name, dates,
+          service, group size). Messages are deleted automatically after the business retention
+          period (90 days by default).
+        </p>
+        <p>
+          <strong>Who it is shared with:</strong> only WhatsApp (message delivery) and the
+          provider that generates automated replies. No analytics, no tracking.
+        </p>
+      </div>
     </article>
   );
 }

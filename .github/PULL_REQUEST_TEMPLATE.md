@@ -1,30 +1,40 @@
-# Pull Request
+Closes #
 
-## Qué cambia y por qué
+## Issue acceptance criteria
 
-<!-- Una o dos frases. Enlaza el issue: Closes #N / Fixes #N -->
+<!-- Copy the linked issue's acceptance criteria / checkboxes here. -->
 
-## Tipo de cambio
+- [ ]
 
-- [ ] `feat` (nueva funcionalidad)
-- [ ] `fix` (corrección de bug)
-- [ ] `docs` (documentación)
-- [ ] `refactor` (refactorización sin cambio de comportamiento)
-- [ ] `test` (solo tests)
-- [ ] `chore` (CI, configuración, dependencias)
+## In scope
 
-## Definition of Done
+<!-- List the files/areas this PR is expected to change and why. One issue per PR. -->
 
-Ver `docs/definition-of-done.md`. Marca solo lo que verificaste:
+-
 
-- [ ] Enlaza el issue (o explica por qué no hay issue)
-- [ ] `pnpm typecheck` y `pnpm lint` pasan
-- [ ] `pnpm test` pasa; si toca API/BD, `pnpm test:integration` pasa
-- [ ] `pnpm audit:gate` y `pnpm secrets` pasan (sin advisories ni secretos nuevos)
-- [ ] Documentación actualizada si cambia un comando, variable o contrato
-- [ ] Probado en local (`pnpm dev`) o en Railway; build del dashboard si aplica
-- [ ] Sin breaking changes (o descritos arriba)
+## Out of scope / deferred
 
-## Revisión
+<!-- List known exclusions or review findings moved to follow-up issues. Link each follow-up issue. -->
 
-<!-- El CODEOWNER correspondiente aprueba según CODEOWNERS. No menciones usuarios placeholder. -->
+-
+
+## Verification
+
+<!-- Commands run and results. The gate is pnpm verify (scripts/verify.sh). -->
+
+- [ ] `pnpm verify` (or state what could not run and why — see AGENTS.md)
+
+## Adversarial review
+
+<!-- Attack your own diff before opening the PR (see AGENTS.md). Record each
+     finding as fixed / deferred to follow-up issue / rejected with rationale. -->
+
+- [ ] Scope: every changed file declared above; one issue per PR
+- [ ] Security: no secrets/PII in logs, tenant isolation intact, no new public surface without explicit allow-list
+- [ ] Edge cases: trailing slash, query strings, case sensitivity, unknown values, empty/error states
+- [ ] Tests: a test or gate reproduces the bug / verifies the fix (or why it doesn't apply)
+- [ ] Docs: commands, env vars, or contracts updated if changed
+
+## Scope rule
+
+If a fix or review finding falls outside the declared scope, either update the issue/scope before working on it or move it to a follow-up issue. Do not expand this PR into unrelated hardening or pre-existing machinery. Full criteria: `docs/definition-of-done.md`.

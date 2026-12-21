@@ -50,33 +50,35 @@ export default function PrivacyPolicyPage() {
         <a href="/data-rights">Tus derechos</a>.
       </p>
 
-      <h2 className="section-title">English</h2>
-      <p>
-        When you message us on WhatsApp we process: your phone number, your name (if you
-        share it) and the content of your messages.
-      </p>
-      <p>
-        <strong>Why:</strong> to answer your questions about services, prices and
-        availability, and to prepare a quote if you ask for one.
-      </p>
-      <p>
-        <strong>Where:</strong> in the business database (PostgreSQL), with access limited to
-        the people who operate the business.
-      </p>
-      <p>
-        <strong>How long:</strong> messages are kept for the period set in the business
-        configuration (90 days by default) and then deleted automatically. You can ask for
-        full deletion of your data and a copy by writing to the business.
-      </p>
-      <p>
-        <strong>Who it is shared with:</strong> only the messaging provider (WhatsApp) and the
-        provider that generates replies. Never shared with third parties for advertising.
-      </p>
-      <p>
-        <strong>Your rights:</strong> access, rectification, cancellation and objection
-        (LFPDPPP). Request them from the business at this same number. See{" "}
-        <a href="/data-rights">Your rights</a>.
-      </p>
+      <div lang="en">
+        <h2 className="section-title">English</h2>
+        <p>
+          When you message us on WhatsApp we process: your phone number, your name (if you
+          share it) and the content of your messages.
+        </p>
+        <p>
+          <strong>Why:</strong> to answer your questions about services, prices and
+          availability, and to prepare a quote if you ask for one.
+        </p>
+        <p>
+          <strong>Where:</strong> in the business database (PostgreSQL), with access limited to
+          the people who operate the business.
+        </p>
+        <p>
+          <strong>How long:</strong> messages are kept for the period set in the business
+          configuration (90 days by default) and then deleted automatically. You can ask for
+          full deletion of your data and a copy by writing to the business.
+        </p>
+        <p>
+          <strong>Who it is shared with:</strong> only the messaging provider (WhatsApp) and the
+          provider that generates replies. Never shared with third parties for advertising.
+        </p>
+        <p>
+          <strong>Your rights:</strong> access, rectification, cancellation and objection
+          (LFPDPPP). Request them from the business at this same number. See{" "}
+          <a href="/data-rights">Your rights</a>.
+        </p>
+      </div>
     </article>
   );
 }

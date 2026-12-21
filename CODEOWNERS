@@ -2,6 +2,12 @@
 # Las rutas críticas exigen revisión de @jtanori antes de fusionar.
 # (Los usuarios placeholder anteriores — @usuario-db, @all-maintainers, etc. —
 # no existen en GitHub y nunca dispararon revisión.)
+#
+# Nota: con un solo mantenedor, todas las rutas apuntan a @jtanori. La
+# distinción de rutas documenta intención; la protección real es la branch
+# protection en main (paso manual en Settings de GitHub, ver
+# docs/workflow-plan.md §6). Orden: patrones específicos ANTES que los
+# generales (la última coincidencia gana en GitHub).
 
 # API y paquetes compartidos
 /apps/api/**        @jtanori
@@ -17,8 +23,10 @@
 /.env*.example       @jtanori
 
 # Documentación legal y de seguridad (requiere revisión explícita)
-docs/security/**     @jtanori
-docs/definition-of-done.md @jtanori
+# Específicos antes de /docs/** para que no queden tapados.
+/docs/security/**             @jtanori
+/docs/definition-of-done.md  @jtanori
+/docs/workflow-plan.md       @jtanori
 
 # Resto de documentación
 /docs/**             @jtanori

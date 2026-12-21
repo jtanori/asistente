@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { hardNavigate } from "@/lib/navigation";
 
@@ -100,11 +101,11 @@ export default function LoginPage() {
         </form>
 
         <p className="login-legal">
-          <a href="/privacy-policy">Privacidad</a>
+          <Link href="/privacy-policy">Privacidad</Link>
           <span aria-hidden="true"> · </span>
-          <a href="/terms">Términos</a>
+          <Link href="/terms">Términos</Link>
           <span aria-hidden="true"> · </span>
-          <a href="/data-rights">Tus derechos</a>
+          <Link href="/data-rights">Tus derechos</Link>
         </p>
       </div>
     </main>
