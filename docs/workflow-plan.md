@@ -111,10 +111,32 @@ cuerpo del PR (sección *Adversarial review* del template, enforced por
 | 12 | *(mismo diff)* `verify.sh` corría `pnpm test` sin las variables de entorno que CI sí define: `shutdown.test.ts` fallaba por entorno, no por el cambio | Defaults de CI exportados en `verify.sh` + chequeo de paridad de entorno en `check-workflow.sh` |
 | 13 | *(mismo diff)* `check-dashboard-routes.sh` usaba un puerto fijo y solo esperaba un 200: con un servidor viejo escuchando ahí, **daba verde contra un build obsoleto**. El test negativo (quitar `/terms` del allow-list) pasó cuando debía fallar | Puerto efímero libre, error duro si `DASHBOARD_SMOKE_PORT` ya está ocupado, aborto si el servidor muere al arrancar. Reintroducido el bug: ahora falla `✗ /terms -> 307` |
 
+### 5.1 Excepción registrada: un PR con tres issues
+
+El PR cierra #1, #2 y #4 en un solo cambio, que viola la regla *un issue por
+PR* de `AGENTS.md`. Se acepta como excepción **documentada** porque:
+
+- los tres estaban bloqueados por la misma causa (CI sin enforcement, sin
+  DoD), así que cualquier orden dejaba un issue imposible de verificar;
+- el mismo gate (`pnpm verify` + smoke de rutas) verifica los tres;
+- deshacer la rama en tres PRs implicaba reescribir historia ya revisada y
+  aprobada por el CI, con más riesgo que mantenerla junta.
+
+Lo que evita que se repita: `pr-scope.yml` exige criterios de aceptación en el
+cuerpo, `AGENTS.md` fija la regla y la plantilla de PR pide declarar el issue
+enlazado. La próxima excepción tiene que justificarse igual, en el PR.
+
 ## 6. Pendiente manual (fuera del repo)
 
 - **Branch protection en `main`** (Settings → Branches): exigir CI en verde
   + revisión de CODEOWNER. La API devuelve 403 para esta integración en
   ambos repos; es un paso en la UI de GitHub.
 - **Revisión legal** de los textos DRAFT (`docs/security/privacy*.md`,
-  `terms.md`) antes de uso con clientes reales.
+  `terms.md`) antes de uso con clientes reales → issue #9.
+
+Issues de seguimiento abiertos por los hallazgos diferidos de este cambio:
+
+- **#7** — E2E del hilo de conversación (asistente vs personal) usando
+  `data-sender`; hoy la distinción solo está cubierta a mano.
+- **#8** — activar branch protection en `main` (paso manual en Settings).
+- **#9** — revisión legal de los textos DRAFT y retiro del banner.
