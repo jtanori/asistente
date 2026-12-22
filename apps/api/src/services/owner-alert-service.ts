@@ -16,7 +16,7 @@ export interface OwnerAlertDeps {
 function textField(summary: Record<string, unknown>, key: string): string | undefined {
   const value = summary[key];
   if (typeof value !== "string") return undefined;
-  const trimmed = value.trim();
+  const trimmed = value.replace(/\s+/g, " ").trim();
   return trimmed.length > 0 ? trimmed : undefined;
 }
 

@@ -281,8 +281,9 @@ Contrato de la plantilla en Meta (aprobada en el WABA del canal):
 categoría UTILITY, dos parámetros de body `{{1}}` = etiqueta del evento y
 `{{2}}` = detalle seguro. Ejemplo de body: `Wasi: {{1}}. {{2}}`. El código envía
 solo etiqueta/detalle (nombre del cliente, motivo, campos faltantes o acción de
-error), nunca cuerpos crudos de mensajes, teléfonos ni secretos. El teléfono se
-valida en formato E.164 (`+` y dígitos) y se normaliza sin `+` para Graph API.
+error); nunca cuerpos crudos de mensajes ni secretos. Los logs de
+`owner_alert.*` no incluyen teléfonos. El teléfono se valida en formato E.164
+(`+` y dígitos) y se normaliza sin `+` para Graph API.
 Si el teléfono es el número de prueba de Meta, debe estar en la allowlist
 (#30). Un fallo de envío se registra como `owner_alert.failed` con `errorCode`
 y no rompe el pipeline. El editor estructurado del dashboard llegará en #25;

@@ -77,6 +77,18 @@ describe("buildOwnerAlertMessage", () => {
     });
   });
 
+  it("collapses whitespace in customer names before using them as template parameters", () => {
+    expect(
+      buildOwnerAlertMessage("handoff.requested", "es", {
+        customerName: "María\n  Pérez\t",
+        reason: "explicit_escalation",
+      }),
+    ).toEqual({
+      label: "Handoff pendiente",
+      detail: "María Pérez - explicit_escalation",
+    });
+  });
+
   it("builds an actionable alert summary", () => {
     expect(
       buildOwnerAlertMessage("alert.raised", "es", {
