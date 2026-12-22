@@ -66,15 +66,19 @@ provider/model must support strict `json_schema` structured outputs
 
 | Variable | Default | Notes |
 |---|---|---|
-| `LLM_MODE` | `auto` | `auto`: offline if the key is empty/placeholder-shaped, live otherwise · `live`: requires a real key or boot fails · `offline`: always offline, even with a key |
+| `LLM_MODE` | `auto` | Code fallback when unset. `.env.example` uses `offline` for local dev · `auto`: offline if the key is empty/placeholder-shaped, live otherwise · `live`: requires a real key or boot fails · `offline`: always offline, even with a key |
 | `LLM_API_KEY` | empty | Placeholder-shaped (case-insensitive prefix): `dev-`, `placeholder-`, `replace-me`, `changeme`, `choose-a-random`, `sk-dev-` |
 | `LLM_ENDPOINT` | `https://api.openai.com/v1` | Base URL; the SDK appends `/chat/completions` |
 | `LLM_MODEL` | `gpt-4o-mini` | Model name |
 
 - Legacy `OPENAI_API_KEY` / `OPENAI_MODEL` are **warn-and-ignore**: a warning is
-  logged at boot and their values are never read.
-- Local `.env` uses `LLM_MODE=auto` with an empty `LLM_API_KEY`: the API boots
-  with the deterministic offline gateway and logs a warning.
+  logged at boot and their values are never read. The warning also fires when
+  they come from the shell environment, since the process environment wins over
+  `.env`.
+- Local `.env.example` uses `LLM_MODE=offline` with an empty `LLM_API_KEY`:
+  the API boots with the deterministic offline gateway (no external calls) and
+  logs that mode explicitly. `auto` remains available but is not the local
+  default.
 - Production uses `LLM_MODE=live` with a real key; any non-placeholder key is
   accepted so local OpenAI-compatible endpoints (Ollama/LM Studio/vLLM) work
   too (for example `LLM_ENDPOINT=http://localhost:11434/v1`,

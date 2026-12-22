@@ -188,7 +188,7 @@ describe("loadEnv LLM configuration", () => {
 
   it("applies the LLM defaults when variables are absent", () => {
     setEnv({ LLM_API_KEY: undefined, LLM_MODEL: undefined, LLM_ENDPOINT: undefined, LLM_MODE: undefined });
-    const env = loadEnv();
+    const env = loadEnv({ loadDotEnv: false });
     expect(env.LLM_API_KEY).toBe("");
     expect(env.LLM_MODEL).toBe(DEFAULT_LLM_MODEL);
     expect(env.LLM_ENDPOINT).toBe(DEFAULT_LLM_ENDPOINT);
@@ -197,20 +197,20 @@ describe("loadEnv LLM configuration", () => {
 
   it("treats an empty LLM_ENDPOINT as the default endpoint", () => {
     setEnv({ LLM_ENDPOINT: "" });
-    expect(loadEnv().LLM_ENDPOINT).toBe(DEFAULT_LLM_ENDPOINT);
+    expect(loadEnv({ loadDotEnv: false }).LLM_ENDPOINT).toBe(DEFAULT_LLM_ENDPOINT);
   });
 
   it("rejects an invalid LLM_ENDPOINT", () => {
     setEnv({ LLM_ENDPOINT: "not-a-url" });
-    expect(() => loadEnv()).toThrow(/LLM_ENDPOINT must be a valid URL/);
+    expect(() => loadEnv({ loadDotEnv: false })).toThrow(/LLM_ENDPOINT must be a valid URL/);
   });
 
   it("fails fast in live mode with an empty or placeholder key", () => {
     setEnv({ LLM_MODE: "live", LLM_API_KEY: "" });
-    expect(() => loadEnv()).toThrow(/LLM_MODE=live requires a real LLM_API_KEY/);
+    expect(() => loadEnv({ loadDotEnv: false })).toThrow(/LLM_MODE=live requires a real LLM_API_KEY/);
 
     setEnv({ LLM_MODE: "live", LLM_API_KEY: "sk-dev-ci-placeholder-key" });
-    expect(() => loadEnv()).toThrow(/LLM_MODE=live requires a real LLM_API_KEY/);
+    expect(() => loadEnv({ loadDotEnv: false })).toThrow(/LLM_MODE=live requires a real LLM_API_KEY/);
   });
 
   it("accepts any non-placeholder key in live mode (including local endpoints)", () => {
@@ -220,7 +220,7 @@ describe("loadEnv LLM configuration", () => {
       LLM_ENDPOINT: "http://localhost:11434/v1",
       LLM_MODEL: "llama3.2",
     });
-    const env = loadEnv();
+    const env = loadEnv({ loadDotEnv: false });
     expect(env.LLM_MODE).toBe("live");
     expect(env.LLM_API_KEY).toBe("ollama-local");
     expect(env.LLM_ENDPOINT).toBe("http://localhost:11434/v1");
@@ -229,15 +229,15 @@ describe("loadEnv LLM configuration", () => {
 
   it("accepts offline mode without a key or with a real key", () => {
     setEnv({ LLM_MODE: "offline", LLM_API_KEY: undefined });
-    expect(loadEnv().LLM_MODE).toBe("offline");
+    expect(loadEnv({ loadDotEnv: false }).LLM_MODE).toBe("offline");
 
     setEnv({ LLM_MODE: "offline", LLM_API_KEY: "sk-proj-real" });
-    expect(loadEnv().LLM_MODE).toBe("offline");
+    expect(loadEnv({ loadDotEnv: false }).LLM_MODE).toBe("offline");
   });
 
   it("rejects an unknown LLM_MODE", () => {
     setEnv({ LLM_MODE: "sometimes" });
-    expect(() => loadEnv()).toThrow(/Invalid environment/);
+    expect(() => loadEnv({ loadDotEnv: false })).toThrow(/Invalid environment/);
   });
 
   it("warns about legacy OPENAI_* vars and ignores them", () => {
@@ -248,7 +248,7 @@ describe("loadEnv LLM configuration", () => {
       OPENAI_API_KEY: "sk-legacy-looking-key",
       OPENAI_MODEL: "gpt-4o",
     });
-    const env = loadEnv();
+    const env = loadEnv({ loadDotEnv: false });
     expect(env.LLM_API_KEY).toBe("");
     expect(env.LLM_MODEL).toBe(DEFAULT_LLM_MODEL);
     const warnings = warnSpy.mock.calls.map((call) => String(call[0]));

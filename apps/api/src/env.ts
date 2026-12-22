@@ -127,8 +127,8 @@ function assertNoPlaceholders(): void {
 }
 
 /** Loads .env (once) and validates. Throws on the first invalid value. */
-export function loadEnv(): Env {
-  loadDotEnv();
+export function loadEnv(options: { loadDotEnv?: boolean } = {}): Env {
+  if (options.loadDotEnv !== false) loadDotEnv();
   applyFileEnv();
   warnLegacyLlmEnv();
 
