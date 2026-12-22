@@ -19,6 +19,16 @@ export interface SendTextResult {
   providerMessageId: string;
 }
 
+export interface SendTemplateInput {
+  phoneNumberId: string;
+  to: string;
+  templateName: string;
+  language: string;
+  bodyParameters: string[];
+}
+
+export type SendTemplateResult = SendTextResult;
+
 interface GraphErrorBody {
   error?: { message?: string; code?: number | string };
 }
@@ -79,6 +89,45 @@ export class WhatsAppClient {
       type: "text",
       to,
       text: { preview_url: false, body },
+    });
+
+    const providerMessageId = data.messages?.[0]?.id;
+    if (!providerMessageId) {
+      throw new WhatsAppApiError("Missing message id in WhatsApp response", 0, "invalid_response");
+    }
+
+    return { providerMessageId };
+  }
+
+  async sendTemplate(input: SendTemplateInput): Promise<SendTemplateResult> {
+    const { phoneNumberId, to, templateName, language, bodyParameters } = input;
+    if (!phoneNumberId || !to || !templateName || !language) {
+      throw new WhatsAppApiError(
+        "phoneNumberId, to, templateName and language are required",
+        0,
+        "invalid_request",
+      );
+    }
+
+    const components =
+      bodyParameters.length > 0
+        ? [
+            {
+              type: "body",
+              parameters: bodyParameters.map((text) => ({ type: "text", text })),
+            },
+          ]
+        : [];
+
+    const data = await this.request<SendMessageBody>(`/${phoneNumberId}/messages`, {
+      messaging_product: "whatsapp",
+      to,
+      type: "template",
+      template: {
+        name: templateName,
+        language: { code: language },
+        ...(components.length > 0 ? { components } : {}),
+      },
     });
 
     const providerMessageId = data.messages?.[0]?.id;

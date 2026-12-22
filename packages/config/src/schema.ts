@@ -53,6 +53,20 @@ export const tenantConfigSchema = z.object({
   notifications: z.object({
     leadWebhookUrl: z.string().url().optional(),
     alertWebhookUrl: z.string().url().optional(),
+    ownerAlerts: z
+      .object({
+        enabled: z.boolean().default(false),
+        phone: z
+          .string()
+          .regex(/^\+[1-9]\d{7,14}$/, "must be an E.164 phone number (for example +521555000000)")
+          .optional(),
+        templateName: z.string().min(1).max(64).optional(),
+        templateLanguage: z
+          .string()
+          .regex(/^(?:es|en)(?:_[A-Z]{2})?$/, "must be an es/en Meta template language code")
+          .optional(),
+      })
+      .optional(),
   }),
 });
 

@@ -1,4 +1,5 @@
 import type { Db } from "@ab/database";
+import type { SendTemplateInput, SendTemplateResult } from "@ab/whatsapp";
 import type { Logger } from "../logger.ts";
 import type { AiGateway } from "./ai-gateway.ts";
 import type { ConfigService } from "./config-service.ts";
@@ -16,6 +17,7 @@ export interface WaGateway {
     messageId: string;
     typingIndicator?: boolean;
   }): Promise<void>;
+  sendTemplate?(input: SendTemplateInput): Promise<SendTemplateResult>;
 }
 
 /** Everything the pipeline needs, built once by buildApp(). */

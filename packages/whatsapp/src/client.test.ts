@@ -116,6 +116,59 @@ describe("WhatsAppClient", () => {
     });
   });
 
+  it("sends a template message with body parameters", async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(url), init });
+      return jsonResponse({ messages: [{ id: "wamid.TEMPLATE" }] });
+    }) as unknown as typeof fetch;
+
+    const client = new WhatsAppClient({ accessToken: "token-1", fetchImpl });
+    const result = await client.sendTemplate({
+      phoneNumberId: "17841401234567890",
+      to: "521555000000",
+      templateName: "owner_alert",
+      language: "es_MX",
+      bodyParameters: ["Handoff pendiente", "Cliente - requiere atención"],
+    });
+
+    expect(result).toEqual({ providerMessageId: "wamid.TEMPLATE" });
+    const call = calls[0];
+    expect(call?.url).toBe("https://graph.facebook.com/v21.0/17841401234567890/messages");
+    const body = JSON.parse(String(call?.init?.body)) as Record<string, unknown>;
+    expect(body).toEqual({
+      messaging_product: "whatsapp",
+      to: "521555000000",
+      type: "template",
+      template: {
+        name: "owner_alert",
+        language: { code: "es_MX" },
+        components: [
+          {
+            type: "body",
+            parameters: [
+              { type: "text", text: "Handoff pendiente" },
+              { type: "text", text: "Cliente - requiere atención" },
+            ],
+          },
+        ],
+      },
+    });
+  });
+
+  it("validates required template fields", async () => {
+    const client = new WhatsAppClient({ accessToken: "t" });
+    await expect(
+      client.sendTemplate({
+        phoneNumberId: "1",
+        to: "2",
+        templateName: "",
+        language: "es",
+        bodyParameters: [],
+      }),
+    ).rejects.toThrow(WhatsAppApiError);
+  });
+
   it("rejects an empty response body id", async () => {
     const fetchImpl = (async () => jsonResponse({})) as unknown as typeof fetch;
     const client = new WhatsAppClient({ accessToken: "t", fetchImpl });
