@@ -169,7 +169,7 @@ export default function ConversationPage() {
                     customer
                       ? "message-customer"
                       : assistant
-                        ? "message-assistant"
+                        ? "message-staff"
                         : "message-staff"
                   }`}
                 >
