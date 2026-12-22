@@ -16,6 +16,12 @@ export interface GenerateReplyInput {
   knowledge: KnowledgeEntry[];
   history: ChatTurn[];
   text: string;
+  /**
+   * Chitchat (e.g. greetings) may be grounded without citing knowledge.
+   * Only waives the zero-citation check when the model itself reported
+   * grounded=true and did not cite any (invalid) id.
+   */
+  allowUncited?: boolean;
   /** C3: receives the token usage of the completion (optional, additive). */
   onUsage?: (usage: UsageReport) => void;
 }
@@ -53,5 +59,9 @@ export async function generateReply(input: GenerateReplyInput): Promise<ReplyRes
   const content = completion.choices[0]?.message.content;
   const model = parseStructuredOutput(content, replySchema);
 
-  return applyKnowledgeSafety({ knowledge: input.knowledge, model });
+  return applyKnowledgeSafety({
+    knowledge: input.knowledge,
+    model,
+    ...(input.allowUncited !== undefined ? { allowUncited: input.allowUncited } : {}),
+  });
 }

@@ -6,6 +6,7 @@ import type { ReplyResult, UsageReport } from "@ab/ai";
 import type { Classification, LeadField } from "@ab/core";
 import { configVersions, createDb, knowledgeItems, tenants } from "@ab/database";
 import { warnLegacyLlmEnv } from "../src/env.ts";
+import { withRetry } from "../src/retry.ts";
 import { resolveLlmMode } from "../src/services/ai-service.ts";
 import type { LlmMode } from "../src/services/ai-service.ts";
 import { offlineAi } from "../src/services/offline-ai.ts";
@@ -54,6 +55,7 @@ type EvalEngine = {
     knowledge: Array<{ id: string; question: string; answer: string; locale: Classification["language"] }>;
     history: Array<{ role: "user" | "assistant"; content: string }>;
     text: string;
+    allowUncited?: boolean;
     onUsage?: (usage: UsageReport) => void;
   }) => Promise<ReplyResult>;
 };
@@ -200,9 +202,13 @@ async function main(): Promise<void> {
 
     const started = performance.now();
     try {
-      const cls = await engine.classify(question.text, config.lead.requiredFields, {
-        onUsage: collect,
-      });
+      const cls = await withRetry(
+        () =>
+          engine.classify(question.text, config.lead.requiredFields, {
+            onUsage: collect,
+          }),
+        { retries: 1, baseMs: 250 },
+      );
 
       const knowledge = knowledgeRows
         .filter((row) => row.locale === cls.language)
@@ -213,16 +219,21 @@ async function main(): Promise<void> {
           locale: row.locale as Classification["language"],
         }));
 
-      const reply = await engine.generateReply({
-        businessName: config.business.name,
-        tone: config.assistant.tone,
-        language: cls.language,
-        maxLength: config.assistant.maxReplyLength,
-        knowledge,
-        history: [],
-        text: question.text,
-        onUsage: collect,
-      });
+      const reply = await withRetry(
+        () =>
+          engine.generateReply({
+            businessName: config.business.name,
+            tone: config.assistant.tone,
+            language: cls.language,
+            maxLength: config.assistant.maxReplyLength,
+            knowledge,
+            history: [],
+            text: question.text,
+            allowUncited: cls.intent === "greeting",
+            onUsage: collect,
+          }),
+        { retries: 1, baseMs: 250 },
+      );
 
       const elapsed = Math.round(performance.now() - started);
       const issues = compare(question, cls, reply);

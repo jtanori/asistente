@@ -247,6 +247,7 @@ printf '%s' "$NUEVO_VALOR" | railway variable set KEY --stdin --service api
 |---|---|---|
 | `LLM_API_KEY` | `api` | Si `LLM_MODE=live` y la clave es inválida/placeholder, la API no arranca. Verifica logs y `eval:ai` |
 | `LLM_ENDPOINT`, `LLM_MODEL`, `LLM_MODE` | `api` | Mantén `LLM_MODE=live` en producción; el modelo debe aceptar `response_format: json_schema` estricto y `temperature` (0 y 0.3) |
+| `LLM_TIMEOUT_MS` | `api` | Opcional, default `20000` ms por intento. El pipeline añade un reintento; el SDK no reintenta (`maxRetries: 0`) |
 | `META_APP_SECRET` | `api` | Debe coincidir con Meta App Dashboard; si cambia, actualiza ambos |
 | `META_VERIFY_TOKEN` | `api` | Actualiza también el handshake/webhook en Meta |
 | `WHATSAPP_ACCESS_TOKEN` | `api` | Token permanente/vigente de Meta |
@@ -276,7 +277,7 @@ railway ssh --project <project-id> --environment <environment-id> --service api 
 En producción debe verse el gateway configurado (`using the configured LLM
 gateway`), no `offline classifier`. Si aparece offline con `LLM_MODE=live`, la
 API no habría arrancado: revisa variables y logs. Nunca uses
-`LLM_MODE=offline` en producción. `eval:ai --tenant <slug>` hace 15 preguntas
+`LLM_MODE=offline` en producción. `eval:ai --tenant <slug>` hace las preguntas de `docs/testing/eval-questions.json`
 reales y consume tokens; sale con código 1 si hay mismatch o error. Con el
 modelo de razonamiento actual cada llamada puede tardar ~7 s; vigila los
 tiempos si cambias de modelo (timeout del cliente: 20 s + reintento).

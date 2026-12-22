@@ -41,12 +41,19 @@ export function buildKnowledgeBlock(knowledge: KnowledgeEntry[]): string {
 export function applyKnowledgeSafety(input: {
   knowledge: KnowledgeEntry[];
   model: ReplyModelOutput;
+  allowUncited?: boolean;
 }): ReplyResult {
   const validIds = new Set(input.knowledge.map((item) => item.id));
   const usedKnowledgeIds = input.model.usedKnowledgeIds.filter((id) => validIds.has(id));
+  const citedNothing = input.model.usedKnowledgeIds.length === 0;
 
   let grounded = input.model.grounded;
-  if (input.knowledge.length > 0 && grounded && usedKnowledgeIds.length === 0) {
+  if (
+    grounded &&
+    usedKnowledgeIds.length === 0 &&
+    !(input.allowUncited === true && citedNothing) &&
+    (input.knowledge.length > 0 || !citedNothing)
+  ) {
     grounded = false;
   }
 

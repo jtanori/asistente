@@ -11,6 +11,12 @@ export const FALLBACK_NO_HANDOFF: Record<"es" | "en", string> = {
   en: "I do not have that approved information right now. I can pass your message to a member of the team.",
 };
 
+/** Decline used when human handoff is disabled: never promises a person. */
+export const DECLINE_NO_HANDOFF: Record<"es" | "en", string> = {
+  es: "No tengo esa información aprobada en este momento. Puedo ayudarte con lo que está en mi conocimiento.",
+  en: "I don't have that approved information right now. I can help with what I do know.",
+};
+
 /** C2: shown when a staff reply would go out past WhatsApp's 24h window. */
 export const SERVICE_WINDOW_MESSAGE: Record<"es" | "en", string> = {
   es: "Han pasado más de 24 horas desde el último mensaje del cliente. WhatsApp ya no permite respuestas libres; el cliente debe escribir de nuevo.",
