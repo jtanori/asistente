@@ -91,6 +91,9 @@ pnpm --filter @ab/dashboard build
 step "dashboard routes smoke (middleware public/protected)"
 ./scripts/check-dashboard-routes.sh
 
+step "dashboard conversation E2E (assistant vs staff)"
+pnpm --filter @ab/dashboard test:e2e
+
 # --- supply chain ------------------------------------------------------------
 step "production dependency audit (accepted findings in docs/security/dependency-audit.md)"
 pnpm audit:gate

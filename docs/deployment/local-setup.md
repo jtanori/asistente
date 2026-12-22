@@ -155,6 +155,7 @@ el mecanismo de secretos de Docker.
 | Solo API / solo dashboard | `pnpm dev:api` / `pnpm dev:dashboard` |
 | Tests unitarios (sin DB) | `pnpm test` |
 | Tests de integración (API vs `automation_test`) | `pnpm test:integration` |
+| E2E del hilo (assistant vs staff) | `pnpm --filter @ab/dashboard test:e2e` (requiere `pnpm --filter @ab/dashboard build` y `pnpm --filter @ab/dashboard exec playwright install chromium`) |
 | Typecheck / lint | `pnpm typecheck` / `pnpm lint` |
 | Todas las compuertas de CI en local | `pnpm verify` (alias: `pnpm ci:local`) |
 | Simular entrada (webhook firmado) | `pnpm simulate:inbound "Hola, ¿a qué hora es el check-in?"` |

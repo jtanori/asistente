@@ -22,6 +22,8 @@ npm-debug.log*
 dist/
 build/
 coverage/
+test-results/
+playwright-report/
 
 # Database dumps and logs (scripts/backup.ts defaults to ./backups)
 backups/
