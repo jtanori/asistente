@@ -9,8 +9,11 @@ describe("metaErrorAction", () => {
     expect(metaErrorAction("190")).toContain("WHATSAPP_ACCESS_TOKEN");
   });
 
-  it("returns undefined for unknown codes", () => {
+  it("returns undefined for unknown codes including inherited property names", () => {
     expect(metaErrorAction(999999)).toBeUndefined();
     expect(metaErrorAction("network_error")).toBeUndefined();
+    expect(metaErrorAction("__proto__")).toBeUndefined();
+    expect(metaErrorAction("constructor")).toBeUndefined();
+    expect(metaErrorAction("toString")).toBeUndefined();
   });
 });

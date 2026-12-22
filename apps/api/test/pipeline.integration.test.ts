@@ -40,6 +40,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("message pipeline (integration)"
   let tenantId = "";
 
   const sent: Array<{ to: string; body: string }> = [];
+  const readCalls: Array<{ messageId: string; typingIndicator?: boolean }> = [];
   const turnInputs: GenerateTurnInput[] = [];
   let turnOverride: Partial<TurnResult> | null = null;
   let turnError: Error | null = null;
@@ -55,7 +56,12 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("message pipeline (integration)"
       sent.push({ to, body });
       return { providerMessageId: `wamid.OUT.${sent.length}.${randomUUID().slice(0, 8)}` };
     },
-    async markAsRead() {},
+    async markAsRead(input) {
+      readCalls.push({
+        messageId: input.messageId,
+        ...(input.typingIndicator !== undefined ? { typingIndicator: input.typingIndicator } : {}),
+      });
+    },
   };
 
   const fakeAi: AiGateway = {
@@ -185,6 +191,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("message pipeline (integration)"
 
   beforeEach(() => {
     sent.length = 0;
+    readCalls.length = 0;
     turnInputs.length = 0;
     turnOverride = null;
     turnError = null;
@@ -229,6 +236,9 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("message pipeline (integration)"
 
     await send(1);
     expect(sent).toHaveLength(1);
+    expect(readCalls.some((c) => c.messageId === "wamid.T06.1" && c.typingIndicator === true)).toBe(
+      true,
+    );
 
     const conversationId = await conversationIdFor(phone);
     await deps.handoffService.takeover(tenantId, conversationId, randomUUID());
@@ -236,6 +246,9 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("message pipeline (integration)"
     await send(2);
     expect(await rowsFor("wamid.T06.2")).toHaveLength(1);
     expect(sent).toHaveLength(1);
+    expect(readCalls.some((c) => c.messageId === "wamid.T06.2" && c.typingIndicator === true)).toBe(
+      false,
+    );
 
     await deps.handoffService.release(tenantId, conversationId, randomUUID());
 
@@ -461,6 +474,9 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("message pipeline (integration)"
     expect(sent[0]?.body).toContain("Integration Test");
     expect(sent[0]?.body).toContain("Hola");
     expect(turnInputs).toHaveLength(0);
+    expect(readCalls.some((c) => c.messageId === "wamid.FAST.1" && c.typingIndicator === true)).toBe(
+      false,
+    );
 
     const conversationId = await conversationIdFor(phone);
     const conversation = await db

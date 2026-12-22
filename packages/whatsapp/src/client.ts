@@ -90,13 +90,18 @@ export class WhatsAppClient {
   }
 
   /** Best effort: never throws, delivery of the receipt is optional. */
-  async markAsRead(input: { phoneNumberId: string; messageId: string }): Promise<void> {
+  async markAsRead(input: {
+    phoneNumberId: string;
+    messageId: string;
+    typingIndicator?: boolean;
+  }): Promise<void> {
     try {
+      const showTyping = this.typingIndicatorEnabled && input.typingIndicator === true;
       await this.request(`/${input.phoneNumberId}/messages`, {
         messaging_product: "whatsapp",
         status: "read",
         message_id: input.messageId,
-        ...(this.typingIndicatorEnabled ? { typing_indicator: { type: "text" } } : {}),
+        ...(showTyping ? { typing_indicator: { type: "text" } } : {}),
       });
     } catch {
       // intentionally ignored
