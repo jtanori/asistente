@@ -13,7 +13,7 @@ Cross-reference for `privacy.md` — every table, its PII, and its deletion path
 | `leads` | payload: name, date, partySize, service | **never** (explicit rule) | yes (cascade) |
 | `knowledge_items` | none (business content) | **never** | yes (cascade) |
 | `config_versions` | none | **never** | yes (cascade) |
-| `events` | payload summary (customer name, language, reason) | **yes — `retentionDays`** | yes (cascade) |
+| `events` | payload summary (customer name, language, reason; knowledge gap question text) | **yes — `retentionDays`** | yes (cascade) |
 | `audit_logs` | actor (user id/email), actions | no | yes (cascade); the delete itself is re-inserted unattributed |
 | app logs (stdout) | phone last-4 only, ids, outcomes | per log transport | n/a |
 

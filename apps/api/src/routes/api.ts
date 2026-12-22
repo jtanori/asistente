@@ -55,6 +55,10 @@ const createKnowledgeSchema = z.object({
 
 const patchKnowledgeSchema = createKnowledgeSchema.partial();
 
+const knowledgeGapsQuerySchema = z.object({
+  days: z.coerce.number().int().min(1).max(365).default(30),
+});
+
 const draftSchema = z.object({ config: z.unknown() });
 
 function authOf(request: FastifyRequest): AuthContext {
@@ -488,6 +492,46 @@ export function registerApiRoutes(
         });
 
         return { ok: true };
+      });
+
+      api.get("/knowledge-gaps", async (request, reply) => {
+        const { tenantId } = authOf(request);
+        const parsed = knowledgeGapsQuerySchema.safeParse(request.query ?? {});
+        if (!parsed.success) {
+          return reply.code(422).send({ error: "validation_failed", issues: parsed.error.issues });
+        }
+
+        const rows = await db.execute(sql`
+          select payload->>'normalizedQuestion' as normalized_question,
+                 (array_agg(payload->>'question' order by occurred_at desc))[1] as sample_question,
+                 payload->>'locale' as locale,
+                 count(*)::int as count,
+                 max(occurred_at) as last_seen
+          from events
+          where tenant_id = ${tenantId}
+            and type = 'knowledge.gap'
+            and occurred_at >= now() - make_interval(days => ${parsed.data.days}::int)
+          group by 1, 3
+          order by count desc, last_seen desc
+          limit 100
+        `);
+        const resultRows = rows as unknown as Array<Record<string, unknown>>;
+
+        return {
+          gaps: resultRows.map((row) => ({
+            normalizedQuestion:
+              typeof row.normalized_question === "string" ? row.normalized_question : null,
+            sampleQuestion: typeof row.sample_question === "string" ? row.sample_question : null,
+            locale: typeof row.locale === "string" ? row.locale : null,
+            count: Number(row.count ?? 0),
+            lastSeen:
+              row.last_seen instanceof Date
+                ? row.last_seen.toISOString()
+                : typeof row.last_seen === "string"
+                  ? new Date(row.last_seen).toISOString()
+                  : null,
+          })),
+        };
       });
 
       api.delete("/knowledge/:id", async (request, reply) => {
