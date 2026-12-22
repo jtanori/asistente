@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
 import { and, desc, eq } from "drizzle-orm";
 import { validatePublishConfig } from "@ab/config";
-import { classify, generateReply, getLlmEndpoint, getLlmModel } from "@ab/ai";
-import type { ReplyResult, UsageReport } from "@ab/ai";
-import type { Classification, LeadField } from "@ab/core";
+import { generateTurn, getLlmEndpoint, getLlmModel } from "@ab/ai";
+import type { GenerateTurnInput, TurnResult, UsageReport } from "@ab/ai";
 import { configVersions, createDb, knowledgeItems, tenants } from "@ab/database";
 import { warnLegacyLlmEnv } from "../src/env.ts";
 import { withRetry } from "../src/retry.ts";
@@ -31,33 +30,21 @@ interface Expectation {
   escalate?: boolean;
   isLead?: boolean;
   explicitEscalation?: boolean;
+  answerType?: "chitchat" | "knowledge" | "decline";
+  needsHuman?: boolean;
 }
 
 interface Question {
   id: string;
   locale: string;
   text: string;
+  history?: Array<{ role: "user" | "assistant"; content: string }>;
   expect: Expectation;
 }
 
 /** The real gateway and the offline one both satisfy this shape. */
 type EvalEngine = {
-  classify: (
-    text: string,
-    fields: LeadField[],
-    options?: { onUsage?: (usage: UsageReport) => void },
-  ) => Promise<Classification>;
-  generateReply: (input: {
-    businessName: string;
-    tone: string;
-    language: Classification["language"];
-    maxLength: number;
-    knowledge: Array<{ id: string; question: string; answer: string; locale: Classification["language"] }>;
-    history: Array<{ role: "user" | "assistant"; content: string }>;
-    text: string;
-    allowUncited?: boolean;
-    onUsage?: (usage: UsageReport) => void;
-  }) => Promise<ReplyResult>;
+  generateTurn: (input: GenerateTurnInput) => Promise<TurnResult>;
 };
 
 const QUESTIONS_PATH = new URL(
@@ -95,28 +82,36 @@ function loadQuestions(): Question[] {
   return parsed as Question[];
 }
 
-function compare(question: Question, cls: Classification, reply: ReplyResult): string[] {
+function compare(question: Question, turn: TurnResult): string[] {
   const expected = question.expect;
   const issues: string[] = [];
-  if (expected.language && cls.language !== expected.language) {
-    issues.push(`language expected=${expected.language} got=${cls.language}`);
+  const grounded = turn.answerType !== "decline";
+  const escalate = turn.explicitEscalation || turn.needsHuman;
+  if (expected.language && turn.language !== expected.language) {
+    issues.push(`language expected=${expected.language} got=${turn.language}`);
   }
-  if (expected.grounded !== undefined && reply.grounded !== expected.grounded) {
-    issues.push(`grounded expected=${expected.grounded} got=${reply.grounded}`);
+  if (expected.grounded !== undefined && grounded !== expected.grounded) {
+    issues.push(`grounded expected=${expected.grounded} got=${grounded}`);
   }
-  if (expected.escalate !== undefined && reply.escalate !== expected.escalate) {
-    issues.push(`escalate expected=${expected.escalate} got=${reply.escalate}`);
+  if (expected.escalate !== undefined && escalate !== expected.escalate) {
+    issues.push(`escalate expected=${expected.escalate} got=${escalate}`);
   }
-  if (expected.isLead !== undefined && cls.isLead !== expected.isLead) {
-    issues.push(`isLead expected=${expected.isLead} got=${cls.isLead}`);
+  if (expected.isLead !== undefined && turn.isLead !== expected.isLead) {
+    issues.push(`isLead expected=${expected.isLead} got=${turn.isLead}`);
   }
   if (
     expected.explicitEscalation !== undefined &&
-    cls.explicitEscalation !== expected.explicitEscalation
+    turn.explicitEscalation !== expected.explicitEscalation
   ) {
     issues.push(
-      `explicitEscalation expected=${expected.explicitEscalation} got=${cls.explicitEscalation}`,
+      `explicitEscalation expected=${expected.explicitEscalation} got=${turn.explicitEscalation}`,
     );
+  }
+  if (expected.answerType !== undefined && turn.answerType !== expected.answerType) {
+    issues.push(`answerType expected=${expected.answerType} got=${turn.answerType}`);
+  }
+  if (expected.needsHuman !== undefined && turn.needsHuman !== expected.needsHuman) {
+    issues.push(`needsHuman expected=${expected.needsHuman} got=${turn.needsHuman}`);
   }
   return issues;
 }
@@ -178,7 +173,13 @@ async function main(): Promise<void> {
     .where(and(eq(knowledgeItems.tenantId, tenant.id), eq(knowledgeItems.status, "published")));
 
   const questions = loadQuestions();
-  const engine: EvalEngine = dryRun ? offlineAi : { classify, generateReply };
+  const engine: EvalEngine = dryRun ? offlineAi : { generateTurn };
+  const knowledge = knowledgeRows.map((row) => ({
+    id: row.id,
+    question: row.question,
+    answer: row.answer,
+    locale: row.locale as GenerateTurnInput["defaultLanguage"],
+  }));
 
   console.log(
     dryRun
@@ -202,49 +203,34 @@ async function main(): Promise<void> {
 
     const started = performance.now();
     try {
-      const cls = await withRetry(
+      const turn = await withRetry(
         () =>
-          engine.classify(question.text, config.lead.requiredFields, {
-            onUsage: collect,
-          }),
-        { retries: 1, baseMs: 250 },
-      );
-
-      const knowledge = knowledgeRows
-        .filter((row) => row.locale === cls.language)
-        .map((row) => ({
-          id: row.id,
-          question: row.question,
-          answer: row.answer,
-          locale: row.locale as Classification["language"],
-        }));
-
-      const reply = await withRetry(
-        () =>
-          engine.generateReply({
+          engine.generateTurn({
             businessName: config.business.name,
             tone: config.assistant.tone,
-            language: cls.language,
+            defaultLanguage: config.business.defaultLanguage,
+            supportedLanguages: config.business.languages,
             maxLength: config.assistant.maxReplyLength,
             knowledge,
-            history: [],
+            history: question.history ?? [],
             text: question.text,
-            allowUncited: cls.intent === "greeting",
+            requiredLeadFields: config.lead.requiredFields,
+            handoffEnabled: config.handoff.enabled,
             onUsage: collect,
           }),
         { retries: 1, baseMs: 250 },
       );
 
       const elapsed = Math.round(performance.now() - started);
-      const issues = compare(question, cls, reply);
+      const issues = compare(question, turn);
       const tokens = usage.totalTokens > 0 ? ` tokens=${usage.totalTokens}` : " tokens=n/a";
 
       if (issues.length === 0) {
         matched += 1;
         console.log(
-          `  [ok] ${question.id.padEnd(26)} lang=${cls.language} intent=${cls.intent} ` +
-            `grounded=${reply.grounded} escalate=${reply.escalate} isLead=${cls.isLead} ` +
-            `esc=${cls.explicitEscalation} ${elapsed}ms${tokens}`,
+          `  [ok] ${question.id.padEnd(26)} lang=${turn.language} intent=${turn.intent} ` +
+            `answerType=${turn.answerType} needsHuman=${turn.needsHuman} isLead=${turn.isLead} ` +
+            `esc=${turn.explicitEscalation} ${elapsed}ms${tokens}`,
         );
       } else {
         mismatched += 1;
