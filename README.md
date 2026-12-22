@@ -104,6 +104,7 @@ pnpm verify                                      # THE gate: every check below, 
 pnpm typecheck
 pnpm test                                        # unit tests (no DB needed)
 pnpm --filter @ab/dashboard test:e2e             # Playwright E2E (needs dashboard build + chromium)
+pnpm screenshots                                 # optional full-page screenshots -> artifacts/screenshots/ (gitignored)
 pnpm test:integration                            # API integration suite vs 55432/automation_test
 pnpm lint
 pnpm ci:local                                    # alias of pnpm verify

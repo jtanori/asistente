@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "pnpm --parallel --filter @ab/api --filter @ab/dashboard dev",
     "local:ready": "node scripts/local-ready.mjs",
+    "screenshots": "pnpm --filter @ab/dashboard screenshots",
     "dev:legacy": "next dev",
     "build": "next build",
     "start": "next start",
