@@ -1,0 +1,146 @@
+[
+  {
+    "locale": "es",
+    "category": "Check-in",
+    "question": "¿A qué hora es el check-in?",
+    "answer": "El check-in es a partir de las 15:00. Si llegas antes, con gusto guardamos tus maletas."
+  },
+  {
+    "locale": "es",
+    "category": "Check-out",
+    "question": "¿A qué hora es el check-out?",
+    "answer": "El check-out es a las 11:00. Puedes dejar las maletas en recepción si lo necesitas."
+  },
+  {
+    "locale": "es",
+    "category": "Servicios",
+    "question": "¿Hay Wi-Fi?",
+    "answer": "Sí, hay Wi-Fi gratis en toda la casa. La contraseña está en la guía de bienvenida."
+  },
+  {
+    "locale": "es",
+    "category": "Servicios",
+    "question": "¿Se aceptan mascotas?",
+    "answer": "No se aceptan mascotas para mantener la casa en buen estado para todos los huéspedes."
+  },
+  {
+    "locale": "es",
+    "category": "Servicios",
+    "question": "¿Hay estacionamiento?",
+    "answer": "Sí, hay estacionamiento gratuito para dos autos en el patio de la casa."
+  },
+  {
+    "locale": "es",
+    "category": "Ubicación",
+    "question": "¿Qué tan lejos está la playa?",
+    "answer": "La playa está a dos minutos caminando desde la puerta de la casa."
+  },
+  {
+    "locale": "es",
+    "category": "Políticas",
+    "question": "¿Cuál es la política de cancelación?",
+    "answer": "La cancelación es gratuita hasta 7 días antes del check-in. Después de esa fecha se retiene el 50% de la estancia."
+  },
+  {
+    "locale": "es",
+    "category": "Ubicación",
+    "question": "¿Dónde están ubicados?",
+    "answer": "Estamos en Puerto Peñasco, Sonora, cerca de la playa y a pocos minutos del Malecón y del puerto. Te compartimos la dirección exacta al confirmar tu reserva."
+  },
+  {
+    "locale": "es",
+    "category": "Tours",
+    "question": "¿Pueden ayudarme a reservar un tour de pesca o paseo en barco?",
+    "answer": "Sí, podemos ayudarte a coordinar tours locales como pesca deportiva, paseos al atardecer o visita a Isla San Jorge con operadores de Puerto Peñasco. El anfitrión confirma disponibilidad y precio antes de reservar."
+  },
+  {
+    "locale": "es",
+    "category": "Actividades",
+    "question": "¿Qué actividades hay cerca?",
+    "answer": "Puedes disfrutar de la playa, paseos en barco, pesca deportiva, avistamiento de aves y recorridos por el Malecón. También podemos recomendarte opciones según la temporada."
+  },
+  {
+    "locale": "es",
+    "category": "Restaurantes",
+    "question": "¿Qué restaurantes recomiendan cerca?",
+    "answer": "En la zona hay opciones de mariscos y cocina local cerca del Malecón y del puerto. Dime qué tipo de comida buscas y el anfitrión puede recomendarte lugares según horario y temporada."
+  },
+  {
+    "locale": "es",
+    "category": "Servicios",
+    "question": "¿Qué incluye la casa?",
+    "answer": "La casa cuenta con Wi-Fi, estacionamiento para dos autos y lo necesario para una estancia cómoda. Si necesitas algún servicio o equipo en particular, pregúntanos antes de tu llegada."
+  },
+  {
+    "locale": "en",
+    "category": "Check-in",
+    "question": "What time is check-in?",
+    "answer": "Check-in is from 3:00 pm. If you arrive earlier, we are happy to store your luggage."
+  },
+  {
+    "locale": "en",
+    "category": "Check-out",
+    "question": "What time is check-out?",
+    "answer": "Check-out is at 11:00 am. You can leave your luggage at the front desk if you need."
+  },
+  {
+    "locale": "en",
+    "category": "Services",
+    "question": "Is there Wi-Fi?",
+    "answer": "Yes, there is free Wi-Fi throughout the house. The password is in the welcome guide."
+  },
+  {
+    "locale": "en",
+    "category": "Services",
+    "question": "Do you accept pets?",
+    "answer": "We do not accept pets, to keep the house in good condition for every guest."
+  },
+  {
+    "locale": "en",
+    "category": "Services",
+    "question": "Is there parking?",
+    "answer": "Yes, there is free parking for two cars in the yard of the house."
+  },
+  {
+    "locale": "en",
+    "category": "Location",
+    "question": "How far is the beach?",
+    "answer": "The beach is a two-minute walk from the front door."
+  },
+  {
+    "locale": "en",
+    "category": "Policies",
+    "question": "What is the cancellation policy?",
+    "answer": "Cancellation is free up to 7 days before check-in. After that date 50% of the stay is charged."
+  },
+  {
+    "locale": "en",
+    "category": "Location",
+    "question": "Where are you located?",
+    "answer": "We are in Puerto Peñasco, Sonora, close to the beach and a few minutes from the Malecón and the harbor. We share the exact address once your reservation is confirmed."
+  },
+  {
+    "locale": "en",
+    "category": "Tours",
+    "question": "Can you help me book a fishing tour or boat ride?",
+    "answer": "Yes, we can help coordinate local tours such as sport fishing, sunset boat rides or trips to Isla San Jorge with Puerto Peñasco operators. The host confirms availability and price before booking."
+  },
+  {
+    "locale": "en",
+    "category": "Activities",
+    "question": "What activities are nearby?",
+    "answer": "You can enjoy the beach, boat rides, sport fishing, birdwatching and walks along the Malecón. We can also recommend options depending on the season."
+  },
+  {
+    "locale": "en",
+    "category": "Restaurants",
+    "question": "Which restaurants do you recommend nearby?",
+    "answer": "The area has seafood and local restaurants near the Malecón and the harbor. Tell me what kind of food you are looking for and the host can recommend places based on hours and season."
+  },
+  {
+    "locale": "en",
+    "category": "Services",
+    "question": "What does the house include?",
+    "answer": "The house has Wi-Fi, parking for two cars and the essentials for a comfortable stay. If you need a specific service or item, ask us before arrival."
+  }
+]
