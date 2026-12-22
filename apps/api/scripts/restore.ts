@@ -25,6 +25,16 @@ const COUNTED_TABLES = [
   "tenant_channels",
 ];
 
+function redactTargetUrl(raw: string): string {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.password) parsed.password = "***";
+    return parsed.toString();
+  } catch {
+    return "[redacted]";
+  }
+}
+
 function countRows(url: string, table: string): number {
   const out = execFileSync("psql", [url, "-tAc", `select count(*) from ${table}`], {
     encoding: "utf8",
@@ -49,7 +59,7 @@ if (!sourceUrl) {
   process.exit(1);
 }
 
-console.log(`[restore] restoring ${dumpFile} → ${targetUrl}`);
+console.log(`[restore] restoring ${dumpFile} → ${redactTargetUrl(targetUrl)}`);
 const restore = spawnSync(
   "pg_restore",
   ["--no-owner", "--clean", "--if-exists", `--dbname=${targetUrl}`, dumpFile],

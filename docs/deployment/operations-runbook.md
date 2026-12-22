@@ -253,7 +253,7 @@ printf '%s' "$NUEVO_VALOR" | railway variable set KEY --stdin --service api
 | `MAKE_WEBHOOK_SIGNING_SECRET` | `api` | Actualiza la firma en el escenario de Make |
 | `JWT_SECRET` | `api` | Invalida todas las sesiones activas; los usuarios vuelven a iniciar sesión |
 | `DASHBOARD_URL`, `API_BASE_URL` | `api` / `dashboard` | CORS y URLs de notificación; actualiza el webhook de Meta si cambia el dominio. En `dashboard`, `API_BASE_URL` se usa server-side |
-| `Postgres` / `DATABASE_URL` | `Postgres` + referencia en `api` | Gestionado por Railway; `api` usa `${{Postgres.DATABASE_URL}}` (referencia, no pegues la URL). Si rotas credenciales en Railway, verifica que la referencia resuelva y redespliega `api` |
+| `Postgres` / `DATABASE_URL` | `Postgres` + referencia en `api` | Gestionado por Railway; `api` usa `${{Postgres.DATABASE_URL}}` (referencia, no pegues la URL). Rotación verificada: actualizar `POSTGRES_PASSWORD`, `PGPASSWORD` y `DATABASE_URL` en `Postgres` con `--skip-deploys`, ejecutar `ALTER USER postgres WITH PASSWORD` dentro de `api`, verificar que la referencia en `api` resuelve la nueva contraseña y `railway redeploy --service api -y`; confirmar `/ready` 200. Nunca imprimir la URL/contraseña en logs |
 | `RAILWAY_TOKEN` | GitHub Secret | Project Token del environment `production`; si se filtra o vence, genera otro en Railway y actualiza `gh secret set RAILWAY_TOKEN` |
 
 Rotar un secreto de `api` (ejemplo sin exponer el valor):
