@@ -330,16 +330,15 @@ curl -fsS https://app.wasistant.com/api/health    # {"ok":true}
   `RAILWAY_DOCKERFILE_PATH`; no se publican imágenes en GHCR. En `api`, Railway
   ejecuta el pre-deploy `pnpm --filter @ab/database db:migrate` antes de exponer
   la réplica nueva.
-- Cuando el primer despliegue de ambos servicios esté sano, activa:
+- **Auto-deploy activado:** `DEPLOY_ENABLED=true` está configurado en GitHub
+  Variables; cada push/merge a `main` que pase `verify` y `PR scope contract`
+  despliega API y dashboard automáticamente. Para pausarlo:
 
   ```bash
-  gh variable set DEPLOY_ENABLED --body true
+  gh variable set DEPLOY_ENABLED --body false
   ```
 
-  A partir de ahí, cada push a `main` que pase `verify` despliega solo. Para
-  pausar, vuelve a `DEPLOY_ENABLED=false`.
-
-- **Probar el despliegue antes de activar el automático:**
+- También se puede forzar un despliegue manual sin esperar un push:
 
   ```bash
   gh workflow run ci.yml -f target=railway
