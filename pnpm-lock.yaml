@@ -220,7 +220,7 @@ importers:
         version: 0.45.2(@types/pg@8.18.0)(pg@8.20.0)(postgres@3.4.11)
       next:
         specifier: 16.4.6
-        version: 16.4.6(@babel/core@7.29.21(supports-color@7.2.0))(@types/node@22.19.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        version: 16.4.6(@babel/core@7.29.21(supports-color@7.2.0))(@playwright/test@1.66.1)(@types/node@22.19.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       pg:
         specifier: 8.20.0
         version: 8.20.0
@@ -327,7 +327,7 @@ importers:
     dependencies:
       next:
         specifier: ^15.1.6
-        version: 15.5.31(@babel/core@7.29.21(supports-color@7.2.0))(@types/node@22.20.8)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        version: 15.5.31(@babel/core@7.29.21(supports-color@7.2.0))(@playwright/test@1.66.1)(@types/node@22.20.8)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       react:
         specifier: ^19.0.0
         version: 19.2.6
@@ -335,6 +335,9 @@ importers:
         specifier: ^19.0.0
         version: 19.2.6(react@19.2.6)
     devDependencies:
+      '@playwright/test':
+        specifier: ^1.66.1
+        version: 1.66.1
       '@types/node':
         specifier: ^22.19.15
         version: 22.20.8
@@ -1394,6 +1397,11 @@ packages:
 
   '@pinojs/redact@0.4.0':
     resolution: {integrity: sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg==}
+
+  '@playwright/test@1.66.1':
+    resolution: {integrity: sha512-JDVkFvGJAOGyod8pCw6ts/Xz/IWaL0zo9VFLMRwZhrHocq2jEohmLJo1urZBTISHj2OGodaJX9y+O5Jpi85TgA==}
+    engines: {node: '>=20'}
+    hasBin: true
 
   '@rollup/rollup-android-arm-eabi@4.71.1':
     resolution: {integrity: sha512-fjrqCsxCK3mDnavo+hryrEbNpQFq2OzxPdYRPbJMnZ6462VKyv2Y+z8fWh/CZq+ET/vFmluDCRn8qkxt3ZpPUQ==}
@@ -3233,6 +3241,16 @@ packages:
     resolution: {integrity: sha512-bk1ZMTwG/Vymx+zPoa28MhNzucFvXJWp3csrSuxuHPSMeUettaCoQ5Jvg07mtC4JGNpcfTwz41oVCnNgBK9+vA==}
     hasBin: true
 
+  playwright-core@1.66.1:
+    resolution: {integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==}
+    engines: {node: '>=20'}
+    hasBin: true
+
+  playwright@1.66.1:
+    resolution: {integrity: sha512-dc9JMi1mUPTn0lNKkxLZQBFbFV3pU2xJjjCKx6mNi20ipII36WjWGsf+Yh/J7HrL5dxl4QtR3G892K/FLabMPw==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   possible-typed-array-names@1.1.0:
     resolution: {integrity: sha512-/+5VFTchJDoVj3bhoqi6UeymcD00DAwb1nJwamzPvHEszJ4FpF6SNNbUbOS8yI56qHzdV8eK0qEfOSiodkTdxg==}
     engines: {node: '>= 0.4'}
@@ -4434,6 +4452,10 @@ snapshots:
   '@nolyfill/is-core-module@1.0.39': {}
 
   '@pinojs/redact@0.4.0': {}
+
+  '@playwright/test@1.66.1':
+    dependencies:
+      playwright: 1.66.1
 
   '@rollup/rollup-android-arm-eabi@4.71.1':
     optional: true
@@ -6111,7 +6133,7 @@ snapshots:
 
   natural-compare@1.4.0: {}
 
-  next@15.5.31(@babel/core@7.29.21(supports-color@7.2.0))(@types/node@22.20.8)(react-dom@19.2.6(react@19.2.6))(react@19.2.6):
+  next@15.5.31(@babel/core@7.29.21(supports-color@7.2.0))(@playwright/test@1.66.1)(@types/node@22.20.8)(react-dom@19.2.6(react@19.2.6))(react@19.2.6):
     dependencies:
       '@next/env': 15.5.31
       '@swc/helpers': 0.5.15
@@ -6129,13 +6151,14 @@ snapshots:
       '@next/swc-linux-x64-musl': 15.5.31
       '@next/swc-win32-arm64-msvc': 15.5.31
       '@next/swc-win32-x64-msvc': 15.5.31
+      '@playwright/test': 1.66.1
       sharp: 0.35.6(@types/node@22.20.8)
     transitivePeerDependencies:
       - '@babel/core'
       - '@types/node'
       - babel-plugin-macros
 
-  next@16.4.6(@babel/core@7.29.21(supports-color@7.2.0))(@types/node@22.19.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6):
+  next@16.4.6(@babel/core@7.29.21(supports-color@7.2.0))(@playwright/test@1.66.1)(@types/node@22.19.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6):
     dependencies:
       '@next/env': 16.4.6
       '@swc/helpers': 0.5.23
@@ -6154,6 +6177,7 @@ snapshots:
       '@next/swc-linux-x64-musl': 16.4.6
       '@next/swc-win32-arm64-msvc': 16.4.6
       '@next/swc-win32-x64-msvc': 16.4.6
+      '@playwright/test': 1.66.1
       sharp: 0.35.6(@types/node@22.19.15)
     transitivePeerDependencies:
       - '@babel/core'
@@ -6333,6 +6357,12 @@ snapshots:
       safe-stable-stringify: 2.5.0
       sonic-boom: 4.2.1
       thread-stream: 4.2.1
+
+  playwright-core@1.66.1: {}
+
+  playwright@1.66.1:
+    dependencies:
+      playwright-core: 1.66.1
 
   possible-typed-array-names@1.1.0: {}
 

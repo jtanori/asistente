@@ -103,6 +103,7 @@ provider/model must support strict `json_schema` structured outputs
 pnpm verify                                      # THE gate: every check below, in CI order
 pnpm typecheck
 pnpm test                                        # unit tests (no DB needed)
+pnpm --filter @ab/dashboard test:e2e             # Playwright E2E (needs dashboard build + chromium)
 pnpm test:integration                            # API integration suite vs 55432/automation_test
 pnpm lint
 pnpm ci:local                                    # alias of pnpm verify

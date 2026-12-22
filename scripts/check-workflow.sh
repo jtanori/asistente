@@ -85,6 +85,7 @@ gate_commands=(
   "pnpm test"
   "pnpm --filter @ab/dashboard build"
   "./scripts/check-dashboard-routes.sh"
+  "pnpm --filter @ab/dashboard test:e2e"
   "./scripts/check-workflow.sh"
   "pnpm audit:gate"
   "pnpm secrets"
