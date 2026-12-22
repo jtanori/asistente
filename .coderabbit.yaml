@@ -60,8 +60,6 @@ reviews:
   tools:
     eslint:
       enabled: false
-    typescript:
-      enabled: false
     markdownlint:
       enabled: false
     languagetool:
