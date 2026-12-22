@@ -49,6 +49,15 @@ else
   bad "docs/definition-of-done.md missing (CI Verify DoD step will fail)"
 fi
 
+# --- public legal markdown sources ------------------------------------------
+for doc in privacy-policy.md terms.md data-rights.md; do
+  if [ -f "docs/security/public/$doc" ]; then
+    pass "docs/security/public/$doc exists"
+  else
+    bad "docs/security/public/$doc missing (legal pages render from it)"
+  fi
+done
+
 # --- issue templates are valid YAML -----------------------------------------
 # Fail closed: an unavailable parser must never turn into a silent pass.
 if command -v python3 >/dev/null 2>&1 && python3 -c 'import yaml' >/dev/null 2>&1; then

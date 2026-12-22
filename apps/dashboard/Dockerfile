@@ -27,11 +27,13 @@ RUN pnpm install --frozen-lockfile --filter @ab/dashboard...
 FROM deps AS build
 COPY tsconfig.base.json ./
 COPY apps/dashboard apps/dashboard
+COPY docs/security/public docs/security/public
 RUN pnpm --filter @ab/dashboard build
 
 # --- runtime ----------------------------------------------------------------
 FROM base AS runtime
 ENV NODE_ENV=production
+ENV LEGAL_DOCS_DIR=/app/docs/security/public
 WORKDIR /app
 COPY --from=build --chown=node:node /app /app
 USER node
