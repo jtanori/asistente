@@ -6,8 +6,14 @@ import {
 } from "@ab/core";
 import type { Classification, SupportedLocale } from "@ab/core";
 import { contacts, conversations, knowledgeItems, leads, messages } from "@ab/database";
-import { DECLINE_NO_HANDOFF, FALLBACK_NO_HANDOFF, HANDOFF_NOTICE } from "../copy.ts";
+import {
+  buildFastPathReply,
+  DECLINE_NO_HANDOFF,
+  FALLBACK_NO_HANDOFF,
+  HANDOFF_NOTICE,
+} from "../copy.ts";
 import { withRetry } from "../retry.ts";
+import { matchFastPath, resolveFastPathLocale } from "./fast-path.ts";
 import type { PipelineDeps } from "./pipeline-deps.ts";
 import { resolveChannelPhoneNumber, sendOutbound } from "./reply-sender.ts";
 
@@ -131,6 +137,73 @@ async function runProcessor(
     logger.info(
       { owner, conversationId, tenantId, messageId },
       "owner is not automated, no auto reply (T-06)",
+    );
+    return;
+  }
+
+  // Tier 0 deterministic fast path: exact chitchat and explicit escalation
+  // never need the LLM or knowledge grounding.
+  const fastMatch = matchFastPath(row.text);
+  if (fastMatch) {
+    const locale: SupportedLocale = resolveFastPathLocale(
+      fastMatch.locale,
+      config.business.languages,
+      config.business.defaultLanguage,
+    );
+
+    if (fastMatch.kind === "chitchat") {
+      await sendOutbound(deps, {
+        tenantId,
+        conversationId,
+        to: row.phone,
+        text: buildFastPathReply(fastMatch.intent, locale, config.business.name),
+        sender: "assistant",
+        phoneNumberId,
+      });
+      logger.info(
+        { tier: 0, intent: fastMatch.intent, language: locale, tenantId, conversationId, messageId },
+        "fast_path.replied",
+      );
+      return;
+    }
+
+    await sendOutbound(deps, {
+      tenantId,
+      conversationId,
+      to: row.phone,
+      text: config.handoff.enabled ? HANDOFF_NOTICE[locale] : DECLINE_NO_HANDOFF[locale],
+      sender: "assistant",
+      phoneNumberId,
+    });
+
+    if (config.handoff.enabled) {
+      const result = await deps.handoffService.request(tenantId, conversationId, {
+        reason: "explicit_escalation",
+        customerName: row.contactName ?? row.phone,
+        language: locale,
+      });
+      if (result.changed) {
+        logger.info(
+          { tenantId, conversationId, reason: "explicit_escalation", tier: 0 },
+          "handoff.requested",
+        );
+      }
+    } else {
+      logger.info(
+        { tenantId, conversationId, messageId, reason: "explicit_escalation", tier: 0 },
+        "handoff.skipped",
+      );
+    }
+    logger.info(
+      {
+        tier: 0,
+        intent: "escalation_request",
+        language: locale,
+        tenantId,
+        conversationId,
+        messageId,
+      },
+      "fast_path.replied",
     );
     return;
   }

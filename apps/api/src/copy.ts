@@ -27,3 +27,33 @@ export const GREETING_REPLY: Record<"es" | "en", string> = {
   es: "Hola, gracias por escribir a la casa. ¿En qué te puedo ayudar?",
   en: "Hello, thanks for writing to the house. How can I help you?",
 };
+
+export type FastPathReplyIntent = "greeting" | "thanks" | "bye";
+
+const FAST_PATH_REPLIES: Record<
+  FastPathReplyIntent,
+  Record<"es" | "en", (businessName: string) => string>
+> = {
+  greeting: {
+    es: (businessName) =>
+      `¡Hola! Soy el asistente de ${businessName}. ¿En qué puedo ayudarte?`,
+    en: (businessName) =>
+      `Hi! I'm the assistant for ${businessName}. How can I help you?`,
+  },
+  thanks: {
+    es: () => "¡Con gusto! ¿Algo más en que pueda ayudarte?",
+    en: () => "You're welcome! Anything else I can help with?",
+  },
+  bye: {
+    es: () => "¡Hasta luego! Aquí estaré si necesitas algo.",
+    en: () => "Goodbye! I'll be here if you need anything.",
+  },
+};
+
+export function buildFastPathReply(
+  intent: FastPathReplyIntent,
+  locale: "es" | "en",
+  businessName: string,
+): string {
+  return FAST_PATH_REPLIES[intent][locale](businessName);
+}
