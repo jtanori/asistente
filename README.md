@@ -28,13 +28,22 @@ Requirements: Node.js ≥ 20, Docker with Compose v2, and pnpm 12.30.1
 
 ```bash
 pnpm install
-cp .env.example .env          # fill in secrets (lengths are enforced at boot)
+cp .env.example .env          # local dev defaults are included; replace for real providers
 pnpm db:up                    # PostgreSQL on 127.0.0.1:55432 (isolated local stack)
 pnpm db:migrate
 pnpm db:seed                  # demo tenant + 14 knowledge items + owner user
 pnpm dev                      # @ab/api :3001 and @ab/dashboard :3000 together
+# in a second terminal, wait until DB + API + dashboard answer:
+pnpm local:ready
 ```
 
+- `pnpm local:ready` polls PostgreSQL, API (`/health`, `/ready`) and dashboard
+  (`/api/health`, `/login`) with a timeout (`LOCAL_READY_TIMEOUT`, default
+  120s). The dashboard may take ~30s to say `Ready` on a slow machine, and the
+  first `/login` request compiles middleware/routes before answering.
+- Builds and the full test suite are meant to run in CI; on a
+  resource-constrained machine use `pnpm local:ready` plus scoped typecheck/lint
+  or individual tests locally.
 - `pnpm db:up` uses `docker-compose.yml` (project `asistente-local`, container
   `ab-postgres`, volume `ab-pgdata`). It binds **only** `127.0.0.1:55432`, never
   the default `5432`, so it cannot collide with another project's Postgres. The
