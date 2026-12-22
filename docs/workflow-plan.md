@@ -1,0 +1,142 @@
+# Workflow plan — modeled on `jtanori/rust-admin`
+
+> **Estado:** implementado en esta rama (ver PR). Este documento es el plan y
+> la auditoría que lo originó. La fuente de verdad operativa es
+> `AGENTS.md` (instrucciones para agentes), `docs/definition-of-done.md`
+> (criterios de cierre) y `scripts/verify.sh` (gate único).
+
+## 1. Auditoría de `jtanori/rust-admin` (2026-12-21)
+
+Lo que hace bien y por qué funciona:
+
+| Pieza en rust-admin | Qué hace | Por qué importa |
+|---|---|---|
+| `AGENTS.md` | Instrucciones para agentes: sandbox, comandos, *"Do not claim a check passed if it couldn't run"*, disciplina de alcance | El agente no inventa capacidades ni declara verde lo que no corrió |
+| `scripts/verify.sh` | Gate único: `fmt → clippy -D warnings → test → wasm check → shell scripts → mdbook`. CI corre **exactamente** lo mismo | Local y CI no divergen; "verde en local" significa verde en CI |
+| `.github/workflows/ci.yml` | 3 jobs (`native`, `wasm`, `docs`) con toolchain pineada | Cada job verifica una superficie distinta; nada depende de memoria |
+| `.github/workflows/pr-scope.yml` | Falla el PR si el cuerpo no trae issue enlazado (`Closes #`) y las secciones *acceptance criteria / In scope / Out of scope / Verification* | El contrato de alcance es enforced, no una sugerencia |
+| `.github/PULL_REQUEST_TEMPLATE.md` | `Closes #`, criterios copiados del issue, in/out of scope, verificación, *Scope rule* | Obliga a declarar alcance antes de codificar |
+| `.coderabbit.yaml` | Perfil `chill`, `request_changes_workflow: false` (advisory), `path_instructions` de alcance + seguridad, linters duplicados de CI desactivados, `gitleaks`/`semgrep` activos, `code_guidelines` desde `AGENTS.md` + arquitectura | Revisión automática sin ratchet que bloquee por hallazgos fuera de alcance |
+| `scripts/check_scripts.sh` | `bash -n` + comportamiento de seguridad de los scripts, sin red, <1 s. Lo corren `verify.sh` y CI | Los scripts del repo también son código verificado |
+| Disciplina de alcance (`AGENTS.md`) | Triage en 3 buckets (defecto en alcance / regresión del PR / fuera de alcance → follow-up issue); tras 2 rondas de revisión, pausa para revisión de alcance del mantenedor; un issue por PR; registrar disposición de cada hallazgo | Evita que el PR se expanda en hardening oportunista |
+| `docs/ISSUE_IMPLEMENTATION_PLANS.md` | Decisiones de comportamiento + criterios de aceptación por issue, antes de codificar | El plan se revisa antes que el código |
+| `CODE_RABBIT_FIX_PLAN.md` | Ejemplo de triage: *In-Scope* vs *Follow-up issues* | Cada hallazgo tiene disposición explícita |
+| Labels `security`, `audit`, `ci`, `performance` | Taxonomía por riesgo/área, no solo tipo | Triage por riesgo |
+
+Lo que rust-admin **no** tiene (y este repo sí, correctamente): templates de
+issue como formularios. Se conservan ambos: formularios para reportar,
+contrato de alcance para fusionar.
+
+## 2. Mapeo rust-admin → asistente (modelado al stack TS/Postgres)
+
+| rust-admin | asistente (esta rama) |
+|---|---|
+| `AGENTS.md` | `AGENTS.md` — sandbox Node/pnpm, app legacy `src/` prohibida, disciplina de alcance, adversarial review obligatorio |
+| `scripts/verify.sh` | `scripts/verify.sh` — `typecheck → lint → unit → integration (Postgres) → dashboard build → routes smoke → audit:gate → secrets → workflow checks`. `pnpm verify` y `pnpm ci:local` (alias) lo invocan |
+| `ci.yml` (3 jobs) | `ci.yml` — job `verify` corre el gate completo (antes faltaban build del dashboard, `audit:gate` y `secrets`); job `deploy-railway` sin cambios |
+| `pr-scope.yml` | `.github/workflows/pr-scope.yml` — exige `Closes #` + secciones *Issue acceptance criteria / In scope / Out of scope / Verification / Adversarial review* |
+| `PULL_REQUEST_TEMPLATE.md` | Reescrito con la misma estructura + enlace a la DoD y sección de adversarial review |
+| `.coderabbit.yaml` | `.coderabbit.yaml` — `chill`, advisory, instrucciones de alcance + seguridad (aislamiento por tenant/RLS, firma de webhook WhatsApp, sin secretos/PII en logs), `code_guidelines`: `AGENTS.md`, DoD, ADRs |
+| `check_scripts.sh` | `scripts/check-workflow.sh` — `bash -n` en `scripts/*.sh`, `node --check` en `scripts/*.mjs`, existencia de la DoD, YAML válido de templates, **paridad del gate** (`verify.sh` ≡ CI), **paridad de entorno** (CI define todas las variables que valida `env.ts`), self-test de `pr-scope`, y `CODEOWNERS` sin placeholders |
+| (sin equivalente) | `scripts/check-dashboard-routes.sh` — smoke test HTTP del middleware: públicas 200 sin sesión, protegidas 307 a `/login`, `/login` con cookie → `/`. Cubre el bug de #1 con un gate, no solo con revisión manual |
+| (sin equivalente) | `scripts/pr-scope-selftest.mjs` — ejecuta el JavaScript embebido de `pr-scope.yml` contra fixtures (issue enlazado, URL de issue, sin issue, solo el enlace, template dentro de un bloque de código). Ningún linter mira ese YAML y su fallo es silencioso |
+| `ISSUE_IMPLEMENTATION_PLANS.md` | Este documento + regla en `AGENTS.md`: issue con criterios de aceptación antes de codificar |
+| Triage 3 buckets + regla de 2 rondas | Copiado a `AGENTS.md` y a la DoD |
+
+## 3. Divergencia corregida: local vs CI
+
+Antes: `scripts/ci-local.sh` corría **más** que `.github/workflows/ci.yml`
+(integration separada, build del dashboard, `audit:gate`, `secrets` no
+estaban en CI). "Verde en local" no implicaba verde en CI — el defecto
+exacto que `verify.sh` de rust-admin está diseñado para evitar.
+
+Durante la implementación apareció una segunda divergencia, más sutil:
+`apps/api/test/shutdown.test.ts` arranca el servidor real, que valida el
+entorno en `apps/api/src/env.ts`. CI le pasa esas variables en el bloque
+`env:` del workflow, pero en local no existían, así que `pnpm test` fallaba
+por el entorno y no por el cambio. `scripts/verify.sh` ahora exporta los
+mismos valores desechables de CI (`DATABASE_URL`, `META_APP_SECRET`,
+`JWT_SECRET`, …) antes de correr tests.
+
+Ahora:
+
+- `scripts/verify.sh` es la única definición del gate. CI ejecuta los mismos
+  comandos en pasos separados (más la acción `gitleaks` y el job de deploy).
+- `pnpm ci:local` es un alias de `pnpm verify` (`scripts/ci-local.sh` solo
+  hace `exec`).
+- `scripts/check-workflow.sh` verifica la **paridad** del gate: cada comando
+  del gate debe aparecer en `scripts/verify.sh` **y** en
+  `.github/workflows/ci.yml`. Si alguien agrega un check en un solo lado, el
+  gate falla. Es el reemplazo automatizado de la disciplina manual.
+- Si no hay Postgres alcanzable, `verify.sh` falla rápido con instrucciones
+  (`pnpm db:up`), excepto con `SKIP_DB_TESTS=1`, que imprime `SKIPPED` y
+  termina con `⚠ … EXCEPT integration tests`. Nunca reporta verde completo
+  sin haber corrido la integración: la regla de rust-admin *"do not claim a
+  check passed if it couldn't run"* está codificada, no solo escrita.
+
+## 4. Adversarial review antes del PR (proceso nuevo)
+
+Ningún PR se abre sin una pasada adversarial sobre el diff, registrada en el
+cuerpo del PR (sección *Adversarial review* del template, enforced por
+`pr-scope.yml`):
+
+1. **Alcance:** ¿cada archivo cambiado está declarado en *In scope*? ¿Hay
+   un issue por PR?
+2. **Seguridad:** ¿secretos, PII en logs, aislamiento por tenant, firma de
+   webhook, superficie pública nueva?
+3. **Casos borde:** trailing slash, query strings, rutas con mayúsculas,
+   senders desconocidos, estados vacíos/error.
+4. **Tests:** ¿hay un test/gate que reproduce el bug o verifica el fix?
+   Si no, ¿por qué no aplica?
+5. **Documentación:** ¿comandos, variables o contratos cambiaron sin
+   actualizar docs?
+6. **Disposición:** cada hallazgo se clasifica en *fixed / deferred to
+   follow-up issue / rejected with rationale* (buckets de rust-admin).
+
+## 5. Fixes de los hallazgos del adversarial review del PR #6
+
+| # | Hallazgo | Fix en esta rama |
+|---|---|---|
+| 1 | PR mezcla 3 issues (viola la DoD) | No deshacer (PR abierto, CI verde); `pr-scope.yml` + regla *un issue por PR* evitan que se repita. Excepción documentada en el cuerpo del PR |
+| 2 | Sin tests para #1/#2 | `scripts/check-dashboard-routes.sh` (gate HTTP del middleware) + `data-sender` ya presente para futuros tests del hilo |
+| 3 | `/terms` sin fuente en `docs/`; cuerpo del PR sobreestimaba | Nuevo `docs/security/terms.md` como fuente de verdad de la página; cuerpo del PR corregido |
+| 4 | Login usa `<a>` (recarga, pierde lo tecleado) | `<Link>` de Next en la pantalla de login |
+| 5 | Bloques EN sin `lang="en"` | `lang="en"` en las secciones inglesas de las 3 páginas legales |
+| 6 | `CODEOWNERS`: orden tapado + slash inconsistente | Reordenado (específico antes que `/docs/**`), slashes consistentes |
+| 7 | `.message-assistant` duplica `.message-staff` | Selector agrupado para la alineación compartida |
+| 8 | DoD: *"la misma que verifica el CI"* (CI solo chequea existencia) | Redacción honesta: CI enforced vs checklist manual |
+| 9 | `config.yml` → `blob/main` 404 hasta mergear | Aceptado (práctica estándar); se resuelve al fusionar |
+| 10 | Distinción solo por color | Caption "Asistente" + `data-sender` + `aria-label` por remitente; color no es el único canal |
+| 11 | *(encontrado por la revisión adversarial de **este** diff)* `pr-scope.yml` tenía las regex con los escapes duplicados (una barra invertida de más en cada escape de las regex), así que **ningún** PR habría podido enlazar un issue | Regex corregidas + `scripts/pr-scope-selftest.mjs`, que corre los fixtures como test y quedó cableado en `check-workflow.sh` (probado reintroduciendo el bug) |
+| 12 | *(mismo diff)* `verify.sh` corría `pnpm test` sin las variables de entorno que CI sí define: `shutdown.test.ts` fallaba por entorno, no por el cambio | Defaults de CI exportados en `verify.sh` + chequeo de paridad de entorno en `check-workflow.sh` |
+| 13 | *(mismo diff)* `check-dashboard-routes.sh` usaba un puerto fijo y solo esperaba un 200: con un servidor viejo escuchando ahí, **daba verde contra un build obsoleto**. El test negativo (quitar `/terms` del allow-list) pasó cuando debía fallar | Puerto efímero libre, error duro si `DASHBOARD_SMOKE_PORT` ya está ocupado, aborto si el servidor muere al arrancar. Reintroducido el bug: ahora falla `✗ /terms -> 307` |
+
+### 5.1 Excepción registrada: un PR con tres issues
+
+El PR cierra #1, #2 y #4 en un solo cambio, que viola la regla *un issue por
+PR* de `AGENTS.md`. Se acepta como excepción **documentada** porque:
+
+- los tres estaban bloqueados por la misma causa (CI sin enforcement, sin
+  DoD), así que cualquier orden dejaba un issue imposible de verificar;
+- el mismo gate (`pnpm verify` + smoke de rutas) verifica los tres;
+- deshacer la rama en tres PRs implicaba reescribir historia ya revisada y
+  aprobada por el CI, con más riesgo que mantenerla junta.
+
+Lo que evita que se repita: `pr-scope.yml` exige criterios de aceptación en el
+cuerpo, `AGENTS.md` fija la regla y la plantilla de PR pide declarar el issue
+enlazado. La próxima excepción tiene que justificarse igual, en el PR.
+
+## 6. Pendiente manual (fuera del repo)
+
+- **Branch protection en `main`** (Settings → Branches): exigir CI en verde
+  + revisión de CODEOWNER. La API devuelve 403 para esta integración en
+  ambos repos; es un paso en la UI de GitHub.
+- **Revisión legal** de los textos DRAFT (`docs/security/privacy*.md`,
+  `terms.md`) antes de uso con clientes reales → issue #9.
+
+Issues de seguimiento abiertos por los hallazgos diferidos de este cambio:
+
+- **#7** — E2E del hilo de conversación (asistente vs personal) usando
+  `data-sender`; hoy la distinción solo está cubierta a mano.
+- **#8** — activar branch protection en `main` (paso manual en Settings).
+- **#9** — revisión legal de los textos DRAFT y retiro del banner.

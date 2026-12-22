@@ -1,0 +1,92 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# English reviews: the maintainer reads them in English; Spanish is used in
+# code comments and repo docs, and CodeRabbit understands both.
+language: "en-US"
+early_access: false
+
+# Keep under 250 chars (CodeRabbit enforces a strict schema limit here)
+tone_instructions: "Be concise and technical. Report only concrete bugs, security flaws, auth bypasses, tenant-isolation leaks, race conditions, DB migration hazards, and performance bottlenecks. Skip style nitpicks."
+
+reviews:
+  # "chill" suppresses low-value nitpicks; path_instructions below enforce strictness on critical code
+  profile: "chill"
+  # Keep reviews advisory: a request-changes ratchet blocks PR progress on
+  # findings outside the linked issue's scope (see AGENTS.md scope discipline).
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: true
+  # Disabling these two cuts review time by 30-50%
+  sequence_diagrams: false
+  changed_files_summary: false
+  abort_on_close: true
+
+  auto_review:
+    enabled: true
+    # Review the PR as opened. Do not re-trigger a full review on every push;
+    # request it intentionally once the scope is frozen / ready for review.
+    auto_incremental_review: false
+    drafts: false
+    ignore_title_keywords:
+      - "WIP"
+      - "DO NOT MERGE"
+
+  # Exclude generated files, lockfiles, and baseline logs to shrink context & speed up reviews
+  path_filters:
+    - "!pnpm-lock.yaml"
+    - "!**/package-lock.json"
+    - "!**/dist/**"
+    - "!**/.next/**"
+    - "!packages/database/migrations/**"
+
+  path_instructions:
+    - path: "**/*"
+      instructions: |
+        - Scope discipline: Ground every finding in the PR's linked issue acceptance criteria and declared scope (see .github/PULL_REQUEST_TEMPLATE.md and AGENTS.md). Only require fixes for defects introduced by this PR or violations of the linked issue. Treat pre-existing machinery, opportunistic refactors, and unrelated hardening as non-blocking follow-up suggestions; state "Out of scope — follow-up" once and do not repeat them across review rounds.
+    - path: "apps/api/**"
+      instructions: |
+        - Security & Safety: Flag any missing tenant_id filter (cross-tenant leak), unverified Meta webhook signature, JWT/session bypass, or secret/PII in logs. Require explicit error handling; no silent catch-and-continue on the inbound path (webhook must persist before 200, see ADR-002).
+        - Performance: Flag N+1 queries, unbounded in-memory loads (use batched/streamed queries like the tenant export), and missing indexes on new query patterns.
+    - path: "apps/dashboard/**"
+      instructions: |
+        - Security & Safety: Flag any new public route (must be added to PUBLIC_PATHS in middleware.ts explicitly), auth cookie handling outside /api/session + /api/logout, or PII rendered beyond what the API returns.
+        - Quality & Scope: Flag speculative abstractions with one caller, and any change to the legacy root src/ app (V1, do not run — see AGENTS.md).
+    - path: "packages/database/**"
+      instructions: |
+        - Migration hazard: Flag schema changes without a generated migration, non-nullable columns without defaults on existing tables, and missing ON DELETE CASCADE where the ADR requires it.
+
+  # Disable linters that already run in CI (or aren't used here) to save spin-up time
+  tools:
+    eslint:
+      enabled: false
+    typescript:
+      enabled: false
+    markdownlint:
+      enabled: false
+    languagetool:
+      enabled: false
+    yamllint:
+      enabled: false
+    # Keep fast security & secret scanners enabled
+    gitleaks:
+      enabled: true
+    semgrep:
+      enabled: true
+
+knowledge_base:
+  opt_out: false
+  learnings:
+    scope: "auto"
+  issues:
+    scope: "auto"
+  pull_requests:
+    scope: "auto"
+  # Ground reviews in the repository's existing docs & conventions
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "AGENTS.md"
+      - "docs/definition-of-done.md"
+      - "docs/architecture/adr-001-rls.md"
+      - "docs/architecture/adr-002-inbox-durability.md"

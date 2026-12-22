@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { hardNavigate } from "@/lib/navigation";
 
@@ -98,6 +99,14 @@ export default function LoginPage() {
             {pending ? "Cargando…" : "Iniciar sesión"}
           </button>
         </form>
+
+        <p className="login-legal">
+          <Link href="/privacy-policy">Privacidad</Link>
+          <span aria-hidden="true"> · </span>
+          <Link href="/terms">Términos</Link>
+          <span aria-hidden="true"> · </span>
+          <Link href="/data-rights">Tus derechos</Link>
+        </p>
       </div>
     </main>
   );

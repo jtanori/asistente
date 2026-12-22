@@ -124,7 +124,7 @@ el mecanismo de secretos de Docker.
 | Tests unitarios (sin DB) | `pnpm test` |
 | Tests de integración (API vs `automation_test`) | `pnpm test:integration` |
 | Typecheck / lint | `pnpm typecheck` / `pnpm lint` |
-| Todas las compuertas de CI en local | `pnpm ci:local` |
+| Todas las compuertas de CI en local | `pnpm verify` (alias: `pnpm ci:local`) |
 | Simular entrada (webhook firmado) | `pnpm simulate:inbound "Hola, ¿a qué hora es el check-in?"` |
 | Webhook firmado con `--id` | `pnpm simulate:inbound "¿Hay Wi-Fi?" --id wamid.SIM.DUPTEST` |
 | Eval IA sin llamadas (wiring) | `pnpm eval:ai --dry-run` |

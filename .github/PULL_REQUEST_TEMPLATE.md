@@ -1,36 +1,40 @@
-# Pull Request Template
+Closes #
 
-## Descripción de los cambios
-<!-- Qué cambió y por qué -->
+## Issue acceptance criteria
 
-### Contexto y Motivo
-<!-- Por qué es necesario este cambio, problema que resuelve -->
+<!-- Copy the linked issue's acceptance criteria / checkboxes here. -->
 
-### Checklist:
-- [ ] He leído las guías de contribución del proyecto
-- [ ] He añadido/actualizado documentación según sea necesario
-- [ ] He verificado que los tests pasan (`pnpm test`, `pnpm build`)
-- [ ] He revisado que no hay breaking changes no intencionados
-- [ ] He revisado el impacto en el despliegue Railway
-- [ ] He añadido/actualizado el Definition of Done
+- [ ]
 
-### Checklist de Calidad:
-- [ ] Código formateado (`pnpm format` o `prettier`)
-- [ ] TypeScript types correctos (`pnpm typecheck`)
-- [ ] Sin warnings de ESLint críticos
-- [ ] Performance no degradada (checks básicos)
-- [ ] Seguridad: Sin secrets expuestos en commits/logs
+## In scope
 
-### Change Type:
-- ` Minor (agrega funcionalidad sin romper lo existente)`
-- ` Major (cambia comportamiento o API)`
-- ` Patch (arregla bug, sin cambios mayores)`
+<!-- List the files/areas this PR is expected to change and why. One issue per PR. -->
 
-### Revisiones Solicitadas:
-@usuario1 @usuario2
+-
 
-### Checks Obligatorios (GitHub Actions):
-- [ ] Railway CI passes
-- [ ] Gitleaks passes
-- [ ] TypeScript check passes
-- [ ] Lint passes
+## Out of scope / deferred
+
+<!-- List known exclusions or review findings moved to follow-up issues. Link each follow-up issue. -->
+
+-
+
+## Verification
+
+<!-- Commands run and results. The gate is pnpm verify (scripts/verify.sh). -->
+
+- [ ] `pnpm verify` (or state what could not run and why — see AGENTS.md)
+
+## Adversarial review
+
+<!-- Attack your own diff before opening the PR (see AGENTS.md). Record each
+     finding as fixed / deferred to follow-up issue / rejected with rationale. -->
+
+- [ ] Scope: every changed file declared above; one issue per PR
+- [ ] Security: no secrets/PII in logs, tenant isolation intact, no new public surface without explicit allow-list
+- [ ] Edge cases: trailing slash, query strings, case sensitivity, unknown values, empty/error states
+- [ ] Tests: a test or gate reproduces the bug / verifies the fix (or why it doesn't apply)
+- [ ] Docs: commands, env vars, or contracts updated if changed
+
+## Scope rule
+
+If a fix or review finding falls outside the declared scope, either update the issue/scope before working on it or move it to a follow-up issue. Do not expand this PR into unrelated hardening or pre-existing machinery. Full criteria: `docs/definition-of-done.md`.

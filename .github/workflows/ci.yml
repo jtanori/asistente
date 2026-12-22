@@ -62,7 +62,8 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # =========================================================
-      # Definition of DoD Checks
+      # Acceptance gate — same steps as scripts/verify.sh (pnpm verify).
+      # Never let local and CI diverge (see AGENTS.md).
       # =========================================================
       - name: Run TypeCheck
         run: pnpm typecheck
@@ -73,24 +74,20 @@ jobs:
       - name: Run Tests
         run: pnpm test
 
-      - name: Verify DoD Compliance
-        run: |
-          echo "🔍 Verifying Definition of Done compliance..."
-          
-          # Check if .definition-of-done.md exists
-          if [ ! -f docs/definition-of-done.md ]; then
-            echo "❌ Missing: docs/definition-of-done.md"
-            exit 1
-          fi
-          
-          # Run pnpm validate if script exists
-          if [ -f package.json ]; then
-            if grep -q '"validate"' package.json; then
-              pnpm validate
-            fi
-          fi
-          
-          echo "✅ DoD compliance checks passed"
+      - name: Dashboard build
+        run: pnpm --filter @ab/dashboard build
+
+      - name: Dashboard routes smoke (middleware public/protected)
+        run: ./scripts/check-dashboard-routes.sh
+
+      - name: Workflow checks (DoD, templates, shell syntax)
+        run: ./scripts/check-workflow.sh
+
+      - name: Production dependency audit
+        run: pnpm audit:gate
+
+      - name: Secret scan (local)
+        run: pnpm secrets
 
       - name: Secret scan (gitleaks)
         uses: gitleaks/gitleaks-action@v2

@@ -1,0 +1,46 @@
+name: Feature request
+description: Propón una funcionalidad o mejora para apps/api o apps/dashboard
+title: "[Feature] "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema
+      description: Qué problema resuelve y para quién (operador del negocio / cliente final).
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Propuesta
+      description: Qué debería hacer el sistema, sin diseñar la implementación.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Criterios de aceptación
+      description: Lista verificable de cómo saber que está terminado (ver docs/definition-of-done.md).
+      placeholder: |
+        - [ ] …
+        - [ ] …
+    validations:
+      required: true
+  - type: textarea
+    id: out_of_scope
+    attributes:
+      label: Fuera de alcance
+      description: Qué NO incluye este cambio (para evitar scope creep).
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      options:
+        - dashboard (apps/dashboard)
+        - api (apps/api)
+        - packages (core/config/whatsapp/ai/database)
+        - ci / despliegue
+        - docs
+    validations:
+      required: true

@@ -159,11 +159,19 @@ export default function ConversationPage() {
           ) : (
             messages.map((message) => {
               const customer = message.sender === "customer";
+              const assistant = message.sender === "assistant";
               const failed = message.status === "failed";
               return (
                 <article
                   key={message.id}
-                  className={`message ${customer ? "message-customer" : "message-staff"}`}
+                  data-sender={message.sender}
+                  className={`message ${
+                    customer
+                      ? "message-customer"
+                      : assistant
+                        ? "message-assistant"
+                        : "message-staff"
+                  }`}
                 >
                   <div className="bubble">{message.body}</div>
                   <div className="caption">
