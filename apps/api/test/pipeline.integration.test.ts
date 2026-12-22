@@ -6,6 +6,7 @@ import {
   contacts,
   conversations,
   createDb,
+  events,
   handoffs,
   knowledgeItems,
   leads,
@@ -285,6 +286,13 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("message pipeline (integration)"
     expect(outbound[0]?.sender).toBe("assistant");
     expect(outbound[0]?.providerId).toMatch(/^wamid\.OUT\./);
   });
+
+  async function knowledgeGapEvents() {
+    return db
+      .select({ payload: events.payload })
+      .from(events)
+      .where(and(eq(events.tenantId, tenantId), eq(events.type, "knowledge.gap")));
+  }
 
   async function enableHandoff(): Promise<() => Promise<void>> {
     const configRows = await db
@@ -642,6 +650,78 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("message pipeline (integration)"
       partySize: 4,
       missingFields: ["name", "date"],
     });
+  });
+
+  it("records one knowledge gap for a decline and none for escalation or Tier 0", async () => {
+    const before = (await knowledgeGapEvents()).length;
+
+    turnOverride = {
+      answerType: "decline",
+      needsHuman: true,
+      handoffReason: "knowledge_gap",
+      usedKnowledgeIds: [],
+      reply: "No tengo esa información.",
+    };
+    await processInbound(deps, {
+      providerMessageId: "wamid.GAP.1",
+      phoneNumberId: CHANNEL,
+      from: "+521555000015",
+      text: "¿Tienen jacuzzi?",
+      timestamp: Math.floor(Date.now() / 1000),
+    });
+
+    const afterDecline = await knowledgeGapEvents();
+    expect(afterDecline).toHaveLength(before + 1);
+    const payload = afterDecline.at(-1)?.payload as Record<string, unknown>;
+    expect(payload).toMatchObject({
+      question: "¿Tienen jacuzzi?",
+      normalizedQuestion: "tienen jacuzzi",
+      locale: "es",
+      reason: "knowledge_gap",
+    });
+
+    turnOverride = {
+      intent: "escalation_request",
+      explicitEscalation: true,
+      answerType: "decline",
+      needsHuman: true,
+      handoffReason: "explicit_escalation",
+      usedKnowledgeIds: [],
+      reply: "Te conecto con una persona.",
+    };
+    await processInbound(deps, {
+      providerMessageId: "wamid.GAP.2",
+      phoneNumberId: CHANNEL,
+      from: "+521555000016",
+      text: "Necesito que me atienda el encargado ahora mismo",
+      timestamp: Math.floor(Date.now() / 1000),
+    });
+
+    turnOverride = {
+      answerType: "decline",
+      needsHuman: true,
+      handoffReason: "knowledge_gap",
+      usedKnowledgeIds: [],
+      reply: "   ",
+    };
+    await processInbound(deps, {
+      providerMessageId: "wamid.GAP.3",
+      phoneNumberId: CHANNEL,
+      from: "+521555000018",
+      text: "¿Pregunta con respuesta vacía?",
+      timestamp: Math.floor(Date.now() / 1000),
+    });
+
+    turnOverride = null;
+    await processInbound(deps, {
+      providerMessageId: "wamid.GAP.4",
+      phoneNumberId: CHANNEL,
+      from: "+521555000017",
+      text: "¡Hola!",
+      timestamp: Math.floor(Date.now() / 1000),
+    });
+
+    expect(await knowledgeGapEvents()).toHaveLength(before + 1);
   });
 
   it("passes published knowledge in all locales to the unified turn", async () => {

@@ -12,7 +12,7 @@
 | `conversations` | historial de la conversación | mantener el contexto de la atención | PostgreSQL | se borra con el tenant |
 | `leads` | nombre, fechas, servicio, tamaño del grupo | preparar una cotización | PostgreSQL | hasta que el tenant elimine sus datos |
 | `audit_logs` | correo del operador, acciones | seguridad y trazabilidad | PostgreSQL | sin borrado automático (se elimina con el tenant) |
-| `events` | resúmenes (nombre del cliente, idioma, motivo) — nunca cuerpos de mensaje | notificar al negocio | PostgreSQL | `retentionDays` |
+| `events` | resúmenes (nombre del cliente, idioma, motivo) y texto de la pregunta cuando el asistente no tiene conocimiento aprobado (knowledge gaps) — nunca el historial completo de mensajes | notificar al negocio y detectar conocimiento faltante | PostgreSQL | `retentionDays` |
 | logs de la aplicación | teléfono solo como último número para depurar; nunca contraseñas ni tokens | operación | stdout / log shipping | según el transporte de logs |
 
 Los mensajes **no** se envían a ningún tercero salvo: el proveedor LLM

@@ -11,6 +11,7 @@ import {
 } from "../copy.ts";
 import { withRetry } from "../retry.ts";
 import { matchFastPath, resolveFastPathLocale } from "./fast-path.ts";
+import { recordKnowledgeGap } from "./knowledge-gap-service.ts";
 import type { PipelineDeps } from "./pipeline-deps.ts";
 import { resolveChannelPhoneNumber, sendOutbound } from "./reply-sender.ts";
 
@@ -338,6 +339,14 @@ async function runProcessor(
     "turn.generated",
   );
 
+  // Record questions the assistant could not answer from approved knowledge.
+  // Technical failures, explicit escalations and empty replies are not knowledge gaps.
+  const isKnowledgeGap =
+    turn.answerType === "decline" &&
+    !turn.explicitEscalation &&
+    turn.handoffReason !== "empty_reply" &&
+    turn.reply.trim().length > 0;
+
   // Lead capture: missing fields are asked inside the same reply (no extra outbound).
   if (turn.isLead && config.modules.leadCapture) {
     const leadFields = leadDraftFromTurn(turn.lead);
@@ -384,6 +393,19 @@ async function runProcessor(
     sender: "assistant",
     phoneNumberId,
   });
+
+  // Best-effort bookkeeping after the customer reply is out: a stalled insert
+  // must not delay the reply.
+  if (isKnowledgeGap) {
+    await recordKnowledgeGap(deps, {
+      tenantId,
+      conversationId,
+      messageId,
+      locale,
+      question: row.text,
+      reason: turn.handoffReason ?? "knowledge_gap",
+    });
+  }
 
   const handoffCandidate =
     turn.explicitEscalation || turn.needsHuman || turn.answerType === "decline";
