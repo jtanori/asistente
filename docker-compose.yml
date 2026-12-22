@@ -2,7 +2,7 @@
 #   - project name `asistente-local` (namespaces network + volumes)
 #   - container `ab-postgres`, volume `ab-pgdata`
 #   - host port 55432 (loopback only), never the default 5432
-# Production uses docker-compose.prod.yml (Postgres is never published there).
+# Production runs on Railway; historical Oracle compose is archived in docs/archive/oracle/.
 name: asistente-local
 
 services:

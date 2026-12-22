@@ -19,7 +19,6 @@
 # CI, despliegue y configuración sensible
 /.github/workflows/** @jtanori
 /docker-compose*.yml  @jtanori
-/Caddyfile           @jtanori
 /.env*.example       @jtanori
 
 # Documentación legal y de seguridad (requiere revisión explícita)

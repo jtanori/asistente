@@ -5,9 +5,10 @@ Aplica a producción en **Railway Hobby**: proyecto `asistente`, environment
 `app.wasistant.com` (dashboard) y `api.wasistant.com` (API/webhooks). La
 provisión inicial está en `docs/deployment/production-deployment.md`.
 
-> Los archivos de Oracle (`docker-compose.prod.yml`, `Caddyfile`,
-> `scripts/deploy-oracle.sh`, `secrets/`) siguen en el repo como referencia
-> histórica, pero el CI y la operación actuales usan Railway.
+> Los artefactos históricos de Oracle están archivados en
+> `docs/archive/oracle/` (`docker-compose.prod.yml`, `Caddyfile`,
+> `deploy-oracle.sh`); no forman parte del CI ni de la operación actual, que
+> usan Railway.
 
 ## 1. Mapa de servicios
 

@@ -1,10 +1,11 @@
 # Despliegue a producción — Railway Hobby
 
 > **Estado:** guía operativa del stack en producción. Railway Hobby es el host
-> principal; Oracle Cloud quedó descartado. El repositorio incluye los
-> Dockerfiles, el workflow de CI y la configuración de servicios. La cuenta de
-> Railway, el dominio (`wasistant.com`), los DNS y las credenciales de
-> proveedores los provisiona el operador.
+> único; los artefactos históricos de Oracle Cloud están archivados en
+> `docs/archive/oracle/` y no los usa CI ni la operación actual. El repositorio
+> incluye los Dockerfiles, el workflow de CI y la configuración de servicios.
+> La cuenta de Railway, el dominio (`wasistant.com`), los DNS y las
+> credenciales de proveedores los provisiona el operador.
 
 ## Decisión de arquitectura
 
@@ -17,7 +18,7 @@
 | Base de datos | **Railway Postgres** (plantilla oficial, volumen persistente) | Red privada de Railway (`${{Postgres.DATABASE_URL}}`), migraciones Drizzle en pre-deploy de la API |
 | LLM | API OpenAI-compatible externa (p. ej. NVIDIA NIM) | `LLM_MODE=live`, `LLM_ENDPOINT`, `LLM_MODEL` y `LLM_API_KEY` desde variables de Railway |
 | Vercel / serverless | **Descartado** | La API es Fastify de larga vida (`queueMicrotask` tras el ACK, barrido cada 60 s, Postgres como cola, `pg_dump`/`pg_restore`); no cabe en funciones serverless sin re-arquitectura |
-| Oracle Cloud Always Free | **Descartado** | Capacidad Ampere A1 no disponible en la región local; se conservan `docker-compose.prod.yml`, `Caddyfile`, `scripts/deploy-oracle.sh` y `secrets/` solo como referencia histórica: el CI ya no los usa |
+| Oracle Cloud Always Free | **Descartado** | Capacidad Ampere A1 no disponible en la región local; artefactos históricos archivados en `docs/archive/oracle/` (`docker-compose.prod.yml`, `Caddyfile`, `deploy-oracle.sh`), sin uso en CI ni en la operación |
 
 ### Arquitectura en Railway
 
@@ -213,7 +214,7 @@ railway variable set \
 
 En tu máquina, `.env.production` (raíz del repo, `chmod 600`, ignorado por git)
 es la fuente local de los valores para Railway. Usa valores directos
-(`LLM_API_KEY=...`), no el formato `*_FILE` de Oracle. `apps/api/src/env.ts`
+(`LLM_API_KEY=...`), sin el formato heredado `*_FILE`. `apps/api/src/env.ts`
 valida el esquema al arrancar y rechaza placeholders en producción.
 
 ```bash
