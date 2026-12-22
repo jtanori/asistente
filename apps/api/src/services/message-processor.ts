@@ -1,10 +1,7 @@
 import { and, eq, isNull, lt, ne, or, sql } from "drizzle-orm";
-import {
-  buildMissingFieldsPrompt,
-  computeMissingFields,
-  shouldAutoRespond,
-} from "@ab/core";
-import type { Classification, SupportedLocale } from "@ab/core";
+import { computeMissingFields, shouldAutoRespond } from "@ab/core";
+import type { LeadDraft, SupportedLocale } from "@ab/core";
+import type { TurnResult } from "@ab/ai";
 import { contacts, conversations, knowledgeItems, leads, messages } from "@ab/database";
 import {
   buildFastPathReply,
@@ -21,11 +18,43 @@ export type ProcessResult = { status: "skipped" } | { status: "processed" };
 
 /** A row claimed by a live run is younger than this before the sweeper may steal it. */
 const CLAIM_MAX_AGE_MS = 5 * 60 * 1000;
+const HISTORY_LIMIT = 10;
+const HISTORY_MAX_CHARS = 4000;
+
+function leadDraftFromTurn(lead: TurnResult["lead"]): LeadDraft {
+  if (!lead) return {};
+  const draft: LeadDraft = {};
+  if (lead.name) draft.name = lead.name;
+  if (lead.service) draft.service = lead.service;
+  if (lead.date) draft.date = lead.date;
+  if (lead.partySize !== null) draft.partySize = lead.partySize;
+  return draft;
+}
+
+function buildHistory(
+  rows: Array<{ sender: string; body: string }>,
+): Array<{ role: "user" | "assistant"; content: string }> {
+  const mapped = rows
+    .slice()
+    .reverse()
+    .map((item) => ({
+      role: item.sender === "customer" ? ("user" as const) : ("assistant" as const),
+      content: item.body,
+    }));
+
+  let totalChars = mapped.reduce((sum, item) => sum + item.content.length, 0);
+  while (totalChars > HISTORY_MAX_CHARS && mapped.length > 1) {
+    const dropped = mapped.shift();
+    if (!dropped) break;
+    totalChars -= dropped.content.length;
+  }
+  return mapped;
+}
 
 /**
- * The non-durable half of the inbound path: classify → lead logic → grounded
- * reply → handoff. Keys off the persisted message row, so it can be re-entered
- * after a crash without duplicating anything (B6).
+ * The non-durable half of the inbound path: one unified LLM turn → lead
+ * logic → single reply → gated handoff. Keys off the persisted message row,
+ * so it can be re-entered after a crash without duplicating anything (B6).
  *
  * Claim protocol: status 'received' → 'processing' only when the row has never
  * been processed; a second caller gets zero rows back and stops. Completion
@@ -208,73 +237,100 @@ async function runProcessor(
     return;
   }
 
-  // classify with one retry
-  let classification: Classification;
+  const knowledgeRows = await db
+    .select({
+      id: knowledgeItems.id,
+      question: knowledgeItems.question,
+      answer: knowledgeItems.answer,
+      locale: knowledgeItems.locale,
+    })
+    .from(knowledgeItems)
+    .where(and(eq(knowledgeItems.tenantId, tenantId), eq(knowledgeItems.status, "published")));
+
+  const historyRows = await db
+    .select({ sender: messages.sender, body: messages.body })
+    .from(messages)
+    .where(
+      and(
+        eq(messages.conversationId, conversationId),
+        ne(messages.id, messageId),
+        or(ne(messages.direction, "outbound"), ne(messages.status, "failed")),
+      ),
+    )
+    .orderBy(sql`${messages.createdAt} desc`)
+    .limit(HISTORY_LIMIT);
+
+  const history = buildHistory(historyRows);
+
+  let turn: TurnResult;
   try {
-    classification = await withRetry(
-      () => deps.ai.classify(row.text, config.lead.requiredFields),
+    turn = await withRetry(
+      () =>
+        deps.ai.generateTurn({
+          businessName: config.business.name,
+          tone: config.assistant.tone,
+          defaultLanguage: config.business.defaultLanguage,
+          supportedLanguages: config.business.languages,
+          maxLength: config.assistant.maxReplyLength,
+          knowledge: knowledgeRows.map((item) => ({
+            id: item.id,
+            question: item.question,
+            answer: item.answer,
+            locale: item.locale as SupportedLocale,
+          })),
+          history,
+          text: row.text,
+          requiredLeadFields: config.lead.requiredFields,
+          handoffEnabled: config.handoff.enabled,
+        }),
       { retries: 1, baseMs: 250 },
     );
   } catch (error) {
-    await db.update(messages).set({ status: "failed" }).where(eq(messages.id, messageId));
+    const fallbackLocale: SupportedLocale = config.business.defaultLanguage;
     await deps.notifier.notify(tenantId, "alert.raised", messageId, {
-      reason: "classification_failed",
+      reason: "reply_failed",
       conversationId,
       customerName: row.contactName ?? row.phone,
+      language: fallbackLocale,
     });
     logger.error(
       { err: error, messageId, tenantId, conversationId },
-      "[ALERT] reply.failed: classification failed",
+      "[ALERT] reply.failed: turn generation failed",
     );
-    return;
-  }
-
-  const locale: SupportedLocale = classification.language;
-  logger.info(
-    {
-      intent: classification.intent,
-      language: classification.language,
-      isLead: classification.isLead,
-      explicitEscalation: classification.explicitEscalation,
-      tenantId,
-      conversationId,
-      messageId,
-    },
-    "classified",
-  );
-
-  // explicit escalation
-  if (classification.explicitEscalation) {
     await sendOutbound(deps, {
       tenantId,
       conversationId,
       to: row.phone,
-      text: config.handoff.enabled ? HANDOFF_NOTICE[locale] : DECLINE_NO_HANDOFF[locale],
+      text: config.handoff.enabled
+        ? FALLBACK_NO_HANDOFF[fallbackLocale]
+        : DECLINE_NO_HANDOFF[fallbackLocale],
       sender: "assistant",
       phoneNumberId,
     });
-
-    if (config.handoff.enabled) {
-      const result = await deps.handoffService.request(tenantId, conversationId, {
-        reason: "explicit_escalation",
-        customerName: row.contactName ?? row.phone,
-        language: locale,
-      });
-      if (result.changed) {
-        logger.info({ tenantId, conversationId, reason: "explicit_escalation" }, "handoff.requested");
-      }
-    } else {
-      logger.info(
-        { tenantId, conversationId, messageId, reason: "explicit_escalation" },
-        "handoff.skipped",
-      );
-    }
     return;
   }
 
-  // lead capture (required fields are computed in code, never by the model)
-  if (classification.isLead && config.modules.leadCapture) {
-    const leadFields = classification.lead ?? {};
+  const locale: SupportedLocale = turn.language;
+  logger.info(
+    {
+      language: turn.language,
+      intent: turn.intent,
+      answerType: turn.answerType,
+      isLead: turn.isLead,
+      explicitEscalation: turn.explicitEscalation,
+      needsHuman: turn.needsHuman,
+      handoffReason: turn.handoffReason,
+      usedKnowledgeIds: turn.usedKnowledgeIds,
+      tenantId,
+      conversationId,
+      messageId,
+    },
+    "turn.generated",
+  );
+
+  // Lead capture: missing fields are asked inside the same reply (no extra outbound).
+  if (turn.isLead && config.modules.leadCapture) {
+    const leadFields = leadDraftFromTurn(turn.lead);
     const missing = computeMissingFields(leadFields, config.lead.requiredFields);
 
     const insertedLeads = await db
@@ -284,7 +340,7 @@ async function runProcessor(
         contactId: row.contactId ?? undefined,
         status: "new",
         payload: {
-          intent: classification.intent,
+          intent: turn.intent,
           ...leadFields,
           missingFields: missing,
         },
@@ -296,152 +352,52 @@ async function runProcessor(
       await deps.notifier.notify(tenantId, "lead.created", leadId, {
         customerName: row.contactName ?? row.phone,
         language: locale,
-        reason: classification.intent,
+        reason: turn.intent,
         missingFields: missing,
       });
       logger.info({ tenantId, leadId, conversationId, missingFields: missing }, "lead.created");
     }
-
-    if (missing.length > 0) {
-      await sendOutbound(deps, {
-        tenantId,
-        conversationId,
-        to: row.phone,
-        text: buildMissingFieldsPrompt(missing, locale),
-        sender: "assistant",
-        phoneNumberId,
-      });
-    }
   }
 
-  // knowledge + history + reply
-  const knowledgeRows = await db
-    .select({
-      id: knowledgeItems.id,
-      question: knowledgeItems.question,
-      answer: knowledgeItems.answer,
-      locale: knowledgeItems.locale,
-    })
-    .from(knowledgeItems)
-    .where(
-      and(
-        eq(knowledgeItems.tenantId, tenantId),
-        eq(knowledgeItems.locale, locale),
-        eq(knowledgeItems.status, "published"),
-      ),
-    );
-
-  const historyRows = await db
-    .select({ sender: messages.sender, body: messages.body })
-    .from(messages)
-    .where(and(eq(messages.conversationId, conversationId), ne(messages.id, messageId)))
-    .orderBy(sql`${messages.createdAt} desc`)
-    .limit(10);
-
-  const history = historyRows
-    .reverse()
-    .map((item) => ({
-      role: item.sender === "customer" ? ("user" as const) : ("assistant" as const),
-      content: item.body,
-    }));
-
-  let result;
-  try {
-    result = await withRetry(
-      () =>
-        deps.ai.generateReply({
-          businessName: config.business.name,
-          tone: config.assistant.tone,
-          language: locale,
-          maxLength: config.assistant.maxReplyLength,
-          knowledge: knowledgeRows.map((item) => ({
-            id: item.id,
-            question: item.question,
-            answer: item.answer,
-            locale: item.locale as SupportedLocale,
-          })),
-          history,
-          text: row.text,
-          allowUncited: classification.intent === "greeting",
-        }),
-      { retries: 1, baseMs: 250 },
-    );
-  } catch (error) {
-    await deps.notifier.notify(tenantId, "alert.raised", messageId, {
-      reason: "reply_failed",
-      conversationId,
-      customerName: row.contactName ?? row.phone,
-      language: locale,
-    });
-    logger.error(
-      { err: error, messageId, tenantId, conversationId },
-      "[ALERT] reply.failed: reply generation failed",
-    );
-    await sendOutbound(deps, {
-      tenantId,
-      conversationId,
-      to: row.phone,
-      text: config.handoff.enabled ? FALLBACK_NO_HANDOFF[locale] : DECLINE_NO_HANDOFF[locale],
-      sender: "assistant",
-      phoneNumberId,
-    });
-    return;
-  }
-
-  logger.info(
-    {
-      usedKnowledgeIds: result.usedKnowledgeIds,
-      grounded: result.grounded,
-      escalate: result.escalate,
-      tenantId,
-      conversationId,
-      messageId,
-    },
-    "reply.generated",
-  );
-
-  // ungrounded or escalating → polite decline + handoff (gated by config)
-  if (!result.grounded || result.escalate) {
-    const decline = config.handoff.enabled
-      ? result.reply.trim() || FALLBACK_NO_HANDOFF[locale]
-      : DECLINE_NO_HANDOFF[locale];
-    await sendOutbound(deps, {
-      tenantId,
-      conversationId,
-      to: row.phone,
-      text: decline,
-      sender: "assistant",
-      phoneNumberId,
-    });
-
-    if (!config.handoff.enabled) {
-      logger.info(
-        { tenantId, conversationId, messageId, reason: result.escalationReason ?? "ungrounded" },
-        "handoff.skipped",
-      );
-      return;
-    }
-
-    const handoff = await deps.handoffService.request(tenantId, conversationId, {
-      reason: result.escalationReason ?? "ungrounded",
-      customerName: row.contactName ?? row.phone,
-      language: locale,
-    });
-    if (handoff.changed) {
-      logger.info(
-        { tenantId, conversationId, reason: result.escalationReason ?? "ungrounded" },
-        "handoff.requested",
-      );
-    }
-    return;
-  }
+  const isDeclineOrEscalation = turn.answerType === "decline" || turn.explicitEscalation;
+  const replyText =
+    !config.handoff.enabled && isDeclineOrEscalation
+      ? DECLINE_NO_HANDOFF[locale]
+      : turn.reply.trim() ||
+        (config.handoff.enabled ? FALLBACK_NO_HANDOFF[locale] : DECLINE_NO_HANDOFF[locale]);
 
   await sendOutbound(deps, {
     tenantId,
     conversationId,
     to: row.phone,
-    text: result.reply,
+    text: replyText,
     sender: "assistant",
     phoneNumberId,
   });
+
+  const handoffCandidate =
+    turn.explicitEscalation || turn.needsHuman || turn.answerType === "decline";
+
+  if (config.handoff.enabled && handoffCandidate) {
+    const reason =
+      turn.handoffReason ??
+      (turn.explicitEscalation
+        ? "explicit_escalation"
+        : turn.answerType === "decline"
+          ? "knowledge_gap"
+          : "needs_human");
+    const handoff = await deps.handoffService.request(tenantId, conversationId, {
+      reason,
+      customerName: row.contactName ?? row.phone,
+      language: locale,
+    });
+    if (handoff.changed) {
+      logger.info({ tenantId, conversationId, reason }, "handoff.requested");
+    }
+  } else if (!config.handoff.enabled && handoffCandidate) {
+    logger.info(
+      { tenantId, conversationId, messageId, reason: turn.handoffReason ?? "handoff_disabled" },
+      "handoff.skipped",
+    );
+  }
 }

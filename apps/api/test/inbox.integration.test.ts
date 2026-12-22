@@ -40,22 +40,18 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("inbox durability (B6)", () => {
   };
 
   const fakeAi: AiGateway = {
-    async classify(text) {
+    async generateTurn(input) {
       return {
-        language: /^what|is |do /i.test(text) ? "en" : "es",
+        language: /^what|is |do /i.test(input.text) ? "en" : "es",
         intent: "faq_question",
-        isLead: false,
         explicitEscalation: false,
-        confidence: 1,
-      };
-    },
-    async generateReply() {
-      return {
-        reply: "Respuesta de prueba",
-        grounded: true,
-        escalate: false,
-        escalationReason: null,
+        isLead: false,
+        lead: null,
+        answerType: "knowledge",
+        needsHuman: false,
+        handoffReason: null,
         usedKnowledgeIds: [],
+        reply: "Respuesta de prueba",
       };
     },
   };

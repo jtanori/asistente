@@ -10,30 +10,24 @@ export const INTENTS = [
   "other",
 ] as const;
 
-export const classificationSchema = z.object({
+export const leadFieldsSchema = z.object({
+  name: z.string().nullable(),
+  service: z.string().nullable(),
+  date: z.string().nullable(),
+  partySize: z.number().int().nullable(),
+});
+
+export const turnSchema = z.object({
   language: z.enum(["es", "en"]),
   intent: z.enum(INTENTS),
-  isLead: z.boolean(),
   explicitEscalation: z.boolean(),
-  confidence: z.number().min(0).max(1),
-  lead: z
-    .object({
-      name: z.string().nullable(),
-      service: z.string().nullable(),
-      date: z.string().nullable(),
-      partySize: z.number().int().nullable(),
-    })
-    .nullable(),
-});
-
-export type ClassificationModelOutput = z.infer<typeof classificationSchema>;
-
-export const replySchema = z.object({
-  reply: z.string(),
-  grounded: z.boolean(),
-  escalate: z.boolean(),
-  escalationReason: z.string().nullable(),
+  isLead: z.boolean(),
+  lead: leadFieldsSchema.nullable(),
+  answerType: z.enum(["chitchat", "knowledge", "decline"]),
+  needsHuman: z.boolean(),
+  handoffReason: z.string().nullable(),
   usedKnowledgeIds: z.array(z.string()),
+  reply: z.string().min(1),
 });
 
-export type ReplySchemaOutput = z.infer<typeof replySchema>;
+export type TurnModelOutput = z.infer<typeof turnSchema>;

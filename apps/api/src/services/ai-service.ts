@@ -1,4 +1,4 @@
-import { classify, generateReply } from "@ab/ai";
+import { generateTurn } from "@ab/ai";
 import { isOfflineLlmKey } from "../env.ts";
 import type { Env } from "../env.ts";
 import type { Logger } from "../logger.ts";
@@ -50,5 +50,5 @@ export function createAiService(env: Env, logger: Logger): AiGateway {
     { llmMode: env.LLM_MODE, model: env.LLM_MODEL, endpoint: env.LLM_ENDPOINT },
     "using the configured LLM gateway",
   );
-  return { classify, generateReply };
+  return { generateTurn };
 }
