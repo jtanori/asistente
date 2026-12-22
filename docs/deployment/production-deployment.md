@@ -174,6 +174,11 @@ Configuración del servicio `dashboard`:
 
 - **Healthcheck path:** `/api/health`
 - **Healthcheck timeout:** `30` segundos
+- **Textos legales:** la imagen incluye `docs/security/public/` con
+  `LEGAL_DOCS_DIR=/app/docs/security/public`. Las páginas legales leen el
+  Markdown en cada request (`dynamic`); para actualizar texto sin rebuild,
+  montar un volumen con `privacy-policy.md`, `terms.md` y `data-rights.md` en
+  `/app/legal-docs` y definir `LEGAL_DOCS_DIR=/app/legal-docs`.
 
 ```bash
 railway api 'mutation($serviceId:String!,$environmentId:String!,$input:ServiceInstanceUpdateInput!){ serviceInstanceUpdate(serviceId:$serviceId, environmentId:$environmentId, input:$input) }' \

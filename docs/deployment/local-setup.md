@@ -112,6 +112,14 @@ Cualquier `VAR_FILE=/ruta` en el entorno se lee al arrancar y se expone como
 `packages/database/drizzle.config.ts`). En local no hace falta; en producción es
 el mecanismo de secretos de Docker.
 
+### Páginas legales (Markdown)
+
+Las páginas públicas `/privacy-policy`, `/terms` y `/data-rights` renderizan los
+Markdown de `docs/security/public/` (`privacy-policy.md`, `terms.md`,
+`data-rights.md`). El frontmatter `status: draft` muestra el banner DRAFT;
+`status: approved` lo oculta. En local se leen del repo; se puede fijar
+`LEGAL_DOCS_DIR` para apuntar a otro directorio.
+
 ### LLM en local
 
 - Por defecto en local (`LLM_MODE=offline` en `.env.example` + `LLM_API_KEY=`
