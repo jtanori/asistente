@@ -14,7 +14,7 @@ import {
 } from "@ab/database";
 import type { Db } from "@ab/database";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { DECLINE_NO_HANDOFF, FALLBACK_NO_HANDOFF } from "../src/copy.ts";
+import { DECLINE_NO_HANDOFF, FALLBACK_NO_HANDOFF, HANDOFF_NOTICE } from "../src/copy.ts";
 import type { Logger } from "../src/logger.ts";
 import type { AiGateway } from "../src/services/ai-gateway.ts";
 import type { GenerateReplyInput, ReplyResult } from "@ab/ai";
@@ -40,6 +40,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("message pipeline (integration)"
 
   const sent: Array<{ to: string; body: string }> = [];
   const replyInputs: GenerateReplyInput[] = [];
+  let classifyCalls = 0;
   let classificationOverride: Partial<Classification> | null = null;
   let replyOverride: Partial<ReplyResult> | null = null;
   let replyError: Error | null = null;
@@ -60,6 +61,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("message pipeline (integration)"
 
   const fakeAi: AiGateway = {
     async classify(text) {
+      classifyCalls += 1;
       const english = /^(what|is|do|how|when|where|hi|hello)\b/i.test(text.trim());
       return {
         language: english ? "en" : "es",
@@ -191,6 +193,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("message pipeline (integration)"
   beforeEach(() => {
     sent.length = 0;
     replyInputs.length = 0;
+    classifyCalls = 0;
     classificationOverride = null;
     replyOverride = null;
     replyError = null;
@@ -286,7 +289,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("message pipeline (integration)"
       providerMessageId: "wamid.GREET.1",
       phoneNumberId: CHANNEL,
       from: phone,
-      text: "Hola",
+      text: "Hola, ¿cómo estás?",
       timestamp: Math.floor(Date.now() / 1000),
     });
 
@@ -308,7 +311,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("message pipeline (integration)"
     expect(replyInputs).toHaveLength(2);
     expect(replyInputs[1]?.allowUncited).toBe(false);
     expect(replyInputs[1]?.history.map((item) => item.content)).toEqual([
-      "Hola",
+      "Hola, ¿cómo estás?",
       "Respuesta de prueba",
     ]);
   });
@@ -389,6 +392,127 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("message pipeline (integration)"
       .from(conversations)
       .where(eq(conversations.id, conversationId));
     expect(conversation[0]?.owner).toBe("automated");
+  });
+
+  it("answers exact chitchat via Tier 0 without calling the LLM, then resumes the pipeline", async () => {
+    const phone = "+521555000010";
+
+    await processInbound(deps, {
+      providerMessageId: "wamid.FAST.1",
+      phoneNumberId: CHANNEL,
+      from: phone,
+      text: "¡Hola!",
+      timestamp: Math.floor(Date.now() / 1000),
+    });
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.body).toContain("Integration Test");
+    expect(sent[0]?.body).toContain("Hola");
+    expect(classifyCalls).toBe(0);
+    expect(replyInputs).toHaveLength(0);
+
+    const conversationId = await conversationIdFor(phone);
+    const conversation = await db
+      .select({ owner: conversations.owner })
+      .from(conversations)
+      .where(eq(conversations.id, conversationId));
+    expect(conversation[0]?.owner).toBe("automated");
+
+    await processInbound(deps, {
+      providerMessageId: "wamid.FAST.2",
+      phoneNumberId: CHANNEL,
+      from: phone,
+      text: "¿A qué hora es el check-in?",
+      timestamp: Math.floor(Date.now() / 1000),
+    });
+
+    expect(sent).toHaveLength(2);
+    expect(classifyCalls).toBe(1);
+    expect(replyInputs).toHaveLength(1);
+  });
+
+  it("Tier 0 explicit escalation respects handoff disabled without calling the LLM", async () => {
+    const phone = "+521555000011";
+
+    await processInbound(deps, {
+      providerMessageId: "wamid.FAST.3",
+      phoneNumberId: CHANNEL,
+      from: phone,
+      text: "Quiero hablar con una persona",
+      timestamp: Math.floor(Date.now() / 1000),
+    });
+
+    expect(classifyCalls).toBe(0);
+    expect(replyInputs).toHaveLength(0);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.body).toBe(DECLINE_NO_HANDOFF.es);
+    const conversationId = await conversationIdFor(phone);
+    const conversation = await db
+      .select({ owner: conversations.owner })
+      .from(conversations)
+      .where(eq(conversations.id, conversationId));
+    expect(conversation[0]?.owner).toBe("automated");
+  });
+
+  it("Tier 0 explicit escalation requests a handoff without calling the LLM when enabled", async () => {
+    const configRows = await db
+      .select({ id: configVersions.id, config: configVersions.config })
+      .from(configVersions)
+      .where(eq(configVersions.tenantId, tenantId));
+    const configRow = configRows[0];
+    const current = configRow?.config as Record<string, unknown> | undefined;
+    if (!configRow || !current) throw new Error("missing config fixture");
+
+    const validated = validatePublishConfig({
+      ...current,
+      modules: { ...(current.modules as Record<string, unknown>), humanHandoff: true },
+      handoff: {
+        ...(current.handoff as Record<string, unknown>),
+        enabled: true,
+        notifyWebhookUrl: "https://example.test/handoff",
+      },
+    });
+    if (!validated.ok) throw new Error(`enabled-handoff fixture invalid: ${JSON.stringify(validated.issues)}`);
+
+    await db
+      .update(configVersions)
+      .set({ config: validated.config })
+      .where(eq(configVersions.id, configRow.id));
+    deps.configService.invalidate(tenantId);
+
+    try {
+      const phone = "+521555000012";
+      await processInbound(deps, {
+        providerMessageId: "wamid.FAST.4",
+        phoneNumberId: CHANNEL,
+        from: phone,
+        text: "Can I speak to a human please?",
+        timestamp: Math.floor(Date.now() / 1000),
+      });
+
+      expect(classifyCalls).toBe(0);
+      expect(replyInputs).toHaveLength(0);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.body).toBe(HANDOFF_NOTICE.en);
+      const conversationId = await conversationIdFor(phone);
+      const conversation = await db
+        .select({ owner: conversations.owner })
+        .from(conversations)
+        .where(eq(conversations.id, conversationId));
+      expect(conversation[0]?.owner).toBe("handoff_requested");
+      const handoffRows = await db
+        .select({ status: handoffs.status })
+        .from(handoffs)
+        .where(eq(handoffs.conversationId, conversationId));
+      expect(handoffRows).toHaveLength(1);
+      expect(handoffRows[0]?.status).toBe("requested");
+    } finally {
+      await db
+        .update(configVersions)
+        .set({ config: current })
+        .where(eq(configVersions.id, configRow.id));
+      deps.configService.invalidate(tenantId);
+    }
   });
 
   it("still requests a handoff for ungrounded replies when handoff is enabled", async () => {
