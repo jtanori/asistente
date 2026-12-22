@@ -7,7 +7,12 @@ node_modules
 **/.next
 backups
 logs
-docs
+# Only the public legal Markdown is needed by the dashboard image.
+docs/*
+!docs/security/
+docs/security/*
+!docs/security/public/
+!docs/security/public/**
 coverage
 .env
 .env.*
