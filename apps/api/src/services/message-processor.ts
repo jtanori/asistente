@@ -237,6 +237,16 @@ async function runProcessor(
     return;
   }
 
+  // Reply-eligibility gates have passed and this turn needs the LLM: show the
+  // typing indicator now (the initial mark-as-read above stays receipt-only).
+  if (phoneNumberId && row.providerId) {
+    await deps.wa.markAsRead({
+      phoneNumberId,
+      messageId: row.providerId,
+      typingIndicator: true,
+    });
+  }
+
   const knowledgeRows = await db
     .select({
       id: knowledgeItems.id,

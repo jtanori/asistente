@@ -129,6 +129,7 @@ export async function buildApp(overrides: BuildOverrides = {}) {
     new WhatsAppClient({
       accessToken: env.WHATSAPP_ACCESS_TOKEN,
       apiVersion: env.WHATSAPP_API_VERSION,
+      typingIndicatorEnabled: env.WHATSAPP_TYPING_INDICATOR_ENABLED,
     });
 
   const ai = overrides.ai ?? createAiService(env, logger);

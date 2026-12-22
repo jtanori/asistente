@@ -4,6 +4,8 @@ export interface WhatsAppClientOptions {
   apiVersion?: string;
   baseUrl?: string;
   timeoutMs?: number;
+  /** Include the Cloud API typing indicator with the read receipt (best effort). */
+  typingIndicatorEnabled?: boolean;
   fetchImpl?: typeof fetch;
 }
 
@@ -51,6 +53,7 @@ export class WhatsAppClient {
   private readonly apiVersion: string;
   private readonly baseUrl: string;
   private readonly timeoutMs: number;
+  private readonly typingIndicatorEnabled: boolean;
   private readonly fetchImpl: typeof fetch;
 
   constructor(options: WhatsAppClientOptions) {
@@ -61,6 +64,7 @@ export class WhatsAppClient {
     this.apiVersion = options.apiVersion ?? DEFAULT_API_VERSION;
     this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/$/, "");
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.typingIndicatorEnabled = options.typingIndicatorEnabled ?? false;
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
@@ -86,12 +90,18 @@ export class WhatsAppClient {
   }
 
   /** Best effort: never throws, delivery of the receipt is optional. */
-  async markAsRead(input: { phoneNumberId: string; messageId: string }): Promise<void> {
+  async markAsRead(input: {
+    phoneNumberId: string;
+    messageId: string;
+    typingIndicator?: boolean;
+  }): Promise<void> {
     try {
+      const showTyping = this.typingIndicatorEnabled && input.typingIndicator === true;
       await this.request(`/${input.phoneNumberId}/messages`, {
         messaging_product: "whatsapp",
         status: "read",
         message_id: input.messageId,
+        ...(showTyping ? { typing_indicator: { type: "text" } } : {}),
       });
     } catch {
       // intentionally ignored

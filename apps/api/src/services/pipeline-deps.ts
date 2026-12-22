@@ -11,7 +11,11 @@ export interface WaGateway {
     to: string;
     body: string;
   }): Promise<{ providerMessageId: string }>;
-  markAsRead(input: { phoneNumberId: string; messageId: string }): Promise<void>;
+  markAsRead(input: {
+    phoneNumberId: string;
+    messageId: string;
+    typingIndicator?: boolean;
+  }): Promise<void>;
 }
 
 /** Everything the pipeline needs, built once by buildApp(). */

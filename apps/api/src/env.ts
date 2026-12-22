@@ -31,6 +31,10 @@ const envSchema = z.object({
   META_VERIFY_TOKEN: z.string().min(1, "META_VERIFY_TOKEN is required for the handshake"),
   WHATSAPP_ACCESS_TOKEN: z.string().min(1),
   WHATSAPP_API_VERSION: z.string().min(1).default("v21.0"),
+  WHATSAPP_TYPING_INDICATOR_ENABLED: z.preprocess(
+    (value) => (typeof value === "string" ? value.trim() : value),
+    z.enum(["true", "false"]).default("false"),
+  ).transform((value) => value === "true"),
   SEED_WA_PHONE_NUMBER_ID: z.string().optional().default(""),
   LLM_API_KEY: z.string().optional().default(""),
   LLM_MODEL: z.string().min(1).default("gpt-4o-mini"),

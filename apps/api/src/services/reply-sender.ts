@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
-import { WhatsAppApiError } from "@ab/whatsapp";
+import { metaErrorAction, WhatsAppApiError } from "@ab/whatsapp";
 import { contacts, conversations, messages, tenantChannels } from "@ab/database";
 import type { Db } from "@ab/database";
 import { ConflictError, NotFoundError, OutsideServiceWindowError } from "../errors.ts";
@@ -85,11 +85,13 @@ export async function sendOutbound(deps: PipelineDeps, input: OutboundInput): Pr
   } catch (error) {
     const errorCode =
       error instanceof WhatsAppApiError ? `${error.status}:${error.code}` : "unknown_error";
+    const action = error instanceof WhatsAppApiError ? metaErrorAction(error.code) : undefined;
 
     await db.update(messages).set({ status: "failed" }).where(eq(messages.id, messageId));
     await notifier.notify(input.tenantId, "alert.raised", messageId, {
       reason: "send_failed",
       errorCode,
+      ...(action ? { action } : {}),
       conversationId: input.conversationId,
     });
     logger.error(
