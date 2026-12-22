@@ -248,6 +248,7 @@ printf '%s' "$NUEVO_VALOR" | railway variable set KEY --stdin --service api
 | `LLM_API_KEY` | `api` | Si `LLM_MODE=live` y la clave es inválida/placeholder, la API no arranca. Verifica logs y `eval:ai` |
 | `LLM_ENDPOINT`, `LLM_MODEL`, `LLM_MODE` | `api` | Mantén `LLM_MODE=live` en producción; el modelo debe aceptar `response_format: json_schema` estricto y `temperature` (0 y 0.3) |
 | `LLM_TIMEOUT_MS` | `api` | Opcional, default `20000` ms por intento. El pipeline añade un reintento; el SDK no reintenta (`maxRetries: 0`) |
+| `WHATSAPP_TYPING_INDICATOR_ENABLED` | `api` | Opcional, default `false`. Envía `typing_indicator` junto al mark-as-read (best effort). Validar compatibilidad con la versión vigente de Cloud API tras #30 antes de activarlo en producción |
 | `META_APP_SECRET` | `api` | Debe coincidir con Meta App Dashboard; si cambia, actualiza ambos |
 | `META_VERIFY_TOKEN` | `api` | Actualiza también el handshake/webhook en Meta |
 | `WHATSAPP_ACCESS_TOKEN` | `api` | Token permanente/vigente de Meta |

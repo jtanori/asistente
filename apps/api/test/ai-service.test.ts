@@ -29,6 +29,7 @@ function makeEnv(overrides: Partial<Env> = {}): Env {
     API_BASE_URL: "http://localhost:3001",
     DASHBOARD_URL: "http://localhost:3000",
     LLM_TIMEOUT_MS: 20000,
+    WHATSAPP_TYPING_INDICATOR_ENABLED: false,
     ...overrides,
   };
 }
@@ -166,6 +167,7 @@ describe("loadEnv LLM configuration", () => {
       "API_BASE_URL",
       "DASHBOARD_URL",
       "LLM_TIMEOUT_MS",
+      "WHATSAPP_TYPING_INDICATOR_ENABLED",
     ]) {
       delete process.env[key];
     }
@@ -250,6 +252,17 @@ describe("loadEnv LLM configuration", () => {
     setEnv({ LLM_TIMEOUT_MS: "0" });
     expect(() => loadEnv({ loadDotEnv: false })).toThrow(/Invalid environment/);
     setEnv({ LLM_TIMEOUT_MS: "bogus" });
+    expect(() => loadEnv({ loadDotEnv: false })).toThrow(/Invalid environment/);
+  });
+
+  it("parses WHATSAPP_TYPING_INDICATOR_ENABLED strictly and defaults to false", () => {
+    setEnv({ WHATSAPP_TYPING_INDICATOR_ENABLED: undefined });
+    expect(loadEnv({ loadDotEnv: false }).WHATSAPP_TYPING_INDICATOR_ENABLED).toBe(false);
+    setEnv({ WHATSAPP_TYPING_INDICATOR_ENABLED: " true " });
+    expect(loadEnv({ loadDotEnv: false }).WHATSAPP_TYPING_INDICATOR_ENABLED).toBe(true);
+    setEnv({ WHATSAPP_TYPING_INDICATOR_ENABLED: "false" });
+    expect(loadEnv({ loadDotEnv: false }).WHATSAPP_TYPING_INDICATOR_ENABLED).toBe(false);
+    setEnv({ WHATSAPP_TYPING_INDICATOR_ENABLED: "maybe" });
     expect(() => loadEnv({ loadDotEnv: false })).toThrow(/Invalid environment/);
   });
 

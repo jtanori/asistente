@@ -73,6 +73,35 @@ describe("WhatsAppClient", () => {
     ).resolves.toBeUndefined();
   });
 
+  it("omits the typing indicator by default and includes it when enabled", async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const fetchImpl = (async (_url: string | URL | Request, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return jsonResponse({ success: true });
+    }) as unknown as typeof fetch;
+
+    const disabled = new WhatsAppClient({ accessToken: "t", fetchImpl });
+    await disabled.markAsRead({ phoneNumberId: "1", messageId: "wamid.1" });
+    expect(bodies[0]).toEqual({
+      messaging_product: "whatsapp",
+      status: "read",
+      message_id: "wamid.1",
+    });
+
+    const enabled = new WhatsAppClient({
+      accessToken: "t",
+      fetchImpl,
+      typingIndicatorEnabled: true,
+    });
+    await enabled.markAsRead({ phoneNumberId: "1", messageId: "wamid.2" });
+    expect(bodies[1]).toEqual({
+      messaging_product: "whatsapp",
+      status: "read",
+      message_id: "wamid.2",
+      typing_indicator: { type: "text" },
+    });
+  });
+
   it("rejects an empty response body id", async () => {
     const fetchImpl = (async () => jsonResponse({})) as unknown as typeof fetch;
     const client = new WhatsAppClient({ accessToken: "t", fetchImpl });
