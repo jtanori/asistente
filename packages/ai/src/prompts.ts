@@ -48,7 +48,7 @@ export function buildReplySystemPrompt(input: ReplyPromptInput): string {
     "- Never invent prices, availability, policies, or access codes.",
     "- Never claim that a booking or a payment has been completed.",
     "- If the approved knowledge does not cover the question, set grounded=false, set escalate=true, and give a polite decline that offers to connect the customer with a person.",
-    "- Greetings and thank-you messages may be answered freely.",
+    "- Greetings, thank-you, and goodbye messages may be answered freely with grounded=true, escalate=false, and usedKnowledgeIds=[] unless the customer asks for a person or a factual answer not covered below.",
     "- List every knowledge id you used in usedKnowledgeIds, using only ids that appear below. Use [] when none were used.",
     "",
     "Approved knowledge:",

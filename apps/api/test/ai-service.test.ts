@@ -28,6 +28,7 @@ function makeEnv(overrides: Partial<Env> = {}): Env {
     API_PORT: 3001,
     API_BASE_URL: "http://localhost:3001",
     DASHBOARD_URL: "http://localhost:3000",
+    LLM_TIMEOUT_MS: 20000,
     ...overrides,
   };
 }
@@ -164,6 +165,7 @@ describe("loadEnv LLM configuration", () => {
       "API_PORT",
       "API_BASE_URL",
       "DASHBOARD_URL",
+      "LLM_TIMEOUT_MS",
     ]) {
       delete process.env[key];
     }
@@ -237,6 +239,17 @@ describe("loadEnv LLM configuration", () => {
 
   it("rejects an unknown LLM_MODE", () => {
     setEnv({ LLM_MODE: "sometimes" });
+    expect(() => loadEnv({ loadDotEnv: false })).toThrow(/Invalid environment/);
+  });
+
+  it("defaults and validates LLM_TIMEOUT_MS", () => {
+    setEnv({ LLM_TIMEOUT_MS: undefined });
+    expect(loadEnv({ loadDotEnv: false }).LLM_TIMEOUT_MS).toBe(20000);
+    setEnv({ LLM_TIMEOUT_MS: "15000" });
+    expect(loadEnv({ loadDotEnv: false }).LLM_TIMEOUT_MS).toBe(15000);
+    setEnv({ LLM_TIMEOUT_MS: "0" });
+    expect(() => loadEnv({ loadDotEnv: false })).toThrow(/Invalid environment/);
+    setEnv({ LLM_TIMEOUT_MS: "bogus" });
     expect(() => loadEnv({ loadDotEnv: false })).toThrow(/Invalid environment/);
   });
 

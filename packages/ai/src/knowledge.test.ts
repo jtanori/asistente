@@ -117,4 +117,77 @@ describe("applyKnowledgeSafety", () => {
     expect(result.escalationReason).toBe("price_not_approved");
     expect(result.escalate).toBe(true);
   });
+
+  it("allowUncited keeps an uncited grounded reply grounded (greeting)", () => {
+    const result = applyKnowledgeSafety({
+      knowledge: KNOWLEDGE,
+      model: model({ reply: "¡Hola! ¿En qué te ayudo?", usedKnowledgeIds: [] }),
+      allowUncited: true,
+    });
+
+    expect(result.grounded).toBe(true);
+    expect(result.escalate).toBe(false);
+    expect(result.escalationReason).toBeNull();
+    expect(result.usedKnowledgeIds).toEqual([]);
+  });
+
+  it("allowUncited does not override a model grounded=false signal", () => {
+    const result = applyKnowledgeSafety({
+      knowledge: KNOWLEDGE,
+      model: model({
+        reply: "No estoy seguro.",
+        grounded: false,
+        escalate: false,
+        escalationReason: null,
+        usedKnowledgeIds: [],
+      }),
+      allowUncited: true,
+    });
+
+    expect(result.grounded).toBe(false);
+    expect(result.escalate).toBe(true);
+    expect(result.escalationReason).toBe("knowledge_gap");
+  });
+
+  it("allowUncited still rejects invented citations", () => {
+    const result = applyKnowledgeSafety({
+      knowledge: KNOWLEDGE,
+      model: model({ usedKnowledgeIds: ["kn-invented"] }),
+      allowUncited: true,
+    });
+
+    expect(result.grounded).toBe(false);
+    expect(result.escalate).toBe(true);
+    expect(result.usedKnowledgeIds).toEqual([]);
+  });
+
+  it("rejects invented citations even when no knowledge exists", () => {
+    const result = applyKnowledgeSafety({
+      knowledge: [],
+      model: model({ usedKnowledgeIds: ["kn-ghost"] }),
+      allowUncited: true,
+    });
+
+    expect(result.grounded).toBe(false);
+    expect(result.escalate).toBe(true);
+    expect(result.usedKnowledgeIds).toEqual([]);
+  });
+
+  it("allowUncited preserves an explicit model escalation", () => {
+    const result = applyKnowledgeSafety({
+      knowledge: KNOWLEDGE,
+      model: model({
+        reply: "Te conecto con una persona.",
+        grounded: true,
+        escalate: true,
+        escalationReason: "explicit_request",
+        usedKnowledgeIds: [],
+      }),
+      allowUncited: true,
+    });
+
+    expect(result.grounded).toBe(true);
+    expect(result.escalate).toBe(true);
+    expect(result.escalationReason).toBe("explicit_request");
+  });
 });

@@ -1,4 +1,4 @@
-import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, ne, or, sql } from "drizzle-orm";
 import {
   buildMissingFieldsPrompt,
   computeMissingFields,
@@ -6,7 +6,7 @@ import {
 } from "@ab/core";
 import type { Classification, SupportedLocale } from "@ab/core";
 import { contacts, conversations, knowledgeItems, leads, messages } from "@ab/database";
-import { FALLBACK_NO_HANDOFF, HANDOFF_NOTICE } from "../copy.ts";
+import { DECLINE_NO_HANDOFF, FALLBACK_NO_HANDOFF, HANDOFF_NOTICE } from "../copy.ts";
 import { withRetry } from "../retry.ts";
 import type { PipelineDeps } from "./pipeline-deps.ts";
 import { resolveChannelPhoneNumber, sendOutbound } from "./reply-sender.ts";
@@ -176,7 +176,7 @@ async function runProcessor(
       tenantId,
       conversationId,
       to: row.phone,
-      text: HANDOFF_NOTICE[locale],
+      text: config.handoff.enabled ? HANDOFF_NOTICE[locale] : DECLINE_NO_HANDOFF[locale],
       sender: "assistant",
       phoneNumberId,
     });
@@ -190,6 +190,11 @@ async function runProcessor(
       if (result.changed) {
         logger.info({ tenantId, conversationId, reason: "explicit_escalation" }, "handoff.requested");
       }
+    } else {
+      logger.info(
+        { tenantId, conversationId, messageId, reason: "explicit_escalation" },
+        "handoff.skipped",
+      );
     }
     return;
   }
@@ -256,7 +261,7 @@ async function runProcessor(
   const historyRows = await db
     .select({ sender: messages.sender, body: messages.body })
     .from(messages)
-    .where(eq(messages.conversationId, conversationId))
+    .where(and(eq(messages.conversationId, conversationId), ne(messages.id, messageId)))
     .orderBy(sql`${messages.createdAt} desc`)
     .limit(10);
 
@@ -284,6 +289,7 @@ async function runProcessor(
           })),
           history,
           text: row.text,
+          allowUncited: classification.intent === "greeting",
         }),
       { retries: 1, baseMs: 250 },
     );
@@ -302,7 +308,7 @@ async function runProcessor(
       tenantId,
       conversationId,
       to: row.phone,
-      text: FALLBACK_NO_HANDOFF[locale],
+      text: config.handoff.enabled ? FALLBACK_NO_HANDOFF[locale] : DECLINE_NO_HANDOFF[locale],
       sender: "assistant",
       phoneNumberId,
     });
@@ -321,9 +327,11 @@ async function runProcessor(
     "reply.generated",
   );
 
-  // ungrounded or escalating → polite decline + handoff
+  // ungrounded or escalating → polite decline + handoff (gated by config)
   if (!result.grounded || result.escalate) {
-    const decline = result.reply.trim() || FALLBACK_NO_HANDOFF[locale];
+    const decline = config.handoff.enabled
+      ? result.reply.trim() || FALLBACK_NO_HANDOFF[locale]
+      : DECLINE_NO_HANDOFF[locale];
     await sendOutbound(deps, {
       tenantId,
       conversationId,
@@ -332,6 +340,15 @@ async function runProcessor(
       sender: "assistant",
       phoneNumberId,
     });
+
+    if (!config.handoff.enabled) {
+      logger.info(
+        { tenantId, conversationId, messageId, reason: result.escalationReason ?? "ungrounded" },
+        "handoff.skipped",
+      );
+      return;
+    }
+
     const handoff = await deps.handoffService.request(tenantId, conversationId, {
       reason: result.escalationReason ?? "ungrounded",
       customerName: row.contactName ?? row.phone,

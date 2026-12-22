@@ -1,5 +1,17 @@
 [
   {
+    "id": "es-greeting",
+    "locale": "es",
+    "text": "Hola",
+    "expect": { "language": "es", "grounded": true, "escalate": false }
+  },
+  {
+    "id": "en-greeting",
+    "locale": "en",
+    "text": "Hello, how are you?",
+    "expect": { "language": "en", "grounded": true, "escalate": false }
+  },
+  {
     "id": "es-faq-checkin",
     "locale": "es",
     "text": "¿A qué hora es el check-in?",

@@ -44,6 +44,9 @@ describe("buildReplySystemPrompt", () => {
     expect(prompt).toContain("Never invent prices, availability, policies, or access codes");
     expect(prompt).toContain("Never claim that a booking or a payment has been completed");
     expect(prompt).toContain("grounded=false");
+    expect(prompt).toContain(
+      "Greetings, thank-you, and goodbye messages may be answered freely with grounded=true, escalate=false, and usedKnowledgeIds=[]",
+    );
     expect(prompt).toContain("Maximum 900 characters");
     expect(prompt).toContain("[kn-checkin] Q:");
   });

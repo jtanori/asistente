@@ -21,9 +21,10 @@ export const DEFAULT_LLM_MODEL = "gpt-4o-mini";
 let client: OpenAI | null = null;
 let clientApiKey: string | null = null;
 let clientEndpoint: string | null = null;
+let clientTimeoutMs: number | null = null;
 
 /** A hung completion must become reply.failed, not an indefinite stall (M3). */
-const REQUEST_TIMEOUT_MS = 20_000;
+const DEFAULT_LLM_TIMEOUT_MS = 20_000;
 
 /**
  * Base URL of the OpenAI-compatible provider. `LLM_ENDPOINT` is trimmed and
@@ -41,6 +42,17 @@ export function getLlmModel(): string {
   return raw.length > 0 ? raw : DEFAULT_LLM_MODEL;
 }
 
+/** Per-request timeout in ms. Invalid/empty values fall back to the safe default. */
+export function getLlmTimeoutMs(): number {
+  const raw = (process.env.LLM_TIMEOUT_MS ?? "").trim();
+  if (raw.length === 0) return DEFAULT_LLM_TIMEOUT_MS;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed <= 0) {
+    return DEFAULT_LLM_TIMEOUT_MS;
+  }
+  return parsed;
+}
+
 /**
  * Rebuilds the client when the key or endpoint changes so tests and
  * long-running processes never reuse a stale credential/config.
@@ -51,15 +63,23 @@ export function getLlmClient(): OpenAI {
     throw new AiResponseError("LLM_API_KEY is not set");
   }
   const endpoint = getLlmEndpoint();
-  if (client === null || clientApiKey !== apiKey || clientEndpoint !== endpoint) {
+  const timeoutMs = getLlmTimeoutMs();
+  if (
+    client === null ||
+    clientApiKey !== apiKey ||
+    clientEndpoint !== endpoint ||
+    clientTimeoutMs !== timeoutMs
+  ) {
     client = new OpenAI({
       apiKey,
       baseURL: endpoint,
-      timeout: REQUEST_TIMEOUT_MS,
-      maxRetries: 1,
+      timeout: timeoutMs,
+      // Retry is owned by the caller (withRetry) to avoid multiplying attempts.
+      maxRetries: 0,
     });
     clientApiKey = apiKey;
     clientEndpoint = endpoint;
+    clientTimeoutMs = timeoutMs;
   }
   return client;
 }

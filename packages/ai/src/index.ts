@@ -21,6 +21,7 @@ export {
   getLlmClient,
   getLlmEndpoint,
   getLlmModel,
+  getLlmTimeoutMs,
 } from "./client.ts";
 export type { UsageReport } from "./client.ts";
 export type { ClassifyOptions } from "./classify.ts";

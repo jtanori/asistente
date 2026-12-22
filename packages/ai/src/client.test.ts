@@ -6,9 +6,10 @@ import {
   getLlmClient,
   getLlmEndpoint,
   getLlmModel,
+  getLlmTimeoutMs,
 } from "./client.ts";
 
-const KEYS = ["LLM_API_KEY", "LLM_ENDPOINT", "LLM_MODEL"] as const;
+const KEYS = ["LLM_API_KEY", "LLM_ENDPOINT", "LLM_MODEL", "LLM_TIMEOUT_MS"] as const;
 type EnvKey = (typeof KEYS)[number];
 
 describe("LLM client config (LLM_* env vars)", () => {
@@ -44,6 +45,26 @@ describe("LLM client config (LLM_* env vars)", () => {
     expect(getLlmModel()).toBe(DEFAULT_LLM_MODEL);
     process.env.LLM_MODEL = "  llama3.2  ";
     expect(getLlmModel()).toBe("llama3.2");
+  });
+
+  it("defaults and parses the LLM timeout", () => {
+    expect(getLlmTimeoutMs()).toBe(20_000);
+    process.env.LLM_TIMEOUT_MS = " 15000 ";
+    expect(getLlmTimeoutMs()).toBe(15_000);
+    process.env.LLM_TIMEOUT_MS = "0";
+    expect(getLlmTimeoutMs()).toBe(20_000);
+    process.env.LLM_TIMEOUT_MS = "not-a-number";
+    expect(getLlmTimeoutMs()).toBe(20_000);
+  });
+
+  it("uses a single retry layer (SDK maxRetries 0) and rebuilds on timeout change", () => {
+    process.env.LLM_API_KEY = "key-one";
+    process.env.LLM_TIMEOUT_MS = "10000";
+    const first = getLlmClient();
+    expect(first.maxRetries).toBe(0);
+
+    process.env.LLM_TIMEOUT_MS = "12000";
+    expect(getLlmClient()).not.toBe(first);
   });
 
   it("refuses to build a client without LLM_API_KEY", () => {

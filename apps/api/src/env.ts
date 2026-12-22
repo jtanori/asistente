@@ -42,6 +42,7 @@ const envSchema = z.object({
     .default("https://api.openai.com/v1")
     .transform((value) => value || "https://api.openai.com/v1"),
   LLM_MODE: z.enum(["auto", "live", "offline"]).default("auto"),
+  LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(20000),
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
   MAKE_WEBHOOK_SIGNING_SECRET: z
     .string()
