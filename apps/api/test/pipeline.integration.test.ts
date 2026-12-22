@@ -697,9 +697,24 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("message pipeline (integration)"
       timestamp: Math.floor(Date.now() / 1000),
     });
 
-    turnOverride = null;
+    turnOverride = {
+      answerType: "decline",
+      needsHuman: true,
+      handoffReason: "knowledge_gap",
+      usedKnowledgeIds: [],
+      reply: "   ",
+    };
     await processInbound(deps, {
       providerMessageId: "wamid.GAP.3",
+      phoneNumberId: CHANNEL,
+      from: "+521555000018",
+      text: "¿Pregunta con respuesta vacía?",
+      timestamp: Math.floor(Date.now() / 1000),
+    });
+
+    turnOverride = null;
+    await processInbound(deps, {
+      providerMessageId: "wamid.GAP.4",
       phoneNumberId: CHANNEL,
       from: "+521555000017",
       text: "¡Hola!",

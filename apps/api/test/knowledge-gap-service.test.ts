@@ -70,13 +70,17 @@ describe("recordKnowledgeGap", () => {
     });
   });
 
-  it("does not throw or log question text when the insert fails", async () => {
+  it("does not throw or log question text when a parameter-bearing insert error occurs", async () => {
     const { logger, warn } = fakeLogger();
     const db = {
       insert: () => ({
         values: () => ({
           onConflictDoNothing: async () => {
-            throw new Error("db down");
+            const error = new Error(
+              'Failed query: insert into events ... params: ["tenant-1","¿Cuánto cuesta?"]',
+            );
+            error.name = "DrizzleQueryError";
+            throw error;
           },
         }),
       }),
@@ -84,9 +88,14 @@ describe("recordKnowledgeGap", () => {
 
     await expect(recordKnowledgeGap({ db, logger }, input)).resolves.toBeUndefined();
     expect(warn).toHaveBeenCalledWith(
-      expect.objectContaining({ tenantId: "tenant-1", messageId: "msg-1" }),
+      {
+        tenantId: "tenant-1",
+        messageId: "msg-1",
+        errorName: "DrizzleQueryError",
+      },
       "knowledge_gap.record_failed",
     );
     expect(JSON.stringify(warn.mock.calls)).not.toContain("Cuánto cuesta");
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("Failed query");
   });
 });

@@ -58,8 +58,14 @@ export async function recordKnowledgeGap(
       })
       .onConflictDoNothing({ target: events.eventKey });
   } catch (error) {
+    // Never log the original error: Drizzle query errors can embed bound
+    // parameters (including the customer question). Log allowlisted fields only.
     deps.logger.warn(
-      { err: error, tenantId: input.tenantId, messageId: input.messageId },
+      {
+        tenantId: input.tenantId,
+        messageId: input.messageId,
+        errorName: error instanceof Error ? error.name : "unknown_error",
+      },
       "knowledge_gap.record_failed",
     );
   }

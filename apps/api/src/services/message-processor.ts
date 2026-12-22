@@ -344,17 +344,8 @@ async function runProcessor(
   const isKnowledgeGap =
     turn.answerType === "decline" &&
     !turn.explicitEscalation &&
-    turn.handoffReason !== "empty_reply";
-  if (isKnowledgeGap) {
-    await recordKnowledgeGap(deps, {
-      tenantId,
-      conversationId,
-      messageId,
-      locale,
-      question: row.text,
-      reason: turn.handoffReason ?? "knowledge_gap",
-    });
-  }
+    turn.handoffReason !== "empty_reply" &&
+    turn.reply.trim().length > 0;
 
   // Lead capture: missing fields are asked inside the same reply (no extra outbound).
   if (turn.isLead && config.modules.leadCapture) {
@@ -402,6 +393,19 @@ async function runProcessor(
     sender: "assistant",
     phoneNumberId,
   });
+
+  // Best-effort bookkeeping after the customer reply is out: a stalled insert
+  // must not delay the reply.
+  if (isKnowledgeGap) {
+    await recordKnowledgeGap(deps, {
+      tenantId,
+      conversationId,
+      messageId,
+      locale,
+      question: row.text,
+      reason: turn.handoffReason ?? "knowledge_gap",
+    });
+  }
 
   const handoffCandidate =
     turn.explicitEscalation || turn.needsHuman || turn.answerType === "decline";
