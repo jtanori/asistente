@@ -34,6 +34,8 @@ COPY --from=deps --chown=node:node /app /app
 COPY --chown=node:node tsconfig.base.json ./
 COPY --chown=node:node packages packages
 COPY --chown=node:node apps/api apps/api
+# Eval harness reads docs/testing/eval-questions.json (scripts/ai-eval.ts).
+COPY --chown=node:node docs/testing/eval-questions.json docs/testing/eval-questions.json
 USER node
 EXPOSE 3001
 CMD ["pnpm", "--filter", "@ab/api", "start"]

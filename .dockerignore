@@ -13,6 +13,9 @@ docs/*
 docs/security/*
 !docs/security/public/
 !docs/security/public/**
+!docs/testing/
+docs/testing/*
+!docs/testing/eval-questions.json
 coverage
 .env
 .env.*
