@@ -23,18 +23,37 @@ docker compose version
 
 ```bash
 pnpm install
-cp .env.example .env
+cp .env.example .env  # trae defaults locales válidos; reemplázalos para proveedores reales
 pnpm db:up            # PostgreSQL 16 aislado en 127.0.0.1:55432
 pnpm db:migrate       # aplica las migraciones de packages/database
 pnpm db:seed          # tenant demo Casa Pelícano + 14 ítems de conocimiento
 pnpm dev              # @ab/api (:3001) + @ab/dashboard (:3000) en paralelo
 ```
 
+En **otra terminal**, espera a que base, API y dashboard respondan:
+
+```bash
+pnpm local:ready
+```
+
 Abre <http://localhost:3000>. Usuario sembrado: `owner@demo.local` /
 `demo1234!`. El seed marca `must_change_password=true`: la API responde
 `403 password_change_required` hasta cambiar la contraseña.
 
-Comprobaciones rápidas:
+### Esperar a que el stack esté listo
+
+- La API suele escuchar en `:3001` en segundos.
+- El dashboard tarda más en la primera compilación (`Ready in …`, ~30s en
+  máquinas lentas) y el primer request a `/login` compila middleware/rutas
+  antes de responder; un `curl` prematuro puede devolver `000`.
+- `pnpm local:ready` hace polling ligero (sin build ni tests) de PostgreSQL,
+  `GET /health`, `GET /ready`, `GET /api/health` y `GET /login`. Acepta
+  `LOCAL_READY_TIMEOUT` en segundos (por defecto 120) y sale con código 1 y una
+  pista accionable si algo no responde.
+- En una máquina con recursos limitados, deja build y suite completa para CI;
+  en local usa `pnpm local:ready`, typecheck/lint acotado o tests puntuales.
+
+Comprobaciones manuales equivalentes:
 
 ```bash
 curl -fsS http://localhost:3001/health          # {"ok":true}
@@ -84,6 +103,10 @@ de la máquina:
 | `LLM_ENDPOINT` | `https://api.openai.com/v1` | URL base OpenAI-compatible |
 | `API_PORT`, `API_BASE_URL`, `DASHBOARD_URL` | `3001`, `http://localhost:3001`, `http://localhost:3000` | el dashboard llama a la API vía `API_BASE_URL` |
 
+`.env.example` incluye placeholders locales (`dev-…` / `placeholder-…`) que
+`env.ts` acepta fuera de producción; con `NODE_ENV=production` se rechazan.
+Copia el ejemplo tal cual para desarrollo y sustituye solo lo que necesites.
+
 Cualquier `VAR_FILE=/ruta` en el entorno se lee al arrancar y se expone como
 `VAR` (lo aplican `apps/api/src/env.ts`, `apps/api/scripts/load-env.ts` y
 `packages/database/drizzle.config.ts`). En local no hace falta; en producción es
@@ -128,6 +151,7 @@ el mecanismo de secretos de Docker.
 | Tarea | Comando |
 |---|---|
 | API + dashboard | `pnpm dev` |
+| Esperar readiness local (DB + API + dashboard) | `pnpm local:ready` |
 | Solo API / solo dashboard | `pnpm dev:api` / `pnpm dev:dashboard` |
 | Tests unitarios (sin DB) | `pnpm test` |
 | Tests de integración (API vs `automation_test`) | `pnpm test:integration` |
@@ -170,6 +194,7 @@ la API en el puerto 3001** (M7). No la arranques.
 | `test database is not reachable` | `pnpm db:up`; si el volumen es viejo, crea `automation_test` (ver arriba) |
 | `port is already allocated` en 55432 | usa `AB_POSTGRES_PORT=55433 pnpm db:up` y ajusta las dos URLs en `.env` |
 | `EADDRINUSE` en 3001 | otro proceso (¿la app legacy?) usa el puerto; detenlo, no uses `dev:legacy` |
+| `pnpm local:ready` falla con `Not ready after` | revisa la pista por cada `✗` (DB → `pnpm db:up`; API → terminal de `pnpm dev`; dashboard → espera compilación de Next) |
 | Login muestra "No se pudo conectar con el servidor" | la API no está corriendo o `API_BASE_URL` está mal; el route handler devuelve `503 upstream_unavailable` |
 | Tras login la pantalla no cambia | recarga forzada; el arreglo usa navegación completa (`hardNavigate`) para invalidar la caché del App Router |
 | La API dice `LLM_MODE=live requires a real LLM_API_KEY` | define una clave real o no-placeholder, o usa `LLM_MODE=auto`/`offline` |
