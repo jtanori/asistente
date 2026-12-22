@@ -62,6 +62,11 @@ if grep -q '^!docs/security/public/\*\*' .dockerignore 2>/dev/null; then
 else
   bad ".dockerignore must include !docs/security/public/** (dashboard Dockerfile copies it)"
 fi
+if grep -q '^!docs/testing/eval-questions.json$' .dockerignore 2>/dev/null; then
+  pass ".dockerignore includes eval questions for the api image"
+else
+  bad ".dockerignore must include !docs/testing/eval-questions.json (api Dockerfile copies it)"
+fi
 
 # --- issue templates are valid YAML -----------------------------------------
 # Fail closed: an unavailable parser must never turn into a silent pass.
