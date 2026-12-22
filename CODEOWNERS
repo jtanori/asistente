@@ -5,7 +5,7 @@
 #
 # Nota: con un solo mantenedor, todas las rutas apuntan a @jtanori. La
 # distinción de rutas documenta intención; la protección real es la branch
-# protection en main (paso manual en Settings de GitHub, ver
+# protection activa en main (PR + checks verify/PR scope contract; ver
 # docs/workflow-plan.md §6). Orden: patrones específicos ANTES que los
 # generales (la última coincidencia gana en GitHub).
 

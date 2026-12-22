@@ -126,11 +126,13 @@ Lo que evita que se repita: `pr-scope.yml` exige criterios de aceptación en el
 cuerpo, `AGENTS.md` fija la regla y la plantilla de PR pide declarar el issue
 enlazado. La próxima excepción tiene que justificarse igual, en el PR.
 
-## 6. Pendiente manual (fuera del repo)
+## 6. Pendientes y seguimiento
 
-- **Branch protection en `main`** (Settings → Branches): exigir CI en verde
-  + revisión de CODEOWNER. La API devuelve 403 para esta integración en
-  ambos repos; es un paso en la UI de GitHub.
+- **Branch protection en `main`: activada** vía `gh api` (Settings → Branches).
+  Exige PR, checks `verify` y `PR scope contract`, rama al día, conversaciones
+  resueltas, bloquea force-push y borrado, y aplica también a administradores.
+  Como hay un único mantenedor, no exige aprobaciones ni revisión de CODEOWNER
+  (`required_approving_review_count: 0`, `require_code_owner_reviews: false`).
 - **Revisión legal** de los textos DRAFT (`docs/security/privacy*.md`,
   `terms.md`) antes de uso con clientes reales → issue #9.
 
@@ -138,5 +140,4 @@ Issues de seguimiento abiertos por los hallazgos diferidos de este cambio:
 
 - **#7** — E2E del hilo de conversación (asistente vs personal) usando
   `data-sender`; hoy la distinción solo está cubierta a mano.
-- **#8** — activar branch protection en `main` (paso manual en Settings).
 - **#9** — revisión legal de los textos DRAFT y retiro del banner.
