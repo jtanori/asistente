@@ -164,6 +164,7 @@ Markdown de `docs/security/public/` (`privacy-policy.md`, `terms.md`,
 | Tests unitarios (sin DB) | `pnpm test` |
 | Tests de integración (API vs `automation_test`) | `pnpm test:integration` |
 | E2E del hilo (assistant vs staff) | `pnpm --filter @ab/dashboard test:e2e` (requiere `pnpm --filter @ab/dashboard build` y `pnpm --filter @ab/dashboard exec playwright install chromium`) |
+| Capturas full-page opcionales | `pnpm screenshots` (requiere build + Chromium; salida en `artifacts/screenshots/`, ignorado en git; override con `SCREENSHOTS_DIR`) |
 | Typecheck / lint | `pnpm typecheck` / `pnpm lint` |
 | Todas las compuertas de CI en local | `pnpm verify` (alias: `pnpm ci:local`) |
 | Simular entrada (webhook firmado) | `pnpm simulate:inbound "Hola, ¿a qué hora es el check-in?"` |

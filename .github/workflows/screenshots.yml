@@ -1,0 +1,40 @@
+name: Screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Enable pnpm via corepack
+        run: corepack enable
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Dashboard build
+        run: pnpm --filter @ab/dashboard build
+
+      - name: Install Playwright Chromium
+        run: pnpm --filter @ab/dashboard exec playwright install --with-deps chromium
+
+      - name: Full-page screenshots
+        run: pnpm --filter @ab/dashboard screenshots
+
+      - name: Upload screenshots artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: artifacts/screenshots
+          retention-days: 7
+          if-no-files-found: error
