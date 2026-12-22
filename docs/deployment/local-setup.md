@@ -78,7 +78,7 @@ de la máquina:
 | `WHATSAPP_ACCESS_TOKEN` | `placeholder-token-dev` | el simulador no llama a Meta |
 | `JWT_SECRET` | ≥ 32 caracteres | firma de sesión |
 | `MAKE_WEBHOOK_SIGNING_SECRET` | ≥ 16 caracteres | handoff a Make.com |
-| `LLM_MODE` | `auto` | ver abajo |
+| `LLM_MODE` | `offline` | ver abajo |
 | `LLM_API_KEY` | vacío | sin clave → gateway offline determinista |
 | `LLM_MODEL` | `gpt-4o-mini` | — |
 | `LLM_ENDPOINT` | `https://api.openai.com/v1` | URL base OpenAI-compatible |
@@ -91,8 +91,11 @@ el mecanismo de secretos de Docker.
 
 ### LLM en local
 
-- Por defecto (`LLM_MODE=auto` + `LLM_API_KEY=` vacío) la API usa el **gateway
-  offline** determinista y lo avisa en el log. No hay llamadas externas.
+- Por defecto en local (`LLM_MODE=offline` en `.env.example` + `LLM_API_KEY=`
+  vacío) la API usa el **gateway offline** determinista y lo indica en el log.
+  No hay llamadas externas. `LLM_MODE=auto` sigue disponible (offline si la
+  clave está vacía/placeholder, live si hay clave real), pero no es el default
+  del ejemplo local.
 - Para usar un proveedor real OpenAI-compatible (OpenAI, Ollama/LM Studio/vLLM
   local, etc.) pon en `.env` algo como:
 
@@ -113,7 +116,12 @@ el mecanismo de secretos de Docker.
   marca el mensaje `failed` + alerta, y la respuesta registra
   `[ALERT] reply.failed`.
 - Las variables antiguas `OPENAI_API_KEY` / `OPENAI_MODEL` se ignoran con un
-  aviso en el log.
+  aviso en el log. El proceso hereda el entorno del shell y `dotenv` no lo
+  sobrescribe, así que el aviso también aparece si están exportadas en tu
+  shell aunque no estén en `.env`. Compruébalo sin imprimir valores con
+  `env | cut -d= -f1 | grep OPENAI_`; para arrancar sin el aviso usa
+  `env -u OPENAI_API_KEY -u OPENAI_MODEL pnpm dev` o `unset OPENAI_API_KEY
+  OPENAI_MODEL` en esa terminal.
 
 ## Comandos del día a día
 
@@ -165,7 +173,7 @@ la API en el puerto 3001** (M7). No la arranques.
 | Login muestra "No se pudo conectar con el servidor" | la API no está corriendo o `API_BASE_URL` está mal; el route handler devuelve `503 upstream_unavailable` |
 | Tras login la pantalla no cambia | recarga forzada; el arreglo usa navegación completa (`hardNavigate`) para invalidar la caché del App Router |
 | La API dice `LLM_MODE=live requires a real LLM_API_KEY` | define una clave real o no-placeholder, o usa `LLM_MODE=auto`/`offline` |
-| Aparece `[env] Ignoring legacy OPENAI_…` | corrige `.env` a `LLM_API_KEY` / `LLM_MODEL` |
+| Aparece `[env] Ignoring legacy OPENAI_…` | si está en `.env`, cámbialo a `LLM_API_KEY` / `LLM_MODEL`; si viene del shell (el entorno gana sobre `.env`), usa `env -u OPENAI_API_KEY -u OPENAI_MODEL pnpm dev` o `unset OPENAI_API_KEY OPENAI_MODEL`; verifica nombres con `env \| cut -d= -f1 \| grep OPENAI_` |
 | `pnpm eval:ai` sale con código 1 | el modo efectivo es offline o hubo un mismatch del modelo; revisa la salida |
 
 Despliegue: `docs/deployment/production-deployment.md` (Railway Hobby) y
