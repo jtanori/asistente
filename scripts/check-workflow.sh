@@ -57,6 +57,11 @@ for doc in privacy-policy.md terms.md data-rights.md; do
     bad "docs/security/public/$doc missing (legal pages render from it)"
   fi
 done
+if grep -q '^!docs/security/public/\*\*' .dockerignore 2>/dev/null; then
+  pass ".dockerignore includes docs/security/public for the dashboard build"
+else
+  bad ".dockerignore must include !docs/security/public/** (dashboard Dockerfile copies it)"
+fi
 
 # --- issue templates are valid YAML -----------------------------------------
 # Fail closed: an unavailable parser must never turn into a silent pass.
