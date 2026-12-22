@@ -582,6 +582,11 @@ a:hover {
   border: 1px solid var(--border);
 }
 
+.message-assistant .bubble {
+  background: var(--accent-tint);
+  border: 1px solid var(--accent);
+}
+
 .caption {
   font-size: 12px;
   color: var(--text-muted);
@@ -642,6 +647,24 @@ a:hover {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: var(--space-5);
+}
+
+/* ------------------------------------------------------------- legal */
+
+.legal {
+  max-width: 760px;
+}
+
+.legal-nav,
+.login-legal {
+  margin: var(--space-4) 0 0;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.login-legal {
+  margin-top: var(--space-5);
+  text-align: center;
 }
 
 /* ------------------------------------------------------------ utility */

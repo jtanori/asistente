@@ -104,12 +104,30 @@ check() { # path, expected_status, description, [cookie]
   fi
 }
 
+check_trailing_slash() { # path (with trailing slash)
+  local path="$1"
+  local got location canonical="${1%/}"
+  got="$(curl -s -o /dev/null -w '%{http_code}' "$BASE$path")"
+  location="$(curl -s -o /dev/null -w '%{redirect_url}' "$BASE$path")"
+  if [ "$got" = "200" ] || { [ "$got" = "308" ] && [ "${location%/}" = "$BASE$canonical" ]; }; then
+    printf '  ✓ %s -> %s (not /login)\n' "$path" "$got"
+  else
+    printf '  ✗ %s -> %s redirect=%s (want 200 or 308 to %s, not /login)\n' "$path" "$got" "$location" "$canonical" >&2
+    failures=$((failures + 1))
+  fi
+}
+
 check /privacy-policy 200 "public legal page without session"
 check /terms 200 "public legal page without session"
 check /data-rights 200 "public legal page without session"
+check_trailing_slash /privacy-policy/
+check_trailing_slash /terms/
+check_trailing_slash /data-rights/
+check "/terms?x=1" 200 "public legal page ignores query strings"
 check /login 200 "login without session"
 check /conversations 307 "protected page redirects to login"
 check / 307 "protected root redirects to login"
+check /Terms 307 "route allow-list is case-sensitive"
 # Note: the middleware only checks that the session cookie is *present*; it
 # does not verify the JWT. That is deliberate (the API is the auth boundary:
 # every /api/* route and the Fastify API validate the token). This assertion

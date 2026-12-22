@@ -12,12 +12,16 @@ const PUBLIC_PATHS = new Set(["/login", "/privacy-policy", "/terms", "/data-righ
 export function middleware(request: NextRequest) {
   const token = request.cookies.get("ab_token")?.value;
   const { pathname } = request.nextUrl;
+  // Trailing slashes are not part of the canonical route names (/terms/ must
+  // not fall through to the login redirect).
+  const normalizedPath =
+    pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
 
-  if (!token && !PUBLIC_PATHS.has(pathname)) {
+  if (!token && !PUBLIC_PATHS.has(normalizedPath)) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  if (token && pathname === "/login") {
+  if (token && normalizedPath === "/login") {
     return NextResponse.redirect(new URL("/", request.url));
   }
 

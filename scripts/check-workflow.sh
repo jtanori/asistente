@@ -50,25 +50,29 @@ else
 fi
 
 # --- issue templates are valid YAML -----------------------------------------
-if command -v python3 >/dev/null 2>&1; then
-  yaml_status=0
-  python3 -c "
-import sys
-try:
-    import yaml
-except ImportError:
-    sys.exit(2)
+# Fail closed: an unavailable parser must never turn into a silent pass.
+if command -v python3 >/dev/null 2>&1 && python3 -c 'import yaml' >/dev/null 2>&1; then
+  if python3 -c "
 import glob
+import yaml
 for f in glob.glob('.github/ISSUE_TEMPLATE/*.yml'):
-    yaml.safe_load(open(f))
-" 2>/dev/null || yaml_status=$?
-  case "$yaml_status" in
-    0) pass "issue templates parse as YAML" ;;
-    2) echo "  ! PyYAML not available — skipping YAML parse (CI must catch it)" >&2 ;;
-    *) bad "issue templates fail YAML parse" ;;
-  esac
+    with open(f, encoding='utf-8') as fh:
+        yaml.safe_load(fh)
+" 2>/dev/null; then
+    pass "issue templates parse as YAML (python)"
+  else
+    bad "issue templates fail YAML parse (python)"
+  fi
+elif command -v ruby >/dev/null 2>&1 && ruby -ryaml -e 'exit 0' >/dev/null 2>&1; then
+  if ruby -ryaml -e '
+    Dir.glob(".github/ISSUE_TEMPLATE/*.yml").each { |f| YAML.load_file(f) }
+  ' 2>/dev/null; then
+    pass "issue templates parse as YAML (ruby)"
+  else
+    bad "issue templates fail YAML parse (ruby)"
+  fi
 else
-  echo "  ! python3 not available — skipping YAML parse (CI must catch it)" >&2
+  bad "no YAML parser available (python3+PyYAML or ruby+psych required)"
 fi
 
 # --- local gate and CI run the same commands --------------------------------
