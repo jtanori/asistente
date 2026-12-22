@@ -75,6 +75,28 @@ export function validatePublishConfig(input: unknown): ValidationResult {
     });
   }
 
+  const ownerAlerts = config.notifications.ownerAlerts;
+  if (ownerAlerts?.enabled) {
+    if (!ownerAlerts.phone) {
+      issues.push({
+        path: "notifications.ownerAlerts.phone",
+        message: "is required when ownerAlerts.enabled is true",
+      });
+    }
+    if (!ownerAlerts.templateName) {
+      issues.push({
+        path: "notifications.ownerAlerts.templateName",
+        message: "is required when ownerAlerts.enabled is true",
+      });
+    }
+    if (!ownerAlerts.templateLanguage) {
+      issues.push({
+        path: "notifications.ownerAlerts.templateLanguage",
+        message: "is required when ownerAlerts.enabled is true",
+      });
+    }
+  }
+
   if (issues.length > 0) return { ok: false, issues };
   return { ok: true, config };
 }

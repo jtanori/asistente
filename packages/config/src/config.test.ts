@@ -80,6 +80,26 @@ describe("validateDraftConfig", () => {
 
     expect(validateDraftConfig(input).ok).toBe(false);
   });
+
+  it("rejects an invalid owner alert phone or template language", () => {
+    const badPhone = {
+      ...baseConfig(),
+      notifications: {
+        ownerAlerts: { enabled: true, phone: "521555000000", templateName: "owner_alert", templateLanguage: "es" },
+      },
+    };
+    expect(expectIssues(validateDraftConfig(badPhone))).toEqual(["notifications.ownerAlerts.phone"]);
+
+    const badLanguage = {
+      ...baseConfig(),
+      notifications: {
+        ownerAlerts: { enabled: true, phone: "+521555000000", templateName: "owner_alert", templateLanguage: "spanish" },
+      },
+    };
+    expect(expectIssues(validateDraftConfig(badLanguage))).toEqual([
+      "notifications.ownerAlerts.templateLanguage",
+    ]);
+  });
 });
 
 describe("validatePublishConfig", () => {
@@ -133,5 +153,33 @@ describe("validatePublishConfig", () => {
     const config = expectOk(validatePublishConfig(input));
     expect(config.handoff.notifyWebhookUrl).toBe("https://hooks.make.com/abc");
     expect(config.assistant.fallback).toBe("human_handoff");
+  });
+
+  it("requires phone, templateName and templateLanguage when owner alerts are enabled", () => {
+    const input = {
+      ...baseConfig(),
+      notifications: { ownerAlerts: { enabled: true } },
+    };
+
+    expect(expectIssues(validatePublishConfig(input))).toEqual([
+      "notifications.ownerAlerts.phone",
+      "notifications.ownerAlerts.templateName",
+      "notifications.ownerAlerts.templateLanguage",
+    ]);
+
+    const valid = expectOk(
+      validatePublishConfig({
+        ...baseConfig(),
+        notifications: {
+          ownerAlerts: {
+            enabled: true,
+            phone: "+521555000000",
+            templateName: "owner_alert",
+            templateLanguage: "es_MX",
+          },
+        },
+      }),
+    );
+    expect(valid.notifications.ownerAlerts?.templateLanguage).toBe("es_MX");
   });
 });

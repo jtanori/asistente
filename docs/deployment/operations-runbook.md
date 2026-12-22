@@ -258,6 +258,36 @@ printf '%s' "$NUEVO_VALOR" | railway variable set KEY --stdin --service api
 | `Postgres` / `DATABASE_URL` | `Postgres` + referencia en `api` | Gestionado por Railway; `api` usa `${{Postgres.DATABASE_URL}}` (referencia, no pegues la URL). Rotación verificada: actualizar `POSTGRES_PASSWORD`, `PGPASSWORD` y `DATABASE_URL` en `Postgres` con `--skip-deploys`, ejecutar `ALTER USER postgres WITH PASSWORD` dentro de `api`, verificar que la referencia en `api` resuelve la nueva contraseña y `railway redeploy --service api -y`; confirmar `/ready` 200. Nunca imprimir la URL/contraseña en logs |
 | `RAILWAY_TOKEN` | GitHub Secret | Project Token del environment `production`; si se filtra o vence, genera otro en Railway y actualiza `gh secret set RAILWAY_TOKEN` |
 
+### Alertas al dueño por WhatsApp
+
+Con `notifications.ownerAlerts.enabled=true`, los eventos `handoff.requested`,
+`lead.created` y `alert.raised` envían una plantilla UTILITY al teléfono
+autorizado del tenant (config publicada, sin migración de esquema):
+
+```json
+{
+  "notifications": {
+    "ownerAlerts": {
+      "enabled": true,
+      "phone": "+521555000000",
+      "templateName": "owner_alert",
+      "templateLanguage": "es"
+    }
+  }
+}
+```
+
+Contrato de la plantilla en Meta (aprobada en el WABA del canal):
+categoría UTILITY, dos parámetros de body `{{1}}` = etiqueta del evento y
+`{{2}}` = detalle seguro. Ejemplo de body: `Wasi: {{1}}. {{2}}`. El código envía
+solo etiqueta/detalle (nombre del cliente, motivo, campos faltantes o acción de
+error), nunca cuerpos crudos de mensajes, teléfonos ni secretos. El teléfono se
+valida en formato E.164 (`+` y dígitos) y se normaliza sin `+` para Graph API.
+Si el teléfono es el número de prueba de Meta, debe estar en la allowlist
+(#30). Un fallo de envío se registra como `owner_alert.failed` con `errorCode`
+y no rompe el pipeline. El editor estructurado del dashboard llegará en #25;
+por ahora se edita desde el JSON de configuración.
+
 Rotar un secreto de `api` (ejemplo sin exponer el valor):
 
 ```bash

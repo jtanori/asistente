@@ -6,12 +6,21 @@ import type { Logger } from "../logger.ts";
 
 export type NotifierEventType = "handoff.requested" | "lead.created" | "alert.raised";
 
+export interface OwnerAlertsNotifier {
+  notify(
+    tenantId: string,
+    type: NotifierEventType,
+    summary: Record<string, unknown>,
+  ): Promise<void>;
+}
+
 export interface NotifierDeps {
   db: Db;
   secret: string;
   webhookUrl?: string | undefined;
   dashboardUrl: string;
   logger: Logger;
+  ownerAlerts?: OwnerAlertsNotifier;
   fetchImpl?: typeof fetch;
 }
 
@@ -25,6 +34,7 @@ export class Notifier {
   private readonly webhookUrl: string | undefined;
   private readonly dashboardUrl: string;
   private readonly logger: Logger;
+  private readonly ownerAlerts: OwnerAlertsNotifier | undefined;
   private readonly fetchImpl: typeof fetch;
 
   constructor(deps: NotifierDeps) {
@@ -33,6 +43,7 @@ export class Notifier {
     this.webhookUrl = deps.webhookUrl;
     this.dashboardUrl = deps.dashboardUrl;
     this.logger = deps.logger;
+    this.ownerAlerts = deps.ownerAlerts;
     this.fetchImpl = deps.fetchImpl ?? fetch;
   }
 
@@ -79,8 +90,9 @@ export class Notifier {
       }
     }
 
+    let inserted: Array<{ id: string }>;
     try {
-      await this.db
+      inserted = await this.db
         .insert(events)
         .values({
           tenantId,
@@ -88,12 +100,21 @@ export class Notifier {
           type,
           payload: { ...summary, deliveryStatus: status, deliveryError: error },
         })
-        .onConflictDoNothing({ target: events.eventKey });
+        .onConflictDoNothing({ target: events.eventKey })
+        .returning({ id: events.id });
     } catch (cause) {
       this.logger.error({ err: cause, eventKey }, "could not record event");
       return;
     }
 
     this.logger.info({ eventKey, status }, "event recorded");
+
+    if (inserted.length > 0 && this.ownerAlerts) {
+      // Best effort and non-blocking: the owner alert must never delay the
+      // customer reply or the handoff/lead event bookkeeping.
+      void this.ownerAlerts.notify(tenantId, type, summary).catch((cause: unknown) => {
+        this.logger.warn({ err: cause, eventKey }, "owner alert failed");
+      });
+    }
   }
 }

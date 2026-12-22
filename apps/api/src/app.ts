@@ -22,6 +22,7 @@ import { registerWebhookRoutes } from "./routes/webhook.ts";
 import { ConfigService } from "./services/config-service.ts";
 import { HandoffService } from "./services/handoff-service.ts";
 import { Notifier } from "./services/notifier.ts";
+import { OwnerAlertService } from "./services/owner-alert-service.ts";
 import { createAiService } from "./services/ai-service.ts";
 import type { AiGateway } from "./services/ai-gateway.ts";
 import type { PipelineDeps, WaGateway } from "./services/pipeline-deps.ts";
@@ -134,15 +135,17 @@ export async function buildApp(overrides: BuildOverrides = {}) {
 
   const ai = overrides.ai ?? createAiService(env, logger);
 
+  const configService = new ConfigService(db, logger);
+  const ownerAlertService = new OwnerAlertService({ db, configService, wa, logger });
   const notifier = new Notifier({
     db,
     secret: env.MAKE_WEBHOOK_SIGNING_SECRET,
     webhookUrl: env.MAKE_HANDOFF_WEBHOOK_URL,
     dashboardUrl: env.DASHBOARD_URL,
     logger,
+    ownerAlerts: ownerAlertService,
   });
 
-  const configService = new ConfigService(db, logger);
   const handoffService = new HandoffService(db, notifier, logger);
 
   const applyStatusUpdate = async (status: StatusUpdate): Promise<void> => {
