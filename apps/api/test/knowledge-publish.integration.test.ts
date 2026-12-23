@@ -137,7 +137,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)(
       expect((await currentRow(ids.draft))?.status).toBe("draft");
     });
 
-    it("rejects publishing an already published item", async () => {
+    it("allows an explicit published-status edit on an already published item", async () => {
       const already = await currentRow(ids.published);
       if (!already) throw new Error("published fixture missing");
       const response = await app.inject({
@@ -149,8 +149,26 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)(
           expectedUpdatedAt: already.updatedAt.toISOString(),
         },
       });
-      expect(response.statusCode).toBe(409);
+      expect(response.statusCode).toBe(200);
       expect((await currentRow(ids.published))?.status).toBe("published");
+    });
+
+    it("rejects a stale content edit on a published item", async () => {
+      const already = await currentRow(ids.published);
+      if (!already) throw new Error("published fixture missing");
+      const stale = new Date(already.updatedAt.getTime() - 60_000).toISOString();
+      const response = await app.inject({
+        method: "PATCH",
+        url: `/api/knowledge/${ids.published}`,
+        headers: { authorization: `Bearer ${token}` },
+        payload: { question: "Intento obsoleto", expectedUpdatedAt: stale },
+      });
+      expect(response.statusCode).toBe(409);
+      const rows = await db
+        .select({ question: knowledgeItems.question })
+        .from(knowledgeItems)
+        .where(eq(knowledgeItems.id, ids.published));
+      expect(rows[0]?.question).toBe("¿Pregunta publicada?");
     });
 
     it("publishes a draft when the current revision matches", async () => {

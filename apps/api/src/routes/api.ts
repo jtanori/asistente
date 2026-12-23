@@ -479,17 +479,6 @@ export function registerApiRoutes(
         }
 
         const { expectedUpdatedAt, ...data } = parsed.data;
-        if (data.status === "published" && !expectedUpdatedAt) {
-          return reply.code(422).send({
-            error: "validation_failed",
-            issues: [
-              {
-                path: "expectedUpdatedAt",
-                message: "required when publishing a draft",
-              },
-            ],
-          });
-        }
 
         const patch: Partial<typeof knowledgeItems.$inferInsert> = {};
         if (data.locale !== undefined) patch.locale = data.locale;
@@ -516,18 +505,32 @@ export function registerApiRoutes(
           if (!existing) return { kind: "not_found" as const };
 
           if (data.status === "published") {
-            if (existing.status !== "draft") {
+            if (existing.status === "archived") {
               return {
                 kind: "conflict" as const,
                 message: "only draft knowledge items can be published",
               };
             }
-            if (!expectedDate || existing.updatedAt.getTime() !== expectedDate.getTime()) {
+            if (existing.status === "draft" && !expectedDate) {
               return {
-                kind: "conflict" as const,
-                message: "knowledge item changed; reload and review again",
+                kind: "validation_failed" as const,
+                issue: {
+                  path: "expectedUpdatedAt",
+                  message: "required when publishing a draft",
+                },
               };
             }
+          }
+
+          // A supplied revision is always enforced so older editors cannot
+          // overwrite content that changed (including after another operator
+          // published the row). Omitting it preserves legacy content-only
+          // writes unless the request is a draft -> published transition.
+          if (expectedDate && existing.updatedAt.getTime() !== expectedDate.getTime()) {
+            return {
+              kind: "conflict" as const,
+              message: "knowledge item changed; reload and review again",
+            };
           }
 
           const updated = await tx
@@ -551,6 +554,12 @@ export function registerApiRoutes(
         });
 
         if (result.kind === "not_found") return notFound(reply);
+        if (result.kind === "validation_failed") {
+          return reply.code(422).send({
+            error: "validation_failed",
+            issues: [result.issue],
+          });
+        }
         if (result.kind === "conflict") {
           return reply.code(409).send({ error: "conflict", message: result.message });
         }
