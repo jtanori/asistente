@@ -146,6 +146,10 @@ export function KnowledgeTab() {
                 setForm(draft);
                 setNotice("Recuperamos un borrador sin guardar.");
               }
+            } else if (tenantId && userId) {
+              // The operator kept typing while the initial load failed; make
+              // the preserved form durable now that draft storage is ready.
+              writeKnowledgeDraft(tenantId, userId, formRef.current);
             }
           }
         })
@@ -293,11 +297,14 @@ export function KnowledgeTab() {
 
   async function archive(item: KnowledgeItem) {
     if (publishingRef.current !== null) return;
+    const snapshot = formRef.current;
     clearFeedback();
     try {
       await api(`knowledge/${item.id}`, { method: "DELETE" });
       if (!mountedRef.current) return;
-      if (form.id === item.id) setForm(EMPTY_FORM);
+      setForm((previous) =>
+        previous === snapshot && snapshot.id === item.id ? EMPTY_FORM : previous,
+      );
       setNotice("Pregunta archivada.");
       loadItems();
     } catch (cause) {

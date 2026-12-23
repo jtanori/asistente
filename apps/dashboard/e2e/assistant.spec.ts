@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const BASE_URL = "http://127.0.0.1:3010";
 const NOW = "2026-12-21T12:00:00.000Z";
+const CONFLICT_TIME = "2026-12-22T00:00:00.000Z";
 
 interface MockState {
   meStatus: number;
@@ -230,6 +231,42 @@ async function mockApi(page: Page, state: MockState): Promise<void> {
         state.knowledgeRequests.push({ method, path, body });
         if (body.status === "published" && state.publishConflictRemaining > 0) {
           state.publishConflictRemaining -= 1;
+          item.updatedAt = CONFLICT_TIME;
+          await route.fulfill({
+            status: 409,
+            contentType: "application/json",
+            body: JSON.stringify({
+              error: "conflict",
+              message: "knowledge item changed; reload and review again",
+            }),
+          });
+          return;
+        }
+        const expected = body.expectedUpdatedAt;
+        if (body.status === "published") {
+          if (typeof expected !== "string") {
+            await route.fulfill({
+              status: 422,
+              contentType: "application/json",
+              body: JSON.stringify({
+                error: "validation_failed",
+                issues: [{ path: "expectedUpdatedAt", message: "required" }],
+              }),
+            });
+            return;
+          }
+          if (expected !== item.updatedAt || item.status !== "draft") {
+            await route.fulfill({
+              status: 409,
+              contentType: "application/json",
+              body: JSON.stringify({
+                error: "conflict",
+                message: "knowledge item changed; reload and review again",
+              }),
+            });
+            return;
+          }
+        } else if (expected !== undefined && expected !== item.updatedAt) {
           await route.fulfill({
             status: 409,
             contentType: "application/json",
@@ -437,14 +474,19 @@ test("knowledge tab manages FAQ CRUD, publishes drafts and prefills from gaps", 
   await expect(
     page.getByRole("row", { name: /Is parking included\?/ }).getByRole("button", { name: "Editar" }),
   ).toBeEnabled();
-  const publishRequest = state.knowledgeRequests.find(
+  const publishRequests = state.knowledgeRequests.filter(
     (entry) =>
       entry.method === "PATCH" &&
       entry.path === "knowledge/kn-2" &&
-      (entry.body as { status?: string }).status === "published" &&
-      (entry.body as { expectedUpdatedAt?: string }).expectedUpdatedAt === NOW,
+      (entry.body as { status?: string }).status === "published",
   );
-  expect(publishRequest).toBeTruthy();
+  const firstAttempt = publishRequests.at(-2);
+  const retriedAttempt = publishRequests.at(-1);
+  expect(firstAttempt).toBeTruthy();
+  expect((firstAttempt?.body as { expectedUpdatedAt?: string }).expectedUpdatedAt).toBe(NOW);
+  expect((retriedAttempt?.body as { expectedUpdatedAt?: string }).expectedUpdatedAt).toBe(
+    CONFLICT_TIME,
+  );
 
   await page.getByLabel("Categoría").fill("Servicios");
   await page.getByLabel("Pregunta").fill("¿Hay kayaks?");

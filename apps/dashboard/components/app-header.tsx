@@ -59,6 +59,9 @@ export function AppHeader() {
     try {
       await fetch("/api/logout", { method: "POST" });
     } finally {
+      // The form stays editable while /api/logout is pending; clear any draft
+      // written during that window immediately before leaving.
+      clearAllKnowledgeDrafts();
       hardNavigate("/login");
     }
   }
