@@ -74,6 +74,14 @@ export interface KnowledgeItem {
   updatedAt: string;
 }
 
+export interface KnowledgeGap {
+  normalizedQuestion: string | null;
+  sampleQuestion: string | null;
+  locale: string | null;
+  count: number;
+  lastSeen: string | null;
+}
+
 export interface SettingsResponse {
   published: Record<string, unknown> | null;
   publishedVersion: number | null;

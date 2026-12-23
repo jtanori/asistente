@@ -53,7 +53,9 @@ const createKnowledgeSchema = z.object({
   status: z.enum(["draft", "published"]).optional(),
 });
 
-const patchKnowledgeSchema = createKnowledgeSchema.partial();
+const patchKnowledgeSchema = createKnowledgeSchema.partial().extend({
+  expectedUpdatedAt: z.string().datetime().optional(),
+});
 
 const knowledgeGapsQuerySchema = z.object({
   days: z.coerce.number().int().min(1).max(365).default(30),
@@ -436,28 +438,32 @@ export function registerApiRoutes(
           return reply.code(422).send({ error: "validation_failed", issues: parsed.error.issues });
         }
 
-        const inserted = await db
-          .insert(knowledgeItems)
-          .values({
+        const id = await db.transaction(async (tx) => {
+          const inserted = await tx
+            .insert(knowledgeItems)
+            .values({
+              tenantId: auth.tenantId,
+              locale: parsed.data.locale,
+              category: parsed.data.category,
+              question: parsed.data.question,
+              answer: parsed.data.answer,
+              status: parsed.data.status ?? "published",
+            })
+            .returning({ id: knowledgeItems.id });
+
+          const insertedId = inserted[0]?.id;
+          if (!insertedId) throw new Error("knowledge insert failed");
+
+          await writeAudit(tx, {
             tenantId: auth.tenantId,
-            locale: parsed.data.locale,
-            category: parsed.data.category,
-            question: parsed.data.question,
-            answer: parsed.data.answer,
-            status: parsed.data.status ?? "published",
-          })
-          .returning({ id: knowledgeItems.id });
+            actorUserId: auth.userId,
+            action: "knowledge.created",
+            entityType: "knowledge_item",
+            entityId: insertedId,
+            details: { locale: parsed.data.locale, category: parsed.data.category },
+          });
 
-        const id = inserted[0]?.id;
-        if (!id) throw new Error("knowledge insert failed");
-
-        await writeAudit(db, {
-          tenantId: auth.tenantId,
-          actorUserId: auth.userId,
-          action: "knowledge.created",
-          entityType: "knowledge_item",
-          entityId: id,
-          details: { locale: parsed.data.locale, category: parsed.data.category },
+          return insertedId;
         });
 
         return reply.code(201).send({ id });
@@ -472,30 +478,91 @@ export function registerApiRoutes(
           return reply.code(422).send({ error: "validation_failed", issues: parsed.error.issues });
         }
 
+        const { expectedUpdatedAt, ...data } = parsed.data;
+
         const patch: Partial<typeof knowledgeItems.$inferInsert> = {};
-        if (parsed.data.locale !== undefined) patch.locale = parsed.data.locale;
-        if (parsed.data.category !== undefined) patch.category = parsed.data.category;
-        if (parsed.data.question !== undefined) patch.question = parsed.data.question;
-        if (parsed.data.answer !== undefined) patch.answer = parsed.data.answer;
-        if (parsed.data.status !== undefined) patch.status = parsed.data.status;
+        if (data.locale !== undefined) patch.locale = data.locale;
+        if (data.category !== undefined) patch.category = data.category;
+        if (data.question !== undefined) patch.question = data.question;
+        if (data.answer !== undefined) patch.answer = data.answer;
+        if (data.status !== undefined) patch.status = data.status;
 
-        const updated = await db
-          .update(knowledgeItems)
-          .set({ ...patch, updatedAt: new Date() })
-          .where(and(eq(knowledgeItems.id, id), eq(knowledgeItems.tenantId, auth.tenantId)))
-          .returning({ id: knowledgeItems.id });
+        const expectedDate = expectedUpdatedAt ? new Date(expectedUpdatedAt) : null;
+        const now = new Date();
 
-        if (updated.length === 0) return notFound(reply);
+        const result = await db.transaction(async (tx) => {
+          const existingRows = await tx
+            .select({
+              id: knowledgeItems.id,
+              status: knowledgeItems.status,
+              updatedAt: knowledgeItems.updatedAt,
+            })
+            .from(knowledgeItems)
+            .where(and(eq(knowledgeItems.id, id), eq(knowledgeItems.tenantId, auth.tenantId)))
+            .limit(1)
+            .for("update");
+          const existing = existingRows[0];
+          if (!existing) return { kind: "not_found" as const };
 
-        await writeAudit(db, {
-          tenantId: auth.tenantId,
-          actorUserId: auth.userId,
-          action: "knowledge.updated",
-          entityType: "knowledge_item",
-          entityId: id,
-          details: { fields: Object.keys(patch) },
+          if (data.status === "published") {
+            if (existing.status === "archived") {
+              return {
+                kind: "conflict" as const,
+                message: "only draft knowledge items can be published",
+              };
+            }
+            if (existing.status === "draft" && !expectedDate) {
+              return {
+                kind: "validation_failed" as const,
+                issue: {
+                  path: "expectedUpdatedAt",
+                  message: "required when publishing a draft",
+                },
+              };
+            }
+          }
+
+          // A supplied revision is always enforced so older editors cannot
+          // overwrite content that changed (including after another operator
+          // published the row). Omitting it preserves legacy content-only
+          // writes unless the request is a draft -> published transition.
+          if (expectedDate && existing.updatedAt.getTime() !== expectedDate.getTime()) {
+            return {
+              kind: "conflict" as const,
+              message: "knowledge item changed; reload and review again",
+            };
+          }
+
+          const updated = await tx
+            .update(knowledgeItems)
+            .set({ ...patch, updatedAt: now })
+            .where(and(eq(knowledgeItems.id, id), eq(knowledgeItems.tenantId, auth.tenantId)))
+            .returning({ id: knowledgeItems.id });
+
+          if (updated.length === 0) return { kind: "not_found" as const };
+
+          await writeAudit(tx, {
+            tenantId: auth.tenantId,
+            actorUserId: auth.userId,
+            action: "knowledge.updated",
+            entityType: "knowledge_item",
+            entityId: id,
+            details: { fields: Object.keys(patch) },
+          });
+
+          return { kind: "ok" as const };
         });
 
+        if (result.kind === "not_found") return notFound(reply);
+        if (result.kind === "validation_failed") {
+          return reply.code(422).send({
+            error: "validation_failed",
+            issues: [result.issue],
+          });
+        }
+        if (result.kind === "conflict") {
+          return reply.code(409).send({ error: "conflict", message: result.message });
+        }
         return { ok: true };
       });
 
@@ -543,21 +610,27 @@ export function registerApiRoutes(
         const auth = authOf(request);
         const { id } = request.params as { id: string };
 
-        const updated = await db
-          .update(knowledgeItems)
-          .set({ status: "archived", updatedAt: new Date() })
-          .where(and(eq(knowledgeItems.id, id), eq(knowledgeItems.tenantId, auth.tenantId)))
-          .returning({ id: knowledgeItems.id });
+        const archivedId = await db.transaction(async (tx) => {
+          const updated = await tx
+            .update(knowledgeItems)
+            .set({ status: "archived", updatedAt: new Date() })
+            .where(and(eq(knowledgeItems.id, id), eq(knowledgeItems.tenantId, auth.tenantId)))
+            .returning({ id: knowledgeItems.id });
 
-        if (updated.length === 0) return notFound(reply);
+          if (updated.length === 0) return null;
 
-        await writeAudit(db, {
-          tenantId: auth.tenantId,
-          actorUserId: auth.userId,
-          action: "knowledge.archived",
-          entityType: "knowledge_item",
-          entityId: id,
+          await writeAudit(tx, {
+            tenantId: auth.tenantId,
+            actorUserId: auth.userId,
+            action: "knowledge.archived",
+            entityType: "knowledge_item",
+            entityId: id,
+          });
+
+          return updated[0]?.id ?? null;
         });
+
+        if (!archivedId) return notFound(reply);
 
         return { ok: true, status: "archived" };
       });

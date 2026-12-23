@@ -1,10 +1,12 @@
 "use client";
 
-import Link from "next/link";
+import { GuardedLink as Link } from "@/components/guarded-link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { clearAllKnowledgeDrafts } from "@/lib/knowledge-draft";
 import { hardNavigate } from "@/lib/navigation";
 import { useAppShell } from "./app-shell-provider";
+import { useUnsavedChanges } from "./unsaved-changes-provider";
 
 const DESTINATIONS = [
   { href: "/", label: "Bandeja" },
@@ -19,6 +21,7 @@ function isActive(pathname: string, href: string): boolean {
 export function AppHeader() {
   const pathname = usePathname();
   const { user } = useAppShell();
+  const { confirmDiscard } = useUnsavedChanges();
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement>(null);
@@ -50,13 +53,24 @@ export function AppHeader() {
     };
   }, [menuOpen]);
 
-  async function logout() {
+  async function performLogout() {
+    clearAllKnowledgeDrafts();
     setLoggingOut(true);
     try {
       await fetch("/api/logout", { method: "POST" });
     } finally {
+      // The form stays editable while /api/logout is pending; clear any draft
+      // written during that window immediately before leaving.
+      clearAllKnowledgeDrafts();
       hardNavigate("/login");
     }
+  }
+
+  function logout() {
+    setMenuOpen(false);
+    confirmDiscard(() => {
+      void performLogout();
+    });
   }
 
   return (
