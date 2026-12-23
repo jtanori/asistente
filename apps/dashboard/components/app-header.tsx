@@ -3,6 +3,7 @@
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { clearAllKnowledgeDrafts } from "@/lib/knowledge-draft";
 import { hardNavigate } from "@/lib/navigation";
 import { useAppShell } from "./app-shell-provider";
 import { useUnsavedChanges } from "./unsaved-changes-provider";
@@ -53,6 +54,7 @@ export function AppHeader() {
   }, [menuOpen]);
 
   async function performLogout() {
+    clearAllKnowledgeDrafts();
     setLoggingOut(true);
     try {
       await fetch("/api/logout", { method: "POST" });

@@ -3,6 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api, issuesFromBody, messageFromBody } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
+import {
+  clearKnowledgeDraft,
+  clearKnowledgeDraftIfMatches,
+  readKnowledgeDraft,
+  writeKnowledgeDraft,
+} from "@/lib/knowledge-draft";
 import { useAppShell } from "@/components/app-shell-provider";
 import {
   useUnsavedChanges,
@@ -10,14 +16,7 @@ import {
 } from "@/components/unsaved-changes-provider";
 import type { ApiIssue, KnowledgeGap, KnowledgeItem, MeResponse } from "@/lib/types";
 
-interface FormState {
-  id: string | null;
-  category: string;
-  locale: string;
-  question: string;
-  answer: string;
-  updatedAt: string | null;
-}
+type FormState = import("@/lib/knowledge-draft").KnowledgeDraft;
 
 const EMPTY_FORM: FormState = {
   id: null,
@@ -27,64 +26,6 @@ const EMPTY_FORM: FormState = {
   answer: "",
   updatedAt: null,
 };
-
-const DRAFT_KEY_PREFIX = "ab.knowledge.draft.v1";
-
-function draftStorageKey(tenantId: string): string {
-  return `${DRAFT_KEY_PREFIX}:${tenantId}`;
-}
-
-function parseKnowledgeDraft(raw: string): FormState | null {
-  try {
-    const value = JSON.parse(raw) as Partial<FormState> | null;
-    if (!value || typeof value !== "object") return null;
-    if (
-      typeof value.category !== "string" ||
-      typeof value.question !== "string" ||
-      typeof value.answer !== "string" ||
-      (value.locale !== "es" && value.locale !== "en")
-    ) {
-      return null;
-    }
-    return {
-      id: typeof value.id === "string" ? value.id : null,
-      category: value.category,
-      locale: value.locale,
-      question: value.question,
-      answer: value.answer,
-      updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : null,
-    };
-  } catch {
-    return null;
-  }
-}
-
-function readKnowledgeDraft(tenantId: string | undefined): FormState | null {
-  if (!tenantId || typeof window === "undefined") return null;
-  try {
-    const raw = window.sessionStorage.getItem(draftStorageKey(tenantId));
-    return raw ? parseKnowledgeDraft(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeKnowledgeDraft(tenantId: string, form: FormState): void {
-  try {
-    window.sessionStorage.setItem(draftStorageKey(tenantId), JSON.stringify(form));
-  } catch {
-    // sessionStorage may be unavailable (private mode/quota); drafts are best-effort.
-  }
-}
-
-function clearKnowledgeDraft(tenantId: string | undefined): void {
-  if (!tenantId || typeof window === "undefined") return;
-  try {
-    window.sessionStorage.removeItem(draftStorageKey(tenantId));
-  } catch {
-    // ignore storage errors
-  }
-}
 
 const DAYS_OPTIONS = [
   { value: "7", label: "Últimos 7 días" },
@@ -114,6 +55,8 @@ export function KnowledgeTab() {
   const itemsSeq = useRef(0);
   const gapsSeq = useRef(0);
   const sessionTenantRef = useRef<string | null>(user?.tenantId ?? null);
+  const sessionUserRef = useRef<string | null>(user?.id ?? null);
+  const publishingRef = useRef<string | null>(null);
   const { confirmDiscard } = useUnsavedChanges();
 
   useEffect(() => {
@@ -129,18 +72,23 @@ export function KnowledgeTab() {
 
   useEffect(() => {
     if (user?.tenantId) sessionTenantRef.current = user.tenantId;
-  }, [user?.tenantId]);
+    if (user?.id) sessionUserRef.current = user.id;
+  }, [user?.tenantId, user?.id]);
 
   useEffect(() => {
     function onVisibility() {
       if (document.visibilityState !== "visible") return;
-      const expected = sessionTenantRef.current;
-      if (!expected) return;
+      const expectedTenant = sessionTenantRef.current;
+      const expectedUser = sessionUserRef.current;
+      if (!expectedTenant || !expectedUser) return;
       api<MeResponse>("me")
         .then((data) => {
-          if ((data.user?.tenantId ?? null) !== expected) {
+          if (
+            (data.user?.tenantId ?? null) !== expectedTenant ||
+            (data.user?.id ?? null) !== expectedUser
+          ) {
             draftRestoredRef.current = null;
-            clearKnowledgeDraft(expected);
+            clearKnowledgeDraft(expectedTenant, expectedUser);
             setForm(EMPTY_FORM);
             setItems([]);
             setGaps([]);
@@ -176,47 +124,68 @@ export function KnowledgeTab() {
 
   useUnsavedChangesGuard(dirty, discardForm);
 
+  const draftIdentity =
+    user?.tenantId && user?.id ? `${user.tenantId}:${user.id}` : null;
+
   const loadItems = useCallback(
     (options?: { keepError?: boolean }) => {
       const seq = ++itemsSeq.current;
       const tenantId = user?.tenantId;
+      const userId = user?.id;
+      const identity = tenantId && userId ? `${tenantId}:${userId}` : null;
       api<{ items: KnowledgeItem[] }>("knowledge")
         .then((data) => {
           if (seq !== itemsSeq.current) return;
           setItems(data.items);
           if (!options?.keepError) setError(null);
-          if (tenantId && draftRestoredRef.current !== tenantId) {
-            draftRestoredRef.current = tenantId;
-            const draft = readKnowledgeDraft(tenantId);
-            if (draft) {
-              setForm(draft);
-              setNotice("Recuperamos un borrador sin guardar.");
+          if (identity && draftRestoredRef.current !== identity) {
+            draftRestoredRef.current = identity;
+            if (formRef.current === EMPTY_FORM) {
+              const draft = readKnowledgeDraft(tenantId, userId);
+              if (draft) {
+                setForm(draft);
+                setNotice("Recuperamos un borrador sin guardar.");
+              }
             }
           }
         })
         .catch((cause: unknown) => {
           if (seq !== itemsSeq.current) return;
-          setError(messageFromBody(cause, "No se pudieron cargar las preguntas."));
+          setError(
+            cause instanceof ApiError && cause.status >= 500
+              ? "No se pudieron cargar las preguntas."
+              : messageFromBody(cause, "No se pudieron cargar las preguntas."),
+          );
         });
     },
-    [user?.tenantId],
+    [user?.tenantId, user?.id],
   );
 
   useEffect(() => {
     const tenantId = user?.tenantId;
-    if (!tenantId || draftRestoredRef.current !== tenantId) return;
-    if (dirty) writeKnowledgeDraft(tenantId, form);
-    else clearKnowledgeDraft(tenantId);
-  }, [dirty, form, user?.tenantId]);
+    const userId = user?.id;
+    if (!tenantId || !userId || !draftIdentity || draftRestoredRef.current !== draftIdentity) {
+      return;
+    }
+    if (dirty) writeKnowledgeDraft(tenantId, userId, form);
+    else clearKnowledgeDraft(tenantId, userId);
+  }, [dirty, draftIdentity, form, user?.tenantId, user?.id]);
 
   const verifyTenant = useCallback(async (): Promise<boolean> => {
     try {
       const data = await api<MeResponse>("me");
-      const current = data.user?.tenantId ?? null;
-      const expected = sessionTenantRef.current;
-      if (!expected || current !== expected) {
+      const currentTenant = data.user?.tenantId ?? null;
+      const currentUser = data.user?.id ?? null;
+      const expectedTenant = sessionTenantRef.current;
+      const expectedUser = sessionUserRef.current;
+      if (
+        !expectedTenant ||
+        !expectedUser ||
+        currentTenant !== expectedTenant ||
+        currentUser !== expectedUser
+      ) {
         draftRestoredRef.current = null;
-        clearKnowledgeDraft(expected ?? undefined);
+        clearKnowledgeDraft(expectedTenant ?? undefined, expectedUser ?? undefined);
         setForm(EMPTY_FORM);
         setItems([]);
         setGaps([]);
@@ -283,12 +252,24 @@ export function KnowledgeTab() {
           ? { ...basePayload, expectedUpdatedAt: submittedForm.updatedAt }
           : basePayload;
 
+      const submittedTenant = sessionTenantRef.current;
+      const submittedUser = sessionUserRef.current;
       if (submittedForm.id) {
         await api(`knowledge/${submittedForm.id}`, { method: "PATCH", body: payload });
+        clearKnowledgeDraftIfMatches(
+          submittedTenant ?? undefined,
+          submittedUser ?? undefined,
+          submittedForm,
+        );
         if (!mountedRef.current) return;
         setNotice("Pregunta actualizada.");
       } else {
         await api("knowledge", { method: "POST", body: payload });
+        clearKnowledgeDraftIfMatches(
+          submittedTenant ?? undefined,
+          submittedUser ?? undefined,
+          submittedForm,
+        );
         if (!mountedRef.current) return;
         setNotice("Pregunta guardada.");
       }
@@ -311,7 +292,7 @@ export function KnowledgeTab() {
   }
 
   async function archive(item: KnowledgeItem) {
-    if (!(await verifyTenant())) return;
+    if (publishingRef.current !== null) return;
     clearFeedback();
     try {
       await api(`knowledge/${item.id}`, { method: "DELETE" });
@@ -326,7 +307,8 @@ export function KnowledgeTab() {
   }
 
   async function publish(item: KnowledgeItem) {
-    if (form.id === item.id) return;
+    if (publishingRef.current !== null || form.id === item.id) return;
+    publishingRef.current = item.id;
     setPublishingId(item.id);
     clearFeedback();
     try {
@@ -343,11 +325,13 @@ export function KnowledgeTab() {
       setError(messageFromBody(cause, "No se pudo publicar la pregunta."));
       loadItems({ keepError: true });
     } finally {
+      if (publishingRef.current === item.id) publishingRef.current = null;
       if (mountedRef.current) setPublishingId(null);
     }
   }
 
   function edit(item: KnowledgeItem) {
+    if (publishingRef.current !== null) return;
     const applyEdit = () => {
       clearFeedback();
       setForm({
@@ -655,7 +639,7 @@ export function KnowledgeTab() {
                             type="button"
                             className="btn-link"
                             disabled={
-                              publishingId === item.id || pending || form.id === item.id
+                              publishingId !== null || pending || form.id === item.id
                             }
                             onClick={() => publish(item)}
                           >
@@ -665,7 +649,7 @@ export function KnowledgeTab() {
                         <button
                           type="button"
                           className="btn-link"
-                          disabled={pending}
+                          disabled={pending || publishingId !== null}
                           onClick={() => edit(item)}
                         >
                           Editar
@@ -673,7 +657,7 @@ export function KnowledgeTab() {
                         <button
                           type="button"
                           className="btn-link"
-                          disabled={pending || publishingId === item.id}
+                          disabled={pending || publishingId !== null}
                           onClick={() => archive(item)}
                         >
                           Archivar

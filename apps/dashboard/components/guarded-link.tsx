@@ -7,11 +7,15 @@ import { useUnsavedChanges } from "./unsaved-changes-provider";
 
 type LinkProps = ComponentProps<typeof Link>;
 
+function withPrefix(value: string, prefix: string): string {
+  if (!value) return "";
+  return value.startsWith(prefix) ? value : `${prefix}${value}`;
+}
+
 function hrefToPath(href: LinkProps["href"]): string {
   if (typeof href === "string") return href;
   const pathname = href.pathname ?? "";
-  const search = href.search ?? "";
-  let query = "";
+  let search = withPrefix(href.search ?? "", "?");
   if (!search && href.query && typeof href.query === "object") {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(href.query)) {
@@ -23,10 +27,10 @@ function hrefToPath(href: LinkProps["href"]): string {
       }
     }
     const serialized = params.toString();
-    if (serialized) query = `?${serialized}`;
+    if (serialized) search = `?${serialized}`;
   }
-  const hash = href.hash ?? "";
-  return `${pathname}${search || query}${hash}`;
+  const hash = withPrefix(href.hash ?? "", "#");
+  return `${pathname}${search}${hash}`;
 }
 
 /**
@@ -37,6 +41,7 @@ export function GuardedLink({
   href,
   scroll,
   replace,
+  onNavigate,
   ...rest
 }: LinkProps) {
   const router = useRouter();
@@ -49,6 +54,8 @@ export function GuardedLink({
       replace={replace}
       {...rest}
       onNavigate={(event) => {
+        onNavigate?.(event);
+        if ((event as { defaultPrevented?: boolean }).defaultPrevented) return;
         if (!hasUnsavedChanges()) return;
         event.preventDefault();
         const target = hrefToPath(href);

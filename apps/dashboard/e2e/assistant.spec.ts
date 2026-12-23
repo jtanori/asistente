@@ -4,7 +4,10 @@ const BASE_URL = "http://127.0.0.1:3010";
 const NOW = "2026-12-21T12:00:00.000Z";
 
 interface MockState {
+  meStatus: number;
   meTenantId: string;
+  knowledgeFailLoads: boolean;
+  publishDelayMs: number;
   summaryErrorRemaining: number;
   summary: {
     openConversations: number;
@@ -48,7 +51,10 @@ interface MockState {
 
 function initialState(): MockState {
   return {
+    meStatus: 200,
     meTenantId: "tenant-1",
+    knowledgeFailLoads: false,
+    publishDelayMs: 0,
     summaryErrorRemaining: 0,
     summary: {
       openConversations: 3,
@@ -113,6 +119,14 @@ async function mockApi(page: Page, state: MockState): Promise<void> {
     const method = request.method();
 
     if (path === "me") {
+      if (state.meStatus !== 200) {
+        await route.fulfill({
+          status: state.meStatus,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "unavailable" }),
+        });
+        return;
+      }
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -159,6 +173,14 @@ async function mockApi(page: Page, state: MockState): Promise<void> {
     }
 
     if (path === "knowledge" && method === "GET") {
+      if (state.knowledgeFailLoads) {
+        await route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "unavailable" }),
+        });
+        return;
+      }
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -217,6 +239,9 @@ async function mockApi(page: Page, state: MockState): Promise<void> {
             }),
           });
           return;
+        }
+        if (state.publishDelayMs > 0) {
+          await new Promise((resolve) => setTimeout(resolve, state.publishDelayMs));
         }
         const updates = { ...body };
         delete updates.expectedUpdatedAt;
@@ -401,10 +426,17 @@ test("knowledge tab manages FAQ CRUD, publishes drafts and prefills from gaps", 
     page.getByRole("alert").filter({ hasText: "knowledge item changed; reload and review again" }),
   ).toBeVisible();
   await expect(page.getByRole("row", { name: /Is parking included\?/ }).getByText("Borrador")).toBeVisible();
+  state.publishDelayMs = 200;
   await page.getByRole("row", { name: /Is parking included\?/ }).getByRole("button", { name: "Publicar" }).click();
+  await expect(
+    page.getByRole("row", { name: /Is parking included\?/ }).getByRole("button", { name: "Editar" }),
+  ).toBeDisabled();
   await expect.poll(() => state.knowledge.find((item) => item.id === "kn-2")?.status).toBe(
     "published",
   );
+  await expect(
+    page.getByRole("row", { name: /Is parking included\?/ }).getByRole("button", { name: "Editar" }),
+  ).toBeEnabled();
   const publishRequest = state.knowledgeRequests.find(
     (entry) =>
       entry.method === "PATCH" &&
@@ -484,6 +516,44 @@ test("knowledge validation errors are visible and accessible", async ({ page }) 
   await page.getByLabel("Pregunta").fill("Pregunta sin respuesta");
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "question: Required" })).toBeVisible();
+
+  // Archiving must stay available for containment even if the account probe fails.
+  state.meStatus = 500;
+  const row = page.getByRole("row", { name: /¿A qué hora es el check-in\?/ });
+  await row.getByRole("button", { name: "Archivar" }).click();
+  await expect.poll(() => state.knowledge.some((item) => item.id === "kn-1")).toBe(false);
+  await expect(page.getByRole("status")).toContainText("Pregunta archivada");
+});
+
+test("retrying knowledge load does not overwrite text typed over a stored draft", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.knowledgeFailLoads = true;
+  await page.addInitScript(() => {
+    window.sessionStorage.setItem(
+      "ab.knowledge.draft.v1:tenant-1:user-1",
+      JSON.stringify({
+        id: null,
+        category: "General",
+        question: "Borrador viejo",
+        answer: "Respuesta vieja",
+        locale: "es",
+        updatedAt: null,
+      }),
+    );
+  });
+  await mockApi(page, state);
+  await page.goto("/asistente?tab=conocimiento");
+
+  await expect(
+    page.getByRole("alert").filter({ hasText: "No se pudieron cargar las preguntas." }),
+  ).toBeVisible();
+  await page.getByLabel("Pregunta").fill("Texto nuevo");
+  state.knowledgeFailLoads = false;
+  await page.getByRole("button", { name: "Reintentar" }).click();
+  await expect(page.getByLabel("Pregunta")).toHaveValue("Texto nuevo");
+  await expect(page.getByText("Recuperamos un borrador sin guardar.")).toHaveCount(0);
 });
 
 test("knowledge form confirms before discarding unsaved changes on tab navigation", async ({
