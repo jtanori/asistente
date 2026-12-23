@@ -47,15 +47,71 @@ test("assistant messages are visually distinct from staff messages", async ({ pa
     { name: "ab_token", value: "e2e-session", url: BASE_URL },
   ]);
 
-  await page.route(`**/api/backend/conversations/${CONVERSATION_ID}`, async (route) => {
+  await page.route("**/api/backend/**", async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname.replace(/^\/api\/backend\//, "");
+    if (path === `conversations/${CONVERSATION_ID}`) {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(fixture),
+      });
+      return;
+    }
+    if (path === "me") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          user: {
+            id: "u-e2e",
+            email: "owner@demo.local",
+            fullName: "Owner E2E",
+            role: "owner",
+            platformRole: null,
+            tenantId: "t-e2e",
+            tenantName: "Casa E2E",
+          },
+        }),
+      });
+      return;
+    }
+    if (path === "conversations") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          conversations: [
+            {
+              id: CONVERSATION_ID,
+              owner: "automated",
+              status: "open",
+              lastMessageAt: CREATED_AT,
+              contactName: "Cliente E2E",
+              phone: "+5215550000000",
+              lastMessage: { body: "¡Hola! Sí, tenemos disponibilidad.", createdAt: CREATED_AT },
+            },
+          ],
+        }),
+      });
+      return;
+    }
+    if (path === "leads") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ leads: [] }),
+      });
+      return;
+    }
     await route.fulfill({
-      status: 200,
+      status: 404,
       contentType: "application/json",
-      body: JSON.stringify(fixture),
+      body: JSON.stringify({ error: "not_mocked", path }),
     });
   });
 
-  await page.goto(`/conversations/${CONVERSATION_ID}`);
+  await page.goto(`/?c=${CONVERSATION_ID}`);
 
   const customer = page.locator('[data-sender="customer"]');
   const assistant = page.locator('[data-sender="assistant"]');

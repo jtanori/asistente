@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Asistente — Casa Pelícano",
-  description: "Panel de conversaciones por WhatsApp de Casa Pelícano.",
+  title: "Wasistant",
+  description: "Asistente de WhatsApp para negocios.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

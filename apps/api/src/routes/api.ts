@@ -230,7 +230,10 @@ export function registerApiRoutes(
         const conversation = rows[0];
         if (!conversation) return notFound(reply);
 
-        const thread = await db
+        // Latest 200 messages, then chronological order for display. The
+        // previous asc+limit returned the OLDEST 200, hiding recent messages in
+        // long conversations.
+        const recentThread = await db
           .select({
             id: messages.id,
             sender: messages.sender,
@@ -241,8 +244,9 @@ export function registerApiRoutes(
           })
           .from(messages)
           .where(eq(messages.conversationId, conversation.id))
-          .orderBy(asc(messages.createdAt))
+          .orderBy(desc(messages.createdAt), desc(messages.id))
           .limit(200);
+        const thread = recentThread.reverse();
 
         return {
           conversation: {

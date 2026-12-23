@@ -5,6 +5,18 @@ import { test, type Page } from "@playwright/test";
 const BASE_URL = "http://127.0.0.1:3010";
 const NOW = "2026-12-21T12:00:00.000Z";
 
+const me = {
+  user: {
+    id: "user-demo",
+    email: "owner@demo.local",
+    fullName: "Dueño Demo",
+    role: "owner",
+    platformRole: null,
+    tenantId: "tenant-demo",
+    tenantName: "Casa Pelícano",
+  },
+};
+
 const summary = {
   openConversations: 3,
   automatedConversations: 2,
@@ -120,7 +132,8 @@ async function mockApi(page: Page): Promise<void> {
     const url = new URL(route.request().url());
     const backendPath = url.pathname.replace(/^\/api\/backend\//, "");
     let payload: unknown;
-    if (backendPath === "dashboard/summary") payload = summary;
+    if (backendPath === "me") payload = me;
+    else if (backendPath === "dashboard/summary") payload = summary;
     else if (backendPath === "conversations/conv-demo") payload = detail;
     else if (backendPath === "conversations") payload = conversations;
     else if (backendPath === "leads") payload = leads;
@@ -175,10 +188,10 @@ test("captura full-page de pantallas públicas y privadas", async ({ browser }) 
   await mockApi(appPage);
 
   for (const [name, route] of [
-    ["panel", "/"],
-    ["conversations", "/conversations"],
-    ["conversation-detail", "/conversations/conv-demo"],
-    ["leads", "/leads"],
+    ["inbox", "/"],
+    ["inbox-clients", "/?tab=clientes"],
+    ["conversation-detail", "/?c=conv-demo"],
+    ["assistant", "/asistente"],
     ["knowledge", "/knowledge"],
     ["settings", "/settings"],
   ] as const) {

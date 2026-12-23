@@ -1,0 +1,216 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { api, messageFromBody } from "@/lib/api";
+import { formatTime, OWNER_DOT_CLASS, OWNER_LABELS } from "@/lib/format";
+import type { ConversationDetail, MessageItem } from "@/lib/types";
+
+const SENDER_LABELS: Record<string, string> = {
+  customer: "Cliente",
+  assistant: "Asistente",
+  staff: "Tú",
+};
+
+function captionFor(message: MessageItem): string {
+  return `${SENDER_LABELS[message.sender] ?? message.sender} · ${formatTime(message.createdAt)}`;
+}
+
+interface ConversationThreadProps {
+  detail: ConversationDetail | null;
+  loading: boolean;
+  error: string | null;
+  onRetry: () => void;
+  onRefresh: () => Promise<void> | void;
+  onBack: () => void;
+  onOpenContext: () => void;
+}
+
+export function ConversationThread({
+  detail,
+  loading,
+  error,
+  onRetry,
+  onRefresh,
+  onBack,
+  onOpenContext,
+}: ConversationThreadProps) {
+  const [draft, setDraft] = useState("");
+  const [pending, setPending] = useState<"takeover" | "send" | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  if (error) {
+    return (
+      <section className="inbox-thread-panel" aria-label="Conversación">
+        <button type="button" className="btn-link mobile-back" onClick={onBack}>
+          Volver
+        </button>
+        <div className="error-box" role="alert">
+          <p className="flush">{error}</p>
+          <button type="button" className="btn btn-secondary mt-8" onClick={onRetry}>
+            Reintentar
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (!detail) {
+    return (
+      <section className="inbox-thread-panel" aria-label="Conversación">
+        <button type="button" className="btn-link mobile-back" onClick={onBack}>
+          Volver
+        </button>
+        <p className="loading">{loading ? "Cargando conversación…" : "Selecciona una conversación."}</p>
+      </section>
+    );
+  }
+
+  const { conversation, messages } = detail;
+  const owned = conversation.owner === "human_owned";
+
+  async function toggleOwnership() {
+    setPending("takeover");
+    setActionError(null);
+    try {
+      await api(
+        `conversations/${conversation.id}/${owned ? "release" : "takeover"}`,
+        { method: "POST" },
+      );
+      await onRefresh();
+    } catch (cause) {
+      setActionError(messageFromBody(cause, "No se pudo cambiar el estado de la conversación."));
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    const text = draft.trim();
+    if (!text) return;
+
+    setPending("send");
+    setActionError(null);
+    try {
+      await api(`conversations/${conversation.id}/messages`, {
+        method: "POST",
+        body: { text },
+      });
+      setDraft("");
+      await onRefresh();
+    } catch (cause) {
+      setActionError(messageFromBody(cause, "No se pudo enviar el mensaje."));
+    } finally {
+      setPending(null);
+    }
+  }
+
+  return (
+    <section className="inbox-thread-panel" aria-label="Conversación">
+      <div className="thread-header">
+        <div className="thread-heading">
+          <button type="button" className="btn-link mobile-back" onClick={onBack}>
+            Volver
+          </button>
+          <h2 className="page-title thread-title">
+            {conversation.contactName ?? "Sin nombre"}
+          </h2>
+          <div className="row mt-8">
+            <span className="status">
+              <span
+                className={OWNER_DOT_CLASS[conversation.owner] ?? "dot"}
+                aria-hidden="true"
+              />
+              {OWNER_LABELS[conversation.owner] ?? conversation.owner}
+            </span>
+            <span className="meta">{conversation.phone}</span>
+          </div>
+        </div>
+
+        <div className="thread-actions">
+          <button type="button" className="btn btn-secondary context-toggle" onClick={onOpenContext}>
+            Contexto
+          </button>
+          <button
+            type="button"
+            className={`btn ${owned ? "btn-secondary" : "btn-primary"}`}
+            onClick={toggleOwnership}
+            disabled={pending !== null}
+          >
+            {pending === "takeover"
+              ? "Cargando…"
+              : owned
+                ? "Devolver al asistente"
+                : "Tomar conversación"}
+          </button>
+        </div>
+      </div>
+
+      {actionError ? (
+        <p className="error-text" role="alert">
+          {actionError}
+        </p>
+      ) : null}
+
+      <div className="thread" role="log" aria-live="polite" aria-relevant="additions">
+        {messages.length === 0 ? (
+          <p className="empty">Todavía no hay mensajes en esta conversación.</p>
+        ) : (
+          messages.map((message) => {
+            const customer = message.sender === "customer";
+            const assistant = message.sender === "assistant";
+            const failed = message.status === "failed";
+            return (
+              <article
+                key={message.id}
+                data-sender={message.sender}
+                className={`message ${
+                  customer
+                    ? "message-customer"
+                    : assistant
+                      ? "message-assistant"
+                      : "message-staff"
+                }`}
+              >
+                <div className="bubble">{message.body}</div>
+                <div className="caption">
+                  {captionFor(message)}
+                  {failed ? <span className="text-danger"> · No se entregó</span> : null}
+                </div>
+              </article>
+            );
+          })
+        )}
+      </div>
+
+      <div className="thread-composer">
+        {owned ? (
+          <form className="composer" onSubmit={send}>
+            <label className="label visually-hidden" htmlFor="respuesta">
+              Mensaje
+            </label>
+            <textarea
+              id="respuesta"
+              className="textarea"
+              rows={2}
+              placeholder="Escribe tu respuesta"
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={pending !== null || draft.trim().length === 0}
+            >
+              {pending === "send" ? "Enviando…" : "Enviar"}
+            </button>
+          </form>
+        ) : (
+          <p className="muted flush">
+            Toma la conversación para responder. El asistente no responderá mientras tanto.
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}

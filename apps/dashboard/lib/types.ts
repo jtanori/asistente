@@ -1,5 +1,19 @@
 export type Owner = "automated" | "handoff_requested" | "human_owned";
 
+export interface MeUser {
+  id: string;
+  email: string;
+  fullName: string;
+  role: string;
+  platformRole: "admin" | "legal" | null;
+  tenantId: string;
+  tenantName: string;
+}
+
+export interface MeResponse {
+  user: MeUser | null;
+}
+
 export interface Summary {
   openConversations: number;
   automatedConversations: number;
