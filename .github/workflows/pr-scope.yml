@@ -33,9 +33,11 @@ jobs:
             const sections = [
               ["Issue acceptance criteria", /^##\s+Issue acceptance criteria\s*$/im],
               ["In scope", /^##\s+In scope\s*$/im],
+              ["Scope amendments", /^##\s+Scope amendments\s*$/im],
               ["Out of scope / deferred", /^##\s+Out of scope(?:\s*\/\s*deferred)?\s*$/im],
               ["Verification", /^##\s+Verification\s*$/im],
               ["Adversarial review", /^##\s+Adversarial review\s*$/im],
+              ["Review rounds", /^##\s+Review rounds\s*$/im],
             ];
 
             for (const [label, pattern] of sections) {

@@ -44,6 +44,8 @@ reviews:
     - path: "**/*"
       instructions: |
         - Scope discipline: Ground every finding in the PR's linked issue acceptance criteria and declared scope (see .github/PULL_REQUEST_TEMPLATE.md and AGENTS.md). Only require fixes for defects introduced by this PR or violations of the linked issue. Treat pre-existing machinery, opportunistic refactors, and unrelated hardening as non-blocking follow-up suggestions; state "Out of scope — follow-up" once and do not repeat them across review rounds.
+        - Do not expand the PR scope: avoid recommending new user flows, API contracts, schema changes, transactions/outboxes, or shared-infrastructure hardening in this PR. If a finding is pre-existing, architectural hardening, UX enhancement, or a tradeoff outside acceptance criteria, mention it once as "Out of scope — follow-up" and do not repeat it.
+        - Respect recorded dispositions: do not re-raise a finding explicitly deferred/rejected unless new evidence shows a real security or data-loss regression introduced by this PR. Max 2 review/fix rounds are allowed before maintainer scope freeze.
     - path: "apps/api/**"
       instructions: |
         - Security & Safety: Flag any missing tenant_id filter (cross-tenant leak), unverified Meta webhook signature, JWT/session bypass, or secret/PII in logs. Require explicit error handling; no silent catch-and-continue on the inbound path (webhook must persist before 200, see ADR-002).

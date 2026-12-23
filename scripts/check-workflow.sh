@@ -68,6 +68,18 @@ else
   bad ".dockerignore must include !docs/testing/eval-questions.json (api Dockerfile copies it)"
 fi
 
+# --- local agent verification policy is untracked ---------------------------
+if grep -qx '\.agent-local\.md' .gitignore 2>/dev/null; then
+  pass ".gitignore ignores local .agent-local.md policy"
+else
+  bad ".gitignore must ignore .agent-local.md (machine-specific agent policy)"
+fi
+if [ -f docs/agent-local.example.md ]; then
+  pass "docs/agent-local.example.md exists"
+else
+  bad "docs/agent-local.example.md missing"
+fi
+
 # --- issue templates are valid YAML -----------------------------------------
 # Fail closed: an unavailable parser must never turn into a silent pass.
 if command -v python3 >/dev/null 2>&1 && python3 -c 'import yaml' >/dev/null 2>&1; then
@@ -150,7 +162,7 @@ done
 # and a broken regex either fails every PR or silently passes everything.
 if command -v node >/dev/null 2>&1; then
   if node scripts/pr-scope-selftest.mjs >/dev/null 2>&1; then
-    pass "pr-scope workflow self-test (linked issue + 5 sections)"
+    pass "pr-scope workflow self-test (linked issue + 7 sections)"
   else
     bad "pr-scope workflow self-test failed (run: node scripts/pr-scope-selftest.mjs)"
   fi

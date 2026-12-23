@@ -74,24 +74,54 @@ Ahora:
   sin haber corrido la integración: la regla de rust-admin *"do not claim a
   check passed if it couldn't run"* está codificada, no solo escrita.
 
-## 4. Adversarial review antes del PR (proceso nuevo)
+## 4. Adversarial review, scope lock y revisión (proceso actualizado en #76)
 
 Ningún PR se abre sin una pasada adversarial sobre el diff, registrada en el
 cuerpo del PR (sección *Adversarial review* del template, enforced por
-`pr-scope.yml`):
+`pr-scope.yml`). El pase se repite antes de cada push sobre el diff
+incremental/acumulado.
 
 1. **Alcance:** ¿cada archivo cambiado está declarado en *In scope*? ¿Hay
-   un issue por PR?
+   un issue por PR? ¿Cambios de API/esquema/auth/UX fuera de aceptación?
+   Si sí, parar y aplicar scope lock/aprobación previa.
 2. **Seguridad:** ¿secretos, PII en logs, aislamiento por tenant, firma de
    webhook, superficie pública nueva?
 3. **Casos borde:** trailing slash, query strings, rutas con mayúsculas,
    senders desconocidos, estados vacíos/error.
 4. **Tests:** ¿hay un test/gate que reproduce el bug o verifica el fix?
-   Si no, ¿por qué no aplica?
+   Si no, ¿por qué no aplica? Si el entorno local no permite correr el gate,
+   documentar evidencia esperada y dejar que CI dé el rojo→verde.
 5. **Documentación:** ¿comandos, variables o contratos cambiaron sin
    actualizar docs?
 6. **Disposición:** cada hallazgo se clasifica en *fixed / deferred to
    follow-up issue / rejected with rationale* (buckets de rust-admin).
+
+### Reglas anti scope-creep y anti-ciclos
+
+- **Scope lock:** antes de codificar se fijan aceptación, non-goals y áreas
+  permitidas. Cambios de API/contrato, esquema, auth/infra compartida, UX
+  nueva o áreas no declaradas requieren aprobación del maintainer **antes** de
+  implementar y se registran en `Scope amendments`. No se enmienda el issue
+  después para justificar código ya escrito.
+- **Triage por defecto:** solo se corrige en el PR lo que viola aceptación o
+  es regresión del PR. Comportamiento nuevo, UX, arquitectura/hardening,
+  preexistente o duplicado → follow-up issue; `Minor`/`Quick win` no es
+  permiso para expandir.
+- **Máximo 2 rondas de review/fix:** después se hace scope freeze del
+  maintainer; solo defectos in-scope o regresiones; no pedir otro
+  `@coderabbitai full review` ni reabrir implementación por hardening
+  advisory. Cada ronda queda en `Review rounds` del PR.
+- **CodeRabbit:** solicitar al abrir el PR y registrar estado; usar full review
+  solo al inicio o tras rewrite mayor aprobado; si queda `SKIPPED` o
+  rate-limited, documentar y reintentar/continuar según la política; resolver
+  los hilos de revisión tras registrar su disposición.
+- **Verificación local vs CI:** en máquinas limitadas el agente corre checks
+  focalizados (typecheck/lint/tests del área tocada) y CI es la autoridad para
+  `pnpm verify`, build, E2E completo y suites pesadas. El PR declara qué corrió
+  local y qué corre CI. Si existe `.agent-local.md` (ignorado por Git y
+  específico de la máquina; ver `docs/agent-local.example.md`), el agente lo
+  lee y respeta qué comandos evitar localmente, sin debilitar `verify.sh` ni
+  la paridad con CI.
 
 ## 5. Fixes de los hallazgos del adversarial review del PR #6
 
@@ -141,3 +171,26 @@ Issues de seguimiento abiertos por los hallazgos diferidos de este cambio:
 - **#7** — E2E del hilo de conversación (asistente vs personal) usando
   `data-sender`; hoy la distinción solo está cubierta a mano.
 - **#9** — revisión legal de los textos DRAFT y retiro del banner.
+
+## 7. Lecciones de #24/#77: drift, scope creep y ciclos de revisión
+
+El PR #77 (#24) acumuló cinco rondas de CodeRabbit y cambios de alcance que
+originalmente no estaban en el issue (precondiciones de API, transacciones de
+auditoría, drafts en `sessionStorage`, guard de navegación). La mayoría eran
+defectos reales del código nuevo, pero el ciclo se alargó porque cada
+`full review` volvió a abrir superficie de hardening y se trató cada advisory
+como bloqueante.
+
+Ajustes incorporados a este proceso (#76):
+
+- Tope de 2 rondas + scope freeze y triage que difiere por defecto lo que no
+  sea defecto in-scope/regresión del PR.
+- Scope lock y `Scope amendments` explícitos antes de codificar; no enmiendas
+  posteriores para justificar el diff.
+- Uso disciplinado de CodeRabbit y resolución de hilos tras registrar
+  disposición.
+- `.agent-local.md` ignorado para políticas de verificación específicas de la
+  máquina; CI como autoridad del gate completo y PR declara evidencia local
+  focalizada.
+- Follow-ups preservados: #78 (sesión/tenant), #79 (Back/Forward guard),
+  #80 (auditoría/contención), #81 (recuperación de conflictos 409).
