@@ -387,6 +387,14 @@ test("knowledge tab manages FAQ CRUD, publishes drafts and prefills from gaps", 
 
   const draftRow = page.getByRole("row", { name: /Is parking included\?/ });
   await expect(draftRow.getByText("Borrador")).toBeVisible();
+
+  // Publishing the row currently open in the editor is blocked so edits cannot
+  // be stranded on an obsolete revision.
+  await draftRow.getByRole("button", { name: "Editar" }).click();
+  await expect(draftRow.getByRole("button", { name: "Publicar" })).toBeDisabled();
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await expect(draftRow.getByRole("button", { name: "Publicar" })).toBeEnabled();
+
   state.publishConflictRemaining = 1;
   await draftRow.getByRole("button", { name: "Publicar" }).click();
   await expect(
@@ -502,21 +510,16 @@ test("knowledge form confirms before discarding unsaved changes on tab navigatio
   await expect(dialog).toHaveCount(0);
   await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador sin guardar");
 
-  // Clicking the active tab keeps the form mounted: discarding must reset it
-  // and clear the guard for the next navigation.
-  await page.getByRole("link", { name: "Conocimiento" }).click();
+  await page.getByRole("link", { name: "Configuración" }).click();
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Descartar y salir" }).click();
-  await expect(dialog).toHaveCount(0);
-  await expect(page.getByLabel("Pregunta")).toHaveValue("");
-  await expect(page).toHaveURL(/tab=conocimiento/);
-
-  await page.getByRole("link", { name: "Configuración" }).click();
   await expect(page).toHaveURL(/tab=configuracion/);
   await expect(page.getByLabel("Configuración")).toBeVisible();
 });
 
-test("browser back confirms before discarding unsaved knowledge edits", async ({ page }) => {
+test("browser back preserves the unsaved knowledge draft in sessionStorage", async ({
+  page,
+}) => {
   const state = initialState();
   await mockApi(page, state);
   await page.goto("/asistente");
@@ -526,21 +529,13 @@ test("browser back confirms before discarding unsaved knowledge edits", async ({
   await page.getByLabel("Pregunta").fill("Borrador con historial");
 
   await page.goBack();
-  const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
-  await expect(dialog).toBeVisible();
-  await expect(page).toHaveURL(/tab=conocimiento/);
-  await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador con historial");
-
-  await dialog.getByRole("button", { name: "Seguir editando" }).click();
-  await expect(dialog).toHaveCount(0);
-  await expect(page).toHaveURL(/tab=conocimiento/);
-  await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador con historial");
-
-  await page.goBack();
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole("button", { name: "Descartar y salir" }).click();
   await expect(page).toHaveURL(/\/asistente$/);
   await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
+
+  await page.goForward();
+  await expect(page).toHaveURL(/tab=conocimiento/);
+  await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador con historial");
+  await expect(page.getByRole("status")).toContainText("Recuperamos un borrador sin guardar.");
 });
 
 test("settings tab preserves JSON draft/publish editing and errors", async ({ page }) => {

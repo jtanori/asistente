@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { GuardedLink as Link } from "@/components/guarded-link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { hardNavigate } from "@/lib/navigation";

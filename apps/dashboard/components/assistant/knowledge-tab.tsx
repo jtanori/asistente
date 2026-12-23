@@ -28,6 +28,64 @@ const EMPTY_FORM: FormState = {
   updatedAt: null,
 };
 
+const DRAFT_KEY_PREFIX = "ab.knowledge.draft.v1";
+
+function draftStorageKey(tenantId: string): string {
+  return `${DRAFT_KEY_PREFIX}:${tenantId}`;
+}
+
+function parseKnowledgeDraft(raw: string): FormState | null {
+  try {
+    const value = JSON.parse(raw) as Partial<FormState> | null;
+    if (!value || typeof value !== "object") return null;
+    if (
+      typeof value.category !== "string" ||
+      typeof value.question !== "string" ||
+      typeof value.answer !== "string" ||
+      (value.locale !== "es" && value.locale !== "en")
+    ) {
+      return null;
+    }
+    return {
+      id: typeof value.id === "string" ? value.id : null,
+      category: value.category,
+      locale: value.locale,
+      question: value.question,
+      answer: value.answer,
+      updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function readKnowledgeDraft(tenantId: string | undefined): FormState | null {
+  if (!tenantId || typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(draftStorageKey(tenantId));
+    return raw ? parseKnowledgeDraft(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeKnowledgeDraft(tenantId: string, form: FormState): void {
+  try {
+    window.sessionStorage.setItem(draftStorageKey(tenantId), JSON.stringify(form));
+  } catch {
+    // sessionStorage may be unavailable (private mode/quota); drafts are best-effort.
+  }
+}
+
+function clearKnowledgeDraft(tenantId: string | undefined): void {
+  if (!tenantId || typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(draftStorageKey(tenantId));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 const DAYS_OPTIONS = [
   { value: "7", label: "Últimos 7 días" },
   { value: "30", label: "Últimos 30 días" },
@@ -50,10 +108,24 @@ export function KnowledgeTab() {
   const [gapsLoading, setGapsLoading] = useState(true);
 
   const questionInputRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef(form);
+  const mountedRef = useRef(true);
+  const draftRestoredRef = useRef<string | null>(null);
   const itemsSeq = useRef(0);
   const gapsSeq = useRef(0);
   const sessionTenantRef = useRef<string | null>(user?.tenantId ?? null);
   const { confirmDiscard } = useUnsavedChanges();
+
+  useEffect(() => {
+    formRef.current = form;
+  }, [form]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (user?.tenantId) sessionTenantRef.current = user.tenantId;
@@ -67,6 +139,8 @@ export function KnowledgeTab() {
       api<MeResponse>("me")
         .then((data) => {
           if ((data.user?.tenantId ?? null) !== expected) {
+            draftRestoredRef.current = null;
+            clearKnowledgeDraft(expected);
             setForm(EMPTY_FORM);
             setItems([]);
             setGaps([]);
@@ -102,19 +176,38 @@ export function KnowledgeTab() {
 
   useUnsavedChangesGuard(dirty, discardForm);
 
-  const loadItems = useCallback((options?: { keepError?: boolean }) => {
-    const seq = ++itemsSeq.current;
-    api<{ items: KnowledgeItem[] }>("knowledge")
-      .then((data) => {
-        if (seq !== itemsSeq.current) return;
-        setItems(data.items);
-        if (!options?.keepError) setError(null);
-      })
-      .catch((cause: unknown) => {
-        if (seq !== itemsSeq.current) return;
-        setError(messageFromBody(cause, "No se pudieron cargar las preguntas."));
-      });
-  }, []);
+  const loadItems = useCallback(
+    (options?: { keepError?: boolean }) => {
+      const seq = ++itemsSeq.current;
+      const tenantId = user?.tenantId;
+      api<{ items: KnowledgeItem[] }>("knowledge")
+        .then((data) => {
+          if (seq !== itemsSeq.current) return;
+          setItems(data.items);
+          if (!options?.keepError) setError(null);
+          if (tenantId && draftRestoredRef.current !== tenantId) {
+            draftRestoredRef.current = tenantId;
+            const draft = readKnowledgeDraft(tenantId);
+            if (draft) {
+              setForm(draft);
+              setNotice("Recuperamos un borrador sin guardar.");
+            }
+          }
+        })
+        .catch((cause: unknown) => {
+          if (seq !== itemsSeq.current) return;
+          setError(messageFromBody(cause, "No se pudieron cargar las preguntas."));
+        });
+    },
+    [user?.tenantId],
+  );
+
+  useEffect(() => {
+    const tenantId = user?.tenantId;
+    if (!tenantId || draftRestoredRef.current !== tenantId) return;
+    if (dirty) writeKnowledgeDraft(tenantId, form);
+    else clearKnowledgeDraft(tenantId);
+  }, [dirty, form, user?.tenantId]);
 
   const verifyTenant = useCallback(async (): Promise<boolean> => {
     try {
@@ -122,6 +215,8 @@ export function KnowledgeTab() {
       const current = data.user?.tenantId ?? null;
       const expected = sessionTenantRef.current;
       if (!expected || current !== expected) {
+        draftRestoredRef.current = null;
+        clearKnowledgeDraft(expected ?? undefined);
         setForm(EMPTY_FORM);
         setItems([]);
         setGaps([]);
@@ -168,32 +263,39 @@ export function KnowledgeTab() {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!(await verifyTenant())) return;
+    const submittedForm = form;
     setPending(true);
     clearFeedback();
 
-    const basePayload = {
-      locale: form.locale,
-      category: form.category.trim(),
-      question: form.question.trim(),
-      answer: form.answer.trim(),
-    };
-    const payload =
-      form.id && form.updatedAt
-        ? { ...basePayload, expectedUpdatedAt: form.updatedAt }
-        : basePayload;
-
     try {
-      if (form.id) {
-        await api(`knowledge/${form.id}`, { method: "PATCH", body: payload });
+      if (!(await verifyTenant())) return;
+      // Abort if the operator discarded/replaced the form while /me was in flight.
+      if (!mountedRef.current || formRef.current !== submittedForm) return;
+
+      const basePayload = {
+        locale: submittedForm.locale,
+        category: submittedForm.category.trim(),
+        question: submittedForm.question.trim(),
+        answer: submittedForm.answer.trim(),
+      };
+      const payload =
+        submittedForm.id && submittedForm.updatedAt
+          ? { ...basePayload, expectedUpdatedAt: submittedForm.updatedAt }
+          : basePayload;
+
+      if (submittedForm.id) {
+        await api(`knowledge/${submittedForm.id}`, { method: "PATCH", body: payload });
+        if (!mountedRef.current) return;
         setNotice("Pregunta actualizada.");
       } else {
         await api("knowledge", { method: "POST", body: payload });
+        if (!mountedRef.current) return;
         setNotice("Pregunta guardada.");
       }
-      setForm((previous) => (previous === form ? EMPTY_FORM : previous));
+      setForm((previous) => (previous === submittedForm ? EMPTY_FORM : previous));
       loadItems();
     } catch (cause) {
+      if (!mountedRef.current) return;
       const found = issuesFromBody(cause);
       if (found.length > 0) {
         setIssues(found);
@@ -204,7 +306,7 @@ export function KnowledgeTab() {
         }
       }
     } finally {
-      setPending(false);
+      if (mountedRef.current) setPending(false);
     }
   }
 
@@ -213,30 +315,35 @@ export function KnowledgeTab() {
     clearFeedback();
     try {
       await api(`knowledge/${item.id}`, { method: "DELETE" });
+      if (!mountedRef.current) return;
       if (form.id === item.id) setForm(EMPTY_FORM);
       setNotice("Pregunta archivada.");
       loadItems();
     } catch (cause) {
+      if (!mountedRef.current) return;
       setError(messageFromBody(cause, "No se pudo archivar la pregunta."));
     }
   }
 
   async function publish(item: KnowledgeItem) {
-    if (!(await verifyTenant())) return;
-    clearFeedback();
+    if (form.id === item.id) return;
     setPublishingId(item.id);
+    clearFeedback();
     try {
+      if (!(await verifyTenant())) return;
       await api(`knowledge/${item.id}`, {
         method: "PATCH",
         body: { status: "published", expectedUpdatedAt: item.updatedAt },
       });
+      if (!mountedRef.current) return;
       setNotice("Pregunta publicada.");
       loadItems();
     } catch (cause) {
+      if (!mountedRef.current) return;
       setError(messageFromBody(cause, "No se pudo publicar la pregunta."));
       loadItems({ keepError: true });
     } finally {
-      setPublishingId(null);
+      if (mountedRef.current) setPublishingId(null);
     }
   }
 
@@ -547,7 +654,9 @@ export function KnowledgeTab() {
                           <button
                             type="button"
                             className="btn-link"
-                            disabled={publishingId === item.id || pending}
+                            disabled={
+                              publishingId === item.id || pending || form.id === item.id
+                            }
                             onClick={() => publish(item)}
                           >
                             {publishingId === item.id ? "Publicando…" : "Publicar"}

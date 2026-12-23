@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { GuardedLink as Link } from "@/components/guarded-link";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api, messageFromBody } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
