@@ -39,6 +39,7 @@ interface MockState {
     draftVersion: number | null;
   };
   publishValidation?: Array<{ path: string; message: string }>;
+  publishConflictRemaining: number;
   lastDraftPut?: unknown;
   lastPublishPost?: unknown;
   knowledgeRequests: Array<{ method: string; path: string; body?: unknown }>;
@@ -97,6 +98,7 @@ function initialState(): MockState {
       draft: null,
       draftVersion: null,
     },
+    publishConflictRemaining: 0,
     knowledgeRequests: [],
   };
 }
@@ -202,7 +204,21 @@ async function mockApi(page: Page, state: MockState): Promise<void> {
       if (method === "PATCH") {
         const body = request.postDataJSON() as Record<string, unknown>;
         state.knowledgeRequests.push({ method, path, body });
-        Object.assign(item, body, { updatedAt: NOW });
+        if (body.status === "published" && state.publishConflictRemaining > 0) {
+          state.publishConflictRemaining -= 1;
+          await route.fulfill({
+            status: 409,
+            contentType: "application/json",
+            body: JSON.stringify({
+              error: "conflict",
+              message: "knowledge item changed; reload and review again",
+            }),
+          });
+          return;
+        }
+        const updates = { ...body };
+        delete updates.expectedUpdatedAt;
+        Object.assign(item, updates, { updatedAt: NOW });
         await route.fulfill({
           status: 200,
           contentType: "application/json",
@@ -369,18 +385,24 @@ test("knowledge tab manages FAQ CRUD, publishes drafts and prefills from gaps", 
 
   const draftRow = page.getByRole("row", { name: /Is parking included\?/ });
   await expect(draftRow.getByText("Borrador")).toBeVisible();
+  state.publishConflictRemaining = 1;
   await draftRow.getByRole("button", { name: "Publicar" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "knowledge item changed; reload and review again" }),
+  ).toBeVisible();
+  await expect(page.getByRole("row", { name: /Is parking included\?/ }).getByText("Borrador")).toBeVisible();
+  await page.getByRole("row", { name: /Is parking included\?/ }).getByRole("button", { name: "Publicar" }).click();
   await expect.poll(() => state.knowledge.find((item) => item.id === "kn-2")?.status).toBe(
     "published",
   );
-  expect(
-    state.knowledgeRequests.some(
-      (entry) =>
-        entry.method === "PATCH" &&
-        entry.path === "knowledge/kn-2" &&
-        JSON.stringify(entry.body) === JSON.stringify({ status: "published" }),
-    ),
-  ).toBe(true);
+  const publishRequest = state.knowledgeRequests.find(
+    (entry) =>
+      entry.method === "PATCH" &&
+      entry.path === "knowledge/kn-2" &&
+      (entry.body as { status?: string }).status === "published" &&
+      (entry.body as { expectedUpdatedAt?: string }).expectedUpdatedAt === NOW,
+  );
+  expect(publishRequest).toBeTruthy();
 
   await page.getByLabel("Categoría").fill("Servicios");
   await page.getByLabel("Pregunta").fill("¿Hay kayaks?");
@@ -409,8 +431,14 @@ test("knowledge tab manages FAQ CRUD, publishes drafts and prefills from gaps", 
 
   await expect(page.getByText("¿Tienen estacionamiento?")).toBeVisible();
   expect(state.gapsRequests.at(-1)).toContain("days=30");
+  await page.getByLabel("Categoría").fill("Borrador temporal");
   await page.getByRole("button", { name: /Usar como pregunta/ }).click();
+  const replaceDialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
+  await expect(replaceDialog).toBeVisible();
+  await replaceDialog.getByRole("button", { name: "Descartar y salir" }).click();
+  await expect(replaceDialog).toHaveCount(0);
   await expect(page.getByLabel("Pregunta")).toHaveValue("¿Tienen estacionamiento?");
+  await expect(page.getByLabel("Categoría")).toHaveValue("");
   await expect(page.getByLabel("Idioma")).toHaveValue("es");
   expect(
     state.knowledgeRequests.filter((entry) => entry.method === "POST").length,
@@ -458,9 +486,16 @@ test("knowledge form confirms before discarding unsaved changes on tab navigatio
   await expect(dialog).toHaveCount(0);
   await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador sin guardar");
 
-  await page.getByRole("link", { name: "Configuración" }).click();
+  // Clicking the active tab keeps the form mounted: discarding must reset it
+  // and clear the guard for the next navigation.
+  await page.getByRole("link", { name: "Conocimiento" }).click();
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Descartar y salir" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel("Pregunta")).toHaveValue("");
+  await expect(page).toHaveURL(/tab=conocimiento/);
+
+  await page.getByRole("link", { name: "Configuración" }).click();
   await expect(page).toHaveURL(/tab=configuracion/);
   await expect(page.getByLabel("Configuración")).toBeVisible();
 });

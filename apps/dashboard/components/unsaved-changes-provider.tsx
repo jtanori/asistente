@@ -15,6 +15,7 @@ import {
 
 interface GuardEntry {
   dirty: boolean;
+  onDiscard?: (() => void) | undefined;
 }
 
 interface PendingAction {
@@ -22,7 +23,7 @@ interface PendingAction {
 }
 
 interface UnsavedChangesContextValue {
-  register: (id: string, dirty: boolean) => void;
+  register: (id: string, dirty: boolean, onDiscard?: () => void) => void;
   confirmDiscard: (action: () => void) => void;
   hasUnsavedChanges: () => boolean;
 }
@@ -42,10 +43,8 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
     return false;
   }, []);
 
-  const register = useCallback((id: string, dirty: boolean) => {
-    const existing = guardsRef.current.get(id);
-    if (existing) existing.dirty = dirty;
-    else guardsRef.current.set(id, { dirty });
+  const register = useCallback((id: string, dirty: boolean, onDiscard?: () => void) => {
+    guardsRef.current.set(id, { dirty, onDiscard });
   }, []);
 
   const confirmDiscard = useCallback(
@@ -114,7 +113,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
     const action = pending?.run;
     setPending(null);
     for (const guard of guardsRef.current.values()) {
-      guard.dirty = false;
+      if (guard.dirty) guard.onDiscard?.();
     }
     action?.();
   }
@@ -140,7 +139,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
         >
           <h2 className="section-title">Cambios sin guardar</h2>
           <p className="muted">
-            Si sales ahora, perderás los cambios que no has guardado.
+            Si continúas, perderás los cambios que no has guardado.
           </p>
           <div className="unsaved-actions">
             <button type="button" className="btn btn-primary" onClick={keepEditing}>
@@ -162,11 +161,14 @@ export function useUnsavedChanges(): UnsavedChangesContextValue {
   return context;
 }
 
-export function useUnsavedChangesGuard(dirty: boolean): void {
+export function useUnsavedChangesGuard(
+  dirty: boolean,
+  onDiscard?: () => void,
+): void {
   const { register } = useUnsavedChanges();
   const id = useId();
   useEffect(() => {
-    register(id, dirty);
+    register(id, dirty, onDiscard);
     return () => register(id, false);
-  }, [id, dirty, register]);
+  }, [id, dirty, onDiscard, register]);
 }

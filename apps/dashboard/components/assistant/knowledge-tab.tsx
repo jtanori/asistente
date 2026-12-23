@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, issuesFromBody, messageFromBody } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
-import { useUnsavedChangesGuard } from "@/components/unsaved-changes-provider";
+import {
+  useUnsavedChanges,
+  useUnsavedChangesGuard,
+} from "@/components/unsaved-changes-provider";
 import type { ApiIssue, KnowledgeGap, KnowledgeItem } from "@/lib/types";
 
 interface FormState {
@@ -43,6 +46,8 @@ export function KnowledgeTab() {
   const [gapsLoading, setGapsLoading] = useState(true);
 
   const questionInputRef = useRef<HTMLInputElement>(null);
+  const gapsSeq = useRef(0);
+  const { confirmDiscard } = useUnsavedChanges();
 
   const dirty = useMemo(() => {
     if (!form.id) {
@@ -58,13 +63,20 @@ export function KnowledgeTab() {
     );
   }, [form, items]);
 
-  useUnsavedChangesGuard(dirty);
+  const discardForm = useCallback(() => {
+    setForm(EMPTY_FORM);
+    setError(null);
+    setIssues([]);
+    setNotice(null);
+  }, []);
 
-  const loadItems = useCallback(() => {
+  useUnsavedChangesGuard(dirty, discardForm);
+
+  const loadItems = useCallback((options?: { keepError?: boolean }) => {
     api<{ items: KnowledgeItem[] }>("knowledge")
       .then((data) => {
         setItems(data.items);
-        setError(null);
+        if (!options?.keepError) setError(null);
       })
       .catch((cause: unknown) => {
         setError(messageFromBody(cause, "No se pudieron cargar las preguntas."));
@@ -72,16 +84,19 @@ export function KnowledgeTab() {
   }, []);
 
   const loadGaps = useCallback(() => {
+    const seq = ++gapsSeq.current;
     api<{ gaps: KnowledgeGap[] }>(`knowledge-gaps?days=${encodeURIComponent(gapDays)}`)
       .then((data) => {
+        if (seq !== gapsSeq.current) return;
         setGaps(data.gaps);
         setGapsError(null);
       })
       .catch((cause: unknown) => {
+        if (seq !== gapsSeq.current) return;
         setGapsError(messageFromBody(cause, "No se pudieron cargar las preguntas sin respuesta."));
       })
       .finally(() => {
-        setGapsLoading(false);
+        if (seq === gapsSeq.current) setGapsLoading(false);
       });
   }, [gapDays]);
 
@@ -119,7 +134,7 @@ export function KnowledgeTab() {
         await api("knowledge", { method: "POST", body: payload });
         setNotice("Pregunta guardada.");
       }
-      setForm(EMPTY_FORM);
+      setForm((previous) => (previous === form ? EMPTY_FORM : previous));
       loadItems();
     } catch (cause) {
       const found = issuesFromBody(cause);
@@ -149,41 +164,53 @@ export function KnowledgeTab() {
     clearFeedback();
     setPublishingId(item.id);
     try {
-      await api(`knowledge/${item.id}`, { method: "PATCH", body: { status: "published" } });
+      await api(`knowledge/${item.id}`, {
+        method: "PATCH",
+        body: { status: "published", expectedUpdatedAt: item.updatedAt },
+      });
       setNotice("Pregunta publicada.");
       loadItems();
     } catch (cause) {
       setError(messageFromBody(cause, "No se pudo publicar la pregunta."));
+      loadItems({ keepError: true });
     } finally {
       setPublishingId(null);
     }
   }
 
   function edit(item: KnowledgeItem) {
-    clearFeedback();
-    setForm({
-      id: item.id,
-      category: item.category,
-      locale: item.locale,
-      question: item.question,
-      answer: item.answer,
-    });
-    window.scrollTo({ top: 0 });
+    const applyEdit = () => {
+      clearFeedback();
+      setForm({
+        id: item.id,
+        category: item.category,
+        locale: item.locale,
+        question: item.question,
+        answer: item.answer,
+      });
+      window.scrollTo({ top: 0 });
+    };
+    if (dirty) confirmDiscard(applyEdit);
+    else applyEdit();
   }
 
   function applyGapAsQuestion(gap: KnowledgeGap) {
     const question = gap.sampleQuestion?.trim() || gap.normalizedQuestion?.trim() || "";
     if (!question) return;
-    clearFeedback();
-    setForm((previous) => ({
-      ...EMPTY_FORM,
-      locale: gap.locale === "en" ? "en" : gap.locale === "es" ? "es" : previous.locale,
-      question,
-    }));
-    requestAnimationFrame(() => {
-      questionInputRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
-      questionInputRef.current?.focus();
-    });
+    const applyGap = () => {
+      clearFeedback();
+      setForm((previous) => ({
+        ...EMPTY_FORM,
+        locale: gap.locale === "en" ? "en" : gap.locale === "es" ? "es" : previous.locale,
+        question,
+      }));
+      requestAnimationFrame(() => {
+        questionInputRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+        questionInputRef.current?.focus();
+      });
+    };
+    if (dirty) confirmDiscard(applyGap);
+    else applyGap();
   }
 
   function retryGaps() {
@@ -207,7 +234,19 @@ export function KnowledgeTab() {
 
       {error ? (
         <div className="error-box" role="alert">
-          {error}
+          <p className="flush">{error}</p>
+          {!items ? (
+            <button
+              type="button"
+              className="btn btn-secondary mt-8"
+              onClick={() => {
+                setError(null);
+                loadItems();
+              }}
+            >
+              Reintentar
+            </button>
+          ) : null}
         </div>
       ) : null}
       {notice ? (
@@ -247,6 +286,7 @@ export function KnowledgeTab() {
                 className="input"
                 value={form.category}
                 placeholder="Servicios"
+                disabled={pending}
                 onChange={(event) => setForm({ ...form, category: event.target.value })}
               />
             </div>
@@ -258,6 +298,7 @@ export function KnowledgeTab() {
                 id="idioma"
                 className="select"
                 value={form.locale}
+                disabled={pending}
                 onChange={(event) => setForm({ ...form, locale: event.target.value })}
               >
                 <option value="es">Español</option>
@@ -276,6 +317,7 @@ export function KnowledgeTab() {
               className="input"
               value={form.question}
               placeholder="¿Tienen kayaks?"
+              disabled={pending}
               onChange={(event) => setForm({ ...form, question: event.target.value })}
             />
           </div>
@@ -289,6 +331,7 @@ export function KnowledgeTab() {
               className="textarea"
               value={form.answer}
               placeholder="Sí, dos kayaks están incluidos."
+              disabled={pending}
               onChange={(event) => setForm({ ...form, answer: event.target.value })}
             />
           </div>
@@ -301,6 +344,7 @@ export function KnowledgeTab() {
               <button
                 type="button"
                 className="btn-link"
+                disabled={pending}
                 onClick={() => {
                   clearFeedback();
                   setForm(EMPTY_FORM);
@@ -390,7 +434,7 @@ export function KnowledgeTab() {
                   <button
                     type="button"
                     className="btn btn-secondary"
-                    disabled={!question}
+                    disabled={!question || pending}
                     onClick={() => applyGapAsQuestion(gap)}
                   >
                     Usar como pregunta
@@ -440,16 +484,26 @@ export function KnowledgeTab() {
                           <button
                             type="button"
                             className="btn-link"
-                            disabled={publishingId === item.id}
+                            disabled={publishingId === item.id || pending}
                             onClick={() => publish(item)}
                           >
                             {publishingId === item.id ? "Publicando…" : "Publicar"}
                           </button>
                         ) : null}
-                        <button type="button" className="btn-link" onClick={() => edit(item)}>
+                        <button
+                          type="button"
+                          className="btn-link"
+                          disabled={pending}
+                          onClick={() => edit(item)}
+                        >
                           Editar
                         </button>
-                        <button type="button" className="btn-link" onClick={() => archive(item)}>
+                        <button
+                          type="button"
+                          className="btn-link"
+                          disabled={pending || publishingId === item.id}
+                          onClick={() => archive(item)}
+                        >
                           Archivar
                         </button>
                       </span>
