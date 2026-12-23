@@ -1,8 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, issuesFromBody, messageFromBody } from "@/lib/api";
 import type { ApiIssue, SettingsResponse } from "@/lib/types";
+
+interface MeResponse {
+  user: { platformRole?: "admin" | "legal" | null } | null;
+}
 
 interface SettingsConfig {
   schemaVersion?: number;
@@ -53,6 +58,7 @@ export default function SettingsPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<"draft" | "publish" | null>(null);
+  const [platformRole, setPlatformRole] = useState<"admin" | "legal" | null>(null);
 
   useEffect(() => {
     api<SettingsResponse>("settings")
@@ -64,6 +70,10 @@ export default function SettingsPage() {
       .catch((cause: unknown) =>
         setError(messageFromBody(cause, "No se pudo cargar la configuración.")),
       );
+
+    api<MeResponse>("me")
+      .then((data) => setPlatformRole(data.user?.platformRole ?? null))
+      .catch(() => setPlatformRole(null));
   }, []);
 
   function toggle(path: string[], value: boolean) {
@@ -125,7 +135,14 @@ export default function SettingsPage() {
 
   return (
     <div className="stack">
-      <h1 className="page-title">Configuración</h1>
+      <div className="row-between">
+        <h1 className="page-title">Configuración</h1>
+        {platformRole ? (
+          <Link className="btn btn-secondary" href="/settings/legal">
+            Contenido legal
+          </Link>
+        ) : null}
+      </div>
 
       {error ? (
         <div className="error-box" role="alert">

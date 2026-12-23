@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { LEGAL_DOC_SLUGS } from "./legal-format";
+import type { LegalContent } from "./legal-format";
 
 export type LegalStatus = "draft" | "approved";
 
@@ -61,4 +63,35 @@ export function loadLegalDoc(fileName: string): LegalDoc {
     throw new Error(`Legal doc not found: ${fullPath}`);
   }
   return parseFrontmatter(readFileSync(fullPath, "utf8"), fileName);
+}
+
+export function splitBilingualBody(body: string): { es?: string; en?: string } {
+  const match = /^## English\s*$/m.exec(body);
+  if (!match || match.index === undefined) {
+    const es = body.replace(/^## Español\s*$/m, "").trim();
+    return es ? { es } : {};
+  }
+  const es = body
+    .slice(0, match.index)
+    .replace(/^## Español\s*$/m, "")
+    .trim();
+  const en = body.slice(match.index + match[0].length).trim();
+  return {
+    ...(es ? { es } : {}),
+    ...(en ? { en } : {}),
+  };
+}
+
+/** Seed/fallback content from docs/security/public/*.md. */
+export function loadSeedLegalContent(): LegalContent {
+  const documents: LegalContent["documents"] = {};
+  for (const slug of LEGAL_DOC_SLUGS) {
+    try {
+      const doc = loadLegalDoc(`${slug}.md`);
+      documents[slug] = splitBilingualBody(doc.body);
+    } catch {
+      // Missing optional fallback file: omit this document.
+    }
+  }
+  return { settings: {}, documents };
 }

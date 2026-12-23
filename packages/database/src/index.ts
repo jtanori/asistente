@@ -15,6 +15,7 @@ export {
   handoffs,
   events,
   users,
+  legalContent,
   auditLogs,
 } from "./schema.ts";
 export {
@@ -28,4 +29,6 @@ export {
   leadStatusEnum,
   handoffStatusEnum,
   userRoleEnum,
+  platformRoleEnum,
+  legalStatusEnum,
 } from "./schema.ts";

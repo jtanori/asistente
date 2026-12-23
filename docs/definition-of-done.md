@@ -62,8 +62,11 @@
       se actualiza `README.md` o el documento correspondiente en `docs/`.
 - [ ] Si cambia un contrato de la API, se documenta el cambio en el PR
       (breaking change explícito o "sin breaking changes").
-- [ ] Texto legal/privacidad: se edita primero en `docs/security/` y luego
-      se refleja en la página pública. DRAFT sigue visiblemente DRAFT.
+- [ ] Texto legal/privacidad: el contenido publicado vive en `legal_content`
+      (BD, editable en `/settings/legal` por roles `admin`/`legal`); se guarda
+      como DRAFT hasta aprobación legal. `docs/security/public/*.md` son
+      seed/fallback y snapshot versionado; decisiones e inventario siguen en
+      `docs/security/`. DRAFT sigue visiblemente DRAFT.
 
 ## 6. Verificación en entorno real
 
