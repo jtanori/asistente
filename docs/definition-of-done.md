@@ -15,13 +15,22 @@
 
 - [ ] El PR enlaza **un** issue (`Closes #N`). Un issue por PR; sin refactors
       ni cambios fuera de alcance.
+- [ ] **Scope lock:** el issue/plan define aceptación y non-goals antes de
+      codificar; cualquier cambio de API/contrato/esquema/auth/UX nueva no
+      declarado requiere aprobación explícita del maintainer **antes** de
+      implementar y queda registrado en `Scope amendments` del PR.
 - [ ] El cambio hace **solo** lo que pide el issue. Cada archivo cambiado
       está declarado en *In scope* del PR.
 - [ ] No se toca la app legacy de la raíz (`src/`, `pnpm dev:legacy`). El
       producto es `apps/api` + `apps/dashboard` (ver `README.md`).
-- [ ] Cada hallazgo de revisión se triagea: defecto en alcance / regresión
-      del PR (se corrige aquí) o fuera de alcance (follow-up issue).
-      Tras 2 rondas de revisión, pausa para revisión de alcance.
+- [ ] Cada hallazgo de revisión se triagea antes de repararlo: defecto en
+      alcance o regresión del PR (se corrige aquí); comportamiento nuevo,
+      UX, arquitectura/hardening, preexistente o duplicado → follow-up issue
+      y se difiere. `Minor`/`Quick win` no implica expandir el PR.
+- [ ] Se respeta el máximo de **2 rondas de review/fix**; después se hace
+      revisión de alcance del maintainer con parada estricta y solo se
+      corrigen defectos in-scope/regresiones. Cualquier scope amendment
+      posterior requiere aprobación y queda en `Scope amendments`.
 
 ## 2. Código
 
@@ -70,23 +79,43 @@
 
 ## 6. Verificación en entorno real
 
-- [ ] El cambio se probó en local con `pnpm dev` (API `:3001` + dashboard
-      `:3000`) o se explica por qué no aplica.
-- [ ] Si toca el dashboard, el build de producción pasa:
-      `pnpm --filter @ab/dashboard build`.
+- [ ] Si `.agent-local.md` existe en la raíz, se siguió su política local
+      (archivo ignorado por Git, específico de la máquina). Nunca debilita CI
+      ni modifica `scripts/verify.sh`.
+- [ ] En máquina local limitada se ejecutan checks focalizados (typecheck,
+      lint, tests acotados del área tocada) y el PR declara exactamente qué
+      corrió local; **CI es autoridad** para `pnpm verify`, build de
+      dashboard, E2E completo y suites pesadas.
+- [ ] El cambio se probó en local con `pnpm dev` cuando el entorno lo permite
+      (o se explica por qué no aplica).
+- [ ] Si toca el dashboard, el build de producción pasa en CI:
+      `pnpm --filter @ab/dashboard build` (o se indica si corrió local).
 - [ ] Si toca despliegue, se verificó en Railway (o se indica el paso manual
       pendiente en el PR).
+- [ ] No se afirma que un check pasó si se omitió o no pudo correr.
 
-## 7. Adversarial review (antes de abrir el PR)
+## 7. Adversarial review (antes de abrir el PR y antes de cada push)
 
 - [ ] Pasada adversarial sobre el diff registrada en el PR: alcance,
       seguridad, casos borde, tests, documentación.
+- [ ] En cada push nuevo a un PR abierto se repite el pase sobre el diff
+      incremental/acumulado y se actualizan las disposiciones.
 - [ ] Cada hallazgo con disposición: fixed / deferred to follow-up issue /
       rejected with rationale.
+- [ ] `Scope amendments` registra cualquier cambio de alcance aprobado antes
+      de codificar (o dice `None`).
 
 ## 8. Revisión
 
-- [ ] El PR tiene al menos una revisión aprobada de un CODEOWNER
-      (ver `CODEOWNERS`) y el CI en verde en la rama del PR.
+- [ ] El PR tiene el CI en verde en la rama (`verify` + `PR scope contract`) y
+      cumple la política de revisión/CodeRabbit.
+- [ ] CodeRabbit fue solicitado al crear el PR y su estado/rondas quedó
+      registrado en `Review rounds`; si quedó `SKIPPED`/rate-limited se
+      documentó el motivo y el reintento/constancia.
+- [ ] Máximo 2 rondas de review/fix; tras el scope freeze solo se corrigieron
+      defectos in-scope o regresiones del PR, y los demás hallazgos tienen
+      follow-up enlazado.
+- [ ] Todos los hilos de revisión tienen disposición registrada y están
+      resueltos (la branch protection exige conversaciones resueltas).
 - [ ] Los checks obligatorios pasan: typecheck, lint, tests, gitleaks,
       auditoría de dependencias, build del dashboard y smoke de rutas.

@@ -36,3 +36,6 @@ logs/
 .idea/
 .vscode/
 *.tsbuildinfo
+
+# local-only agent verification policy (machine-specific, never commit)
+.agent-local.md

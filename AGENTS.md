@@ -27,7 +27,7 @@ wrong app — rewrite it against `apps/dashboard` / `apps/api`.
 ## Commands (the gate is `pnpm verify`)
 
 ```bash
-pnpm verify            # THE acceptance gate (scripts/verify.sh). Run before opening a PR.
+pnpm verify            # THE acceptance gate (scripts/verify.sh); CI is authoritative
 pnpm typecheck         # tsc --noEmit (root + every package)
 pnpm lint              # eslint .
 pnpm test              # unit tests (no DB needed when DATABASE_URL_TEST is empty)
@@ -37,6 +37,21 @@ pnpm audit:gate        # dependency advisories vs docs/security/dependency-audit
 pnpm secrets           # secret scan (scripts/secret-scan.mjs)
 pnpm dev               # @ab/api :3001 + @ab/dashboard :3000 together
 ```
+
+### Local verification policy (optional, untracked)
+
+If `.agent-local.md` exists at the repository root, read it before running
+verification commands. It may narrow what should run locally on a constrained
+machine, but it must **never** weaken CI or modify `scripts/verify.sh`. See
+`docs/agent-local.example.md` for the format.
+
+- On a constrained machine: run targeted typecheck/lint/tests for the touched
+  package/files locally; leave the full `pnpm verify`, dashboard production
+  build, full Playwright E2E, heavy integration suites and CI-only gates to CI.
+- The PR must state exactly which checks ran locally and that CI runs the full
+  gate. Never claim a check passed if it was skipped or not run.
+- `.agent-local.md` is ignored by Git (`.gitignore`); do not commit it and do
+  not store secrets in it.
 
 `scripts/verify.sh` is the single definition of the gate. CI
 (`.github/workflows/ci.yml`) runs the same steps, and
@@ -58,36 +73,63 @@ checks passed".
 Every PR must stay bound to the acceptance criteria of its linked issue (see
 `.github/PULL_REQUEST_TEMPLATE.md`, enforced by `.github/workflows/pr-scope.yml`).
 
-- Before coding, read the linked issue's checkboxes and write down the
-  declared in-scope files/areas in the PR body.
-- Triage every review finding into one of three buckets:
-  1. **In-scope defect** — fix in this PR.
+- **Scope lock before coding:** read the linked issue's acceptance criteria
+  and non-goals; declare the allowed files/areas in the PR body. If the work
+  needs a public API/contract change, schema migration, auth/shared-infra
+  change, new UX flow, or an area not declared in the issue/plan, stop and get
+  explicit maintainer approval **before coding**. Do not amend the issue/PR
+  scope after the fact just to justify code already written.
+- **Triage every review finding before fixing it:**
+  1. **In-scope defect** — violates acceptance criteria or clearly required
+     behavior; fix in this PR.
   2. **Regression caused by this PR** — fix in this PR.
-  3. **Out-of-scope or pre-existing outside the linked issue scope** — open/link
-     a follow-up issue and defer it. Do not expand the PR to fix it here.
-     Pre-existing defects that the linked issue requires fixing remain in
-     scope and must not be deferred.
-- After **2 review/fix rounds**, pause and do a maintainer scope review
-  instead of continuing round-by-round hardening. Only fix in-scope defects
-  or PR regressions after that point.
+  3. **New behavior, UX, architecture/hardening, pre-existing out-of-scope, or
+     duplicate** — create/link a follow-up issue and defer it. Do not expand
+     this PR to fix it here.
+  4. **Rejected** — record rationale.
+  `Minor` or `Quick win` is advisory: it is not automatic permission to expand
+  the PR.
+- **Hard review cap:** after **2 review/fix rounds**, stop and do a maintainer
+  scope review. Only fix in-scope defects or PR regressions after that point;
+  everything else is recorded as deferred/rejected with follow-up links. Do
+  not request another full CodeRabbit review or reopen implementation for
+  advisory hardening.
 - Avoid touching shared infrastructure (auth/session, tenant isolation/RLS,
   webhook signature verification, DB schema/migrations, retention/backup)
   unless the linked issue explicitly requires it or the change is necessary
   for in-scope work or a PR regression. When such a change is necessary,
   keep it minimal, isolated, and tested.
 - Before each push, compare the changed files against the declared scope.
-  If unrelated areas appeared, split them into a separate issue/PR.
+  If unrelated areas appeared, split them into a separate issue/PR. Record any
+  approved scope amendment in the PR's `Scope amendments` section.
 - Keep **one issue per PR**; no opportunistic refactors or speculative hardening.
-- In PR review replies, record the disposition of every finding
+- In PR review replies/rounds, record the disposition of every finding
   (fixed / deferred to follow-up issue / rejected with rationale) rather
-  than silently chasing or ignoring it.
+  than silently chasing or ignoring it. Resolve review threads once their
+  disposition is recorded (branch protection requires resolved conversations).
 
-## Adversarial review before opening a PR
+### CodeRabbit review flow
+
+- On PR creation, request review with `@coderabbitai review` and record the
+  status. Use `@coderabbitai full review` only for the initial review or after
+  an approved major rewrite/scope reset; use incremental review for normal
+  follow-up pushes. Respect the 2-round cap above.
+- If CodeRabbit is `SKIPPED` or rate-limited, retry when its window opens or
+  record the limitation and proceed only after CI is green and prior review
+  findings have been attended; never claim a review happened when it did not.
+- Do not chase advisory findings across extra rounds: once deferred with a
+  follow-up issue, do not re-open it unless new evidence shows a real security
+  or data-loss regression introduced by this PR.
+
+## Adversarial review before opening a PR and before every push
 
 No PR is opened without an adversarial pass over the diff, recorded in the
-PR body (*Adversarial review* section). Attack your own change:
+PR body (*Adversarial review* section). Repeat the pass over the incremental
+and cumulative diff **before every push to an open PR** and update dispositions:
 
-1. **Scope:** every changed file declared in *In scope*? One issue per PR?
+1. **Scope:** every changed file declared in *In scope*? One issue per PR? Any
+   new behavior/API/schema/UX not in acceptance criteria? If so, stop and
+   follow the scope-lock/triage rules above.
 2. **Security:** secrets, PII in logs, tenant isolation, webhook signature,
    new public surface.
 3. **Edge cases:** trailing slash, query strings, case sensitivity, unknown
@@ -99,8 +141,10 @@ PR body (*Adversarial review* section). Attack your own change:
 
 **Prove a gate can fail.** A new check that has only ever been seen passing
 is unverified. Reintroduce the bug (or point the script at a stale server),
-watch the gate go red, then restore. Do this before claiming the gate works,
-and record the evidence in the PR (`✗ /terms -> 307` style output).
+watch the gate go red, then restore. Do this when feasible locally; if the
+constrained local environment cannot run the gate, document the expected
+failure/red evidence and let CI provide the red→green result. Record the
+evidence in the PR (`✗ /terms -> 307` style output).
 
 ## Issues
 

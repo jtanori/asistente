@@ -61,6 +61,9 @@ const contract = {
 ## In scope
 - scripts/verify.sh
 
+## Scope amendments
+None
+
 ## Out of scope / deferred
 - none
 
@@ -68,7 +71,11 @@ const contract = {
 - [ ] pnpm verify
 
 ## Adversarial review
-- [ ] scope checked`,
+- [ ] scope checked
+
+## Review rounds
+- CodeRabbit: pending
+- Review rounds: 0/2`,
 };
 
 contract.noLinkedIssue = contract.good.replace("Closes #4", "Refs nothing");
@@ -77,8 +84,10 @@ contract.fencedTemplate = `Closes #4
 \`\`\`
 ## Issue acceptance criteria
 ## In scope
+## Scope amendments
 ## Out of scope / deferred
 ## Verification
+## Review rounds
 \`\`\`
 ## Adversarial review`;
 contract.issueUrl = contract.good.replace(
