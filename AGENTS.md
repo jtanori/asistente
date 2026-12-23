@@ -109,5 +109,8 @@ and record the evidence in the PR (`✗ /terms -> 307` style output).
   criteria. Use the forms in `.github/ISSUE_TEMPLATE/`.
 - Never reference local paths outside the repo (e.g. `/Users/...`) as
   deliverables — everything must be reachable from the repo URL.
-- Legal/privacy text lives in `docs/security/` first; pages render it.
-  DRAFT text must stay visibly marked DRAFT until legal review.
+- Published legal/privacy text lives in the `legal_content` table (edited at
+  `/settings/legal` by `admin`/`legal` platform roles); `docs/security/public/*.md`
+  are the seed/fallback and versioned snapshot. Saving returns the content to
+  DRAFT; only an explicit approval removes the DRAFT banner. Policy decisions
+  and the security inventory still live in `docs/security/`.

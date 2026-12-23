@@ -289,6 +289,41 @@ Si el teléfono es el número de prueba de Meta, debe estar en la allowlist
 y no rompe el pipeline. El editor estructurado del dashboard llegará en #25;
 por ahora se edita desde el JSON de configuración.
 
+### Edición de contenido legal (DRAFT / aprobación)
+
+El contenido legal publicado (`/privacy-policy`, `/terms`, `/data-rights`) vive
+en la tabla singleton `legal_content` (fila `id = 'default'`), editable en
+`/settings/legal` por usuarios con `platform_role`:
+
+- `admin`: puede editar y aprobar (autorrevisión registrada como `self_approved`).
+- `legal`: puede editar y aprobar (registrado como `legal_reviewer`).
+- Cualquier owner/staff de un tenant recibe 403.
+
+Asignar rol (por ejemplo, el admin único):
+
+```sql
+update users set platform_role = 'admin' where email = 'dev@wasistant.com';
+update users set platform_role = 'legal' where email = '<correo-revisor-legal>';
+```
+
+Reglas del editor:
+
+- **Guardar** actualiza el contenido vigente y regresa `legal_content.status` a
+  `draft`; las tres páginas muestran el banner **DRAFT**.
+- **No hay botón Publicar.** El control legal es la aprobación explícita
+  (**Aprobar contenido legal**), que cambia el estado a `approved` y quita el
+  banner. Cualquier edición posterior vuelve a `draft`.
+- Los `{{legal.*}}` se sustituyen con `legal_content.content.settings`. Un
+  placeholder desconocido bloquea el guardado; uno sin dato muestra
+  `[Pendiente: ...]` y bloquea la aprobación. Cada documento debe tener al
+  menos un idioma (`es` o `en`); un idioma vacío simplemente no se muestra en la
+  página pública.
+- Si la fila no existe o la API no responde, las páginas públicas usan
+  `docs/security/public/*.md` como seed/fallback (con banner DRAFT). Los datos
+  de ejemplo se cargan en el editor si la BD está vacía.
+- Cada guardado/aprobación queda en `audit_logs` (`tenant_id = NULL`,
+  `legal_content.updated` / `legal_content.approved`).
+
 Rotar un secreto de `api` (ejemplo sin exponer el valor):
 
 ```bash

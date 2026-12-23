@@ -1,27 +1,14 @@
 import type { Metadata } from "next";
-import { LegalBody } from "@/components/legal-body";
-import { loadLegalDoc } from "@/lib/legal-docs";
-
-const FILE = "data-rights.md";
+import { LegalDocumentView } from "@/components/legal-document-view";
+import { legalPageMetadata, loadPublicLegalDocument } from "@/lib/legal-server";
 
 export const dynamic = "force-dynamic";
 
 export function generateMetadata(): Metadata {
-  const doc = loadLegalDoc(FILE);
-  return { title: doc.title, description: doc.description };
+  return legalPageMetadata("data-rights");
 }
 
-export default function DataRightsPage() {
-  const doc = loadLegalDoc(FILE);
-  return (
-    <article className="stack legal-doc">
-      {doc.status === "draft" ? (
-        <p className="muted">
-          <strong>DRAFT — requiere revisión legal antes de usarse con clientes reales.</strong>
-        </p>
-      ) : null}
-      <h1 className="page-title">Tus derechos</h1>
-      <LegalBody body={doc.body} />
-    </article>
-  );
+export default async function DataRightsPage() {
+  const doc = await loadPublicLegalDocument("data-rights");
+  return <LegalDocumentView heading="Tus derechos" {...doc} />;
 }

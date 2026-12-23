@@ -41,6 +41,8 @@ export const handoffStatusEnum = pgEnum("handoff_status", [
   "released",
 ]);
 export const userRoleEnum = pgEnum("user_role", ["owner", "staff"]);
+export const platformRoleEnum = pgEnum("platform_role", ["admin", "legal"]);
+export const legalStatusEnum = pgEnum("legal_status", ["draft", "approved"]);
 
 /* ------------------------------------------------------------- helpers */
 
@@ -292,6 +294,8 @@ export const users = pgTable(
     passwordHash: text("password_hash").notNull(),
     fullName: text("full_name").notNull(),
     role: userRoleEnum("role").notNull().default("staff"),
+    // Platform-wide legal/CMS role; NULL for normal tenant users.
+    platformRole: platformRoleEnum("platform_role"),
     isActive: boolean("is_active").notNull().default(true),
     // B5: forced password change on first login (cleared by change-password).
     mustChangePassword: boolean("must_change_password").notNull().default(false),
@@ -300,6 +304,18 @@ export const users = pgTable(
   },
   (table) => [index("users_tenant_idx").on(table.tenantId)],
 );
+
+export const legalContent = pgTable("legal_content", {
+  // Singleton row: application code always uses id = 'default'.
+  id: text("id").primaryKey().default("default"),
+  content: jsonb("content").$type<Record<string, unknown>>().notNull().default({}),
+  status: legalStatusEnum("status").notNull().default("draft"),
+  approvalMode: text("approval_mode"),
+  approvedAt: timestamp("approved_at", { mode: "date" }),
+  approvedBy: uuid("approved_by"),
+  updatedAt: updatedAt(),
+  updatedBy: uuid("updated_by"),
+});
 
 export const auditLogs = pgTable(
   "audit_logs",

@@ -3,57 +3,38 @@
 > **DRAFT — requiere revisión legal antes de publicarlo.**
 > **DRAFT — requires legal review before publishing.**
 
+El **aviso de privacidad integral** vigente se publica en `/privacy-policy`
+desde la tabla `legal_content` (editable en `/settings/legal`); los archivos de
+`docs/security/public/` son el seed/fallback versionado. Este documento conserva
+el aviso simplificado para el primer contacto y la línea de divulgación del
+asistente.
+
 ## Español
 
-**Aviso de privacidad — Asistente Bilingüe (Casa Pelícano)**
+### Aviso simplificado (primer contacto por WhatsApp / Instagram / Messenger)
 
-Cuando nos escribes por WhatsApp tratamos los siguientes datos personales:
-tu número de teléfono, tu nombre (si lo compartes) y el contenido de tus
-mensajes.
+> **[Razón social]**, con domicilio en [dirección], es responsable de sus datos personales. Al contactarnos por este medio recibimos su [número de teléfono / usuario de Instagram / identificador de conversación], su nombre de perfil, su foto de perfil y el contenido de sus mensajes. Los trataremos para atender su solicitud y, si lo autoriza, para enviarle información sobre nuestros servicios. Puede limitar el uso o ejercer sus derechos ARCO escribiendo a [correo]. Consulte el aviso de privacidad integral en [URL del aviso de privacidad integral].
 
-**Para qué:** responder tus consultas sobre servicios, precios y disponibilidad,
-y preparar una cotización si la pides.
-
-**Dónde se guardan:** en la base de datos del negocio (PostgreSQL), con acceso
-limitado a las personas que operan el negocio.
-
-**Cuánto tiempo:** los mensajes se conservan durante el periodo indicado en la
-configuración del negocio (por defecto 90 días) y luego se eliminan
-automáticamente. Puedes pedir la eliminación total de tus datos y recibir una
-copia escribiendo al negocio.
-
-**Con quién se comparte:** únicamente con el proveedor de mensajería (WhatsApp)
-y con el proveedor que genera las respuestas. No se comparten con terceros con
-fines publicitarios.
-
-**Tus derechos:** acceso, rectificación, cancelación y oposición (LFPDPPP).
-Solicítalos al negocio a este mismo número.
-
----
+**Datos y conservación:** el aviso integral detalla las categorías de datos, las
+finalidades principales y secundarias, las transferencias nacionales y al
+extranjero, el procedimiento ARCO (respuesta en un máximo de 20 días hábiles,
+gratuito) y la autoridad competente. Los mensajes y eventos se conservan durante
+el periodo configurado por el negocio (90 días por defecto) y luego se eliminan
+automáticamente; puedes solicitar acceso o eliminación total escribiendo al
+negocio.
 
 ## English
 
-**Privacy notice — Asistente Bilingüe (Casa Pelícano)**
+### Simplified notice (first contact via WhatsApp / Instagram / Messenger)
 
-When you message us on WhatsApp we process: your phone number, your name (if you
-share it) and the content of your messages.
+> **[Legal entity name]**, with domicile at [address], is responsible for your personal data. When you contact us through this channel we receive your [telephone number / Instagram username / conversation identifier], profile name, profile photo and the content of your messages. We will process them to handle your request and, if you authorize it, to send you information about our services. You may limit their use or exercise your ARCO rights by writing to [email]. Please review the integral privacy notice at [integral privacy notice URL].
 
-**Why:** to answer your questions about services, prices and availability, and to
-prepare a quote if you ask for one.
-
-**Where it is stored:** in the business database (PostgreSQL), accessible only to
-the people who operate the business.
-
-**How long:** messages are kept for the period configured by the business
-(default 90 days) and then deleted automatically. You can request full deletion
-of your data and a copy by contacting the business.
-
-**Who it is shared with:** only the messaging provider (WhatsApp) and the
-provider that generates the replies. No sharing with third parties for
-advertising.
-
-**Your rights:** access, rectification, cancellation and objection under Mexican
-law (LFPDPPP). Request them from the business at this same number.
+**Data and retention:** the integral notice describes the data categories,
+primary and secondary purposes, domestic and international transfers, the ARCO
+procedure (response within a maximum of 20 business days, free of charge) and
+the competent authority. Messages and events are kept for the period configured
+by the business (90 days by default) and then deleted automatically; you may
+request access or full deletion by writing to the business.
 
 ---
 
@@ -69,4 +50,4 @@ pipeline behaviour and message count stay unchanged):
 > "You're talking to an automated assistant. I can connect you with a person
 > whenever you need."
 
-Operator TODO: legal review of both texts before the pilot.
+Operator TODO: legal review of all texts before the pilot (#9).

@@ -29,6 +29,13 @@
       "when": 1797821297358,
       "tag": "0003_tough_romulus",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797982463837,
+      "tag": "0004_slow_blackheart",
+      "breakpoints": true
     }
   ]
 }

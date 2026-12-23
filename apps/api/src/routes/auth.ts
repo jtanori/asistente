@@ -92,6 +92,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AppDeps): void {
           email: user.email,
           fullName: user.fullName,
           role: user.role,
+          platformRole: user.platformRole,
           tenantId: user.tenantId,
         },
       };

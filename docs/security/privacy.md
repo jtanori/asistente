@@ -13,6 +13,7 @@
 | `leads` | nombre, fechas, servicio, tamaño del grupo | preparar una cotización | PostgreSQL | hasta que el tenant elimine sus datos |
 | `audit_logs` | correo del operador, acciones | seguridad y trazabilidad | PostgreSQL | sin borrado automático (se elimina con el tenant) |
 | `events` | resúmenes (nombre del cliente, idioma, motivo) y texto de la pregunta cuando el asistente no tiene conocimiento aprobado (knowledge gaps) — nunca el historial completo de mensajes | notificar al negocio y detectar conocimiento faltante | PostgreSQL | `retentionDays` |
+| `legal_content` | datos legales de la plataforma (razón social, domicilio, correos/teléfonos ARCO y del encargado) y textos legales publicados | publicar avisos y términos; control DRAFT/aprobación | PostgreSQL | configuración global; se edita en `/settings/legal` (no se borra con un tenant) |
 | logs de la aplicación | teléfono solo como último número para depurar; nunca contraseñas ni tokens | operación | stdout / log shipping | según el transporte de logs |
 
 Los mensajes **no** se envían a ningún tercero salvo: el proveedor LLM
@@ -61,3 +62,30 @@ Los clientes finales hablan con un sistema automático. La divulgación recomend
 
 > "Estás hablando con un asistente automático. Puedo conectarte con una persona
 > cuando lo necesites."
+
+## Notas de borrador legal / Legal drafting notes
+
+- El texto publicado vive en la fila singleton `default` de `legal_content`
+  (BD), editable en `/settings/legal` por roles de plataforma `admin`/`legal`.
+  `docs/security/public/*.md` son el seed/fallback y snapshot versionado (aviso
+  integral LFPDPPP 2025 en `/privacy-policy`); `privacy-notice.md` conserva el
+  aviso simplificado y la línea de divulgación.
+- Guardar en el editor deja el estado en `draft` (banner DRAFT visible en las
+  tres páginas); solo la acción Aprobar lo pasa a `approved`. No hay paso de
+  publicación separado. Un `legal` queda como revisor legal; un `admin` puede
+  autorrevisar (registrado en `audit_logs` como `self_approved`).
+- Si la BD está vacía o la API no responde, las páginas usan los archivos de
+  `docs/security/public` como fallback con banner DRAFT.
+- Los campos entre corchetes deben completarse con la razón social, domicilio,
+  URL estable del aviso, correo/teléfono ARCO, encargado de protección de datos,
+  fecha de actualización y países/mecanismos de transferencia.
+- No usar "INAI" como autoridad; la autoridad vigente es la Secretaría
+  Anticorrupción y Buen Gobierno (verificar con el revisor legal).
+- Las categorías de datos de facturación/transaccionales solo aplican si se
+  habilitan planes de pago o cobros; los datos sensibles no se recaban.
+- Si se agrega Píxel de Meta, analítica o herramientas de tracking, declararlo
+  como finalidad secundaria con consentimiento explícito y actualizar este
+  inventario.
+- Mantener el banner `DRAFT` (frontmatter `status: draft`) hasta la firma del
+  revisor legal en #9; retirar `needs-legal-review` solo al cerrar #9.
+- La versión en inglés debe mantenerse sincronizada con la española.

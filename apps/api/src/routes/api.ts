@@ -93,6 +93,7 @@ export function registerApiRoutes(
             email: users.email,
             fullName: users.fullName,
             role: users.role,
+            platformRole: users.platformRole,
             tenantId: users.tenantId,
             tenantName: tenants.name,
           })

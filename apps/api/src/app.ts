@@ -17,6 +17,7 @@ import type { Logger } from "./logger.ts";
 import type { AppDeps } from "./app-types.ts";
 import { registerApiRoutes } from "./routes/api.ts";
 import { registerAuthRoutes } from "./routes/auth.ts";
+import { registerLegalRoutes } from "./routes/legal.ts";
 import { registerTenantRoutes } from "./routes/tenant.ts";
 import { registerWebhookRoutes } from "./routes/webhook.ts";
 import { ConfigService } from "./services/config-service.ts";
@@ -199,6 +200,7 @@ export async function buildApp(overrides: BuildOverrides = {}) {
   const authenticate = createAuthenticate(env.JWT_SECRET);
   registerWebhookRoutes(app, deps);
   registerAuthRoutes(app, deps);
+  registerLegalRoutes(app, deps, authenticate);
   registerApiRoutes(app, deps, authenticate);
   registerTenantRoutes(app, deps, authenticate);
 
