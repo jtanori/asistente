@@ -1,0 +1,477 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const BASE_URL = "http://127.0.0.1:3010";
+const NOW = "2026-12-21T12:00:00.000Z";
+
+interface MockState {
+  meStatus?: number;
+  me?: {
+    id: string;
+    email: string;
+    fullName: string;
+    role: string;
+    platformRole: "admin" | "legal" | null;
+    tenantId: string;
+    tenantName: string;
+  };
+  conversations: Array<{
+    id: string;
+    owner: "automated" | "handoff_requested" | "human_owned";
+    status: string;
+    lastMessageAt: string;
+    contactName: string;
+    phone: string;
+    lastMessage: { body: string; createdAt: string };
+  }>;
+  details: Record<
+    string,
+    {
+      conversation: {
+        id: string;
+        owner: "automated" | "handoff_requested" | "human_owned";
+        status: string;
+        lastMessageAt: string;
+        createdAt: string;
+        contactName: string;
+        phone: string;
+      };
+      messages: Array<{
+        id: string;
+        sender: string;
+        direction: string;
+        status: string;
+        body: string;
+        createdAt: string;
+      }>;
+    }
+  >;
+  leads: Array<{
+    id: string;
+    status: string;
+    payload: Record<string, unknown>;
+    createdAt: string;
+    contactName: string;
+    phone: string;
+  }>;
+  lastConversationsUrl?: string;
+  lastLeadPatch?: { id: string; body: unknown };
+  lastMessagePost?: { id: string; body: unknown };
+  lastTakeover?: string;
+  sendStatus?: number;
+}
+
+function initialState(): MockState {
+  return {
+    meStatus: 200,
+    me: {
+      id: "user-1",
+      email: "owner@demo.local",
+      fullName: "Dueño Demo",
+      role: "owner",
+      platformRole: "admin",
+      tenantId: "tenant-1",
+      tenantName: "Casa Prueba",
+    },
+    conversations: [
+      {
+        id: "conv-1",
+        owner: "handoff_requested",
+        status: "open",
+        lastMessageAt: NOW,
+        contactName: "María López",
+        phone: "+5215550000001",
+        lastMessage: { body: "¿Tienen disponibilidad para el fin de semana?", createdAt: NOW },
+      },
+      {
+        id: "conv-2",
+        owner: "automated",
+        status: "open",
+        lastMessageAt: NOW,
+        contactName: "Carlos Ruiz",
+        phone: "+5215550000002",
+        lastMessage: { body: "Hola", createdAt: NOW },
+      },
+    ],
+    details: {
+      "conv-1": {
+        conversation: {
+          id: "conv-1",
+          owner: "handoff_requested",
+          status: "open",
+          lastMessageAt: NOW,
+          createdAt: NOW,
+          contactName: "María López",
+          phone: "+5215550000001",
+        },
+        messages: [
+          {
+            id: "m-1",
+            sender: "customer",
+            direction: "inbound",
+            status: "received",
+            body: "¿Tienen disponibilidad para el fin de semana?",
+            createdAt: NOW,
+          },
+          {
+            id: "m-2",
+            sender: "assistant",
+            direction: "outbound",
+            status: "sent",
+            body: "¡Hola! Sí, tenemos disponibilidad.",
+            createdAt: NOW,
+          },
+        ],
+      },
+      "conv-2": {
+        conversation: {
+          id: "conv-2",
+          owner: "automated",
+          status: "open",
+          lastMessageAt: NOW,
+          createdAt: NOW,
+          contactName: "Carlos Ruiz",
+          phone: "+5215550000002",
+        },
+        messages: [
+          {
+            id: "m-3",
+            sender: "customer",
+            direction: "inbound",
+            status: "received",
+            body: "Hola",
+            createdAt: NOW,
+          },
+        ],
+      },
+    },
+    leads: [
+      {
+        id: "lead-1",
+        status: "new",
+        payload: { intent: "booking_request", partySize: 4, date: "fin de semana" },
+        createdAt: NOW,
+        contactName: "María López",
+        phone: "+5215550000001",
+      },
+      {
+        id: "lead-2",
+        status: "contacted",
+        payload: { intent: "service_inquiry", service: "tour" },
+        createdAt: NOW,
+        contactName: "Carlos Ruiz",
+        phone: "+5215550000002",
+      },
+    ],
+  };
+}
+
+async function mockApi(page: Page, state: MockState): Promise<void> {
+  await page.route("**/api/backend/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\/api\/backend\//, "");
+    const method = request.method();
+
+    if (path === "me") {
+      if ((state.meStatus ?? 200) !== 200) {
+        await route.fulfill({
+          status: state.meStatus ?? 500,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "unavailable" }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ user: state.me }),
+      });
+      return;
+    }
+
+    if (path === "conversations" && method === "GET") {
+      state.lastConversationsUrl = request.url();
+      const owner = url.searchParams.get("owner");
+      const items = owner
+        ? state.conversations.filter((item) => item.owner === owner)
+        : state.conversations;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ conversations: items }),
+      });
+      return;
+    }
+
+    const detailMatch = path.match(/^conversations\/([^/]+)$/);
+    if (detailMatch && method === "GET") {
+      const detail = state.details[decodeURIComponent(detailMatch[1] ?? "")];
+      if (!detail) {
+        await route.fulfill({
+          status: 404,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "not_found" }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(detail),
+      });
+      return;
+    }
+
+    const actionMatch = path.match(/^conversations\/([^/]+)\/(takeover|release|messages)$/);
+    if (actionMatch && method === "POST") {
+      const id = decodeURIComponent(actionMatch[1] ?? "");
+      const action = actionMatch[2];
+      const detail = state.details[id];
+      if (!detail) {
+        await route.fulfill({ status: 404, body: JSON.stringify({ error: "not_found" }) });
+        return;
+      }
+      if (action === "takeover") {
+        state.lastTakeover = id;
+        detail.conversation.owner = "human_owned";
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ owner: "human_owned" }),
+        });
+        return;
+      }
+      if (action === "release") {
+        detail.conversation.owner = "automated";
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ owner: "automated" }),
+        });
+        return;
+      }
+      state.lastMessagePost = { id, body: request.postDataJSON() };
+      if (state.sendStatus && state.sendStatus !== 200) {
+        await route.fulfill({
+          status: state.sendStatus,
+          contentType: "application/json",
+          body: JSON.stringify({
+            error: "outside_service_window",
+            message: "Fuera de la ventana de 24 horas.",
+          }),
+        });
+        return;
+      }
+      detail.messages.push({
+        id: "m-new",
+        sender: "staff",
+        direction: "outbound",
+        status: "sent",
+        body: (request.postDataJSON() as { text: string }).text,
+        createdAt: NOW,
+      });
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ messageId: "m-new" }),
+      });
+      return;
+    }
+
+    if (path === "leads" && method === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ leads: state.leads }),
+      });
+      return;
+    }
+
+    const leadMatch = path.match(/^leads\/([^/]+)$/);
+    if (leadMatch && method === "PATCH") {
+      const id = decodeURIComponent(leadMatch[1] ?? "");
+      const body = request.postDataJSON() as { status: string };
+      state.lastLeadPatch = { id, body };
+      const lead = state.leads.find((item) => item.id === id);
+      if (lead) lead.status = body.status;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ ok: true, status: body.status }),
+      });
+      return;
+    }
+
+    await route.fulfill({
+      status: 404,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "not_mocked", path }),
+    });
+  });
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.context().addCookies([
+    { name: "ab_token", value: "e2e-session", url: BASE_URL },
+  ]);
+});
+
+test("shell shows real tenant, two destinations and account menu", async ({ page }) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/");
+
+  await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
+  await expect(page.locator(".wordmark")).toContainText("Casa Prueba");
+  await expect(page.locator("body")).not.toContainText("Casa Pelícano");
+
+  const nav = page.getByRole("navigation", { name: "Secciones" });
+  await expect(nav.getByRole("link")).toHaveCount(2);
+  await expect(nav.getByRole("link", { name: "Bandeja" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Asistente" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Conversaciones" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: /Cuenta/ }).click();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem", { name: "Cambiar contraseña" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Privacidad" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Términos" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Derechos de datos" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Contenido legal" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Salir" })).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+});
+
+test("filters conversations by owner and opens thread with lead context", async ({ page }) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "Requieren atención" }).click();
+  await expect(page).toHaveURL(/owner=handoff_requested/);
+  await expect(page.getByText("María López")).toBeVisible();
+  await expect(page.getByText("Carlos Ruiz")).toHaveCount(0);
+  expect(state.lastConversationsUrl).toContain("owner=handoff_requested");
+
+  await page.getByRole("button", { name: /María López/ }).click();
+  await expect(page).toHaveURL(/c=conv-1/);
+  await expect(page.getByRole("heading", { name: "María López" })).toBeVisible();
+  await expect(
+    page.getByRole("log").getByText("¿Tienen disponibilidad para el fin de semana?"),
+  ).toBeVisible();
+
+  const context = page.getByRole("complementary", { name: "Contexto" });
+  await expect(context.getByText("Reserva")).toBeVisible();
+  await expect(context.getByText("4")).toBeVisible();
+
+  const leadStatus = context.getByLabel("Estado del cliente");
+  await leadStatus.selectOption("contacted");
+  await expect.poll(() => state.lastLeadPatch?.id).toBe("lead-1");
+  expect(state.lastLeadPatch?.body).toEqual({ status: "contacted" });
+
+  await page.getByRole("button", { name: "Tomar conversación" }).click();
+  await expect.poll(() => state.lastTakeover).toBe("conv-1");
+  const composer = page.getByLabel("Mensaje");
+  await expect(composer).toBeVisible();
+  await composer.fill("Te confirmo la disponibilidad.");
+  await page.getByRole("button", { name: "Enviar" }).click();
+  await expect.poll(() => state.lastMessagePost?.body).toEqual({
+    text: "Te confirmo la disponibilidad.",
+  });
+  await expect(page.getByText("Te confirmo la disponibilidad.")).toBeVisible();
+});
+
+test("shows staff send error from API", async ({ page }) => {
+  const state = initialState();
+  state.details["conv-1"]!.conversation.owner = "human_owned";
+  state.sendStatus = 409;
+  await mockApi(page, state);
+  await page.goto("/?c=conv-1");
+
+  await page.getByLabel("Mensaje").fill("Hola");
+  await page.getByRole("button", { name: "Enviar" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Fuera de la ventana de 24 horas." }),
+  ).toBeVisible();
+});
+
+test("clients view opens conversation or lead detail without composer", async ({ page }) => {
+  const state = initialState();
+  // Remove Carlos's conversation so the clients view must show lead detail only.
+  state.conversations = state.conversations.filter((item) => item.id !== "conv-2");
+  await mockApi(page, state);
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "Clientes" }).click();
+  await expect(page).toHaveURL(/tab=clientes/);
+  await expect(page.getByRole("heading", { name: "Clientes" })).toBeVisible();
+  await expect(page.getByText("María López")).toBeVisible();
+  await expect(page.getByText("Carlos Ruiz")).toBeVisible();
+
+  await page.getByRole("button", { name: /Abrir conversación de María López/ }).click();
+  await expect(page).toHaveURL(/c=conv-1/);
+  await expect(page).not.toHaveURL(/tab=clientes/);
+  await expect(page.getByRole("heading", { name: "María López" })).toBeVisible();
+
+  await page.goto("/?tab=clientes");
+  await page.getByRole("button", { name: /Ver cliente Carlos Ruiz/ }).click();
+  await expect(page.getByText("Sin conversación registrada")).toBeVisible();
+  await expect(page.getByLabel("Mensaje")).toHaveCount(0);
+});
+
+test("legacy routes redirect to the new destinations", async ({ page }) => {
+  const state = initialState();
+  await mockApi(page, state);
+
+  await page.goto("/conversations/conv-1");
+  await expect(page).toHaveURL(/\/\?c=conv-1$/);
+  await expect(page.getByRole("heading", { name: "María López" })).toBeVisible();
+
+  await page.goto("/conversations");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
+
+  await page.goto("/leads");
+  await expect(page).toHaveURL(/\/\?tab=clientes$/);
+  await expect(page.getByRole("heading", { name: "Clientes" })).toBeVisible();
+});
+
+test("mobile layout navigates list to thread and opens context sheet", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/");
+
+  await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Navegación principal" })).toBeVisible();
+  await page.getByRole("button", { name: /María López/ }).click();
+  await expect(page.getByRole("heading", { name: "María López" })).toBeVisible();
+  await page.getByRole("button", { name: "Contexto" }).click();
+  const dialog = page.getByRole("dialog", { name: "Contexto" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText("Reserva")).toBeVisible();
+  await page.getByRole("button", { name: "Cerrar contexto" }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", { name: "Volver" }).click();
+  await expect(page.getByRole("button", { name: /María López/ })).toBeVisible();
+
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  );
+  expect(overflow).toBe(true);
+});
+
+test("falls back to Wasistant wordmark and keeps inbox usable when /me fails", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.meStatus = 500;
+  await mockApi(page, state);
+  await page.goto("/");
+
+  await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
+  await expect(page.locator(".wordmark")).toContainText("Wasistant");
+  await expect(page.getByRole("button", { name: /María López/ })).toBeVisible();
+});

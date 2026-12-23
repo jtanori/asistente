@@ -13,6 +13,7 @@ export class ApiError extends Error {
 interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
+  signal?: AbortSignal;
 }
 
 /**
@@ -27,6 +28,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     method,
     headers: hasBody ? { "content-type": "application/json" } : undefined,
     body: hasBody ? JSON.stringify(options.body) : undefined,
+    signal: options.signal,
   });
 
   const data = await response.json().catch(() => null);
