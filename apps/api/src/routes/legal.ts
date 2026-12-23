@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   analyzeLegalContent,
   legalContentPatchSchema,
@@ -45,7 +45,7 @@ async function requirePlatformUser(
       isActive: users.isActive,
     })
     .from(users)
-    .where(eq(users.id, auth.userId))
+    .where(and(eq(users.id, auth.userId), eq(users.tenantId, auth.tenantId)))
     .limit(1);
   const user = rows[0];
   if (!user || !user.isActive || !user.platformRole) {
