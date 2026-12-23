@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, issuesFromBody, messageFromBody } from "@/lib/api";
+import { ApiError, api, issuesFromBody, messageFromBody } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
+import { useAppShell } from "@/components/app-shell-provider";
 import {
   useUnsavedChanges,
   useUnsavedChangesGuard,
 } from "@/components/unsaved-changes-provider";
-import type { ApiIssue, KnowledgeGap, KnowledgeItem } from "@/lib/types";
+import type { ApiIssue, KnowledgeGap, KnowledgeItem, MeResponse } from "@/lib/types";
 
 interface FormState {
   id: string | null;
@@ -15,6 +16,7 @@ interface FormState {
   locale: string;
   question: string;
   answer: string;
+  updatedAt: string | null;
 }
 
 const EMPTY_FORM: FormState = {
@@ -23,6 +25,7 @@ const EMPTY_FORM: FormState = {
   locale: "es",
   question: "",
   answer: "",
+  updatedAt: null,
 };
 
 const DAYS_OPTIONS = [
@@ -32,6 +35,7 @@ const DAYS_OPTIONS = [
 ] as const;
 
 export function KnowledgeTab() {
+  const { user } = useAppShell();
   const [items, setItems] = useState<KnowledgeItem[] | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
@@ -46,8 +50,34 @@ export function KnowledgeTab() {
   const [gapsLoading, setGapsLoading] = useState(true);
 
   const questionInputRef = useRef<HTMLInputElement>(null);
+  const itemsSeq = useRef(0);
   const gapsSeq = useRef(0);
+  const sessionTenantRef = useRef<string | null>(user?.tenantId ?? null);
   const { confirmDiscard } = useUnsavedChanges();
+
+  useEffect(() => {
+    if (user?.tenantId) sessionTenantRef.current = user.tenantId;
+  }, [user?.tenantId]);
+
+  useEffect(() => {
+    function onVisibility() {
+      if (document.visibilityState !== "visible") return;
+      const expected = sessionTenantRef.current;
+      if (!expected) return;
+      api<MeResponse>("me")
+        .then((data) => {
+          if ((data.user?.tenantId ?? null) !== expected) {
+            setForm(EMPTY_FORM);
+            setItems([]);
+            setGaps([]);
+            setError("Tu sesión cambió. Recarga la página para continuar.");
+          }
+        })
+        .catch(() => {});
+    }
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
 
   const dirty = useMemo(() => {
     if (!form.id) {
@@ -73,14 +103,36 @@ export function KnowledgeTab() {
   useUnsavedChangesGuard(dirty, discardForm);
 
   const loadItems = useCallback((options?: { keepError?: boolean }) => {
+    const seq = ++itemsSeq.current;
     api<{ items: KnowledgeItem[] }>("knowledge")
       .then((data) => {
+        if (seq !== itemsSeq.current) return;
         setItems(data.items);
         if (!options?.keepError) setError(null);
       })
       .catch((cause: unknown) => {
+        if (seq !== itemsSeq.current) return;
         setError(messageFromBody(cause, "No se pudieron cargar las preguntas."));
       });
+  }, []);
+
+  const verifyTenant = useCallback(async (): Promise<boolean> => {
+    try {
+      const data = await api<MeResponse>("me");
+      const current = data.user?.tenantId ?? null;
+      const expected = sessionTenantRef.current;
+      if (!expected || current !== expected) {
+        setForm(EMPTY_FORM);
+        setItems([]);
+        setGaps([]);
+        setError("Tu sesión cambió. Recarga la página para continuar.");
+        return false;
+      }
+      return true;
+    } catch (cause) {
+      setError(messageFromBody(cause, "No se pudo verificar la sesión."));
+      return false;
+    }
   }, []);
 
   const loadGaps = useCallback(() => {
@@ -116,15 +168,20 @@ export function KnowledgeTab() {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (!(await verifyTenant())) return;
     setPending(true);
     clearFeedback();
 
-    const payload = {
+    const basePayload = {
       locale: form.locale,
       category: form.category.trim(),
       question: form.question.trim(),
       answer: form.answer.trim(),
     };
+    const payload =
+      form.id && form.updatedAt
+        ? { ...basePayload, expectedUpdatedAt: form.updatedAt }
+        : basePayload;
 
     try {
       if (form.id) {
@@ -142,6 +199,9 @@ export function KnowledgeTab() {
         setIssues(found);
       } else {
         setError(messageFromBody(cause, "No se pudo guardar la pregunta."));
+        if (cause instanceof ApiError && cause.status === 409) {
+          loadItems({ keepError: true });
+        }
       }
     } finally {
       setPending(false);
@@ -149,6 +209,7 @@ export function KnowledgeTab() {
   }
 
   async function archive(item: KnowledgeItem) {
+    if (!(await verifyTenant())) return;
     clearFeedback();
     try {
       await api(`knowledge/${item.id}`, { method: "DELETE" });
@@ -161,6 +222,7 @@ export function KnowledgeTab() {
   }
 
   async function publish(item: KnowledgeItem) {
+    if (!(await verifyTenant())) return;
     clearFeedback();
     setPublishingId(item.id);
     try {
@@ -187,6 +249,7 @@ export function KnowledgeTab() {
         locale: item.locale,
         question: item.question,
         answer: item.answer,
+        updatedAt: item.updatedAt,
       });
       window.scrollTo({ top: 0 });
     };

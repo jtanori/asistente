@@ -4,6 +4,7 @@ const BASE_URL = "http://127.0.0.1:3010";
 const NOW = "2026-12-21T12:00:00.000Z";
 
 interface MockState {
+  meTenantId: string;
   summaryErrorRemaining: number;
   summary: {
     openConversations: number;
@@ -47,6 +48,7 @@ interface MockState {
 
 function initialState(): MockState {
   return {
+    meTenantId: "tenant-1",
     summaryErrorRemaining: 0,
     summary: {
       openConversations: 3,
@@ -121,7 +123,7 @@ async function mockApi(page: Page, state: MockState): Promise<void> {
             fullName: "Dueño Demo",
             role: "owner",
             platformRole: "admin",
-            tenantId: "tenant-1",
+            tenantId: state.meTenantId,
             tenantName: "Casa Prueba",
           },
         }),
@@ -449,6 +451,20 @@ test("knowledge tab manages FAQ CRUD, publishes drafts and prefills from gaps", 
   await expect(
     page.getByText("Sin preguntas sin respuesta en los últimos 7 días."),
   ).toBeVisible();
+
+  // A stale tab must not save tenant-owned text after the browser session
+  // switched to another tenant.
+  state.meTenantId = "tenant-2";
+  const postsBeforeTenantChange = state.knowledgeRequests.filter(
+    (entry) => entry.method === "POST",
+  ).length;
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Tu sesión cambió. Recarga la página para continuar." }),
+  ).toBeVisible();
+  expect(
+    state.knowledgeRequests.filter((entry) => entry.method === "POST").length,
+  ).toBe(postsBeforeTenantChange);
 });
 
 test("knowledge validation errors are visible and accessible", async ({ page }) => {
@@ -498,6 +514,33 @@ test("knowledge form confirms before discarding unsaved changes on tab navigatio
   await page.getByRole("link", { name: "Configuración" }).click();
   await expect(page).toHaveURL(/tab=configuracion/);
   await expect(page.getByLabel("Configuración")).toBeVisible();
+});
+
+test("browser back confirms before discarding unsaved knowledge edits", async ({ page }) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/asistente");
+  await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
+  await page.getByRole("link", { name: "Conocimiento" }).click();
+  await expect(page).toHaveURL(/tab=conocimiento/);
+  await page.getByLabel("Pregunta").fill("Borrador con historial");
+
+  await page.goBack();
+  const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/tab=conocimiento/);
+  await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador con historial");
+
+  await dialog.getByRole("button", { name: "Seguir editando" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/tab=conocimiento/);
+  await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador con historial");
+
+  await page.goBack();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Descartar y salir" }).click();
+  await expect(page).toHaveURL(/\/asistente$/);
+  await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
 });
 
 test("settings tab preserves JSON draft/publish editing and errors", async ({ page }) => {

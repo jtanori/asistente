@@ -20,11 +20,13 @@ interface GuardEntry {
 
 interface PendingAction {
   run: () => void;
+  onCancel?: (() => void) | undefined;
 }
 
 interface UnsavedChangesContextValue {
   register: (id: string, dirty: boolean, onDiscard?: () => void) => void;
-  confirmDiscard: (action: () => void) => void;
+  unregister: (id: string) => void;
+  confirmDiscard: (action: () => void, onCancel?: () => void) => void;
   hasUnsavedChanges: () => boolean;
 }
 
@@ -33,6 +35,8 @@ const UnsavedChangesContext = createContext<UnsavedChangesContextValue | null>(n
 export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const guardsRef = useRef(new Map<string, GuardEntry>());
+  const sentinelActiveRef = useRef(false);
+  const bypassPopStateRef = useRef(false);
   const [pending, setPending] = useState<PendingAction | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -45,15 +49,34 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
 
   const register = useCallback((id: string, dirty: boolean, onDiscard?: () => void) => {
     guardsRef.current.set(id, { dirty, onDiscard });
+    if (dirty) {
+      if (!sentinelActiveRef.current) {
+        const currentState =
+          window.history.state && typeof window.history.state === "object"
+            ? { ...window.history.state, __abUnsavedSentinel: true }
+            : { __abUnsavedSentinel: true };
+        window.history.pushState(currentState, "", window.location.href);
+        sentinelActiveRef.current = true;
+      }
+      return;
+    }
+    const anyDirty = Array.from(guardsRef.current.values()).some((guard) => guard.dirty);
+    if (!anyDirty) sentinelActiveRef.current = false;
+  }, []);
+
+  const unregister = useCallback((id: string) => {
+    guardsRef.current.delete(id);
+    const anyDirty = Array.from(guardsRef.current.values()).some((guard) => guard.dirty);
+    if (!anyDirty) sentinelActiveRef.current = false;
   }, []);
 
   const confirmDiscard = useCallback(
-    (action: () => void) => {
+    (action: () => void, onCancel?: () => void) => {
       if (!hasUnsavedChanges()) {
         action();
         return;
       }
-      setPending({ run: action });
+      setPending({ run: action, onCancel });
     },
     [hasUnsavedChanges],
   );
@@ -66,6 +89,35 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
     }
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [hasUnsavedChanges]);
+
+  useEffect(() => {
+    function onPopState() {
+      if (bypassPopStateRef.current) {
+        bypassPopStateRef.current = false;
+        return;
+      }
+      if (!hasUnsavedChanges()) return;
+      setPending({
+        run: () => {
+          for (const guard of guardsRef.current.values()) {
+            if (guard.dirty) guard.onDiscard?.();
+          }
+          bypassPopStateRef.current = true;
+          window.history.back();
+        },
+        onCancel: () => {
+          const currentState =
+            window.history.state && typeof window.history.state === "object"
+              ? { ...window.history.state, __abUnsavedSentinel: true }
+              : { __abUnsavedSentinel: true };
+          window.history.pushState(currentState, "", window.location.href);
+          sentinelActiveRef.current = true;
+        },
+      });
+    }
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
   }, [hasUnsavedChanges]);
 
   useEffect(() => {
@@ -106,6 +158,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   }, [pending]);
 
   function keepEditing() {
+    pending?.onCancel?.();
     setPending(null);
   }
 
@@ -119,8 +172,8 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   }
 
   const value = useMemo<UnsavedChangesContextValue>(
-    () => ({ register, confirmDiscard, hasUnsavedChanges }),
-    [register, confirmDiscard, hasUnsavedChanges],
+    () => ({ register, unregister, confirmDiscard, hasUnsavedChanges }),
+    [register, unregister, confirmDiscard, hasUnsavedChanges],
   );
 
   return (
@@ -165,10 +218,12 @@ export function useUnsavedChangesGuard(
   dirty: boolean,
   onDiscard?: () => void,
 ): void {
-  const { register } = useUnsavedChanges();
+  const { register, unregister } = useUnsavedChanges();
   const id = useId();
   useEffect(() => {
     register(id, dirty, onDiscard);
-    return () => register(id, false);
   }, [id, dirty, onDiscard, register]);
+  useEffect(() => {
+    return () => unregister(id);
+  }, [id, unregister]);
 }
