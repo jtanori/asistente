@@ -27,15 +27,22 @@ export type LegalSettingKey = (typeof LEGAL_SETTING_KEYS)[number];
 const optionalText = (max: number) => z.string().trim().max(max).optional();
 const optionalEmail = z.union([z.literal(""), z.string().trim().email()]).optional();
 const optionalUrl = z.union([z.literal(""), z.string().trim().url()]).optional();
-const optionalDate = z
-  .union([
-    z.literal(""),
-    z
-      .string()
-      .trim()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, "must use YYYY-MM-DD"),
-  ])
-  .optional();
+const isoCalendarDate = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "must use YYYY-MM-DD")
+  .refine((value) => {
+    const [year, month, day] = value.split("-").map(Number);
+    if (!year || !month || !day) return false;
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return (
+      date.getUTCFullYear() === year &&
+      date.getUTCMonth() === month - 1 &&
+      date.getUTCDate() === day
+    );
+  }, "must be a valid calendar date");
+
+const optionalDate = z.union([z.literal(""), isoCalendarDate]).optional();
 
 export const legalSettingsSchema = z
   .object({
@@ -57,7 +64,7 @@ export const legalSettingsSchema = z
 
 export type LegalSettings = z.infer<typeof legalSettingsSchema>;
 
-const optionalBody = z.string().max(200_000).nullable().optional();
+const optionalBody = z.string().max(100_000).nullable().optional();
 
 export const legalDocumentBodiesSchema = z
   .object({

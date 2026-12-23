@@ -118,7 +118,7 @@ export function registerLegalRoutes(
         };
       });
 
-      platform.put("/legal", async (request, reply) => {
+      platform.put("/legal", { bodyLimit: 1_000_000 }, async (request, reply) => {
         const user = await requirePlatformUser(request, reply, deps);
         if (!user) return;
 
@@ -133,45 +133,6 @@ export function registerLegalRoutes(
           });
         }
 
-        const existingRow = await getLegalContentRow(deps.db);
-        const existing = existingRow ? parseStoredLegalContent(existingRow.content) : null;
-        const content = mergeLegalContent(existing, parsed.data);
-        const analysis = analyzeLegalContent(content);
-
-        if (analysis.unknown.length > 0) {
-          return reply.code(422).send({
-            error: "validation_failed",
-            issues: analysis.unknown.map((item) => ({
-              path: `documents.${item.slug}.${item.locale}`,
-              message: `unknown placeholder {{legal.${item.key}}}`,
-            })),
-            analysis,
-          });
-        }
-
-        const now = new Date();
-        await deps.db
-          .insert(legalContent)
-          .values({
-            id: LEGAL_ROW_ID,
-            content,
-            status: "draft",
-            updatedAt: now,
-            updatedBy: user.userId,
-          })
-          .onConflictDoUpdate({
-            target: legalContent.id,
-            set: {
-              content,
-              status: "draft",
-              approvalMode: null,
-              approvedAt: null,
-              approvedBy: null,
-              updatedAt: now,
-              updatedBy: user.userId,
-            },
-          });
-
         const changedDocs = parsed.data.documents
           ? LEGAL_DOC_SLUGS.filter((slug) => parsed.data.documents?.[slug]).map((slug) => ({
               slug,
@@ -180,25 +141,78 @@ export function registerLegalRoutes(
               ),
             }))
           : [];
+        const now = new Date();
 
-        await writeAudit(deps.db, {
-          tenantId: null,
-          actorUserId: user.userId,
-          action: "legal_content.updated",
-          entityType: "legal_content",
-          entityId: LEGAL_ROW_ID,
-          details: {
-            settingsUpdated: parsed.data.settings !== undefined,
-            documents: changedDocs,
-            status: "draft",
-          },
+        const saved = await deps.db.transaction(async (tx) => {
+          const existingRows = await tx
+            .select({ content: legalContent.content })
+            .from(legalContent)
+            .where(eq(legalContent.id, LEGAL_ROW_ID))
+            .limit(1);
+          const existing = existingRows[0]
+            ? parseStoredLegalContent(existingRows[0].content)
+            : null;
+          const content = mergeLegalContent(existing, parsed.data);
+          const analysis = analyzeLegalContent(content);
+
+          if (analysis.unknown.length > 0) {
+            return { kind: "unknown" as const, analysis };
+          }
+
+          await tx
+            .insert(legalContent)
+            .values({
+              id: LEGAL_ROW_ID,
+              content,
+              status: "draft",
+              updatedAt: now,
+              updatedBy: user.userId,
+            })
+            .onConflictDoUpdate({
+              target: legalContent.id,
+              set: {
+                content,
+                status: "draft",
+                approvalMode: null,
+                approvedAt: null,
+                approvedBy: null,
+                updatedAt: now,
+                updatedBy: user.userId,
+              },
+            });
+
+          await writeAudit(tx, {
+            tenantId: null,
+            actorUserId: user.userId,
+            action: "legal_content.updated",
+            entityType: "legal_content",
+            entityId: LEGAL_ROW_ID,
+            details: {
+              settingsUpdated: parsed.data.settings !== undefined,
+              documents: changedDocs,
+              status: "draft",
+            },
+          });
+
+          return { kind: "ok" as const, content, analysis };
         });
+
+        if (saved.kind === "unknown") {
+          return reply.code(422).send({
+            error: "validation_failed",
+            issues: saved.analysis.unknown.map((item) => ({
+              path: `documents.${item.slug}.${item.locale}`,
+              message: `unknown placeholder {{legal.${item.key}}}`,
+            })),
+            analysis: saved.analysis,
+          });
+        }
 
         return {
           ok: true,
-          content,
+          content: saved.content,
           status: "draft",
-          analysis,
+          analysis: saved.analysis,
           updatedAt: now.toISOString(),
         };
       });
@@ -207,44 +221,60 @@ export function registerLegalRoutes(
         const user = await requirePlatformUser(request, reply, deps);
         if (!user) return;
 
-        const row = await getLegalContentRow(deps.db);
-        if (!row) {
+        const result = await deps.db.transaction(async (tx) => {
+          const rows = await tx
+            .select({ content: legalContent.content })
+            .from(legalContent)
+            .where(eq(legalContent.id, LEGAL_ROW_ID))
+            .for("update");
+          const row = rows[0];
+          if (!row) return { kind: "missing" as const };
+
+          const content = parseStoredLegalContent(row.content);
+          const analysis = analyzeLegalContent(content);
+          const issues = analysisIssues(analysis);
+          if (issues.length > 0) {
+            return { kind: "validation" as const, issues, analysis };
+          }
+
+          const approvalMode = user.role === "legal" ? "legal_reviewer" : "self_approved";
+          const approvedAt = new Date();
+          await tx
+            .update(legalContent)
+            .set({
+              status: "approved",
+              approvalMode,
+              approvedAt,
+              approvedBy: user.userId,
+            })
+            .where(eq(legalContent.id, LEGAL_ROW_ID));
+
+          await writeAudit(tx, {
+            tenantId: null,
+            actorUserId: user.userId,
+            action: "legal_content.approved",
+            entityType: "legal_content",
+            entityId: LEGAL_ROW_ID,
+            details: { approvalMode, status: "approved" },
+          });
+
+          return { kind: "ok" as const, approvalMode, approvedAt };
+        });
+
+        if (result.kind === "missing") {
           return reply.code(409).send({ error: "no_legal_content" });
         }
-
-        const content = parseStoredLegalContent(row.content);
-        const analysis = analyzeLegalContent(content);
-        const issues = analysisIssues(analysis);
-        if (issues.length > 0) {
-          return reply.code(422).send({ error: "validation_failed", issues, analysis });
+        if (result.kind === "validation") {
+          return reply
+            .code(422)
+            .send({ error: "validation_failed", issues: result.issues, analysis: result.analysis });
         }
-
-        const approvalMode = user.role === "legal" ? "legal_reviewer" : "self_approved";
-        const approvedAt = new Date();
-        await deps.db
-          .update(legalContent)
-          .set({
-            status: "approved",
-            approvalMode,
-            approvedAt,
-            approvedBy: user.userId,
-          })
-          .where(eq(legalContent.id, LEGAL_ROW_ID));
-
-        await writeAudit(deps.db, {
-          tenantId: null,
-          actorUserId: user.userId,
-          action: "legal_content.approved",
-          entityType: "legal_content",
-          entityId: LEGAL_ROW_ID,
-          details: { approvalMode, status: "approved" },
-        });
 
         return {
           ok: true,
           status: "approved",
-          approvalMode,
-          approvedAt: approvedAt.toISOString(),
+          approvalMode: result.approvalMode,
+          approvedAt: result.approvedAt.toISOString(),
         };
       });
     },

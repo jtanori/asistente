@@ -6,8 +6,6 @@ status: draft
 
 ## Español
 
-> **DRAFT — pendiente de revisión legal antes de usarse con clientes reales.**
-
 ### AVISO DE PRIVACIDAD INTEGRAL
 
 **{{legal.entityName}}**, con domicilio en {{legal.address}} y sitio de internet {{legal.websiteUrl}} (en lo sucesivo, el **"Responsable"**), es responsable del tratamiento de sus datos personales conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares, publicada en el Diario Oficial de la Federación el 20 de marzo de 2025 (en lo sucesivo, la **"Ley"**), su Reglamento y las disposiciones jurídicas aplicables.
@@ -16,20 +14,16 @@ status: draft
 
 **A) A través de nuestra página de internet y formularios en línea:**
 
-| Categoría | Datos |
-|---|---|
-| Identificación | Nombre completo, [fecha de nacimiento], [CURP] |
-| Contacto | Correo electrónico, teléfono, domicilio |
-| Facturación | RFC, régimen fiscal, domicilio fiscal (solo si contrata un plan de pago o solicita facturación) |
-| Transaccional | Historial de compras, métodos de pago (solo si contrata o compra en línea) |
+- **Identificación:** nombre completo, [fecha de nacimiento], [CURP].
+- **Contacto:** correo electrónico, teléfono, domicilio.
+- **Facturación:** RFC, régimen fiscal, domicilio fiscal (solo si contrata un plan de pago o solicita facturación).
+- **Transaccional:** historial de compras, métodos de pago (solo si contrata o compra en línea).
 
 **B) A través de WhatsApp, Instagram Direct y Messenger (plataformas de mensajería habilitadas por el negocio, fuentes de acceso público, art. 5, fracc. IV, Ley):**
 
-| Categoría | Datos que recibimos |
-|---|---|
-| Identificación de la plataforma | Número de teléfono (WhatsApp), nombre de usuario (Instagram), identificador de conversación (Messenger/IGSID/PSID) |
-| Perfil | Nombre o alias de perfil, foto de perfil |
-| Contenido | Mensajes, archivos multimedia y documentos que nos envíe voluntariamente |
+- **Identificación de la plataforma:** número de teléfono (WhatsApp), nombre de usuario (Instagram), identificador de conversación (Messenger/IGSID/PSID).
+- **Perfil:** nombre o alias de perfil, foto de perfil.
+- **Contenido:** mensajes, archivos multimedia y documentos que nos envíe voluntariamente.
 
 > **Nota:** No accedemos a sus contactos, publicaciones, lista de amigos ni otra información de su cuenta que no nos sea proporcionada directamente por usted en la conversación.
 
@@ -104,8 +98,6 @@ Este aviso podrá ser modificado por el Responsable. Los cambios serán comunica
 
 ## English
 
-> **DRAFT — pending legal review before use with real customers.**
-
 ### INTEGRAL PRIVACY NOTICE
 
 **{{legal.entityName}}**, with domicile at {{legal.address}} and website {{legal.websiteUrl}} (hereinafter, the **"Controller"**), is responsible for processing your personal data in accordance with the Federal Law on Protection of Personal Data Held by Private Parties, published in the Official Gazette of the Federation on March 20, 2025 (hereinafter, the **"Law"**), its Regulations and other applicable legal provisions.
@@ -114,20 +106,16 @@ Este aviso podrá ser modificado por el Responsable. Los cambios serán comunica
 
 **A) Through our website and online forms:**
 
-| Category | Data |
-|---|---|
-| Identification | Full name, [date of birth], [CURP] |
-| Contact | Email address, telephone number, address |
-| Billing | RFC, tax regime, tax domicile (only if you purchase a paid plan or request invoicing) |
-| Transactional | Purchase history, payment methods (only if you purchase online) |
+- **Identification:** full name, [date of birth], [CURP].
+- **Contact:** email address, telephone number, address.
+- **Billing:** RFC, tax regime, tax domicile (only if you purchase a paid plan or request invoicing).
+- **Transactional:** purchase history, payment methods (only if you purchase online).
 
 **B) Through WhatsApp, Instagram Direct and Messenger (messaging platforms enabled by the business, publicly accessible sources, art. 5, section IV of the Law):**
 
-| Category | Data we receive |
-|---|---|
-| Platform identifier | Telephone number (WhatsApp), username (Instagram), conversation identifier (Messenger/IGSID/PSID) |
-| Profile | Display name or alias, profile photo |
-| Content | Messages, multimedia files and documents you voluntarily send us |
+- **Platform identifier:** telephone number (WhatsApp), username (Instagram), conversation identifier (Messenger/IGSID/PSID).
+- **Profile:** display name or alias, profile photo.
+- **Content:** messages, multimedia files and documents you voluntarily send us.
 
 > **Note:** We do not access your contacts, posts, friends list or any other information from your account that you do not provide directly to us in the conversation.
 

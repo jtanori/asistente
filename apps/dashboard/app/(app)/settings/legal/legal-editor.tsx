@@ -66,16 +66,32 @@ function uniqueKeys(items: Array<{ key: string }>): string[] {
   return [...new Set(items.map((item) => item.key))];
 }
 
+function snapshotOf(settings: LegalSettings, documents: LegalDocuments): string {
+  const orderedSettings = Object.fromEntries(
+    Object.entries(settings).sort(([left], [right]) => left.localeCompare(right)),
+  );
+  const orderedDocuments = LEGAL_DOC_SLUGS.map((item) => ({
+    slug: item,
+    es: documents[item]?.es ?? null,
+    en: documents[item]?.en ?? null,
+  }));
+  return JSON.stringify({ settings: orderedSettings, documents: orderedDocuments });
+}
+
 export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
+  const initialSettings: LegalSettings = { ...EMPTY_SETTINGS, ...seedContent.settings };
+  const initialDocuments = normalizeDocuments(seedContent.documents);
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);
   const [platformRole, setPlatformRole] = useState<"admin" | "legal" | null>(null);
   const [status, setStatus] = useState<LegalStatus>("draft");
   const [approvalMode, setApprovalMode] = useState<string | null>(null);
-  const [settings, setSettings] = useState<LegalSettings>({ ...EMPTY_SETTINGS, ...seedContent.settings });
-  const [documents, setDocuments] = useState<LegalDocuments>(() =>
-    normalizeDocuments(seedContent.documents),
+  const [settings, setSettings] = useState<LegalSettings>(initialSettings);
+  const [documents, setDocuments] = useState<LegalDocuments>(initialDocuments);
+  const [savedSnapshot, setSavedSnapshot] = useState(() =>
+    snapshotOf(initialSettings, initialDocuments),
   );
+  const [hasSavedContent, setHasSavedContent] = useState(false);
   const [slug, setSlug] = useState<LegalDocSlug>("privacy-policy");
   const [locale, setLocale] = useState<LegalLocale>("es");
   const [pending, setPending] = useState<"save" | "approve" | null>(null);
@@ -93,8 +109,12 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
         setStatus(data.status);
         setApprovalMode(data.approvalMode);
         if (data.content) {
-          setSettings({ ...EMPTY_SETTINGS, ...data.content.settings });
-          setDocuments(normalizeDocuments(data.content.documents));
+          const nextSettings = { ...EMPTY_SETTINGS, ...data.content.settings };
+          const nextDocuments = normalizeDocuments(data.content.documents);
+          setSettings(nextSettings);
+          setDocuments(nextDocuments);
+          setSavedSnapshot(snapshotOf(nextSettings, nextDocuments));
+          setHasSavedContent(true);
         }
       })
       .catch((cause: unknown) => {
@@ -124,13 +144,17 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
   );
   const unresolvedKeys = useMemo(() => uniqueKeys(analysis.unresolved), [analysis]);
   const unknownKeys = useMemo(() => uniqueKeys(analysis.unknown), [analysis]);
+  const dirty = snapshotOf(settings, documents) !== savedSnapshot;
+  const canApprove = platformRole !== null && hasSavedContent && !dirty && pending === null;
 
   function updateSetting(key: LegalSettingKey, value: string) {
+    if (pending !== null) return;
     setSettings((prev) => ({ ...prev, [key]: value }));
     setNotice(null);
   }
 
   function updateBody(value: string) {
+    if (pending !== null) return;
     setDocuments((prev) => ({
       ...prev,
       [slug]: { ...(prev[slug] ?? {}), [locale]: value },
@@ -139,7 +163,7 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
   }
 
   function insertPlaceholder(key: LegalSettingKey) {
-    if (!platformRole) return;
+    if (!platformRole || pending !== null) return;
     const token = `{{legal.${key}}}`;
     const element = bodyRef.current;
     const start = element?.selectionStart ?? activeBody.length;
@@ -164,8 +188,12 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
         method: "PUT",
         body: { settings, documents },
       });
-      setSettings({ ...EMPTY_SETTINGS, ...response.content.settings });
-      setDocuments(normalizeDocuments(response.content.documents));
+      const nextSettings = { ...EMPTY_SETTINGS, ...response.content.settings };
+      const nextDocuments = normalizeDocuments(response.content.documents);
+      setSettings(nextSettings);
+      setDocuments(nextDocuments);
+      setSavedSnapshot(snapshotOf(nextSettings, nextDocuments));
+      setHasSavedContent(true);
       setStatus("draft");
       setApprovalMode(null);
       setNotice(
@@ -181,7 +209,7 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
   }
 
   async function approve() {
-    if (!platformRole) return;
+    if (!canApprove) return;
     const label =
       platformRole === "admin"
         ? "Confirmo que revisé el contenido legal y los placeholders están completos (autorrevisión de admin)."
@@ -276,6 +304,17 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
 
       {notice ? <p className="notice flush">{notice}</p> : null}
 
+      {dirty ? (
+        <p className="notice flush">
+          Tienes cambios sin guardar. Guarda antes de aprobar el contenido legal.
+        </p>
+      ) : !hasSavedContent ? (
+        <p className="notice flush">
+          El contenido inicial aún no está guardado en la base de datos. Guárdalo para poder
+          aprobarlo.
+        </p>
+      ) : null}
+
       {unknownKeys.length > 0 ? (
         <div className="error-box" role="alert">
           Placeholders desconocidos: {unknownKeys.map((key) => `legal.${key}`).join(", ")}. Al
@@ -302,6 +341,7 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
                 id={`legal-${field.key}`}
                 className="textarea"
                 value={settings[field.key] ?? ""}
+                disabled={pending !== null}
                 onChange={(event) => updateSetting(field.key, event.target.value)}
               />
             ) : (
@@ -310,6 +350,7 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
                 className="input"
                 type={field.type === "date" ? "date" : "text"}
                 value={settings[field.key] ?? ""}
+                disabled={pending !== null}
                 onChange={(event) => updateSetting(field.key, event.target.value)}
               />
             )}
@@ -328,6 +369,7 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
               key={item}
               type="button"
               className={item === slug ? "btn btn-primary" : "btn btn-secondary"}
+              disabled={pending !== null}
               onClick={() => {
                 setSlug(item);
                 setNotice(null);
@@ -344,6 +386,7 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
               key={item}
               type="button"
               className={item === locale ? "btn btn-primary" : "btn btn-secondary"}
+              disabled={pending !== null}
               onClick={() => setLocale(item)}
             >
               {item === "es" ? "Español (ES)" : "English (EN)"}
@@ -361,6 +404,7 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
             className="textarea config-textarea"
             value={activeBody}
             spellCheck={false}
+            disabled={pending !== null}
             onChange={(event) => updateBody(event.target.value)}
           />
           {activeBody.trim().length === 0 ? (
@@ -378,6 +422,7 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
                 key={field.key}
                 type="button"
                 className="btn btn-secondary"
+                disabled={pending !== null}
                 onClick={() => insertPlaceholder(field.key)}
               >
                 {`{{legal.${field.key}}}`}
@@ -406,7 +451,14 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
           <button
             type="button"
             className="btn btn-secondary"
-            disabled={pending !== null}
+            disabled={!canApprove}
+            title={
+              dirty
+                ? "Guarda los cambios antes de aprobar"
+                : !hasSavedContent
+                  ? "Guarda el contenido primero"
+                  : undefined
+            }
             onClick={() => approve()}
           >
             {pending === "approve" ? "Aprobando…" : "Aprobar contenido legal"}

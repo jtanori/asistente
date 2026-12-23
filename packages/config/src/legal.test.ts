@@ -22,12 +22,18 @@ describe("legal content schemas", () => {
     expect(parsed.success).toBe(true);
   });
 
-  it("rejects invalid urls, emails and dates", () => {
+  it("rejects invalid urls, emails and impossible calendar dates", () => {
     expect(
       legalContentPatchSchema.safeParse({
         settings: { websiteUrl: "not-a-url", arcoEmail: "bad", lastUpdated: "22-12-2026" },
       }).success,
     ).toBe(false);
+    expect(
+      legalContentPatchSchema.safeParse({ settings: { lastUpdated: "2026-02-31" } }).success,
+    ).toBe(false);
+    expect(
+      legalContentPatchSchema.safeParse({ settings: { lastUpdated: "2026-02-28" } }).success,
+    ).toBe(true);
   });
 
   it("extracts placeholder keys and analyzes unknown/unresolved/missing docs", () => {
