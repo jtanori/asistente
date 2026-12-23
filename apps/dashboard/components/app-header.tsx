@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { hardNavigate } from "@/lib/navigation";
 import { useAppShell } from "./app-shell-provider";
+import { useUnsavedChanges } from "./unsaved-changes-provider";
 
 const DESTINATIONS = [
   { href: "/", label: "Bandeja" },
@@ -19,6 +20,7 @@ function isActive(pathname: string, href: string): boolean {
 export function AppHeader() {
   const pathname = usePathname();
   const { user } = useAppShell();
+  const { confirmDiscard } = useUnsavedChanges();
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement>(null);
@@ -50,13 +52,20 @@ export function AppHeader() {
     };
   }, [menuOpen]);
 
-  async function logout() {
+  async function performLogout() {
     setLoggingOut(true);
     try {
       await fetch("/api/logout", { method: "POST" });
     } finally {
       hardNavigate("/login");
     }
+  }
+
+  function logout() {
+    setMenuOpen(false);
+    confirmDiscard(() => {
+      void performLogout();
+    });
   }
 
   return (

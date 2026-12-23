@@ -127,6 +127,9 @@ check "/terms?x=1" 200 "public legal page ignores query strings"
 check /login 200 "login without session"
 check /conversations 307 "protected page redirects to login"
 check / 307 "protected root redirects to login"
+check /asistente 307 "protected assistant redirects to login"
+check /knowledge 307 "protected legacy knowledge redirects to login"
+check /settings 307 "protected legacy settings redirects to login"
 check /Terms 307 "route allow-list is case-sensitive"
 # Note: the middleware only checks that the session cookie is *present*; it
 # does not verify the JWT. That is deliberate (the API is the auth boundary:

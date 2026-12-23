@@ -102,7 +102,7 @@ const knowledge = {
       category: "Check-in",
       question: "¿A qué hora es el check-in?",
       answer: "El check-in es a partir de las 15:00.",
-      status: "approved",
+      status: "published",
       updatedAt: NOW,
     },
   ],
@@ -138,6 +138,7 @@ async function mockApi(page: Page): Promise<void> {
     else if (backendPath === "conversations") payload = conversations;
     else if (backendPath === "leads") payload = leads;
     else if (backendPath === "knowledge") payload = knowledge;
+    else if (backendPath === "knowledge-gaps") payload = { gaps: [] };
     else if (backendPath === "settings") payload = settings;
     else {
       await route.fulfill({
@@ -191,9 +192,9 @@ test("captura full-page de pantallas públicas y privadas", async ({ browser }) 
     ["inbox", "/"],
     ["inbox-clients", "/?tab=clientes"],
     ["conversation-detail", "/?c=conv-demo"],
-    ["assistant", "/asistente"],
-    ["knowledge", "/knowledge"],
-    ["settings", "/settings"],
+    ["assistant-summary", "/asistente"],
+    ["assistant-knowledge", "/asistente?tab=conocimiento"],
+    ["assistant-settings", "/asistente?tab=configuracion"],
   ] as const) {
     await appPage.goto(route, { waitUntil: "networkidle" });
     if (name === "conversation-detail") {
