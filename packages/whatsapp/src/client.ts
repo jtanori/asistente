@@ -29,6 +29,17 @@ export interface SendTemplateInput {
 
 export type SendTemplateResult = SendTextResult;
 
+/**
+ * Cloud API accepts digits without "+". Mexican WhatsApp inbound `from` / wa_id
+ * values may carry the legacy mobile "1" (521 + 10 digits), while the canonical
+ * E.164 recipient used by Cloud API and test-number allowlists is 52 + 10 digits.
+ */
+export function normalizeWhatsAppRecipient(value: string): string {
+  const digits = value.replace(/\D/g, "");
+  const canonical = /^521\d{10}$/.test(digits) ? `52${digits.slice(3)}` : digits;
+  return canonical.length > 0 ? `+${canonical}` : "";
+}
+
 interface GraphErrorBody {
   error?: { message?: string; code?: number | string };
 }
@@ -80,14 +91,15 @@ export class WhatsAppClient {
 
   async sendText(input: SendTextInput): Promise<SendTextResult> {
     const { phoneNumberId, to, body } = input;
-    if (!phoneNumberId || !to || !body) {
+    const recipient = normalizeWhatsAppRecipient(to);
+    if (!phoneNumberId || !recipient || !body) {
       throw new WhatsAppApiError("phoneNumberId, to and body are required", 0, "invalid_request");
     }
 
     const data = await this.request<SendMessageBody>(`/${phoneNumberId}/messages`, {
       messaging_product: "whatsapp",
       type: "text",
-      to,
+      to: recipient,
       text: { preview_url: false, body },
     });
 
@@ -101,7 +113,8 @@ export class WhatsAppClient {
 
   async sendTemplate(input: SendTemplateInput): Promise<SendTemplateResult> {
     const { phoneNumberId, to, templateName, language, bodyParameters } = input;
-    if (!phoneNumberId || !to || !templateName || !language) {
+    const recipient = normalizeWhatsAppRecipient(to);
+    if (!phoneNumberId || !recipient || !templateName || !language) {
       throw new WhatsAppApiError(
         "phoneNumberId, to, templateName and language are required",
         0,
@@ -121,7 +134,7 @@ export class WhatsAppClient {
 
     const data = await this.request<SendMessageBody>(`/${phoneNumberId}/messages`, {
       messaging_product: "whatsapp",
-      to,
+      to: recipient,
       type: "template",
       template: {
         name: templateName,

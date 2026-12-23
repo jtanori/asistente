@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { WhatsAppApiError, WhatsAppClient } from "./client.ts";
+import { normalizeWhatsAppRecipient, WhatsAppApiError, WhatsAppClient } from "./client.ts";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -30,6 +30,22 @@ describe("WhatsAppClient", () => {
     const headers = (first?.init?.headers ?? {}) as Record<string, string>;
     expect(headers.Authorization).toBe("Bearer token-1");
     expect(String(first?.init?.body)).toContain("Hola");
+  });
+
+  it("normalizes Mexican legacy 521 recipients to canonical 52 before sending", async () => {
+    expect(normalizeWhatsAppRecipient("+52 1 638 128 1004")).toBe("+526381281004");
+    expect(normalizeWhatsAppRecipient("5216381281004")).toBe("+526381281004");
+    expect(normalizeWhatsAppRecipient("+1 555 649 3867")).toBe("+15556493867");
+    expect(normalizeWhatsAppRecipient("")).toBe("");
+
+    const bodies: string[] = [];
+    const fetchImpl = (async (_url: string | URL | Request, init?: RequestInit) => {
+      bodies.push(String(init?.body));
+      return jsonResponse({ messages: [{ id: "wamid.MX" }] });
+    }) as unknown as typeof fetch;
+    const client = new WhatsAppClient({ accessToken: "t", fetchImpl });
+    await client.sendText({ phoneNumberId: "1", to: "5216381281004", body: "Hola" });
+    expect(JSON.parse(bodies[0] ?? "{}")).toMatchObject({ to: "+526381281004" });
   });
 
   it("throws WhatsAppApiError with a retryable 429", async () => {
@@ -138,7 +154,7 @@ describe("WhatsAppClient", () => {
     const body = JSON.parse(String(call?.init?.body)) as Record<string, unknown>;
     expect(body).toEqual({
       messaging_product: "whatsapp",
-      to: "521555000000",
+      to: "+521555000000",
       type: "template",
       template: {
         name: "owner_alert",
