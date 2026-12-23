@@ -36,7 +36,8 @@ export type SendTemplateResult = SendTextResult;
  */
 export function normalizeWhatsAppRecipient(value: string): string {
   const digits = value.replace(/\D/g, "");
-  return /^521\d{10}$/.test(digits) ? `52${digits.slice(3)}` : digits;
+  const canonical = /^521\d{10}$/.test(digits) ? `52${digits.slice(3)}` : digits;
+  return canonical.length > 0 ? `+${canonical}` : "";
 }
 
 interface GraphErrorBody {

@@ -33,9 +33,10 @@ describe("WhatsAppClient", () => {
   });
 
   it("normalizes Mexican legacy 521 recipients to canonical 52 before sending", async () => {
-    expect(normalizeWhatsAppRecipient("+52 1 638 128 1004")).toBe("526381281004");
-    expect(normalizeWhatsAppRecipient("5216381281004")).toBe("526381281004");
-    expect(normalizeWhatsAppRecipient("+1 555 649 3867")).toBe("15556493867");
+    expect(normalizeWhatsAppRecipient("+52 1 638 128 1004")).toBe("+526381281004");
+    expect(normalizeWhatsAppRecipient("5216381281004")).toBe("+526381281004");
+    expect(normalizeWhatsAppRecipient("+1 555 649 3867")).toBe("+15556493867");
+    expect(normalizeWhatsAppRecipient("")).toBe("");
 
     const bodies: string[] = [];
     const fetchImpl = (async (_url: string | URL | Request, init?: RequestInit) => {
@@ -44,7 +45,7 @@ describe("WhatsAppClient", () => {
     }) as unknown as typeof fetch;
     const client = new WhatsAppClient({ accessToken: "t", fetchImpl });
     await client.sendText({ phoneNumberId: "1", to: "5216381281004", body: "Hola" });
-    expect(JSON.parse(bodies[0] ?? "{}")).toMatchObject({ to: "526381281004" });
+    expect(JSON.parse(bodies[0] ?? "{}")).toMatchObject({ to: "+526381281004" });
   });
 
   it("throws WhatsAppApiError with a retryable 429", async () => {
@@ -153,7 +154,7 @@ describe("WhatsAppClient", () => {
     const body = JSON.parse(String(call?.init?.body)) as Record<string, unknown>;
     expect(body).toEqual({
       messaging_product: "whatsapp",
-      to: "521555000000",
+      to: "+521555000000",
       type: "template",
       template: {
         name: "owner_alert",
