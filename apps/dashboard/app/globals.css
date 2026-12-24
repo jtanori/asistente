@@ -2009,6 +2009,11 @@ a:hover {
   align-items: start;
 }
 
+.onboarding-layout > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .onboarding-steps {
   list-style: none;
   margin: 0;
@@ -2122,10 +2127,12 @@ a:hover {
 
 @media (max-width: 800px) {
   .onboarding-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .onboarding-steps {
+    width: 100%;
+    max-width: 100%;
     flex-direction: row;
     overflow-x: auto;
     padding-bottom: 4px;
