@@ -13,7 +13,7 @@ wrong app — rewrite it against `apps/dashboard` / `apps/api`.
 
 ## Sandbox capabilities
 
-- Node.js ≥ 20 + pnpm 12.30.1 (`corepack enable`). `pnpm install --frozen-lockfile` works.
+- Node.js ≥ 20.19 + pnpm 12.30.1 (`corepack enable`). `pnpm install --frozen-lockfile` works.
 - Network allowlist: `github.com`, `codeload.github.com`, `api.github.com`,
   `registry.npmjs.org`, `pypi.org`. No other hosts.
 - Docker/Postgres for integration tests: `pnpm db:up` (PostgreSQL on
