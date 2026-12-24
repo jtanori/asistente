@@ -6,6 +6,7 @@ import { ApiError, api, messageFromBody } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import type { Summary } from "@/lib/types";
 import { HealthSummaryCard } from "./health-summary-card";
+import { OnboardingBanner } from "./onboarding-banner";
 
 export function SummaryTab() {
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -118,6 +119,8 @@ export function SummaryTab() {
         <span>Último evento:</span>{" "}
         {summary.lastEventAt ? formatDateTime(summary.lastEventAt) : "Sin eventos aún"}
       </p>
+
+      <OnboardingBanner />
 
       <HealthSummaryCard />
     </div>
