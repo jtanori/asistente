@@ -169,10 +169,11 @@ test("shows attention reasons, action and pending counts", async ({ page }) => {
   await expect(
     card.getByText("Hay conversaciones esperando atención humana."),
   ).toBeVisible();
-  await expect(card.getByText(/400:131030/)).toBeVisible();
-  await expect(
-    card.getByText("Acción sugerida: Revisa la lista de destinatarios permitidos en Meta."),
-  ).toBeVisible();
+  const alertDetail = card.locator(".health-alert-detail");
+  await expect(alertDetail).toContainText("400:131030");
+  await expect(alertDetail).toContainText(
+    "Acción sugerida: Revisa la lista de destinatarios permitidos en Meta.",
+  );
   await expect(card.getByRole("link", { name: "2 esperando atención" })).toBeVisible();
   await expect(card.getByRole("link", { name: "1 atendidas por una persona" })).toBeVisible();
 });
@@ -184,8 +185,8 @@ test("shows disconnected state for an inactive channel", async ({ page }) => {
 
   await expect(page.getByRole("link", { name: /Sin conexión/ })).toBeVisible();
   const card = page.locator("#salud");
-  await expect(card.getByText("Sin conexión")).toBeVisible();
-  await expect(card.getByText("Inactivo")).toBeVisible();
+  await expect(card.getByText("Sin conexión", { exact: true })).toBeVisible();
+  await expect(card.getByText("Inactivo", { exact: true })).toBeVisible();
   await expect(
     card.getByText("WhatsApp no está conectado; el canal está inactivo."),
   ).toBeVisible();
