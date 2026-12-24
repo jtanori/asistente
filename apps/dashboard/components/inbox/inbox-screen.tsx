@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { api, messageFromBody } from "@/lib/api";
+import { ApiError, api, messageFromBody } from "@/lib/api";
+import { EmptyState } from "@/components/ui";
 import {
   inboxHref,
   parseConversationParam,
@@ -71,7 +72,9 @@ export function InboxScreen() {
       .catch((cause: unknown) => {
         if (seq !== listSeq.current) return;
         setConversationsError(
-          messageFromBody(cause, "No se pudieron cargar las conversaciones."),
+          cause instanceof ApiError && cause.status >= 500
+            ? "No se pudieron cargar las conversaciones."
+            : messageFromBody(cause, "No se pudieron cargar las conversaciones."),
         );
       })
       .finally(() => {
@@ -89,7 +92,11 @@ export function InboxScreen() {
       })
       .catch((cause: unknown) => {
         if (seq !== leadsSeq.current) return;
-        setLeadsError(messageFromBody(cause, "No se pudieron cargar los clientes."));
+        setLeadsError(
+          cause instanceof ApiError && cause.status >= 500
+            ? "No se pudieron cargar los clientes."
+            : messageFromBody(cause, "No se pudieron cargar los clientes."),
+        );
       })
       .finally(() => {
         if (seq === leadsSeq.current) setLeadsLoading(false);
@@ -108,7 +115,11 @@ export function InboxScreen() {
       })
       .catch((cause: unknown) => {
         if (seq !== detailSeq.current) return;
-        setDetailError(messageFromBody(cause, "No se pudo cargar la conversación."));
+        setDetailError(
+          cause instanceof ApiError && cause.status >= 500
+            ? "No se pudo cargar la conversación."
+            : messageFromBody(cause, "No se pudo cargar la conversación."),
+        );
       });
   }, [selectedId]);
 
@@ -175,6 +186,13 @@ export function InboxScreen() {
     const dialog = dialogRef.current;
     if (dialog && !dialog.open) dialog.showModal();
   }, [contextOpen]);
+
+  const closeContext = useCallback(() => {
+    setContextOpen(false);
+    window.requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>("[data-context-toggle]")?.focus();
+    });
+  }, []);
 
   const refreshThread = useCallback(() => {
     loadDetail();
@@ -293,9 +311,7 @@ export function InboxScreen() {
             />
           ) : (
             <section className="inbox-thread-panel inbox-empty" aria-label="Conversación">
-              <p className="empty flush">
-                Selecciona una conversación de la lista para ver el hilo y responder.
-              </p>
+              <EmptyState description="Selecciona una conversación de la lista para ver el hilo y responder." />
             </section>
           )}
 
@@ -311,9 +327,7 @@ export function InboxScreen() {
                 onOpenClients={handleOpenClients}
               />
             ) : (
-              <p className="empty flush">
-                Selecciona una conversación para ver el contexto del cliente.
-              </p>
+              <EmptyState description="Selecciona una conversación para ver el contexto del cliente." />
             )}
           </aside>
         </div>
@@ -327,7 +341,10 @@ export function InboxScreen() {
           onClose={() => setContextOpen(false)}
           onCancel={(event) => {
             event.preventDefault();
-            setContextOpen(false);
+            closeContext();
+          }}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) closeContext();
           }}
         >
           <div className="context-dialog-header">
@@ -336,7 +353,7 @@ export function InboxScreen() {
               type="button"
               className="btn btn-secondary"
               aria-label="Cerrar contexto"
-              onClick={() => setContextOpen(false)}
+              onClick={closeContext}
             >
               Cerrar
             </button>

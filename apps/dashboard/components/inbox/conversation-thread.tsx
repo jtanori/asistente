@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { api, messageFromBody } from "@/lib/api";
+import { EmptyState, ErrorState, InlineNotice, LoadingState } from "@/components/ui";
+import { ApiError, api, messageFromBody } from "@/lib/api";
 import { formatTime, OWNER_DOT_CLASS, OWNER_LABELS } from "@/lib/format";
 import type { ConversationDetail, MessageItem } from "@/lib/types";
 
@@ -37,6 +38,7 @@ export function ConversationThread({
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState<"takeover" | "send" | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   if (error) {
     return (
@@ -44,12 +46,7 @@ export function ConversationThread({
         <button type="button" className="btn-link mobile-back" onClick={onBack}>
           Volver
         </button>
-        <div className="error-box" role="alert">
-          <p className="flush">{error}</p>
-          <button type="button" className="btn btn-secondary mt-8" onClick={onRetry}>
-            Reintentar
-          </button>
-        </div>
+        <ErrorState message={error} onRetry={onRetry} />
       </section>
     );
   }
@@ -60,7 +57,11 @@ export function ConversationThread({
         <button type="button" className="btn-link mobile-back" onClick={onBack}>
           Volver
         </button>
-        <p className="loading">{loading ? "Cargando conversación…" : "Selecciona una conversación."}</p>
+        {loading ? (
+          <LoadingState label="Cargando conversación…" />
+        ) : (
+          <EmptyState description="Selecciona una conversación." />
+        )}
       </section>
     );
   }
@@ -71,14 +72,25 @@ export function ConversationThread({
   async function toggleOwnership() {
     setPending("takeover");
     setActionError(null);
+    setNotice(null);
     try {
       await api(
         `conversations/${conversation.id}/${owned ? "release" : "takeover"}`,
         { method: "POST" },
       );
       await onRefresh();
+      setNotice(
+        owned
+          ? "Conversación devuelta al asistente."
+          : "Conversación tomada por una persona.",
+      );
     } catch (cause) {
-      setActionError(messageFromBody(cause, "No se pudo cambiar el estado de la conversación."));
+      const fallback = "No se pudo cambiar el estado de la conversación.";
+      setActionError(
+        cause instanceof ApiError && cause.status >= 500
+          ? fallback
+          : messageFromBody(cause, fallback),
+      );
     } finally {
       setPending(null);
     }
@@ -91,6 +103,7 @@ export function ConversationThread({
 
     setPending("send");
     setActionError(null);
+    setNotice(null);
     try {
       await api(`conversations/${conversation.id}/messages`, {
         method: "POST",
@@ -98,8 +111,14 @@ export function ConversationThread({
       });
       setDraft("");
       await onRefresh();
+      setNotice("Mensaje enviado.");
     } catch (cause) {
-      setActionError(messageFromBody(cause, "No se pudo enviar el mensaje."));
+      const fallback = "No se pudo enviar el mensaje.";
+      setActionError(
+        cause instanceof ApiError && cause.status >= 500
+          ? fallback
+          : messageFromBody(cause, fallback),
+      );
     } finally {
       setPending(null);
     }
@@ -128,7 +147,12 @@ export function ConversationThread({
         </div>
 
         <div className="thread-actions">
-          <button type="button" className="btn btn-secondary context-toggle" onClick={onOpenContext}>
+          <button
+            type="button"
+            className="btn btn-secondary context-toggle"
+            data-context-toggle
+            onClick={onOpenContext}
+          >
             Contexto
           </button>
           <button
@@ -146,13 +170,16 @@ export function ConversationThread({
         </div>
       </div>
 
-      {actionError ? (
-        <p className="error-text" role="alert">
-          {actionError}
-        </p>
-      ) : null}
+      {actionError ? <InlineNotice tone="error">{actionError}</InlineNotice> : null}
+      {notice ? <InlineNotice tone="success">{notice}</InlineNotice> : null}
 
-      <div className="thread" role="log" aria-live="polite" aria-relevant="additions">
+      <div
+        className="thread"
+        role="log"
+        aria-label="Mensajes de la conversación"
+        aria-live="polite"
+        aria-relevant="additions"
+      >
         {messages.length === 0 ? (
           <p className="empty">Todavía no hay mensajes en esta conversación.</p>
         ) : (
@@ -194,9 +221,13 @@ export function ConversationThread({
               className="textarea"
               rows={2}
               placeholder="Escribe tu respuesta"
+              aria-describedby="respuesta-help"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
             />
+            <p id="respuesta-help" className="meta flush visually-hidden">
+              El mensaje se envía con el botón Enviar.
+            </p>
             <button
               type="submit"
               className="btn btn-primary"

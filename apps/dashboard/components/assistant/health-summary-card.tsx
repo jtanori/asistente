@@ -2,6 +2,7 @@
 
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useShellHealth } from "@/components/app-shell-provider";
+import { ErrorState, LoadingState } from "@/components/ui";
 import { formatDateTime } from "@/lib/format";
 import type { DashboardHealth, HealthReason, HealthStatus } from "@/lib/types";
 
@@ -60,7 +61,7 @@ export function HealthSummaryCard() {
             Salud de conexión
           </h2>
           {health ? (
-            <p className="health-status-line">
+            <p className="health-status-line" aria-live="polite">
               <span className={`badge health-badge-${STATUS_TONE[health.status]}`}>
                 {STATUS_LABEL[health.status]}
               </span>
@@ -80,18 +81,12 @@ export function HealthSummaryCard() {
 
       {!health ? (
         loading ? (
-          <p className="loading" role="status">
-            Verificando salud del asistente…
-          </p>
+          <LoadingState label="Verificando salud del asistente…" />
         ) : (
-          <div className="error-box" role="alert">
-            <p className="flush">
-              No se pudo verificar la salud del asistente. Intenta de nuevo.
-            </p>
-            <button type="button" className="btn btn-secondary mt-8" onClick={refresh}>
-              Reintentar
-            </button>
-          </div>
+          <ErrorState
+            message="No se pudo verificar la salud del asistente. Intenta de nuevo."
+            onRetry={refresh}
+          />
         )
       ) : (
         <>

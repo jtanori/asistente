@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { api, messageFromBody } from "@/lib/api";
+import { EmptyState, ErrorState, InlineNotice, LoadingState } from "@/components/ui";
+import { ApiError, api, messageFromBody } from "@/lib/api";
 import { formatDateTime, LEAD_STATUS_LABELS, OWNER_DOT_CLASS, OWNER_LABELS } from "@/lib/format";
 import { formatLeadPayload, leadsForPhone } from "@/lib/inbox";
 import type { ConversationDetail, Lead } from "@/lib/types";
@@ -27,17 +28,25 @@ export function ContextPanel({
 }: ContextPanelProps) {
   const [pendingLeadId, setPendingLeadId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const matchedLeads = leads ? leadsForPhone(leads, conversation.phone).slice(0, 3) : [];
 
   async function changeLeadStatus(leadId: string, status: string) {
     setPendingLeadId(leadId);
     setActionError(null);
+    setNotice(null);
     try {
       await api(`leads/${leadId}`, { method: "PATCH", body: { status } });
       await onLeadUpdated();
+      setNotice("Estado del cliente actualizado.");
     } catch (cause) {
-      setActionError(messageFromBody(cause, "No se pudo actualizar el estado del cliente."));
+      const fallback = "No se pudo actualizar el estado del cliente.";
+      setActionError(
+        cause instanceof ApiError && cause.status >= 500
+          ? fallback
+          : messageFromBody(cause, fallback),
+      );
     } finally {
       setPendingLeadId(null);
     }
@@ -87,36 +96,15 @@ export function ContextPanel({
           </button>
         </div>
 
-        {actionError ? (
-          <p className="error-text" role="alert">
-            {actionError}
-          </p>
-        ) : null}
+        {actionError ? <InlineNotice tone="error">{actionError}</InlineNotice> : null}
+        {notice ? <InlineNotice tone="success">{notice}</InlineNotice> : null}
 
-        {leadsError && !leads ? (
-          <div className="error-box" role="alert">
-            <p className="flush">{leadsError}</p>
-            <button type="button" className="btn btn-secondary mt-8" onClick={onRetryLeads}>
-              Reintentar
-            </button>
-          </div>
-        ) : null}
+        {leadsError ? <ErrorState message={leadsError} onRetry={onRetryLeads} /> : null}
 
-        {leadsError && leads ? (
-          <div className="error-box" role="alert">
-            <p className="flush">{leadsError}</p>
-            <button type="button" className="btn btn-secondary mt-8" onClick={onRetryLeads}>
-              Reintentar
-            </button>
-          </div>
-        ) : null}
-
-        {leadsLoading && !leads ? <p className="loading">Cargando cliente…</p> : null}
+        {leadsLoading && !leads ? <LoadingState label="Cargando cliente…" /> : null}
 
         {leads && matchedLeads.length === 0 ? (
-          <p className="muted flush">
-            No hay un cliente reciente para este contacto.
-          </p>
+          <EmptyState description="No hay un cliente reciente para este contacto." />
         ) : null}
 
         {matchedLeads.map((lead, index) => {

@@ -9,8 +9,11 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <AppShellProvider>
       <UnsavedChangesProvider>
+        <a href="#contenido" className="skip-link">
+          Saltar al contenido
+        </a>
         <AppHeader />
-        <main id="contenido" className="container page app-main">
+        <main id="contenido" tabIndex={-1} className="container page app-main">
           {children}
         </main>
       </UnsavedChangesProvider>

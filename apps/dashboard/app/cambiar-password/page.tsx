@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { hardNavigate } from "@/lib/navigation";
+import { LoadingState } from "@/components/ui";
 
 /**
  * Forced first-login password change (B5). After a successful change the page
@@ -68,9 +69,7 @@ function ChangePasswordForm() {
     <main className="login-screen">
       <div className="login-card">
         <h1 className="section-title">Cambiar contraseña</h1>
-        <p className="meta" style={{ marginTop: 0 }}>
-          Debes cambiar la contraseña antes de continuar.
-        </p>
+        <p className="meta flush">Debes cambiar la contraseña antes de continuar.</p>
 
         <form onSubmit={submit} className="stack">
           {error ? (
