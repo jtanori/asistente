@@ -1507,6 +1507,93 @@ a:hover {
   margin-top: var(--space-4);
 }
 
+/* ------------------------------------------------------ settings editor */
+
+.config-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.config-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.config-fieldset {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-4);
+  margin: 0;
+  min-width: 0;
+}
+
+.config-fieldset + .config-fieldset {
+  margin-top: var(--space-4);
+}
+
+.config-legend {
+  font-size: 16px;
+  font-weight: 600;
+  padding: 0 var(--space-2);
+  margin-left: calc(var(--space-2) * -1);
+}
+
+.config-fieldset > .field,
+.config-fieldset > .field-row,
+.config-fieldset > .checkbox-list + .field,
+.config-fieldset > .checkbox-list + .field-row {
+  margin-top: var(--space-4);
+}
+
+.config-subfieldset {
+  border: 0;
+  padding: 0;
+  margin: var(--space-4) 0 0;
+  min-width: 0;
+}
+
+.config-subfieldset .field {
+  margin-top: var(--space-4);
+}
+
+.config-fieldset .field-row .field {
+  margin-top: 0;
+}
+
+.config-fieldset .checkbox-list + .meta,
+.config-fieldset .meta {
+  margin-top: var(--space-2);
+}
+
+.config-advanced {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-4);
+}
+
+.config-advanced summary {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.config-advanced-body {
+  margin-top: var(--space-3);
+}
+
+.input:disabled,
+.select:disabled,
+.textarea:disabled {
+  background: var(--bg);
+  color: var(--text-muted);
+}
+
 @media (max-width: 640px) {
   .assistant-panel {
     padding: var(--space-4);

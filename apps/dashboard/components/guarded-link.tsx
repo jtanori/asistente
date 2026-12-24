@@ -59,10 +59,13 @@ export function GuardedLink({
         if (!hasUnsavedChanges()) return;
         event.preventDefault();
         const target = hrefToPath(href);
-        confirmDiscard(() => {
-          if (replace) router.replace(target, { scroll: scroll ?? true });
-          else router.push(target, { scroll: scroll ?? true });
-        });
+        confirmDiscard(
+          () => {
+            if (replace) router.replace(target, { scroll: scroll ?? true });
+            else router.push(target, { scroll: scroll ?? true });
+          },
+          { target },
+        );
       }}
     />
   );
