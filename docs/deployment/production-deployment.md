@@ -141,6 +141,10 @@ set`, ver §2.4). Valores actuales de producción:
 | `LLM_ENDPOINT` | endpoint OpenAI-compatible, p. ej. `https://integrate.api.nvidia.com/v1` |
 | `LLM_MODEL` | modelo con salida estructurada (`json_schema` estricto) y temperatura; p. ej. `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning` |
 | `LLM_API_KEY` | credencial real del proveedor LLM |
+| `LLM_CAPACITY_MAX_CONCURRENT` | opcional; default `8`. Capacidad LLM por proceso compartida entre live y preview |
+| `LLM_CAPACITY_RESERVED_LIVE_SLOTS` | opcional; default `2`. Slots que preview nunca ocupa; debe ser menor que `LLM_CAPACITY_MAX_CONCURRENT` |
+| `PREVIEW_LLM_MAX_CONCURRENT` | opcional; default `2`. Concurrencia máxima de preview |
+| `PREVIEW_LLM_MAX_PER_MINUTE` | opcional; default `60`. Cupo global de preview por minuto; al agotarse responde 429 sin bloquear live |
 | `JWT_SECRET` | secreto aleatorio ≥ 32 caracteres |
 | `MAKE_WEBHOOK_SIGNING_SECRET` | secreto aleatorio ≥ 16 caracteres |
 | `META_VERIFY_TOKEN` | token aleatorio que luego se pega en Meta |

@@ -26,6 +26,10 @@ import { HandoffService } from "../src/services/handoff-service.ts";
 import { Notifier } from "../src/services/notifier.ts";
 import { processInbound } from "../src/services/message-pipeline.ts";
 import type { PipelineDeps, WaGateway } from "../src/services/pipeline-deps.ts";
+import {
+  PreviewCapacityError,
+  createLlmCapacityGuard,
+} from "../src/services/llm-capacity.ts";
 
 const CHANNEL = "ITEST_PNID";
 const SLUG = "itest-tenant";
@@ -196,6 +200,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("message pipeline (integration)"
     turnInputs.length = 0;
     turnOverride = null;
     turnError = null;
+    deps.llmCapacity = undefined;
   });
 
   afterAll(async () => {
@@ -503,6 +508,31 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("message pipeline (integration)"
 
     expect(sent).toHaveLength(2);
     expect(turnInputs).toHaveLength(1);
+  });
+
+  it("live pipeline still generates when preview capacity is exhausted", async () => {
+    const guard = createLlmCapacityGuard({
+      maxConcurrent: 2,
+      reservedLiveSlots: 1,
+      previewMaxConcurrent: 1,
+      previewMaxPerMinute: 1,
+    });
+    const release = guard.acquirePreview();
+    release();
+    expect(() => guard.acquirePreview()).toThrowError(PreviewCapacityError);
+    deps.llmCapacity = guard;
+
+    await processInbound(deps, {
+      providerMessageId: "wamid.CAPACITY.1",
+      phoneNumberId: CHANNEL,
+      from: "+521555000012",
+      text: "¿A qué hora es el check-in?",
+      timestamp: Math.floor(Date.now() / 1000),
+    });
+
+    expect(sent).toHaveLength(1);
+    expect(turnInputs).toHaveLength(1);
+    expect(guard.snapshot().liveInFlight).toBe(0);
   });
 
   it("Tier 0 explicit escalation respects handoff disabled without calling the LLM", async () => {

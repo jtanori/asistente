@@ -47,6 +47,10 @@ const envSchema = z.object({
     .transform((value) => value || "https://api.openai.com/v1"),
   LLM_MODE: z.enum(["auto", "live", "offline"]).default("auto"),
   LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(20000),
+  LLM_CAPACITY_MAX_CONCURRENT: z.coerce.number().int().positive().default(8),
+  LLM_CAPACITY_RESERVED_LIVE_SLOTS: z.coerce.number().int().min(0).default(2),
+  PREVIEW_LLM_MAX_CONCURRENT: z.coerce.number().int().positive().default(2),
+  PREVIEW_LLM_MAX_PER_MINUTE: z.coerce.number().int().positive().default(60),
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
   MAKE_WEBHOOK_SIGNING_SECRET: z
     .string()
@@ -148,6 +152,11 @@ export function loadEnv(options: { loadDotEnv?: boolean } = {}): Env {
   assertNoPlaceholders();
 
   const env = parsed.data;
+  if (env.LLM_CAPACITY_RESERVED_LIVE_SLOTS >= env.LLM_CAPACITY_MAX_CONCURRENT) {
+    throw new Error(
+      "Invalid environment:\n  LLM_CAPACITY_RESERVED_LIVE_SLOTS: must be less than LLM_CAPACITY_MAX_CONCURRENT",
+    );
+  }
   if (env.LLM_MODE === "live" && isOfflineLlmKey(env.LLM_API_KEY)) {
     throw new Error(
       "LLM_MODE=live requires a real LLM_API_KEY (empty or placeholder-shaped keys are not allowed).",

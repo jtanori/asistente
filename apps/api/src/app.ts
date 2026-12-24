@@ -11,6 +11,7 @@ import { messages } from "@ab/database";
 import { WhatsAppClient } from "@ab/whatsapp";
 import type { StatusUpdate } from "@ab/whatsapp";
 import { createAuthenticate } from "./auth.ts";
+import { createLlmCapacityGuard } from "./services/llm-capacity.ts";
 import { loadEnv } from "./env.ts";
 import type { Env } from "./env.ts";
 import type { Logger } from "./logger.ts";
@@ -159,6 +160,13 @@ export async function buildApp(overrides: BuildOverrides = {}) {
       .where(eq(messages.providerId, status.providerMessageId));
   };
 
+  const llmCapacity = createLlmCapacityGuard({
+    maxConcurrent: env.LLM_CAPACITY_MAX_CONCURRENT,
+    reservedLiveSlots: env.LLM_CAPACITY_RESERVED_LIVE_SLOTS,
+    previewMaxConcurrent: env.PREVIEW_LLM_MAX_CONCURRENT,
+    previewMaxPerMinute: env.PREVIEW_LLM_MAX_PER_MINUTE,
+  });
+
   const pipeline: PipelineDeps = {
     db,
     configService,
@@ -167,6 +175,7 @@ export async function buildApp(overrides: BuildOverrides = {}) {
     ai,
     wa,
     logger,
+    llmCapacity,
   };
 
   const deps: AppDeps = {
@@ -178,6 +187,7 @@ export async function buildApp(overrides: BuildOverrides = {}) {
     notifier,
     ai,
     wa,
+    llmCapacity,
     pipeline,
     applyStatusUpdate,
   };

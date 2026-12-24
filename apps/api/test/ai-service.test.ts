@@ -30,6 +30,10 @@ function makeEnv(overrides: Partial<Env> = {}): Env {
     API_BASE_URL: "http://localhost:3001",
     DASHBOARD_URL: "http://localhost:3000",
     LLM_TIMEOUT_MS: 20000,
+    LLM_CAPACITY_MAX_CONCURRENT: 8,
+    LLM_CAPACITY_RESERVED_LIVE_SLOTS: 2,
+    PREVIEW_LLM_MAX_CONCURRENT: 2,
+    PREVIEW_LLM_MAX_PER_MINUTE: 60,
     WHATSAPP_TYPING_INDICATOR_ENABLED: false,
     ...overrides,
   };
@@ -168,6 +172,10 @@ describe("loadEnv LLM configuration", () => {
       "API_BASE_URL",
       "DASHBOARD_URL",
       "LLM_TIMEOUT_MS",
+      "LLM_CAPACITY_MAX_CONCURRENT",
+      "LLM_CAPACITY_RESERVED_LIVE_SLOTS",
+      "PREVIEW_LLM_MAX_CONCURRENT",
+      "PREVIEW_LLM_MAX_PER_MINUTE",
       "WHATSAPP_TYPING_INDICATOR_ENABLED",
     ]) {
       delete process.env[key];
@@ -254,6 +262,28 @@ describe("loadEnv LLM configuration", () => {
     expect(() => loadEnv({ loadDotEnv: false })).toThrow(/Invalid environment/);
     setEnv({ LLM_TIMEOUT_MS: "bogus" });
     expect(() => loadEnv({ loadDotEnv: false })).toThrow(/Invalid environment/);
+  });
+
+  it("defaults and validates preview LLM capacity limits", () => {
+    setEnv({
+      LLM_CAPACITY_MAX_CONCURRENT: undefined,
+      LLM_CAPACITY_RESERVED_LIVE_SLOTS: undefined,
+      PREVIEW_LLM_MAX_CONCURRENT: undefined,
+      PREVIEW_LLM_MAX_PER_MINUTE: undefined,
+    });
+    const env = loadEnv({ loadDotEnv: false });
+    expect(env.LLM_CAPACITY_MAX_CONCURRENT).toBe(8);
+    expect(env.LLM_CAPACITY_RESERVED_LIVE_SLOTS).toBe(2);
+    expect(env.PREVIEW_LLM_MAX_CONCURRENT).toBe(2);
+    expect(env.PREVIEW_LLM_MAX_PER_MINUTE).toBe(60);
+
+    setEnv({
+      LLM_CAPACITY_MAX_CONCURRENT: "2",
+      LLM_CAPACITY_RESERVED_LIVE_SLOTS: "2",
+    });
+    expect(() => loadEnv({ loadDotEnv: false })).toThrow(
+      /LLM_CAPACITY_RESERVED_LIVE_SLOTS: must be less than LLM_CAPACITY_MAX_CONCURRENT/,
+    );
   });
 
   it("parses WHATSAPP_TYPING_INDICATOR_ENABLED strictly and defaults to false", () => {
