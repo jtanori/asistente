@@ -158,11 +158,13 @@ enlazado. La próxima excepción tiene que justificarse igual, en el PR.
 
 ## 6. Pendientes y seguimiento
 
-- **Branch protection en `main`: activada** vía `gh api` (Settings → Branches).
-  Exige PR, checks `verify` y `PR scope contract`, rama al día, conversaciones
-  resueltas, bloquea force-push y borrado, y aplica también a administradores.
-  Como hay un único mantenedor, no exige aprobaciones ni revisión de CODEOWNER
-  (`required_approving_review_count: 0`, `require_code_owner_reviews: false`).
+- **Ruleset de `main` como única fuente de protección** (ver
+  `docs/operations/repository-security.md`): exige PR, checks `verify` y
+  `PR scope contract`, rama al día, conversaciones resueltas, squash,
+  bloquea force-push/borrado y aplica también a administradores. No exige
+  aprobaciones ni code-owner review (`required_approving_review_count: 0`,
+  `require_code_owner_review: false`) y no hay bypass actors: compatible con
+  solo-dev sin catch-22. No mantener además branch protection clásica.
 - **Revisión legal** de los textos DRAFT (`docs/security/privacy*.md`,
   `terms.md`) antes de uso con clientes reales → issue #9.
 

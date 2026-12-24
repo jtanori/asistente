@@ -4,10 +4,11 @@
 # no existen en GitHub y nunca dispararon revisión.)
 #
 # Nota: con un solo mantenedor, todas las rutas apuntan a @jtanori. La
-# distinción de rutas documenta intención; la protección real es la branch
-# protection activa en main (PR + checks verify/PR scope contract; ver
-# docs/workflow-plan.md §6). Orden: patrones específicos ANTES que los
-# generales (la última coincidencia gana en GitHub).
+# distinción de rutas documenta intención; la protección real es el Ruleset de
+# main (PR + checks verify/PR scope contract + conversaciones resueltas; ver
+# docs/operations/repository-security.md y docs/workflow-plan.md §6). Orden:
+# patrones específicos ANTES que los generales (la última coincidencia gana en
+# GitHub).
 
 # API y paquetes compartidos
 /apps/api/**        @jtanori
