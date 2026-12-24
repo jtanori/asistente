@@ -728,6 +728,55 @@ a:hover {
   min-width: 0;
 }
 
+.health-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.health-indicator:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.health-label-short {
+  display: none;
+}
+
+.health-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: var(--text-muted);
+}
+
+.health-dot-ok {
+  background: var(--ok);
+}
+
+.health-dot-attention {
+  background: var(--attention);
+}
+
+.health-dot-danger {
+  background: var(--danger);
+}
+
+.health-dot-unknown {
+  background: var(--text-faint);
+}
+
 .account-menu {
   position: relative;
   flex: 0 0 auto;
@@ -818,6 +867,18 @@ a:hover {
 
   .app-nav {
     display: none;
+  }
+
+  .health-indicator {
+    padding: 0 var(--space-2);
+  }
+
+  .health-label-long {
+    display: none;
+  }
+
+  .health-label-short {
+    display: inline;
   }
 
   .wordmark {
@@ -1592,6 +1653,91 @@ a:hover {
 .textarea:disabled {
   background: var(--bg);
   color: var(--text-muted);
+}
+
+/* ------------------------------------------------------- connection health */
+
+.health-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  background: var(--surface);
+  scroll-margin-top: 80px;
+}
+
+.health-status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+}
+
+.health-badge-ok {
+  background: #ecfdf3;
+  border-color: #abefc6;
+  color: #067647;
+}
+
+.health-badge-attention {
+  background: #fffaeb;
+  border-color: #fedf89;
+  color: #93370d;
+}
+
+.health-badge-danger {
+  background: #fef3f2;
+  border-color: #fecdca;
+  color: #b42318;
+}
+
+.health-reasons {
+  margin: 0;
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.health-facts {
+  margin: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.health-facts > div {
+  display: grid;
+  grid-template-columns: minmax(150px, 220px) minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: baseline;
+}
+
+.health-facts dt {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.health-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.health-alert-detail {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+@media (max-width: 640px) {
+  .health-facts > div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
 }
 
 @media (max-width: 640px) {

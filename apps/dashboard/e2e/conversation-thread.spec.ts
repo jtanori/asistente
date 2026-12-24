@@ -76,6 +76,25 @@ test("assistant messages are visually distinct from staff messages", async ({ pa
       });
       return;
     }
+    if (path === "dashboard/health") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          checkedAt: CREATED_AT,
+          status: "operational",
+          reasons: [],
+          database: { ok: true },
+          whatsapp: { configured: true, active: true },
+          llm: { mode: "live" },
+          pending: { handoffs: 0, humanOwned: 0 },
+          lastSuccessAt: CREATED_AT,
+          lastFailureAt: null,
+          lastAlert: null,
+        }),
+      });
+      return;
+    }
     if (path === "conversations") {
       await route.fulfill({
         status: 200,

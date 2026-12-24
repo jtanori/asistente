@@ -23,6 +23,37 @@ export interface Summary {
   lastEventAt: string | null;
 }
 
+export type HealthStatus = "operational" | "attention" | "disconnected";
+export type ShellHealthStatus = HealthStatus | "unknown";
+
+export type HealthReason =
+  | "database_unavailable"
+  | "channel_missing"
+  | "channel_inactive"
+  | "recent_failure"
+  | "llm_offline"
+  | "pending_handoffs";
+
+export interface HealthAlertSummary {
+  reason: string;
+  errorCode?: string;
+  action?: string;
+  occurredAt: string;
+}
+
+export interface DashboardHealth {
+  checkedAt: string;
+  status: HealthStatus;
+  reasons: HealthReason[];
+  database: { ok: boolean };
+  whatsapp: { configured: boolean; active: boolean };
+  llm: { mode: "live" | "offline" };
+  pending: { handoffs: number; humanOwned: number };
+  lastSuccessAt: string | null;
+  lastFailureAt: string | null;
+  lastAlert: HealthAlertSummary | null;
+}
+
 export interface ConversationListItem {
   id: string;
   owner: Owner;
