@@ -79,6 +79,10 @@ provider/model must support strict `json_schema` structured outputs
 | `LLM_API_KEY` | empty | Placeholder-shaped (case-insensitive prefix): `dev-`, `placeholder-`, `replace-me`, `changeme`, `choose-a-random`, `sk-dev-` |
 | `LLM_ENDPOINT` | `https://api.openai.com/v1` | Base URL; the SDK appends `/chat/completions` |
 | `LLM_MODEL` | `gpt-4o-mini` | Model name |
+| `LLM_CAPACITY_MAX_CONCURRENT` | `8` | Per-process LLM concurrency budget shared by live replies and preview |
+| `LLM_CAPACITY_RESERVED_LIVE_SLOTS` | `2` | Concurrency slots preview is never allowed to occupy; must be less than `LLM_CAPACITY_MAX_CONCURRENT` |
+| `PREVIEW_LLM_MAX_CONCURRENT` | `2` | Maximum concurrent dashboard preview LLM calls |
+| `PREVIEW_LLM_MAX_PER_MINUTE` | `60` | Global preview LLM calls per minute (in addition to the per-user 20/min request limit) |
 
 - Legacy `OPENAI_API_KEY` / `OPENAI_MODEL` are **warn-and-ignore**: a warning is
   logged at boot and their values are never read. The warning also fires when
@@ -96,6 +100,12 @@ provider/model must support strict `json_schema` structured outputs
   if the configured LLM fails, classification marks the message `failed` and
   raises an alert, or reply generation logs `[ALERT] reply.failed` and sends the
   polite fallback text.
+- Dashboard preview and live replies share the LLM capacity guard. Preview is
+  rejected with `429 preview_capacity_exceeded` when its concurrency or
+  per-minute budget is exhausted, while live replies are accounted for but never
+  rejected by the guard. The limits are **per API process** (same limitation as
+  the existing in-memory preview rate limiter); scaling to multiple API
+  instances would require a shared store or per-instance limits.
 
 ## Tests
 

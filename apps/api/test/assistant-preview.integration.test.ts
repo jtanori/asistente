@@ -434,6 +434,55 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("assistant preview API", () => {
     expect(otherUser.statusCode).toBe(200);
   });
 
+  it("rejects preview with 429 when preview LLM capacity is exhausted", async () => {
+    const limitedLogs: string[] = [];
+    const limitedLogStream = new Writable({
+      write(chunk, _encoding, callback) {
+        limitedLogs.push(String(chunk));
+        callback();
+      },
+    });
+    const limitedApp = await buildApp({
+      env: {
+        ...env,
+        LLM_CAPACITY_MAX_CONCURRENT: 2,
+        LLM_CAPACITY_RESERVED_LIVE_SLOTS: 1,
+        PREVIEW_LLM_MAX_CONCURRENT: 1,
+        PREVIEW_LLM_MAX_PER_MINUTE: 1,
+      },
+      db,
+      ai: fakeAi,
+      wa: fakeWa,
+      logStream: limitedLogStream,
+    });
+    await limitedApp.ready();
+    try {
+      const invoke = () =>
+        limitedApp.inject({
+          method: "POST",
+          url: "/api/assistant/preview",
+          headers: { authorization: `Bearer ${tokenA}` },
+          payload: { text: "¿A qué hora es el check-in?" },
+        });
+
+      const first = await invoke();
+      expect(first.statusCode).toBe(200);
+      expect(aiCalls).toHaveLength(1);
+
+      const second = await invoke();
+      expect(second.statusCode).toBe(429);
+      expect(second.headers["retry-after"]).toBeDefined();
+      expect(second.json()).toMatchObject({ error: "preview_capacity_exceeded" });
+      expect(aiCalls).toHaveLength(1);
+
+      const logs = limitedLogs.join("");
+      expect(logs).toContain("assistant.preview_capacity_rejected");
+      expect(logs).not.toContain("¿A qué hora es el check-in?");
+    } finally {
+      await limitedApp.close();
+    }
+  });
+
   it("keeps preview free of writes for other tenants too", async () => {
     const before = await tableSnapshot(tenantB);
     const response = await preview(tokenB, { text: "Hola" });

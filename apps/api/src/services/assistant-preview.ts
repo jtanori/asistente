@@ -15,6 +15,7 @@ import {
 import { matchFastPath, resolveFastPathLocale } from "./fast-path.ts";
 import type { AiGateway } from "./ai-gateway.ts";
 import type { ConfigService } from "./config-service.ts";
+import type { LlmCapacityGuard } from "./llm-capacity.ts";
 import { buildGenerateTurnInput, leadDraftFromTurn } from "./turn-input.ts";
 
 export const PREVIEW_TEXT_MAX = 2000;
@@ -86,6 +87,7 @@ export interface PreviewDeps {
   db: Db;
   configService: ConfigService;
   ai: AiGateway;
+  capacity?: LlmCapacityGuard;
 }
 
 export interface BuildPreviewInput {
@@ -293,14 +295,20 @@ export async function buildPreviewTurn(
     };
   }
 
-  const turn = await deps.ai.generateTurn(
-    buildGenerateTurnInput({
-      config,
-      knowledge: knowledgeRows,
-      history: input.history,
-      text: input.text,
-    }),
-  );
+  const releasePreviewCapacity = deps.capacity?.acquirePreview();
+  let turn: TurnResult;
+  try {
+    turn = await deps.ai.generateTurn(
+      buildGenerateTurnInput({
+        config,
+        knowledge: knowledgeRows,
+        history: input.history,
+        text: input.text,
+      }),
+    );
+  } finally {
+    releasePreviewCapacity?.();
+  }
 
   const locale: SupportedLocale = turn.language;
   const isDeclineOrEscalation = turn.answerType === "decline" || turn.explicitEscalation;

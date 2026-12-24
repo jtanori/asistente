@@ -11,6 +11,10 @@ import {
   buildPreviewTurn,
   createPreviewRateLimiter,
 } from "../src/services/assistant-preview.ts";
+import {
+  PreviewCapacityError,
+  createLlmCapacityGuard,
+} from "../src/services/llm-capacity.ts";
 import type { ConfigService } from "../src/services/config-service.ts";
 import { publishedConfigFixture } from "./factories.ts";
 
@@ -429,6 +433,65 @@ describe("buildPreviewTurn", () => {
       reply: FALLBACK_NO_HANDOFF.es,
       wouldHandoff: true,
     });
+  });
+
+  it("uses preview capacity only for LLM calls and releases it on failure", async () => {
+    const guard = createLlmCapacityGuard({
+      maxConcurrent: 8,
+      reservedLiveSlots: 2,
+      previewMaxConcurrent: 1,
+      previewMaxPerMinute: 1,
+    });
+    const release = guard.acquirePreview();
+    release();
+
+    const fastAi = fakeAi(turn());
+    const fast = await buildPreviewTurn(
+      {
+        db: fakeDb(KNOWLEDGE, 1),
+        configService: fakeConfigService({ draft: null, published: config() }),
+        ai: fastAi,
+        capacity: guard,
+      },
+      { tenantId: "tenant-1", text: "Hola", history: [] },
+    );
+    expect(fast.tier).toBe(0);
+    expect(fastAi.calls).toHaveLength(0);
+    expect(guard.snapshot().previewCallsInWindow).toBe(1);
+
+    const blockedAi = fakeAi(turn());
+    await expect(
+      buildPreviewTurn(
+        {
+          db: fakeDb(KNOWLEDGE, 1),
+          configService: fakeConfigService({ draft: null, published: config() }),
+          ai: blockedAi,
+          capacity: guard,
+        },
+        { tenantId: "tenant-1", text: "¿A qué hora es el check-in?", history: [] },
+      ),
+    ).rejects.toBeInstanceOf(PreviewCapacityError);
+    expect(blockedAi.calls).toHaveLength(0);
+
+    const failureGuard = createLlmCapacityGuard({
+      maxConcurrent: 8,
+      reservedLiveSlots: 2,
+      previewMaxConcurrent: 1,
+      previewMaxPerMinute: 10,
+    });
+    const failure = new Error("provider down");
+    await expect(
+      buildPreviewTurn(
+        {
+          db: fakeDb(KNOWLEDGE, 1),
+          configService: fakeConfigService({ draft: null, published: config() }),
+          ai: fakeAi(failure),
+          capacity: failureGuard,
+        },
+        { tenantId: "tenant-1", text: "¿A qué hora es el check-in?", history: [] },
+      ),
+    ).rejects.toBe(failure);
+    expect(failureGuard.snapshot().previewInFlight).toBe(0);
   });
 
   it("propagates AI failures for the route to map to a controlled 502", async () => {

@@ -29,6 +29,7 @@ import {
   buildPreviewTurn,
   createPreviewRateLimiter,
 } from "../services/assistant-preview.ts";
+import { PreviewCapacityError } from "../services/llm-capacity.ts";
 import { z } from "zod";
 
 const ownerValues = ["automated", "handoff_requested", "human_owned"] as const;
@@ -213,7 +214,12 @@ export function registerApiRoutes(
         const startedAt = Date.now();
         try {
           const result = await buildPreviewTurn(
-            { db: deps.db, configService: deps.configService, ai: deps.ai },
+            {
+              db: deps.db,
+              configService: deps.configService,
+              ai: deps.ai,
+              capacity: deps.llmCapacity,
+            },
             {
               tenantId: auth.tenantId,
               text: parsed.data.text,
@@ -232,6 +238,23 @@ export function registerApiRoutes(
           );
           return result;
         } catch (error) {
+          if (error instanceof PreviewCapacityError) {
+            deps.logger.warn(
+              {
+                tenantId: auth.tenantId,
+                reason: error.reason,
+                retryAfterSeconds: error.retryAfterSeconds,
+              },
+              "assistant.preview_capacity_rejected",
+            );
+            return reply
+              .code(429)
+              .header("retry-after", String(error.retryAfterSeconds))
+              .send({
+                error: "preview_capacity_exceeded",
+                message: "preview capacity temporarily unavailable",
+              });
+          }
           if (error instanceof PreviewConfigUnavailableError) {
             return reply.code(409).send({ error: "config_unavailable" });
           }

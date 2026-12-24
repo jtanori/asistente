@@ -248,17 +248,18 @@ async function runProcessor(
   const history = buildHistory(historyRows);
 
   let turn: TurnResult;
+  const turnInput = buildGenerateTurnInput({
+    config,
+    knowledge: knowledgeRows,
+    history,
+    text: row.text,
+  });
   try {
     turn = await withRetry(
       () =>
-        deps.ai.generateTurn(
-          buildGenerateTurnInput({
-            config,
-            knowledge: knowledgeRows,
-            history,
-            text: row.text,
-          }),
-        ),
+        deps.llmCapacity
+          ? deps.llmCapacity.runLive(() => deps.ai.generateTurn(turnInput))
+          : deps.ai.generateTurn(turnInput),
       { retries: 1, baseMs: 250 },
     );
   } catch (error) {
