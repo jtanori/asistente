@@ -217,7 +217,7 @@ importers:
         version: 17.3.1
       drizzle-orm:
         specifier: 0.45.2
-        version: 0.45.2(@types/pg@8.18.0)(pg@8.20.0)(postgres@3.4.11)
+        version: 0.45.2(@types/pg@8.18.0)(pg@8.20.0)(postgres@4.3.0)
       next:
         specifier: 16.4.6
         version: 16.4.6(@babel/core@7.29.21(supports-color@7.2.0))(@playwright/test@1.66.1)(@types/node@22.19.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -299,7 +299,7 @@ importers:
         version: 3.0.3
       drizzle-orm:
         specifier: 0.45.2
-        version: 0.45.2(@types/pg@8.18.0)(pg@8.20.0)(postgres@3.4.11)
+        version: 0.45.2(@types/pg@8.18.0)(pg@8.20.0)(postgres@4.3.0)
       fastify:
         specifier: ^5.2.0
         version: 5.12.10
@@ -321,7 +321,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^3.0.0
-        version: 3.2.7(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.30.2)(supports-color@7.2.0)(tsx@4.23.16)
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.30.2)(supports-color@7.2.0)(tsx@4.23.16)
 
   apps/dashboard:
     dependencies:
@@ -374,7 +374,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^3.0.0
-        version: 3.2.7(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.30.2)(supports-color@7.2.0)(tsx@4.23.16)
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.30.2)(supports-color@7.2.0)(tsx@4.23.16)
 
   packages/config:
     dependencies:
@@ -393,7 +393,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^3.0.0
-        version: 3.2.7(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.30.2)(supports-color@7.2.0)(tsx@4.23.16)
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.30.2)(supports-color@7.2.0)(tsx@4.23.16)
 
   packages/core:
     devDependencies:
@@ -405,7 +405,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^3.0.0
-        version: 3.2.7(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.30.2)(supports-color@7.2.0)(tsx@4.23.16)
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.30.2)(supports-color@7.2.0)(tsx@4.23.16)
 
   packages/database:
     dependencies:
@@ -423,10 +423,10 @@ importers:
         version: 17.4.2
       drizzle-orm:
         specifier: 0.45.2
-        version: 0.45.2(@types/pg@8.18.0)(pg@8.20.0)(postgres@3.4.11)
+        version: 0.45.2(@types/pg@8.18.0)(pg@8.20.0)(postgres@4.3.0)
       postgres:
-        specifier: ^3.4.5
-        version: 3.4.11
+        specifier: ^4.3.0
+        version: 4.3.0
     devDependencies:
       '@types/node':
         specifier: ^22.19.15
@@ -439,7 +439,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^3.0.0
-        version: 3.2.7(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.30.2)(supports-color@7.2.0)(tsx@4.23.16)
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.30.2)(supports-color@7.2.0)(tsx@4.23.16)
 
   packages/whatsapp:
     devDependencies:
@@ -451,7 +451,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^3.0.0
-        version: 3.2.7(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.30.2)(supports-color@7.2.0)(tsx@4.23.16)
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.30.2)(supports-color@7.2.0)(tsx@4.23.16)
 
 packages:
 
@@ -3467,9 +3467,9 @@ packages:
     resolution: {integrity: sha512-9ZhXKM/rw350N1ovuWHbGxnGh/SNJ4cnxHiM0rxE4VN41wsg8P8zWn9hv/buK00RP4WvlOyr/RBDiptyxVbkZQ==}
     engines: {node: '>=0.10.0'}
 
-  postgres@3.4.11:
-    resolution: {integrity: sha512-Nq+91BoO4YpEuINyPO+Vq61gyZSqLnhYxxlmTM4yFnJNljC8awbwLlIfUyWlLFLb05Vkx3pPfv6FSvCu/CA2CA==}
-    engines: {node: '>=12'}
+  postgres@4.3.0:
+    resolution: {integrity: sha512-szNqTXEd4J7oYteLv420B2uDz1dVciUuS15aLjiJUdLma3vRpgxXJgX6cbYiAK8BfLmSwhhdnqe8xgC5Dsuy2w==}
+    engines: {node: '>=18'}
 
   prelude-ls@1.2.1:
     resolution: {integrity: sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==}
@@ -5452,11 +5452,11 @@ snapshots:
       esbuild: 0.25.12
       tsx: 4.23.16
 
-  drizzle-orm@0.45.2(@types/pg@8.18.0)(pg@8.20.0)(postgres@3.4.11):
+  drizzle-orm@0.45.2(@types/pg@8.18.0)(pg@8.20.0)(postgres@4.3.0):
     optionalDependencies:
       '@types/pg': 8.18.0
       pg: 8.20.0
-      postgres: 3.4.11
+      postgres: 4.3.0
 
   dunder-proto@1.0.1:
     dependencies:
@@ -6968,7 +6968,7 @@ snapshots:
     dependencies:
       xtend: 4.0.2
 
-  postgres@3.4.11: {}
+  postgres@4.3.0: {}
 
   prelude-ls@1.2.1: {}
 
@@ -7612,7 +7612,7 @@ snapshots:
       lightningcss: 1.30.2
       tsx: 4.23.16
 
-  vitest@3.2.7(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.30.2)(supports-color@7.2.0)(tsx@4.23.16):
+  vitest@3.2.7(@types/debug@4.1.13)(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.30.2)(supports-color@7.2.0)(tsx@4.23.16):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/expect': 3.2.7
@@ -7638,6 +7638,7 @@ snapshots:
       vite-node: 3.2.4(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.30.2)(supports-color@7.2.0)(tsx@4.23.16)
       why-is-node-running: 2.3.0
     optionalDependencies:
+      '@types/debug': 4.1.13
       '@types/node': 22.20.8
     transitivePeerDependencies:
       - jiti
