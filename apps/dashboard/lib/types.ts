@@ -124,3 +124,53 @@ export interface ApiIssue {
   path: string;
   message: string;
 }
+
+export interface PreviewHistoryTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export type PreviewSkipReason = "assistant_disabled" | "auto_reply_disabled";
+
+export interface PreviewKnowledgeSource {
+  id: string;
+  question: string;
+  locale: string;
+  status: "published" | "draft";
+}
+
+export interface PreviewContext {
+  configSource: "draft" | "published";
+  configVersion: number | null;
+  knowledgePublished: number;
+  knowledgeDraft: number;
+}
+
+export interface PreviewLead {
+  name: string | null;
+  service: string | null;
+  date: string | null;
+  partySize: number | null;
+}
+
+export type PreviewAnswerType = "chitchat" | "knowledge" | "decline";
+
+export interface PreviewResponse {
+  wouldReply: boolean;
+  skipReason: PreviewSkipReason | null;
+  tier: 0 | 1 | null;
+  reply: string | null;
+  language: "es" | "en" | null;
+  intent: string | null;
+  answerType: PreviewAnswerType | null;
+  explicitEscalation: boolean;
+  isLead: boolean;
+  lead: PreviewLead | null;
+  missingFields: string[];
+  needsHuman: boolean;
+  handoffReason: string | null;
+  wouldHandoff: boolean;
+  usedKnowledgeIds: string[];
+  sources: PreviewKnowledgeSource[];
+  context: PreviewContext;
+}

@@ -3,19 +3,27 @@
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useSearchParams } from "next/navigation";
 import { KnowledgeTab } from "./knowledge-tab";
+import { PreviewTab } from "./preview-tab";
 import { SettingsTab } from "./settings-tab";
 import { SummaryTab } from "./summary-tab";
 
-type AssistantTab = "resumen" | "conocimiento" | "configuracion";
+type AssistantTab = "resumen" | "conocimiento" | "configuracion" | "probar";
 
 const TABS: Array<{ id: AssistantTab; label: string }> = [
   { id: "resumen", label: "Resumen" },
   { id: "conocimiento", label: "Conocimiento" },
   { id: "configuracion", label: "Configuración" },
+  { id: "probar", label: "Probar" },
 ];
 
 function parseTab(value: string | null): AssistantTab {
-  if (value === "conocimiento" || value === "configuracion") return value;
+  if (
+    value === "conocimiento" ||
+    value === "configuracion" ||
+    value === "probar"
+  ) {
+    return value;
+  }
   return "resumen";
 }
 
@@ -52,6 +60,7 @@ export function AssistantScreen() {
         {activeTab === "resumen" ? <SummaryTab /> : null}
         {activeTab === "conocimiento" ? <KnowledgeTab /> : null}
         {activeTab === "configuracion" ? <SettingsTab /> : null}
+        {activeTab === "probar" ? <PreviewTab /> : null}
       </section>
     </div>
   );
