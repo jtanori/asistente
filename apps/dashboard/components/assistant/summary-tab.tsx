@@ -2,6 +2,7 @@
 
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useCallback, useEffect, useState } from "react";
+import { useTenantTimezone } from "@/components/app-shell-provider";
 import { ErrorState, InlineNotice, LoadingState } from "@/components/ui";
 import { ApiError, api, messageFromBody } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
@@ -10,6 +11,7 @@ import { HealthSummaryCard } from "./health-summary-card";
 import { OnboardingBanner } from "./onboarding-banner";
 
 export function SummaryTab() {
+  const tenantTimezone = useTenantTimezone();
   const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -119,7 +121,7 @@ export function SummaryTab() {
 
       <p className="meta flush">
         <span>Último evento:</span>{" "}
-        {summary.lastEventAt ? formatDateTime(summary.lastEventAt) : "Sin eventos aún"}
+        {summary.lastEventAt ? formatDateTime(summary.lastEventAt, tenantTimezone) : "Sin eventos aún"}
       </p>
 
       <OnboardingBanner />

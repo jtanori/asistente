@@ -1,24 +1,62 @@
-const dateTimeFormatter = new Intl.DateTimeFormat("es-MX", {
-  dateStyle: "short",
-  timeStyle: "short",
-  timeZone: "America/Hermosillo",
-});
+export const DEFAULT_TIME_ZONE = "America/Hermosillo";
 
-const timeFormatter = new Intl.DateTimeFormat("es-MX", {
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-  timeZone: "America/Hermosillo",
-});
+const timeZoneCache = new Map<string, string>();
+const dateTimeFormatters = new Map<string, Intl.DateTimeFormat>();
+const timeFormatters = new Map<string, Intl.DateTimeFormat>();
 
-export function formatDateTime(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  return dateTimeFormatter.format(new Date(iso));
+export function resolveTimeZone(timeZone?: string | null): string {
+  if (typeof timeZone !== "string") return DEFAULT_TIME_ZONE;
+  const candidate = timeZone.trim();
+  if (candidate.length === 0) return DEFAULT_TIME_ZONE;
+  const cached = timeZoneCache.get(candidate);
+  if (cached) return cached;
+  try {
+    new Intl.DateTimeFormat("es-MX", { timeZone: candidate }).format();
+    timeZoneCache.set(candidate, candidate);
+    return candidate;
+  } catch {
+    timeZoneCache.set(candidate, DEFAULT_TIME_ZONE);
+    return DEFAULT_TIME_ZONE;
+  }
 }
 
-export function formatTime(iso: string | null | undefined): string {
+function dateTimeFormatterFor(timeZone?: string | null): Intl.DateTimeFormat {
+  const zone = resolveTimeZone(timeZone);
+  let formatter = dateTimeFormatters.get(zone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("es-MX", {
+      dateStyle: "short",
+      timeStyle: "short",
+      timeZone: zone,
+    });
+    dateTimeFormatters.set(zone, formatter);
+  }
+  return formatter;
+}
+
+function timeFormatterFor(timeZone?: string | null): Intl.DateTimeFormat {
+  const zone = resolveTimeZone(timeZone);
+  let formatter = timeFormatters.get(zone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("es-MX", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZone: zone,
+    });
+    timeFormatters.set(zone, formatter);
+  }
+  return formatter;
+}
+
+export function formatDateTime(iso: string | null | undefined, timeZone?: string | null): string {
   if (!iso) return "—";
-  return timeFormatter.format(new Date(iso));
+  return dateTimeFormatterFor(timeZone).format(new Date(iso));
+}
+
+export function formatTime(iso: string | null | undefined, timeZone?: string | null): string {
+  if (!iso) return "—";
+  return timeFormatterFor(timeZone).format(new Date(iso));
 }
 
 export const OWNER_LABELS: Record<string, string> = {

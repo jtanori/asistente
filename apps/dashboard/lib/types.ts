@@ -8,6 +8,7 @@ export interface MeUser {
   platformRole: "admin" | "legal" | null;
   tenantId: string;
   tenantName: string;
+  tenantTimezone?: string;
 }
 
 export interface MeResponse {

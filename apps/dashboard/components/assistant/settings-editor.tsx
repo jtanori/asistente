@@ -67,7 +67,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 }
 
 export function SettingsEditor() {
-  const { user } = useAppShell();
+  const { user, refresh: refreshShellUser } = useAppShell();
   const { verifySessionBeforeWrite } = useSessionGuard();
   const [settings, setSettings] = useState<SettingsResponse | null>(null);
   const [config, setConfig] = useState<TenantConfig | null>(null);
@@ -237,6 +237,7 @@ export function SettingsEditor() {
       }
       applyLoadedSettings(nextSettings, { preserveFeedback: true });
       setNotice(publish ? "Configuración publicada" : "Borrador guardado");
+      if (publish) refreshShellUser();
       return true;
     } catch (cause) {
       const found = issuesFromBody(cause);

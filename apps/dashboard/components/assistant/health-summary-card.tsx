@@ -1,7 +1,7 @@
 "use client";
 
 import { GuardedLink as Link } from "@/components/guarded-link";
-import { useShellHealth } from "@/components/app-shell-provider";
+import { useShellHealth, useTenantTimezone } from "@/components/app-shell-provider";
 import { ErrorState, LoadingState } from "@/components/ui";
 import { formatDateTime } from "@/lib/format";
 import type { DashboardHealth, HealthReason, HealthStatus } from "@/lib/types";
@@ -40,9 +40,11 @@ function reasonText(reason: HealthReason, health: DashboardHealth): string {
   return REASON_LABEL[reason];
 }
 
-function alertDetail(health: DashboardHealth): string {
+function alertDetail(health: DashboardHealth, timeZone: string): string {
   const parts: string[] = [];
-  if (health.lastFailureAt) parts.push(`Último fallo: ${formatDateTime(health.lastFailureAt)}`);
+  if (health.lastFailureAt) {
+    parts.push(`Último fallo: ${formatDateTime(health.lastFailureAt, timeZone)}`);
+  }
   if (health.lastAlert) {
     parts.push(`Alerta: ${health.lastAlert.reason}`);
     if (health.lastAlert.errorCode) parts.push(health.lastAlert.errorCode);
@@ -52,6 +54,7 @@ function alertDetail(health: DashboardHealth): string {
 
 export function HealthSummaryCard() {
   const { health, loading, refresh } = useShellHealth();
+  const tenantTimezone = useTenantTimezone();
 
   return (
     <section id="salud" className="health-card" aria-labelledby="health-card-title">
@@ -65,7 +68,7 @@ export function HealthSummaryCard() {
               <span className={`badge health-badge-${STATUS_TONE[health.status]}`}>
                 {STATUS_LABEL[health.status]}
               </span>
-              <span className="meta">Actualizado: {formatDateTime(health.checkedAt)}</span>
+              <span className="meta">Actualizado: {formatDateTime(health.checkedAt, tenantTimezone)}</span>
             </p>
           ) : null}
         </div>
@@ -131,14 +134,14 @@ export function HealthSummaryCard() {
               <dt>Último envío exitoso</dt>
               <dd>
                 {health.lastSuccessAt
-                  ? formatDateTime(health.lastSuccessAt)
+                  ? formatDateTime(health.lastSuccessAt, tenantTimezone)
                   : "Sin mensajes recientes"}
               </dd>
             </div>
             <div>
               <dt>Último fallo registrado</dt>
               <dd>
-                {alertDetail(health)}
+                {alertDetail(health, tenantTimezone)}
                 {!health.reasons.includes("recent_failure") && health.lastAlert
                   ? " (histórico, solo informativo)"
                   : ""}
@@ -158,7 +161,7 @@ export function HealthSummaryCard() {
               <p className="flush">
                 {health.lastAlert.reason}
                 {health.lastAlert.errorCode ? ` · ${health.lastAlert.errorCode}` : ""} ·{" "}
-                {formatDateTime(health.lastAlert.occurredAt)}
+                {formatDateTime(health.lastAlert.occurredAt, tenantTimezone)}
               </p>
               {health.lastAlert.action ? (
                 <p className="meta flush">Acción sugerida: {health.lastAlert.action}</p>

@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { api, messageFromBody } from "@/lib/api";
+import { resolveTimeZone } from "@/lib/format";
 import type {
   DashboardHealth,
   MeResponse,
@@ -22,6 +23,7 @@ interface AppShellContextValue {
   loading: boolean;
   error: string | null;
   refresh: () => void;
+  tenantTimezone: string;
 }
 
 interface ShellHealthContextValue {
@@ -127,7 +129,13 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AppShellContextValue>(
-    () => ({ user, loading, error, refresh }),
+    () => ({
+      user,
+      loading,
+      error,
+      refresh,
+      tenantTimezone: resolveTimeZone(user?.tenantTimezone),
+    }),
     [user, loading, error, refresh],
   );
 
@@ -156,6 +164,10 @@ export function useAppShell(): AppShellContextValue {
   const context = useContext(AppShellContext);
   if (!context) throw new Error("useAppShell must be used inside AppShellProvider");
   return context;
+}
+
+export function useTenantTimezone(): string {
+  return useAppShell().tenantTimezone;
 }
 
 export function useShellHealth(): ShellHealthContextValue {

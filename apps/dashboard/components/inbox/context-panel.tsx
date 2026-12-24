@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTenantTimezone } from "@/components/app-shell-provider";
 import { EmptyState, ErrorState, InlineNotice, LoadingState } from "@/components/ui";
 import { ApiError, api, messageFromBody } from "@/lib/api";
 import { formatDateTime, LEAD_STATUS_LABELS, OWNER_DOT_CLASS, OWNER_LABELS } from "@/lib/format";
@@ -26,6 +27,7 @@ export function ContextPanel({
   onLeadUpdated,
   onOpenClients,
 }: ContextPanelProps) {
+  const tenantTimezone = useTenantTimezone();
   const [pendingLeadId, setPendingLeadId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -79,11 +81,11 @@ export function ContextPanel({
           </div>
           <div>
             <dt>Último mensaje</dt>
-            <dd>{formatDateTime(conversation.lastMessageAt)}</dd>
+            <dd>{formatDateTime(conversation.lastMessageAt, tenantTimezone)}</dd>
           </div>
           <div>
             <dt>Conversación desde</dt>
-            <dd>{formatDateTime(conversation.createdAt)}</dd>
+            <dd>{formatDateTime(conversation.createdAt, tenantTimezone)}</dd>
           </div>
         </dl>
       </section>
@@ -112,7 +114,7 @@ export function ContextPanel({
           return (
             <article className="lead-card" key={lead.id}>
               <div className="lead-card-top">
-                <span className="meta">{formatDateTime(lead.createdAt)}</span>
+                <span className="meta">{formatDateTime(lead.createdAt, tenantTimezone)}</span>
                 <select
                   className="select select-status"
                   aria-label={index === 0 ? "Estado del cliente" : `Estado del cliente ${index + 1}`}

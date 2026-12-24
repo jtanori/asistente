@@ -107,7 +107,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 export function OnboardingWizard() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user } = useAppShell();
+  const { user, refresh: refreshShellUser } = useAppShell();
   const { refresh: refreshShellHealth } = useShellHealth();
   const { verifySessionBeforeWrite } = useSessionGuard();
   const requestedStep = onboardingStepIdFromNumber(searchParams.get("step"));
@@ -449,6 +449,7 @@ export function OnboardingWizard() {
       setBaseKey(configKey(nextConfig));
       setNotice("Tu asistente está publicado.");
       setPublishedNow(true);
+      refreshShellUser();
       void refreshOnboardingHealth();
     } catch (cause) {
       const foundIssues = issuesFromBody(cause);
