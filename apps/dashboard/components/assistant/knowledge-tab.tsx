@@ -10,6 +10,7 @@ import {
   writeKnowledgeDraft,
 } from "@/lib/knowledge-draft";
 import { useAppShell } from "@/components/app-shell-provider";
+import { EmptyState, ErrorState, FormErrorSummary, InlineNotice, LoadingState } from "@/components/ui";
 import {
   useUnsavedChanges,
   useUnsavedChangesGuard,
@@ -49,6 +50,7 @@ export function KnowledgeTab() {
   const [gapsLoading, setGapsLoading] = useState(true);
 
   const questionInputRef = useRef<HTMLInputElement>(null);
+  const errorSummaryRef = useRef<HTMLDivElement>(null);
   const formRef = useRef(form);
   const mountedRef = useRef(true);
   const draftRestoredRef = useRef<string | null>(null);
@@ -62,6 +64,10 @@ export function KnowledgeTab() {
   useEffect(() => {
     formRef.current = form;
   }, [form]);
+
+  useEffect(() => {
+    if (issues.length > 0) errorSummaryRef.current?.focus();
+  }, [issues]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -386,7 +392,42 @@ export function KnowledgeTab() {
   }
 
   if (!items && !error) {
-    return <p className="loading">Cargando conocimiento…</p>;
+    return <LoadingState label="Cargando conocimiento…" variant="block" />;
+  }
+
+  const issueFor = (path: string) => issues.find((issue) => issue.path === path)?.message;
+
+  function itemActions(item: KnowledgeItem) {
+    return (
+      <span className="row row-tight action-row">
+        {item.status === "draft" ? (
+          <button
+            type="button"
+            className="btn-link"
+            disabled={publishingId !== null || pending || form.id === item.id}
+            onClick={() => publish(item)}
+          >
+            {publishingId === item.id ? "Publicando…" : "Publicar"}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="btn-link"
+          disabled={pending || publishingId !== null}
+          onClick={() => edit(item)}
+        >
+          Editar
+        </button>
+        <button
+          type="button"
+          className="btn-link"
+          disabled={pending || publishingId !== null}
+          onClick={() => archive(item)}
+        >
+          Archivar
+        </button>
+      </span>
+    );
   }
 
   return (
@@ -394,27 +435,19 @@ export function KnowledgeTab() {
       <h2 className="section-title flush">Conocimiento</h2>
 
       {error ? (
-        <div className="error-box" role="alert">
-          <p className="flush">{error}</p>
-          {!items ? (
-            <button
-              type="button"
-              className="btn btn-secondary mt-8"
-              onClick={() => {
-                setError(null);
-                loadItems();
-              }}
-            >
-              Reintentar
-            </button>
-          ) : null}
-        </div>
+        <ErrorState
+          message={error}
+          onRetry={
+            !items
+              ? () => {
+                  setError(null);
+                  loadItems();
+                }
+              : undefined
+          }
+        />
       ) : null}
-      {notice ? (
-        <p className="notice flush" role="status">
-          {notice}
-        </p>
-      ) : null}
+      {notice ? <InlineNotice tone="success">{notice}</InlineNotice> : null}
 
       <section className="stack">
         <div>
@@ -425,17 +458,7 @@ export function KnowledgeTab() {
         </div>
 
         <form onSubmit={submit} className="stack">
-          {issues.length > 0 ? (
-            <div className="error-box" role="alert">
-              <ul>
-                {issues.map((issue) => (
-                  <li key={`${issue.path}:${issue.message}`}>
-                    {issue.path}: {issue.message}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
+          <FormErrorSummary ref={errorSummaryRef} issues={issues} />
 
           <div className="field-row">
             <div>
@@ -448,8 +471,15 @@ export function KnowledgeTab() {
                 value={form.category}
                 placeholder="Servicios"
                 disabled={pending}
+                aria-invalid={issueFor("category") ? true : undefined}
+                aria-describedby={issueFor("category") ? "err-category" : undefined}
                 onChange={(event) => setForm({ ...form, category: event.target.value })}
               />
+              {issueFor("category") ? (
+                <p id="err-category" className="error-text">
+                  {issueFor("category")}
+                </p>
+              ) : null}
             </div>
             <div>
               <label className="label" htmlFor="idioma">
@@ -460,11 +490,18 @@ export function KnowledgeTab() {
                 className="select"
                 value={form.locale}
                 disabled={pending}
+                aria-invalid={issueFor("locale") ? true : undefined}
+                aria-describedby={issueFor("locale") ? "err-locale" : undefined}
                 onChange={(event) => setForm({ ...form, locale: event.target.value })}
               >
                 <option value="es">Español</option>
                 <option value="en">Inglés</option>
               </select>
+              {issueFor("locale") ? (
+                <p id="err-locale" className="error-text">
+                  {issueFor("locale")}
+                </p>
+              ) : null}
             </div>
           </div>
 
@@ -479,8 +516,15 @@ export function KnowledgeTab() {
               value={form.question}
               placeholder="¿Tienen kayaks?"
               disabled={pending}
+              aria-invalid={issueFor("question") ? true : undefined}
+              aria-describedby={issueFor("question") ? "err-question" : undefined}
               onChange={(event) => setForm({ ...form, question: event.target.value })}
             />
+            {issueFor("question") ? (
+              <p id="err-question" className="error-text">
+                {issueFor("question")}
+              </p>
+            ) : null}
           </div>
 
           <div className="field">
@@ -493,8 +537,15 @@ export function KnowledgeTab() {
               value={form.answer}
               placeholder="Sí, dos kayaks están incluidos."
               disabled={pending}
+              aria-invalid={issueFor("answer") ? true : undefined}
+              aria-describedby={issueFor("answer") ? "err-answer" : undefined}
               onChange={(event) => setForm({ ...form, answer: event.target.value })}
             />
+            {issueFor("answer") ? (
+              <p id="err-answer" className="error-text">
+                {issueFor("answer")}
+              </p>
+            ) : null}
           </div>
 
           <div className="row">
@@ -547,30 +598,16 @@ export function KnowledgeTab() {
           </div>
         </div>
 
-        {gapsError && !gaps ? (
-          <div className="error-box" role="alert">
-            <p className="flush">{gapsError}</p>
-            <button type="button" className="btn btn-secondary mt-8" onClick={retryGaps}>
-              Reintentar
-            </button>
-          </div>
-        ) : null}
+        {gapsError ? <ErrorState message={gapsError} onRetry={retryGaps} /> : null}
 
-        {gapsError && gaps ? (
-          <div className="error-box" role="alert">
-            <p className="flush">{gapsError}</p>
-            <button type="button" className="btn btn-secondary mt-8" onClick={retryGaps}>
-              Reintentar
-            </button>
-          </div>
+        {gapsLoading && !gaps ? (
+          <LoadingState label="Cargando preguntas sin respuesta…" />
         ) : null}
-
-        {gapsLoading && !gaps ? <p className="loading">Cargando preguntas sin respuesta…</p> : null}
 
         {gaps && gaps.length === 0 ? (
-          <p className="empty">
-            Sin preguntas sin respuesta en los últimos {gapDays} días.
-          </p>
+          <EmptyState
+            description={`Sin preguntas sin respuesta en los últimos ${gapDays} días.`}
+          />
         ) : null}
 
         {gaps && gaps.length > 0 ? (
@@ -613,69 +650,57 @@ export function KnowledgeTab() {
         <h2 className="section-title flush">Preguntas guardadas</h2>
 
         {items && items.length === 0 ? (
-          <p className="empty">Aún no hay preguntas guardadas. Agrega la primera arriba.</p>
+          <EmptyState description="Aún no hay preguntas guardadas. Agrega la primera arriba." />
         ) : items ? (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Categoría</th>
-                  <th scope="col">Idioma</th>
-                  <th scope="col">Pregunta</th>
-                  <th scope="col">Respuesta</th>
-                  <th scope="col">Estado</th>
-                  <th scope="col">Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item) => (
-                  <tr key={item.id}>
-                    <td>{item.category}</td>
-                    <td className="muted">{item.locale === "en" ? "Inglés" : "Español"}</td>
-                    <td>{item.question}</td>
-                    <td className="muted">{item.answer}</td>
-                    <td>
-                      <span className={`badge badge-${item.status}`}>
-                        {item.status === "draft" ? "Borrador" : "Publicada"}
-                      </span>
-                    </td>
-                    <td>
-                      <span className="row row-tight action-row">
-                        {item.status === "draft" ? (
-                          <button
-                            type="button"
-                            className="btn-link"
-                            disabled={
-                              publishingId !== null || pending || form.id === item.id
-                            }
-                            onClick={() => publish(item)}
-                          >
-                            {publishingId === item.id ? "Publicando…" : "Publicar"}
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          className="btn-link"
-                          disabled={pending || publishingId !== null}
-                          onClick={() => edit(item)}
-                        >
-                          Editar
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-link"
-                          disabled={pending || publishingId !== null}
-                          onClick={() => archive(item)}
-                        >
-                          Archivar
-                        </button>
-                      </span>
-                    </td>
+          <>
+            <div className="table-wrap knowledge-table">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th scope="col">Categoría</th>
+                    <th scope="col">Idioma</th>
+                    <th scope="col">Pregunta</th>
+                    <th scope="col">Respuesta</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Acciones</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {items.map((item) => (
+                    <tr key={item.id}>
+                      <td>{item.category}</td>
+                      <td className="muted">{item.locale === "en" ? "Inglés" : "Español"}</td>
+                      <td>{item.question}</td>
+                      <td className="muted">{item.answer}</td>
+                      <td>
+                        <span className={`badge badge-${item.status}`}>
+                          {item.status === "draft" ? "Borrador" : "Publicada"}
+                        </span>
+                      </td>
+                      <td>{itemActions(item)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ul className="knowledge-cards" aria-label="Conocimiento guardado">
+              {items.map((item) => (
+                <li className="knowledge-card" key={item.id}>
+                  <div className="row-between">
+                    <strong>{item.question}</strong>
+                    <span className={`badge badge-${item.status}`}>
+                      {item.status === "draft" ? "Borrador" : "Publicada"}
+                    </span>
+                  </div>
+                  <p className="muted flush">{item.answer}</p>
+                  <p className="meta flush">
+                    {item.category} · {item.locale === "en" ? "Inglés" : "Español"}
+                  </p>
+                  <div className="knowledge-card-actions">{itemActions(item)}</div>
+                </li>
+              ))}
+            </ul>
+          </>
         ) : null}
       </section>
     </div>

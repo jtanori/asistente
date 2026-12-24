@@ -2,6 +2,7 @@
 
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useAppShell, useShellHealth } from "@/components/app-shell-provider";
+import { ErrorState, LoadingState } from "@/components/ui";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import {
@@ -32,8 +33,9 @@ export function OnboardingBanner() {
   const [knowledge, setKnowledge] = useState<KnowledgeItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
-  const load = useCallback(() => {
+  const load = useCallback((_reloadKey: number) => {
     let active = true;
     Promise.all([
       api<SettingsResponse>("settings"),
@@ -56,20 +58,27 @@ export function OnboardingBanner() {
     };
   }, []);
 
-  useEffect(() => load(), [load]);
+  useEffect(() => load(reloadKey), [load, reloadKey]);
 
   if (loading) {
     return (
       <section className="onboarding-banner" aria-label="Puesta en marcha">
-        <p className="meta flush">Cargando puesta en marcha…</p>
+        <LoadingState label="Cargando puesta en marcha…" />
       </section>
     );
   }
 
   if (error || !settings) {
     return (
-      <section className="onboarding-banner" aria-label="Puesta en marcha">
-        <p className="flush">Puesta en marcha</p>
+      <section className="onboarding-banner onboarding-banner-error" aria-label="Puesta en marcha">
+        <ErrorState
+          message="No se pudo cargar la puesta en marcha."
+          onRetry={() => {
+            setLoading(true);
+            setError(false);
+            setReloadKey((value) => value + 1);
+          }}
+        />
         <Link href="/asistente/onboarding" className="btn btn-secondary">
           Ir a la puesta en marcha
         </Link>

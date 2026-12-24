@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { api, messageFromBody } from "@/lib/api";
+import { EmptyState, ErrorState, InlineNotice, LoadingState } from "@/components/ui";
+import { ApiError, api, messageFromBody } from "@/lib/api";
 import { formatDateTime, INTENT_LABELS, LEAD_STATUS_LABELS } from "@/lib/format";
 import { formatLeadPayload } from "@/lib/inbox";
 import type { ConversationListItem, Lead } from "@/lib/types";
@@ -32,17 +33,25 @@ export function ClientsView({
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [pendingLeadId, setPendingLeadId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const selectedLead = leads?.find((lead) => lead.id === selectedLeadId) ?? null;
 
   async function changeStatus(leadId: string, status: string) {
     setPendingLeadId(leadId);
     setActionError(null);
+    setNotice(null);
     try {
       await api(`leads/${leadId}`, { method: "PATCH", body: { status } });
       await onLeadUpdated();
+      setNotice("Estado del cliente actualizado.");
     } catch (cause) {
-      setActionError(messageFromBody(cause, "No se pudo actualizar el estado del cliente."));
+      const fallback = "No se pudo actualizar el estado del cliente.";
+      setActionError(
+        cause instanceof ApiError && cause.status >= 500
+          ? fallback
+          : messageFromBody(cause, fallback),
+      );
     } finally {
       setPendingLeadId(null);
     }
@@ -72,36 +81,15 @@ export function ClientsView({
         </div>
       </div>
 
-      {actionError ? (
-        <p className="error-text" role="alert">
-          {actionError}
-        </p>
-      ) : null}
+      {actionError ? <InlineNotice tone="error">{actionError}</InlineNotice> : null}
+      {notice ? <InlineNotice tone="success">{notice}</InlineNotice> : null}
 
-      {error && !leads ? (
-        <div className="error-box" role="alert">
-          <p className="flush">{error}</p>
-          <button type="button" className="btn btn-secondary mt-8" onClick={onRetry}>
-            Reintentar
-          </button>
-        </div>
-      ) : null}
+      {error ? <ErrorState message={error} onRetry={onRetry} /> : null}
 
-      {error && leads ? (
-        <div className="error-box" role="alert">
-          <p className="flush">{error}</p>
-          <button type="button" className="btn btn-secondary mt-8" onClick={onRetry}>
-            Reintentar
-          </button>
-        </div>
-      ) : null}
-
-      {loading && !leads ? <p className="loading">Cargando clientes…</p> : null}
+      {loading && !leads ? <LoadingState label="Cargando clientes…" /> : null}
 
       {leads && leads.length === 0 ? (
-        <p className="empty">
-          Aún no hay clientes. Cuando el asistente tome los datos de un mensaje aparecerán aquí.
-        </p>
+        <EmptyState description="Aún no hay clientes. Cuando el asistente tome los datos de un mensaje aparecerán aquí." />
       ) : null}
 
       {leads && leads.length > 0 ? (

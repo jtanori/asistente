@@ -2,6 +2,7 @@
 
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useAppShell } from "@/components/app-shell-provider";
+import { EmptyState, ErrorState, FormErrorSummary, InlineNotice, LoadingState } from "@/components/ui";
 import { useUnsavedChangesGuard } from "@/components/unsaved-changes-provider";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api, issuesFromBody, messageFromBody } from "@/lib/api";
@@ -104,6 +105,21 @@ export function SettingsEditor() {
     [],
   );
 
+  function retrySettings() {
+    setLoading(true);
+    setError(null);
+    api<SettingsResponse>("settings")
+      .then((data) => applyLoadedSettings(data))
+      .catch((cause: unknown) =>
+        setError(
+          cause instanceof ApiError && cause.status >= 500
+            ? "No se pudo cargar la configuración."
+            : messageFromBody(cause, "No se pudo cargar la configuración."),
+        ),
+      )
+      .finally(() => setLoading(false));
+  }
+
   useEffect(() => {
     let active = true;
     api<SettingsResponse>("settings")
@@ -113,7 +129,11 @@ export function SettingsEditor() {
       })
       .catch((cause: unknown) => {
         if (!active) return;
-        setError(messageFromBody(cause, "No se pudo cargar la configuración."));
+        setError(
+          cause instanceof ApiError && cause.status >= 500
+            ? "No se pudo cargar la configuración."
+            : messageFromBody(cause, "No se pudo cargar la configuración."),
+        );
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -244,32 +264,16 @@ export function SettingsEditor() {
   if (error && !config) {
     return (
       <div className="stack">
-        <div className="error-box" role="alert">
-          <p className="flush">{error}</p>
-          <button
-            type="button"
-            className="btn btn-secondary mt-8"
-            onClick={() => {
-              setLoading(true);
-              setError(null);
-              api<SettingsResponse>("settings")
-                .then((data) => applyLoadedSettings(data))
-                .catch((cause: unknown) =>
-                  setError(messageFromBody(cause, "No se pudo cargar la configuración.")),
-                )
-                .finally(() => setLoading(false));
-            }}
-          >
-            Reintentar
-          </button>
-        </div>
+        <ErrorState message={error} onRetry={retrySettings} />
       </div>
     );
   }
 
   if (!config) {
-    return (
-      <p className="loading">{loading ? "Cargando configuración…" : "Sin configuración."}</p>
+    return loading ? (
+      <LoadingState label="Cargando configuración…" variant="block" />
+    ) : (
+      <EmptyState description="Sin configuración." />
     );
   }
 
@@ -347,39 +351,19 @@ export function SettingsEditor() {
         ) : null}
       </div>
 
-      {error ? (
-        <div className="error-box" role="alert">
-          {error}
-        </div>
-      ) : null}
+      {error ? <ErrorState message={error} /> : null}
 
       {jsonError ? (
-        <div className="error-box" role="alert">
-          <p className="flush">
-            Tienes un error en el JSON avanzado. Corrige el texto o usa “Descartar cambios
-            JSON” para volver al formulario.
-          </p>
-        </div>
+        <ErrorState message="Tienes un error en el JSON avanzado. Corrige el texto o usa “Descartar cambios JSON” para volver al formulario." />
       ) : null}
 
-      {issues.length > 0 ? (
-        <div
-          ref={errorSummaryRef}
-          tabIndex={-1}
-          className="error-box"
-          role="alert"
-          aria-label="Revisa la configuración"
-        >
-          <p className="flush">
-            <strong>Revisa la configuración antes de continuar:</strong>
-          </p>
-          <ul>
-            {issues.map((issue, index) => (
-              <li key={`${issue.path}:${issue.message}:${index}`}>{issueLabel(issue)}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      <FormErrorSummary
+        ref={errorSummaryRef}
+        issues={issues}
+        title="Revisa la configuración antes de continuar:"
+        ariaLabel="Revisa la configuración"
+        formatIssue={issueLabel}
+      />
 
       <fieldset className="config-fieldset">
         <legend className="config-legend">Tu negocio</legend>
@@ -997,13 +981,9 @@ export function SettingsEditor() {
         </div>
       </details>
 
-      {notice ? (
-        <p className="notice flush" role="status">
-          {notice}
-        </p>
-      ) : null}
+      {notice ? <InlineNotice tone="success">{notice}</InlineNotice> : null}
 
-      <div className="row">
+      <div className="row action-row">
         <button
           type="button"
           className="btn btn-secondary"

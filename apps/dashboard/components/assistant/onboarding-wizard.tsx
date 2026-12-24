@@ -2,10 +2,11 @@
 
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useAppShell, useShellHealth } from "@/components/app-shell-provider";
+import { ErrorState, FormErrorSummary, InlineNotice, LoadingState } from "@/components/ui";
 import { useUnsavedChangesGuard } from "@/components/unsaved-changes-provider";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, issuesFromBody, messageFromBody } from "@/lib/api";
+import { ApiError, api, issuesFromBody, messageFromBody } from "@/lib/api";
 import {
   CONFIG_LOCALES,
   LEAD_FIELDS,
@@ -182,7 +183,11 @@ export function OnboardingWizard() {
       })
       .catch((cause: unknown) => {
         if (!active) return;
-        setLoadError(messageFromBody(cause, "No se pudo cargar la puesta en marcha."));
+        setLoadError(
+          cause instanceof ApiError && cause.status >= 500
+            ? "No se pudo cargar la puesta en marcha."
+            : messageFromBody(cause, "No se pudo cargar la puesta en marcha."),
+        );
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -462,26 +467,20 @@ export function OnboardingWizard() {
   }
 
   if (loading) {
-    return <p className="loading">Cargando puesta en marcha…</p>;
+    return <LoadingState label="Cargando puesta en marcha…" variant="block" />;
   }
 
   if (loadError || !config || !settings || !progress) {
     return (
       <div className="stack">
-        <div className="error-box" role="alert">
-          <p className="flush">{loadError ?? "No se pudo cargar la puesta en marcha."}</p>
-          <button
-            type="button"
-            className="btn btn-secondary mt-8"
-            onClick={() => {
-              setLoading(true);
-              setLoadError(null);
-              setReloadKey((value) => value + 1);
-            }}
-          >
-            Reintentar
-          </button>
-        </div>
+        <ErrorState
+          message={loadError ?? "No se pudo cargar la puesta en marcha."}
+          onRetry={() => {
+            setLoading(true);
+            setLoadError(null);
+            setReloadKey((value) => value + 1);
+          }}
+        />
       </div>
     );
   }
@@ -540,9 +539,9 @@ export function OnboardingWizard() {
       </div>
 
       {allComplete ? (
-        <p className="notice flush" role="status">
+        <InlineNotice tone="success">
           Todo listo: tu asistente está configurado y publicado.
-        </p>
+        </InlineNotice>
       ) : null}
 
       <div className="onboarding-layout">
@@ -592,36 +591,15 @@ export function OnboardingWizard() {
             ) : null}
           </div>
 
-          {issues.length > 0 ? (
-            <div
-              ref={errorSummaryRef}
-              tabIndex={-1}
-              className="error-box"
-              role="alert"
-              aria-label="Revisa los pasos"
-            >
-              <p className="flush">
-                <strong>Revisa antes de continuar:</strong>
-              </p>
-              <ul>
-                {issues.map((issue, index) => (
-                  <li key={`${issue.path}:${issue.message}:${index}`}>
-                    {issueLabel(issue)}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          {error ? (
-            <div className="error-box" role="alert">
-              {error}
-            </div>
-          ) : null}
-          {notice ? (
-            <p className="notice flush" role="status">
-              {notice}
-            </p>
-          ) : null}
+          <FormErrorSummary
+            ref={errorSummaryRef}
+            issues={issues}
+            title="Revisa antes de continuar:"
+            ariaLabel="Revisa los pasos"
+            formatIssue={issueLabel}
+          />
+          {error ? <InlineNotice tone="error">{error}</InlineNotice> : null}
+          {notice ? <InlineNotice tone="success">{notice}</InlineNotice> : null}
 
           {stepId === "meet" ? (
             <fieldset className="config-fieldset">
@@ -737,10 +715,10 @@ export function OnboardingWizard() {
               </p>
               {knowledge.filter((item) => item.status === "draft").length > 0 &&
               knowledge.filter((item) => item.status === "published").length === 0 ? (
-                <p className="preview-draft-note">
+                <InlineNotice tone="warning">
                   Tienes borradores sin publicar. Puedes publicarlos desde{" "}
                   <Link href="/asistente?tab=conocimiento">Conocimiento</Link>.
-                </p>
+                </InlineNotice>
               ) : null}
               <form className="stack" onSubmit={(event) => void createFaq(event)}>
                 <div className="field-row">
@@ -1144,19 +1122,16 @@ export function OnboardingWizard() {
           {stepId === "connect" ? (
             <div className="stack">
               {healthFetching ? (
-                <p className="loading" role="status">
-                  Verificando estado de WhatsApp…
-                </p>
+                <LoadingState label="Verificando estado de WhatsApp…" />
               ) : healthError || !healthData ? (
-                <div className="error-box" role="alert">
-                  <p className="flush">No se pudo verificar el estado del canal de WhatsApp.</p>
-                </div>
+                <ErrorState
+                  message="No se pudo verificar el estado del canal de WhatsApp."
+                  onRetry={() => void refreshOnboardingHealth()}
+                />
               ) : healthData.whatsapp.active ? (
-                <p className="notice flush" role="status">
-                  WhatsApp conectado y activo.
-                </p>
+                <InlineNotice tone="success">WhatsApp conectado y activo.</InlineNotice>
               ) : (
-                <div className="preview-draft-note">
+                <InlineNotice tone="warning">
                   <p className="flush">
                     {healthData.whatsapp.configured
                       ? "El canal de WhatsApp está inactivo."
@@ -1166,18 +1141,20 @@ export function OnboardingWizard() {
                     La conexión del canal la configura el equipo/soporte de Wasistant; no se
                     puede conectar desde aquí.
                   </p>
-                </div>
+                </InlineNotice>
               )}
-              <div className="row">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => void refreshOnboardingHealth()}
-                  disabled={healthFetching}
-                >
-                  {healthFetching ? "Actualizando…" : "Reintentar"}
-                </button>
-              </div>
+              {!(healthError || !healthData) ? (
+                <div className="row">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => void refreshOnboardingHealth()}
+                    disabled={healthFetching}
+                  >
+                    {healthFetching ? "Actualizando…" : "Reintentar"}
+                  </button>
+                </div>
+              ) : null}
             </div>
           ) : null}
 
@@ -1214,7 +1191,7 @@ export function OnboardingWizard() {
               </dl>
 
               {pendingSteps.length > 0 ? (
-                <div className="preview-draft-note">
+                <InlineNotice tone="warning">
                   <p className="flush">Pasos pendientes antes de publicar:</p>
                   <ul>
                     {pendingSteps.map((step) => (
@@ -1223,7 +1200,7 @@ export function OnboardingWizard() {
                       </li>
                     ))}
                   </ul>
-                </div>
+                </InlineNotice>
               ) : null}
 
               {!canPublish ? (

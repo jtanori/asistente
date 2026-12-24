@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState, ErrorState, LoadingState } from "@/components/ui";
 import { formatDateTime, OWNER_DOT_CLASS, OWNER_LABELS } from "@/lib/format";
 import { INBOX_FILTERS } from "@/lib/inbox";
 import type { ConversationListItem, Owner } from "@/lib/types";
@@ -46,32 +47,18 @@ export function ConversationList({
         ))}
       </div>
 
-      {error && !items ? (
-        <div className="error-box" role="alert">
-          <p className="flush">{error}</p>
-          <button type="button" className="btn btn-secondary mt-8" onClick={onRetry}>
-            Reintentar
-          </button>
-        </div>
-      ) : null}
+      {error ? <ErrorState message={error} onRetry={onRetry} /> : null}
 
-      {error && items ? (
-        <div className="error-box" role="alert">
-          <p className="flush">{error}</p>
-          <button type="button" className="btn btn-secondary mt-8" onClick={onRetry}>
-            Reintentar
-          </button>
-        </div>
-      ) : null}
-
-      {!items && loading ? <p className="loading">Cargando conversaciones…</p> : null}
+      {!items && loading ? <LoadingState label="Cargando conversaciones…" /> : null}
 
       {items && items.length === 0 ? (
-        <p className="empty">
-          {owner
-            ? "No hay conversaciones con este filtro."
-            : "Aún no hay conversaciones. Cuando llegue un mensaje por WhatsApp aparecerá aquí."}
-        </p>
+        <EmptyState
+          description={
+            owner
+              ? "No hay conversaciones con este filtro."
+              : "Aún no hay conversaciones. Cuando llegue un mensaje por WhatsApp aparecerá aquí."
+          }
+        />
       ) : null}
 
       {items && items.length > 0 ? (

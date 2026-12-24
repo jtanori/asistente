@@ -2,6 +2,7 @@
 
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useEffect, useRef, useState } from "react";
+import { ErrorState, InlineNotice, LoadingState } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { INTENT_LABELS } from "@/lib/format";
 import {
@@ -303,10 +304,10 @@ export function PreviewTab({
         Para probar cambios sin guardar, guarda primero un borrador en Configuración.
       </p>
       {context && context.knowledgeDraft > 0 ? (
-        <p className="preview-draft-note">
+        <InlineNotice tone="warning">
           La prueba incluye borradores de conocimiento; no se usan en producción hasta
           publicarse.
-        </p>
+        </InlineNotice>
       ) : null}
 
       {entries.length === 0 ? (
@@ -330,6 +331,9 @@ export function PreviewTab({
         <div
           ref={threadRef}
           className="thread preview-thread"
+          role="log"
+          aria-label="Conversación de prueba"
+          aria-live="polite"
           onScroll={handleThreadScroll}
         >
           {entries.map((entry) => {
@@ -381,26 +385,10 @@ export function PreviewTab({
         </div>
       )}
 
-      {pending ? (
-        <p className="loading" role="status">
-          Probando respuesta…
-        </p>
-      ) : null}
+      {pending ? <LoadingState label="Probando respuesta…" /> : null}
 
       {error ? (
-        <div className="error-box" role="alert">
-          <p className="flush">{error}</p>
-          {lastAttempt ? (
-            <button
-              type="button"
-              className="btn btn-secondary mt-8"
-              onClick={retry}
-              disabled={pending}
-            >
-              Reintentar
-            </button>
-          ) : null}
-        </div>
+        <ErrorState message={error} onRetry={lastAttempt && !pending ? retry : undefined} />
       ) : null}
 
       <div className="field preview-composer">
