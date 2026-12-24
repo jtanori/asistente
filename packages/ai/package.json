@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@ab/core": "workspace:*",
-    "openai": "^4.0.0",
+    "openai": "^7.80.0",
     "zod": "3.23.8"
   },
   "devDependencies": {
