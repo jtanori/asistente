@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Db } from "@ab/database";
 import type { Logger } from "../src/logger.ts";
 import { Notifier } from "../src/services/notifier.ts";
+import type { OwnerAlertsNotifier } from "../src/services/notifier.ts";
 
 function fakeDb(inserted: Array<{ id: string }>): Db {
   const builder = {
@@ -14,7 +15,7 @@ function fakeDb(inserted: Array<{ id: string }>): Db {
 
 const logger: Logger = { info: () => {}, warn: () => {}, error: () => {} };
 
-function makeNotifier(db: Db, notify: ReturnType<typeof vi.fn>) {
+function makeNotifier(db: Db, notify: OwnerAlertsNotifier["notify"]) {
   return new Notifier({
     db,
     secret: "test-secret-0123456789",

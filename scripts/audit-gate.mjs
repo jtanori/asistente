@@ -8,14 +8,12 @@
  */
 import { spawnSync } from "node:child_process";
 
-/** Advisory IDs accepted in docs/security/dependency-audit.md (C5). */
-const ACCEPTED = new Set([
-  "GHSA-qx2v-qp2m-jg93", // postcss: </style> XSS (build-time, first-party CSS)
-  "GHSA-6g55-p6wh-862q", // postcss: sourceMappingURL file read (build-time)
-  "GHSA-fxqj-rqcc-2cmp", // postcss: incomplete fix of the above
-  "GHSA-r28c-9q8g-f849", // postcss: source map path traversal (build-time)
-  "GHSA-mrhx-c7xc-m3w5", // zod: memory exhaustion (bounded by bodyLimit 100 KiB)
-]);
+/**
+ * Advisory IDs accepted in docs/security/dependency-audit.md (C5).
+ * Keep empty unless an advisory is triaged there with rationale and a review
+ * trigger; a new advisory must fail CI until triaged.
+ */
+const ACCEPTED = new Set();
 
 const result = spawnSync("pnpm", ["audit", "--prod", "--json"], {
   encoding: "utf8",
