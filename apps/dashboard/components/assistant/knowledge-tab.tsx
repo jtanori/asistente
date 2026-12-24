@@ -35,6 +35,51 @@ const DAYS_OPTIONS = [
   { value: "90", label: "Últimos 90 días" },
 ] as const;
 
+interface KnowledgeConflict {
+  itemId: string;
+  serverItem: KnowledgeItem;
+  identity: string | null;
+}
+
+function isKnowledgeConflictError(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status === 409 &&
+    Boolean(
+      error.body &&
+        typeof error.body === "object" &&
+        (error.body as { error?: unknown }).error === "conflict",
+    )
+  );
+}
+
+const CONFLICT_FETCH_TIMEOUT_MS = 10_000;
+
+async function fetchKnowledgeConflictSnapshot(
+  itemId: string,
+  signal?: AbortSignal,
+): Promise<{
+  items: KnowledgeItem[];
+  current: KnowledgeItem | null;
+}> {
+  const active = await api<{ items: KnowledgeItem[] }>("knowledge", { signal });
+  let current = active.items.find((item) => item.id === itemId) ?? null;
+  if (!current) {
+    const archived = await api<{ items: KnowledgeItem[] }>("knowledge?status=archived", {
+      signal,
+    });
+    current = archived.items.find((item) => item.id === itemId) ?? null;
+  }
+  // Never merge recovery-only archived records into the active saved list.
+  return { items: active.items, current };
+}
+
+function statusLabel(status: string): string {
+  if (status === "draft") return "Borrador";
+  if (status === "archived") return "Archivada";
+  return "Publicada";
+}
+
 export function KnowledgeTab() {
   const { user } = useAppShell();
   const [items, setItems] = useState<KnowledgeItem[] | null>(null);
@@ -44,6 +89,7 @@ export function KnowledgeTab() {
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [publishingId, setPublishingId] = useState<string | null>(null);
+  const [conflict, setConflict] = useState<KnowledgeConflict | null>(null);
 
   const [gapDays, setGapDays] = useState("30");
   const [gaps, setGaps] = useState<KnowledgeGap[] | null>(null);
@@ -93,6 +139,7 @@ export function KnowledgeTab() {
 
   const discardForm = useCallback(() => {
     setForm(EMPTY_FORM);
+    setConflict(null);
     setError(null);
     setIssues([]);
     setNotice(null);
@@ -225,10 +272,52 @@ export function KnowledgeTab() {
         if (!mountedRef.current) return;
         setNotice("Pregunta guardada.");
       }
+      setConflict(null);
       setForm((previous) => (previous === submittedForm ? EMPTY_FORM : previous));
       loadItems();
     } catch (cause) {
       if (!mountedRef.current) return;
+      if (isKnowledgeConflictError(cause) && submittedForm.id) {
+        const seq = ++itemsSeq.current;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), CONFLICT_FETCH_TIMEOUT_MS);
+        try {
+          const snapshot = await fetchKnowledgeConflictSnapshot(
+            submittedForm.id,
+            controller.signal,
+          );
+          if (!mountedRef.current || seq !== itemsSeq.current) return;
+          setItems(snapshot.items);
+          if (formRef.current.id !== submittedForm.id) return;
+          if (!snapshot.current) {
+            setError(
+              "No se pudo cargar la versión actual de esta pregunta. Tu texto local se conserva; actualiza la lista antes de continuar.",
+            );
+            return;
+          }
+          setConflict({
+            itemId: snapshot.current.id,
+            serverItem: snapshot.current,
+            identity: draftIdentity,
+          });
+          setError(null);
+          setIssues([]);
+          setNotice(null);
+        } catch (refreshCause) {
+          if (!mountedRef.current || seq !== itemsSeq.current) return;
+          if (refreshCause instanceof Error && refreshCause.name === "AbortError") {
+            setError(
+              "No se pudo cargar la versión actual a tiempo. Tu texto local se conserva; intenta de nuevo.",
+            );
+          } else {
+            setError("Otra persona actualizó la pregunta. Recarga la lista antes de reintentar.");
+          }
+          loadItems({ keepError: true });
+        } finally {
+          clearTimeout(timeout);
+        }
+        return;
+      }
       const found = issuesFromBody(cause);
       if (found.length > 0) {
         setIssues(found);
@@ -254,6 +343,7 @@ export function KnowledgeTab() {
       setForm((previous) =>
         previous === snapshot && snapshot.id === item.id ? EMPTY_FORM : previous,
       );
+      setConflict((previous) => (previous?.itemId === item.id ? null : previous));
       setNotice("Pregunta archivada.");
       loadItems();
     } catch (cause) {
@@ -290,6 +380,7 @@ export function KnowledgeTab() {
     if (publishingRef.current !== null) return;
     const applyEdit = () => {
       clearFeedback();
+      setConflict(null);
       setForm({
         id: item.id,
         category: item.category,
@@ -309,6 +400,7 @@ export function KnowledgeTab() {
     if (!question) return;
     const applyGap = () => {
       clearFeedback();
+      setConflict(null);
       setForm((previous) => ({
         ...EMPTY_FORM,
         locale: gap.locale === "en" ? "en" : gap.locale === "es" ? "es" : previous.locale,
@@ -321,6 +413,41 @@ export function KnowledgeTab() {
     };
     if (dirty) confirmDiscard(applyGap);
     else applyGap();
+  }
+
+  function adoptCurrentRevision() {
+    if (!conflict || pending) return;
+    const current = formRef.current;
+    if (current.id !== conflict.itemId) {
+      setConflict(null);
+      return;
+    }
+    const adopted = { ...current, updatedAt: conflict.serverItem.updatedAt };
+    formRef.current = adopted;
+    setForm(adopted);
+    setConflict(null);
+    setError(null);
+    setIssues([]);
+    setNotice("Revisión actual adoptada. Revisa tu texto y guarda de nuevo.");
+  }
+
+  function loadServerVersion() {
+    if (!conflict || pending) return;
+    const item = conflict.serverItem;
+    const loaded: FormState = {
+      id: item.id,
+      category: item.category,
+      locale: item.locale,
+      question: item.question,
+      answer: item.answer,
+      updatedAt: item.updatedAt,
+    };
+    formRef.current = loaded;
+    setForm(loaded);
+    setConflict(null);
+    setError(null);
+    setIssues([]);
+    setNotice("Versión actual cargada.");
   }
 
   function retryGaps() {
@@ -339,6 +466,10 @@ export function KnowledgeTab() {
   }
 
   const issueFor = (path: string) => issues.find((issue) => issue.path === path)?.message;
+  const activeConflict =
+    conflict && conflict.identity === draftIdentity && form.id === conflict.itemId
+      ? conflict
+      : null;
 
   function itemActions(item: KnowledgeItem) {
     return (
@@ -399,6 +530,50 @@ export function KnowledgeTab() {
             El asistente solo responde con preguntas publicadas.
           </p>
         </div>
+
+        {activeConflict ? (
+          <div className="error-box stack" role="alert" aria-live="assertive">
+            <p className="state-title flush">Otra persona actualizó esta pregunta</p>
+            <p className="state-message flush">
+              Tu texto local se conserva. Revisa la versión actual y decide cómo continuar
+              antes de guardar.
+            </p>
+            <div className="stack">
+              <p className="meta flush">
+                Versión actual · {formatDateTime(activeConflict.serverItem.updatedAt)} ·{" "}
+                {statusLabel(activeConflict.serverItem.status)}
+              </p>
+              <p className="flush">
+                <strong>Pregunta:</strong> {activeConflict.serverItem.question}
+              </p>
+              <p className="flush">
+                <strong>Respuesta:</strong> {activeConflict.serverItem.answer}
+              </p>
+              <p className="meta flush">
+                Categoría: {activeConflict.serverItem.category} · Idioma:{" "}
+                {activeConflict.serverItem.locale === "en" ? "Inglés" : "Español"}
+              </p>
+            </div>
+            <div className="row">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={pending}
+                onClick={adoptCurrentRevision}
+              >
+                Usar revisión actual con mi texto
+              </button>
+              <button
+                type="button"
+                className="btn-link"
+                disabled={pending}
+                onClick={loadServerVersion}
+              >
+                Descartar mi texto y cargar versión actual
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         <form onSubmit={submit} className="stack">
           <FormErrorSummary ref={errorSummaryRef} issues={issues} />
@@ -500,10 +675,7 @@ export function KnowledgeTab() {
                 type="button"
                 className="btn-link"
                 disabled={pending}
-                onClick={() => {
-                  clearFeedback();
-                  setForm(EMPTY_FORM);
-                }}
+                onClick={discardForm}
               >
                 Cancelar
               </button>
@@ -617,7 +789,7 @@ export function KnowledgeTab() {
                       <td className="muted">{item.answer}</td>
                       <td>
                         <span className={`badge badge-${item.status}`}>
-                          {item.status === "draft" ? "Borrador" : "Publicada"}
+                          {statusLabel(item.status)}
                         </span>
                       </td>
                       <td>{itemActions(item)}</td>
@@ -632,7 +804,7 @@ export function KnowledgeTab() {
                   <div className="row-between">
                     <strong>{item.question}</strong>
                     <span className={`badge badge-${item.status}`}>
-                      {item.status === "draft" ? "Borrador" : "Publicada"}
+                      {statusLabel(item.status)}
                     </span>
                   </div>
                   <p className="muted flush">{item.answer}</p>

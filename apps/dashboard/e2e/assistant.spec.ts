@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 const BASE_URL = "http://127.0.0.1:3010";
 const NOW = "2026-12-21T12:00:00.000Z";
 const CONFLICT_TIME = "2026-12-22T00:00:00.000Z";
+const EDIT_CONFLICT_TIME = "2026-12-23T00:00:00.000Z";
 const OPERATIONAL_HEALTH = {
   checkedAt: NOW,
   status: "operational",
@@ -57,6 +58,7 @@ interface MockState {
   };
   publishValidation?: Array<{ path: string; message: string }>;
   publishConflictRemaining: number;
+  editConflictRemaining: number;
   lastDraftPut?: unknown;
   lastPublishPost?: unknown;
   knowledgeRequests: Array<{ method: string; path: string; body?: unknown }>;
@@ -120,6 +122,7 @@ function initialState(): MockState {
       draftVersion: null,
     },
     publishConflictRemaining: 0,
+    editConflictRemaining: 0,
     knowledgeRequests: [],
   };
 }
@@ -253,6 +256,20 @@ async function mockApi(page: Page, state: MockState): Promise<void> {
         if (body.status === "published" && state.publishConflictRemaining > 0) {
           state.publishConflictRemaining -= 1;
           item.updatedAt = CONFLICT_TIME;
+          await route.fulfill({
+            status: 409,
+            contentType: "application/json",
+            body: JSON.stringify({
+              error: "conflict",
+              message: "knowledge item changed; reload and review again",
+            }),
+          });
+          return;
+        }
+        if (body.status !== "published" && state.editConflictRemaining > 0) {
+          state.editConflictRemaining -= 1;
+          item.updatedAt = EDIT_CONFLICT_TIME;
+          item.answer = "El check-in es a las 16:00.";
           await route.fulfill({
             status: 409,
             contentType: "application/json",
@@ -568,6 +585,93 @@ test("knowledge tab manages FAQ CRUD, publishes drafts and prefills from gaps", 
   expect(
     state.knowledgeRequests.filter((entry) => entry.method === "POST").length,
   ).toBe(postsBeforeTenantChange);
+});
+
+test("knowledge edit conflict preserves local text and allows loading the current version", async ({
+  page,
+}) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/asistente?tab=conocimiento");
+
+  const row = page.getByRole("row", { name: /¿A qué hora es el check-in\?/ });
+  await row.getByRole("button", { name: "Editar" }).click();
+  await page.getByLabel("Respuesta aprobada").fill("El check-in es a las 17:00.");
+  state.editConflictRemaining = 1;
+  await page.getByRole("button", { name: "Guardar" }).click();
+
+  const conflictAlert = page
+    .getByRole("alert")
+    .filter({ hasText: "Otra persona actualizó esta pregunta" });
+  await expect(conflictAlert).toBeVisible();
+  await expect(page.getByLabel("Respuesta aprobada")).toHaveValue(
+    "El check-in es a las 17:00.",
+  );
+  await expect(conflictAlert).toContainText("El check-in es a las 16:00.");
+  await expect(conflictAlert).toContainText("Versión actual");
+  const patchRequests = () =>
+    state.knowledgeRequests.filter(
+      (entry) => entry.method === "PATCH" && entry.path === "knowledge/kn-1",
+    );
+  expect(patchRequests()).toHaveLength(1);
+
+  await conflictAlert
+    .getByRole("button", { name: "Descartar mi texto y cargar versión actual" })
+    .click();
+  await expect(conflictAlert).toHaveCount(0);
+  await expect(page.getByLabel("Respuesta aprobada")).toHaveValue(
+    "El check-in es a las 16:00.",
+  );
+  await expect(page.getByRole("status")).toContainText("Versión actual cargada.");
+  expect(patchRequests()).toHaveLength(1);
+});
+
+test("knowledge edit conflict requires explicit adoption before retrying", async ({ page }) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/asistente?tab=conocimiento");
+
+  const row = page.getByRole("row", { name: /¿A qué hora es el check-in\?/ });
+  await row.getByRole("button", { name: "Editar" }).click();
+  await page.getByLabel("Respuesta aprobada").fill("El check-in es a las 17:00.");
+  state.editConflictRemaining = 1;
+  await page.getByRole("button", { name: "Guardar" }).click();
+
+  const conflictAlert = page
+    .getByRole("alert")
+    .filter({ hasText: "Otra persona actualizó esta pregunta" });
+  await expect(conflictAlert).toBeVisible();
+  await expect(page.getByLabel("Respuesta aprobada")).toHaveValue(
+    "El check-in es a las 17:00.",
+  );
+  const patchRequests = () =>
+    state.knowledgeRequests.filter(
+      (entry) => entry.method === "PATCH" && entry.path === "knowledge/kn-1",
+    );
+  expect(patchRequests()).toHaveLength(1);
+
+  await conflictAlert
+    .getByRole("button", { name: "Usar revisión actual con mi texto" })
+    .click();
+  await expect(conflictAlert).toHaveCount(0);
+  await expect(page.getByLabel("Respuesta aprobada")).toHaveValue(
+    "El check-in es a las 17:00.",
+  );
+  await expect(page.getByRole("status")).toContainText("Revisión actual adoptada");
+  // Adopting is explicit and does not silently retry the write.
+  expect(patchRequests()).toHaveLength(1);
+
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect
+    .poll(() => state.knowledge.find((item) => item.id === "kn-1")?.answer)
+    .toBe("El check-in es a las 17:00.");
+  await expect(page.getByRole("status")).toContainText("Pregunta actualizada");
+  const requests = patchRequests();
+  expect(requests).toHaveLength(2);
+  expect((requests[0]?.body as { expectedUpdatedAt?: string }).expectedUpdatedAt).toBe(NOW);
+  expect((requests[1]?.body as { expectedUpdatedAt?: string }).expectedUpdatedAt).toBe(
+    EDIT_CONFLICT_TIME,
+  );
 });
 
 test("knowledge validation errors are visible and accessible", async ({ page }) => {
