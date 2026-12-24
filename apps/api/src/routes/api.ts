@@ -19,6 +19,7 @@ import { SERVICE_WINDOW_MESSAGE } from "../copy.ts";
 import type { AppDeps } from "../app-types.ts";
 import type { AuthContext } from "../types.ts";
 import { sendStaffMessage } from "../services/reply-sender.ts";
+import { getDashboardHealth } from "../services/dashboard-health-service.ts";
 import { z } from "zod";
 
 const ownerValues = ["automated", "handoff_requested", "human_owned"] as const;
@@ -144,6 +145,22 @@ export function registerApiRoutes(
           failedMessages: Number(row.failed_messages ?? 0),
           lastEventAt: lastEventMs ? new Date(lastEventMs).toISOString() : null,
         };
+      });
+
+      api.get("/dashboard/health", async (request, reply) => {
+        const { tenantId } = authOf(request);
+        try {
+          return await getDashboardHealth({ db: deps.db, env: deps.env }, tenantId);
+        } catch (error) {
+          deps.logger.error(
+            { tenantId, errorName: error instanceof Error ? error.name : "unknown" },
+            "dashboard health failed",
+          );
+          return reply.code(503).send({
+            error: "health_unavailable",
+            checkedAt: new Date().toISOString(),
+          });
+        }
       });
 
       /* ----------------------------------------------------- conversations */

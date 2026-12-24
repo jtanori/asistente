@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { clearAllKnowledgeDrafts } from "@/lib/knowledge-draft";
 import { hardNavigate } from "@/lib/navigation";
 import { useAppShell } from "./app-shell-provider";
+import { HealthIndicator } from "./health-indicator";
 import { useUnsavedChanges } from "./unsaved-changes-provider";
 
 const DESTINATIONS = [
@@ -96,6 +97,8 @@ export function AppHeader() {
               );
             })}
           </nav>
+
+          <HealthIndicator />
 
           <div className="account-menu" ref={menuContainerRef}>
             <button

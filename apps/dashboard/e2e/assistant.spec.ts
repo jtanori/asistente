@@ -3,6 +3,18 @@ import { expect, test, type Page } from "@playwright/test";
 const BASE_URL = "http://127.0.0.1:3010";
 const NOW = "2026-12-21T12:00:00.000Z";
 const CONFLICT_TIME = "2026-12-22T00:00:00.000Z";
+const OPERATIONAL_HEALTH = {
+  checkedAt: NOW,
+  status: "operational",
+  reasons: [],
+  database: { ok: true },
+  whatsapp: { configured: true, active: true },
+  llm: { mode: "live" },
+  pending: { handoffs: 0, humanOwned: 0 },
+  lastSuccessAt: NOW,
+  lastFailureAt: null,
+  lastAlert: null,
+};
 
 interface MockState {
   meStatus: number;
@@ -151,6 +163,15 @@ async function mockApi(page: Page, state: MockState): Promise<void> {
         status: 403,
         contentType: "application/json",
         body: JSON.stringify({ error: "forbidden" }),
+      });
+      return;
+    }
+
+    if (path === "dashboard/health") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(OPERATIONAL_HEALTH),
       });
       return;
     }

@@ -108,6 +108,19 @@ const knowledge = {
   ],
 };
 
+const health = {
+  checkedAt: NOW,
+  status: "operational",
+  reasons: [],
+  database: { ok: true },
+  whatsapp: { configured: true, active: true },
+  llm: { mode: "live" },
+  pending: { handoffs: 0, humanOwned: 0 },
+  lastSuccessAt: NOW,
+  lastFailureAt: null,
+  lastAlert: null,
+};
+
 const settings = {
   published: {
     schemaVersion: 1,
@@ -134,6 +147,7 @@ async function mockApi(page: Page): Promise<void> {
     let payload: unknown;
     if (backendPath === "me") payload = me;
     else if (backendPath === "dashboard/summary") payload = summary;
+    else if (backendPath === "dashboard/health") payload = health;
     else if (backendPath === "conversations/conv-demo") payload = detail;
     else if (backendPath === "conversations") payload = conversations;
     else if (backendPath === "leads") payload = leads;
