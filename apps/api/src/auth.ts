@@ -45,6 +45,18 @@ export async function verifyToken(token: string, secret: string): Promise<AuthCo
   return { userId, tenantId, role, mustChangePassword };
 }
 
+const EXPECTED_TENANT_HEADER = "x-ab-expected-tenant";
+const EXPECTED_USER_HEADER = "x-ab-expected-user";
+const SESSION_CHANGED_MESSAGE =
+  "Tu sesión cambió. Recarga la página para continuar.";
+
+function headerValue(value: string | string[] | undefined): string | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 /** preHandler factory: Bearer token → req.auth, otherwise 401. */
 export function createAuthenticate(secret: string) {
   return async function authenticate(
@@ -67,6 +79,27 @@ export function createAuthenticate(secret: string) {
     // B5: one guard for every authenticated route, no per-route wiring.
     if (request.auth.mustChangePassword) {
       await reply.code(403).send({ error: "password_change_required" });
+      return;
+    }
+
+    // Dashboard session consistency: stale tabs send the tenant/user they
+    // loaded; reject reads/writes if the cookie now belongs to another session.
+    const expectedTenant = headerValue(request.headers[EXPECTED_TENANT_HEADER]);
+    const expectedUser = headerValue(request.headers[EXPECTED_USER_HEADER]);
+    if (expectedTenant !== null || expectedUser !== null) {
+      if (expectedTenant === null || expectedUser === null) {
+        await reply.code(400).send({ error: "invalid_session_precondition" });
+        return;
+      }
+      if (
+        expectedTenant !== request.auth.tenantId ||
+        expectedUser !== request.auth.userId
+      ) {
+        await reply.code(409).send({
+          error: "session_changed",
+          message: SESSION_CHANGED_MESSAGE,
+        });
+      }
     }
   };
 }

@@ -1,3 +1,9 @@
+import {
+  SESSION_CHANGED_EVENT,
+  SESSION_CHANGED_MESSAGE,
+  activeSessionHeaders,
+} from "./session-guard";
+
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
@@ -23,10 +29,14 @@ interface RequestOptions {
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = options.method ?? "GET";
   const hasBody = options.body !== undefined;
+  const headers: Record<string, string> = {
+    ...activeSessionHeaders(),
+    ...(hasBody ? { "content-type": "application/json" } : {}),
+  };
 
   const response = await fetch(`/api/backend/${path}`, {
     method,
-    headers: hasBody ? { "content-type": "application/json" } : undefined,
+    headers: Object.keys(headers).length > 0 ? headers : undefined,
     body: hasBody ? JSON.stringify(options.body) : undefined,
     signal: options.signal,
   });
@@ -46,11 +56,37 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     throw new ApiError("password_change_required", 403, data);
   }
 
+  if (
+    response.status === 409 &&
+    data &&
+    typeof data === "object" &&
+    (data as { error?: unknown }).error === "session_changed"
+  ) {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event(SESSION_CHANGED_EVENT));
+    }
+    const message =
+      (data as { message?: unknown }).message === "string" &&
+      (data as { message: string }).message.trim().length > 0
+        ? (data as { message: string }).message
+        : SESSION_CHANGED_MESSAGE;
+    throw new ApiError(message, 409, data);
+  }
+
   if (!response.ok) {
     throw new ApiError(`request failed with ${response.status}`, response.status, data);
   }
 
   return data as T;
+}
+
+export function isSessionChangedError(error: unknown): boolean {
+  if (!(error instanceof ApiError) || error.status !== 409) return false;
+  return Boolean(
+    error.body &&
+      typeof error.body === "object" &&
+      (error.body as { error?: unknown }).error === "session_changed",
+  );
 }
 
 export function issuesFromBody(error: unknown): Array<{ path: string; message: string }> {

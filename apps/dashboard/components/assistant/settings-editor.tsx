@@ -2,6 +2,7 @@
 
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useAppShell } from "@/components/app-shell-provider";
+import { useSessionGuard } from "@/components/session-guard-provider";
 import { EmptyState, ErrorState, FormErrorSummary, InlineNotice, LoadingState } from "@/components/ui";
 import { useUnsavedChangesGuard } from "@/components/unsaved-changes-provider";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -67,6 +68,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 
 export function SettingsEditor() {
   const { user } = useAppShell();
+  const { verifySessionBeforeWrite } = useSessionGuard();
   const [settings, setSettings] = useState<SettingsResponse | null>(null);
   const [config, setConfig] = useState<TenantConfig | null>(null);
   const [baseConfig, setBaseConfig] = useState<TenantConfig | null>(null);
@@ -202,6 +204,7 @@ export function SettingsEditor() {
     setNotice(null);
     setError(null);
     try {
+      if (!(await verifySessionBeforeWrite())) return false;
       const result = publish
         ? await api<{ version?: number }>("settings/publish", {
             method: "POST",

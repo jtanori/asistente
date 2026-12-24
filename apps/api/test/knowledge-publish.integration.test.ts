@@ -17,6 +17,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)(
     let app: Awaited<ReturnType<typeof buildApp>>;
     let token = "";
     let tenantId = "";
+    let ownerUserId = "";
     const ids = {
       draft: "",
       archived: "",
@@ -31,6 +32,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)(
 
       const fixture = await createTenantFixture(db, { slug: SLUG, phoneNumberId: CHANNEL });
       tenantId = fixture.tenantId;
+      ownerUserId = fixture.ownerUserId;
       const [draft, archived, published] = await db
         .insert(knowledgeItems)
         .values([
@@ -169,6 +171,51 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)(
         .from(knowledgeItems)
         .where(eq(knowledgeItems.id, ids.published));
       expect(rows[0]?.question).toBe("¿Pregunta publicada?");
+    });
+
+    it("rejects stale dashboard session headers without writing", async () => {
+      const draft = await currentRow(ids.draft);
+      if (!draft) throw new Error("draft fixture missing");
+      const response = await app.inject({
+        method: "PATCH",
+        url: `/api/knowledge/${ids.draft}`,
+        headers: {
+          authorization: `Bearer ${token}`,
+          "x-ab-expected-tenant": "another-tenant",
+          "x-ab-expected-user": ownerUserId,
+        },
+        payload: {
+          question: "No debe guardarse bajo otro tenant",
+          expectedUpdatedAt: draft.updatedAt.toISOString(),
+        },
+      });
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ error: "session_changed" });
+      const rows = await db
+        .select({ question: knowledgeItems.question })
+        .from(knowledgeItems)
+        .where(eq(knowledgeItems.id, ids.draft));
+      expect(rows[0]?.question).toBe("¿Pregunta borrador?");
+    });
+
+    it("allows writes when dashboard session headers match", async () => {
+      const already = await currentRow(ids.published);
+      if (!already) throw new Error("published fixture missing");
+      const response = await app.inject({
+        method: "PATCH",
+        url: `/api/knowledge/${ids.published}`,
+        headers: {
+          authorization: `Bearer ${token}`,
+          "x-ab-expected-tenant": tenantId,
+          "x-ab-expected-user": ownerUserId,
+        },
+        payload: {
+          status: "published",
+          expectedUpdatedAt: already.updatedAt.toISOString(),
+        },
+      });
+      expect(response.statusCode).toBe(200);
+      expect((await currentRow(ids.published))?.status).toBe("published");
     });
 
     it("publishes a draft when the current revision matches", async () => {

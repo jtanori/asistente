@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LegalBody } from "@/components/legal-body";
+import { useSessionGuard } from "@/components/session-guard-provider";
 import { api, issuesFromBody, messageFromBody } from "@/lib/api";
 import {
   analyzeLegalContent,
@@ -79,6 +80,7 @@ function snapshotOf(settings: LegalSettings, documents: LegalDocuments): string 
 }
 
 export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
+  const { verifySessionBeforeWrite } = useSessionGuard();
   const initialSettings: LegalSettings = { ...EMPTY_SETTINGS, ...seedContent.settings };
   const initialDocuments = normalizeDocuments(seedContent.documents);
   const [loading, setLoading] = useState(true);
@@ -184,6 +186,7 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
     setError(null);
     setIssues([]);
     try {
+      if (!(await verifySessionBeforeWrite())) return;
       const response = await api<SaveLegalResponse>("platform/legal", {
         method: "PUT",
         body: { settings, documents },
@@ -221,6 +224,7 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
     setError(null);
     setIssues([]);
     try {
+      if (!(await verifySessionBeforeWrite())) return;
       const response = await api<ApproveLegalResponse>("platform/legal/approve", {
         method: "POST",
         body: {},

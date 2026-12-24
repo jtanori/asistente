@@ -10,12 +10,13 @@ import {
   writeKnowledgeDraft,
 } from "@/lib/knowledge-draft";
 import { useAppShell } from "@/components/app-shell-provider";
+import { useSessionGuard } from "@/components/session-guard-provider";
 import { EmptyState, ErrorState, FormErrorSummary, InlineNotice, LoadingState } from "@/components/ui";
 import {
   useUnsavedChanges,
   useUnsavedChangesGuard,
 } from "@/components/unsaved-changes-provider";
-import type { ApiIssue, KnowledgeGap, KnowledgeItem, MeResponse } from "@/lib/types";
+import type { ApiIssue, KnowledgeGap, KnowledgeItem } from "@/lib/types";
 
 type FormState = import("@/lib/knowledge-draft").KnowledgeDraft;
 
@@ -56,10 +57,9 @@ export function KnowledgeTab() {
   const draftRestoredRef = useRef<string | null>(null);
   const itemsSeq = useRef(0);
   const gapsSeq = useRef(0);
-  const sessionTenantRef = useRef<string | null>(user?.tenantId ?? null);
-  const sessionUserRef = useRef<string | null>(user?.id ?? null);
   const publishingRef = useRef<string | null>(null);
   const { confirmDiscard } = useUnsavedChanges();
+  const { verifySessionBeforeWrite } = useSessionGuard();
 
   useEffect(() => {
     formRef.current = form;
@@ -76,36 +76,6 @@ export function KnowledgeTab() {
     };
   }, []);
 
-  useEffect(() => {
-    if (user?.tenantId) sessionTenantRef.current = user.tenantId;
-    if (user?.id) sessionUserRef.current = user.id;
-  }, [user?.tenantId, user?.id]);
-
-  useEffect(() => {
-    function onVisibility() {
-      if (document.visibilityState !== "visible") return;
-      const expectedTenant = sessionTenantRef.current;
-      const expectedUser = sessionUserRef.current;
-      if (!expectedTenant || !expectedUser) return;
-      api<MeResponse>("me")
-        .then((data) => {
-          if (
-            (data.user?.tenantId ?? null) !== expectedTenant ||
-            (data.user?.id ?? null) !== expectedUser
-          ) {
-            draftRestoredRef.current = null;
-            clearKnowledgeDraft(expectedTenant, expectedUser);
-            setForm(EMPTY_FORM);
-            setItems([]);
-            setGaps([]);
-            setError("Tu sesión cambió. Recarga la página para continuar.");
-          }
-        })
-        .catch(() => {});
-    }
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, []);
 
   const dirty = useMemo(() => {
     if (!form.id) {
@@ -181,34 +151,6 @@ export function KnowledgeTab() {
     else clearKnowledgeDraft(tenantId, userId);
   }, [dirty, draftIdentity, form, user?.tenantId, user?.id]);
 
-  const verifyTenant = useCallback(async (): Promise<boolean> => {
-    try {
-      const data = await api<MeResponse>("me");
-      const currentTenant = data.user?.tenantId ?? null;
-      const currentUser = data.user?.id ?? null;
-      const expectedTenant = sessionTenantRef.current;
-      const expectedUser = sessionUserRef.current;
-      if (
-        !expectedTenant ||
-        !expectedUser ||
-        currentTenant !== expectedTenant ||
-        currentUser !== expectedUser
-      ) {
-        draftRestoredRef.current = null;
-        clearKnowledgeDraft(expectedTenant ?? undefined, expectedUser ?? undefined);
-        setForm(EMPTY_FORM);
-        setItems([]);
-        setGaps([]);
-        setError("Tu sesión cambió. Recarga la página para continuar.");
-        return false;
-      }
-      return true;
-    } catch (cause) {
-      setError(messageFromBody(cause, "No se pudo verificar la sesión."));
-      return false;
-    }
-  }, []);
-
   const loadGaps = useCallback(() => {
     const seq = ++gapsSeq.current;
     api<{ gaps: KnowledgeGap[] }>(`knowledge-gaps?days=${encodeURIComponent(gapDays)}`)
@@ -247,7 +189,7 @@ export function KnowledgeTab() {
     clearFeedback();
 
     try {
-      if (!(await verifyTenant())) return;
+      if (!(await verifySessionBeforeWrite())) return;
       // Abort if the operator discarded/replaced the form while /me was in flight.
       if (!mountedRef.current || formRef.current !== submittedForm) return;
 
@@ -262,8 +204,8 @@ export function KnowledgeTab() {
           ? { ...basePayload, expectedUpdatedAt: submittedForm.updatedAt }
           : basePayload;
 
-      const submittedTenant = sessionTenantRef.current;
-      const submittedUser = sessionUserRef.current;
+      const submittedTenant = user?.tenantId;
+      const submittedUser = user?.id;
       if (submittedForm.id) {
         await api(`knowledge/${submittedForm.id}`, { method: "PATCH", body: payload });
         clearKnowledgeDraftIfMatches(
@@ -306,6 +248,7 @@ export function KnowledgeTab() {
     const snapshot = formRef.current;
     clearFeedback();
     try {
+      if (!(await verifySessionBeforeWrite())) return;
       await api(`knowledge/${item.id}`, { method: "DELETE" });
       if (!mountedRef.current) return;
       setForm((previous) =>
@@ -325,7 +268,7 @@ export function KnowledgeTab() {
     setPublishingId(item.id);
     clearFeedback();
     try {
-      if (!(await verifyTenant())) return;
+      if (!(await verifySessionBeforeWrite())) return;
       await api(`knowledge/${item.id}`, {
         method: "PATCH",
         body: { status: "published", expectedUpdatedAt: item.updatedAt },

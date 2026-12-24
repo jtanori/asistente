@@ -2,6 +2,7 @@
 
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useAppShell, useShellHealth } from "@/components/app-shell-provider";
+import { useSessionGuard } from "@/components/session-guard-provider";
 import { ErrorState, FormErrorSummary, InlineNotice, LoadingState } from "@/components/ui";
 import { useUnsavedChangesGuard } from "@/components/unsaved-changes-provider";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -108,6 +109,7 @@ export function OnboardingWizard() {
   const searchParams = useSearchParams();
   const { user } = useAppShell();
   const { refresh: refreshShellHealth } = useShellHealth();
+  const { verifySessionBeforeWrite } = useSessionGuard();
   const requestedStep = onboardingStepIdFromNumber(searchParams.get("step"));
 
   const [settings, setSettings] = useState<SettingsResponse | null>(null);
@@ -261,6 +263,7 @@ export function OnboardingWizard() {
     setNotice(null);
     setError(null);
     try {
+      if (!(await verifySessionBeforeWrite())) return false;
       const result = await api<{ version?: number }>("settings/draft", {
         method: "PUT",
         body: { config: payload },
@@ -372,6 +375,7 @@ export function OnboardingWizard() {
     setError(null);
     setNotice(null);
     try {
+      if (!(await verifySessionBeforeWrite())) return;
       const created = await api<{ id?: string }>("knowledge", {
         method: "POST",
         body: payload,
@@ -419,6 +423,7 @@ export function OnboardingWizard() {
     setError(null);
     setNotice(null);
     try {
+      if (!(await verifySessionBeforeWrite())) return;
       const result = await api<{ version?: number }>("settings/publish", {
         method: "POST",
         body: { config: payload },

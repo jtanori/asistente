@@ -17,13 +17,19 @@ async function forward(method: string, request: Request, context: Context): Prom
   const target = `${API_BASE}/api/${path.join("/")}${incoming.search}`;
   const body = method === "GET" ? undefined : await request.text();
 
+  const forwardedHeaders: Record<string, string> = {
+    authorization: `Bearer ${token}`,
+    "content-type": "application/json",
+  };
+  for (const header of ["x-ab-expected-tenant", "x-ab-expected-user"]) {
+    const value = request.headers.get(header);
+    if (value) forwardedHeaders[header] = value;
+  }
+
   try {
     const response = await fetch(target, {
       method,
-      headers: {
-        authorization: `Bearer ${token}`,
-        "content-type": "application/json",
-      },
+      headers: forwardedHeaders,
       body,
       cache: "no-store",
     });
