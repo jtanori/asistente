@@ -111,7 +111,7 @@ export function ConversationThread({
       });
       setDraft("");
       await onRefresh();
-      setNotice("Mensaje enviado.");
+      setNotice("Mensaje procesado; revisa su estado en el hilo.");
     } catch (cause) {
       const fallback = "No se pudo enviar el mensaje.";
       setActionError(

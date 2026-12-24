@@ -64,6 +64,7 @@ interface UiQualityState {
   conversationsFailRemaining: number;
   settingsFailRemaining: number;
   leadPatchFailRemaining: number;
+  knowledgeValidationOnce?: Array<{ path: string | string[]; message: string }>;
   leads: Array<{
     id: string;
     status: string;
@@ -228,11 +229,30 @@ async function mockApi(page: Page, state: UiQualityState): Promise<void> {
       return;
     }
 
-    if (path === "knowledge") {
+    if (path === "knowledge" && method === "GET") {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({ items: KNOWLEDGE }),
+      });
+      return;
+    }
+
+    if (path === "knowledge" && method === "POST") {
+      if (state.knowledgeValidationOnce && state.knowledgeValidationOnce.length > 0) {
+        const issues = state.knowledgeValidationOnce;
+        state.knowledgeValidationOnce = undefined;
+        await route.fulfill({
+          status: 422,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "validation_failed", issues }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: JSON.stringify({ id: "kn-new" }),
       });
       return;
     }
@@ -371,6 +391,23 @@ test("clients status update announces error and success accessibly", async ({ pa
   await expect(select).toHaveValue("contacted");
 });
 
+test("knowledge validation normalizes array paths and marks the field", async ({ page }) => {
+  const state = initialState();
+  state.knowledgeValidationOnce = [{ path: ["question"], message: "Required" }];
+  await mockApi(page, state);
+  await page.goto("/asistente?tab=conocimiento");
+
+  const input = page.getByLabel("Pregunta", { exact: true });
+  await input.fill("Pregunta sin respuesta");
+  await page.getByRole("button", { name: "Guardar" }).click();
+
+  await expect(
+    page.getByRole("alert").filter({ hasText: "question: Required" }),
+  ).toBeVisible();
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  await expect(input).toHaveAttribute("aria-describedby", "err-question");
+});
+
 test("inbox and settings recover from failed loads with retry", async ({ page }) => {
   const state = initialState();
   state.conversationsFailRemaining = 1;
@@ -501,7 +538,7 @@ test("critical routes do not overflow and keep actions usable at 360 and 390 px"
       path: "/asistente?tab=conocimiento",
       ready: async () => {
         await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
-        await expect(page.getByLabel("Pregunta")).toBeVisible();
+        await expect(page.getByLabel("Pregunta", { exact: true })).toBeVisible();
         await expect(page.locator(".knowledge-cards")).toBeVisible();
         await expect(page.getByRole("button", { name: "Guardar" })).toBeVisible();
       },

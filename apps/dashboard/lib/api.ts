@@ -55,8 +55,27 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 
 export function issuesFromBody(error: unknown): Array<{ path: string; message: string }> {
   if (error instanceof ApiError && error.body && typeof error.body === "object") {
-    const body = error.body as { issues?: Array<{ path: string; message: string }> };
-    if (Array.isArray(body.issues)) return body.issues;
+    const body = error.body as {
+      issues?: Array<{ path?: unknown; message?: unknown }>;
+    };
+    if (Array.isArray(body.issues)) {
+      return body.issues.map((issue) => {
+        const path = Array.isArray(issue.path)
+          ? issue.path.map(String).join(".")
+          : typeof issue.path === "string"
+            ? issue.path
+            : issue.path === undefined || issue.path === null
+              ? ""
+              : String(issue.path);
+        return {
+          path,
+          message:
+            typeof issue.message === "string"
+              ? issue.message
+              : String(issue.message ?? ""),
+        };
+      });
+    }
   }
   return [];
 }
