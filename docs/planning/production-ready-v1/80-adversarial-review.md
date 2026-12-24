@@ -75,3 +75,17 @@
 ## Conclusión
 
 El plan es consistente con el estado actual (`bb64839`), corrige el riesgo de contención sin introducir una migración/outbox en V1 y mantiene auditabilidad mediante eventos durables + fail-closed para operaciones no críticas. **Listo para implementación** una vez el maintainer apruebe este plan revisado.
+
+
+---
+
+## Revisión post-implementación — CodeRabbit round 1 (PR #119)
+
+| ID | Severidad | Finding | Disposición | Evidencia |
+|---|---|---|---|---|
+| CR-80-1 | **Major** | Un `PATCH` mixto de contenido + status (`status: draft` + `question`/`answer`) podía confirmar el cambio de contenido sin fila canónica si fallaba la auditoría. | **Fixed** | `isContainmentKnowledgeChange` ahora exige un patch solo de `status`; test unitario de patches mixtos y test de integración de rollback completo en `knowledge-audit.integration.test.ts`. |
+| CR-80-2 | **Major** | El `event_key` usaba `x-request-id` (controlado por el cliente) y podía colisionar entre dos mutaciones distintas; la segunda no insertaba evento pero logueaba `fallbackEventRecorded=true`. | **Fixed** | `eventKey` ahora incluye un nonce UUID por intento; `requestId` sigue en payload; `recordAuditFailureEventInSavepoint` retorna `inserted` desde `RETURNING` y el log expone `fallbackEventInserted`. Unit test verifica claves únicas. |
+| CR-80-3 | **Minor** | El log de alerta omitía los nombres de campos cambiados, dificultando la reconciliación de `PATCH`. | **Fixed** | `logAuditFailure` incluye `fields` allow-listed (solo nombres, nunca valores) y se verifica en unit/integración. |
+
+Sin findings nuevos de seguridad/alcance; se mantiene la política híbrida B y el
+resto de disposiciones de la revisión previa.

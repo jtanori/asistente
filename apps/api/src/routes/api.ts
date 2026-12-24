@@ -756,6 +756,7 @@ export function registerApiRoutes(
         if (result.auditFailure) {
           logAuditFailure(deps.logger, result.auditFailure, {
             eventRecorded: result.fallbackEventResult?.ok ?? false,
+            eventInserted: result.fallbackEventResult?.inserted ?? false,
             ...(result.fallbackEventResult?.errorName
               ? { fallbackErrorName: result.fallbackEventResult.errorName }
               : {}),
@@ -858,6 +859,7 @@ export function registerApiRoutes(
         if (result.auditFailure) {
           logAuditFailure(deps.logger, result.auditFailure, {
             eventRecorded: result.fallbackEventResult?.ok ?? false,
+            eventInserted: result.fallbackEventResult?.inserted ?? false,
             ...(result.fallbackEventResult?.errorName
               ? { fallbackErrorName: result.fallbackEventResult.errorName }
               : {}),

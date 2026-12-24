@@ -12,11 +12,16 @@ export type KnowledgeStatus = "draft" | "published" | "archived";
  * FAQ can always be archived or unpublished even if audit persistence is down.
  * Creating, editing content and publishing remain fail-closed.
  */
-export function isContainmentKnowledgeChange(
+export function isContainmentKnowledgeChange<T extends object>(
   currentStatus: KnowledgeStatus,
-  patch: { status?: KnowledgeStatus },
+  patch: T,
 ): boolean {
-  const next = patch.status;
+  const record = patch as Record<string, unknown>;
+  const keys = Object.keys(record).filter((key) => record[key] !== undefined);
+  // Only a status-only patch may fail open. Mixed content/status patches still
+  // edit FAQ content and must remain fail-closed to preserve audit coverage.
+  if (keys.length === 0 || keys.some((key) => key !== "status")) return false;
+  const next = (patch as { status?: KnowledgeStatus }).status;
   if (!next || next === currentStatus) return false;
   if (next === "archived") return true;
   if (currentStatus === "published" && next === "draft") return true;
@@ -48,6 +53,7 @@ export interface AuditFailureRecord {
 
 export interface AuditFailureEventResult {
   ok: boolean;
+  inserted: boolean;
   errorName?: string;
   errorCode?: string;
 }
@@ -135,9 +141,10 @@ export function auditFailureEventPayload(record: AuditFailureRecord): Record<str
 }
 
 export function auditFailureEventKey(record: AuditFailureRecord): string {
-  return `audit.write_failed:${record.action}:${record.entityId}:${
-    record.requestId ?? randomUUID()
-  }`;
+  // x-request-id is caller-controlled, so it cannot be the idempotency anchor
+  // for a committed mutation. Use a per-attempt nonce; requestId stays in the
+  // payload for correlation.
+  return `audit.write_failed:${record.action}:${record.entityId}:${randomUUID()}`;
 }
 
 /**
@@ -170,8 +177,8 @@ export async function recordAuditFailureEventInSavepoint(
   record: AuditFailureRecord,
 ): Promise<AuditFailureEventResult> {
   try {
-    await tx.transaction(async (savepointTx) => {
-      await savepointTx
+    const inserted = await tx.transaction(async (savepointTx) => {
+      const rows = await savepointTx
         .insert(events)
         .values({
           tenantId: record.tenantId,
@@ -179,18 +186,25 @@ export async function recordAuditFailureEventInSavepoint(
           type: "audit.write_failed",
           payload: auditFailureEventPayload(record),
         })
-        .onConflictDoNothing({ target: events.eventKey });
+        .onConflictDoNothing({ target: events.eventKey })
+        .returning({ id: events.id });
+      return rows.length > 0;
     });
-    return { ok: true };
+    return { ok: true, inserted };
   } catch (cause) {
-    return { ok: false, ...safeErrorMeta(cause) };
+    return { ok: false, inserted: false, ...safeErrorMeta(cause) };
   }
 }
 
 export function logAuditFailure(
   logger: Logger,
   record: AuditFailureRecord,
-  options?: { eventRecorded?: boolean; fallbackErrorName?: string; fallbackErrorCode?: string },
+  options?: {
+    eventRecorded?: boolean;
+    eventInserted?: boolean;
+    fallbackErrorName?: string;
+    fallbackErrorCode?: string;
+  },
 ): void {
   logger.error(
     {
@@ -199,11 +213,15 @@ export function logAuditFailure(
       action: record.action,
       entityType: record.entityType,
       entityId: record.entityId,
+      ...(record.fields ? { fields: record.fields } : {}),
       errorName: record.errorName,
       ...(record.errorCode ? { errorCode: record.errorCode } : {}),
       ...(record.requestId ? { requestId: record.requestId } : {}),
       ...(options?.eventRecorded !== undefined
         ? { fallbackEventRecorded: options.eventRecorded }
+        : {}),
+      ...(options?.eventInserted !== undefined
+        ? { fallbackEventInserted: options.eventInserted }
         : {}),
       ...(options?.fallbackErrorName ? { fallbackErrorName: options.fallbackErrorName } : {}),
       ...(options?.fallbackErrorCode ? { fallbackErrorCode: options.fallbackErrorCode } : {}),

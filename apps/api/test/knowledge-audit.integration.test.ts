@@ -221,6 +221,8 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)(
 
         const logs = logChunks.join("");
         expect(logs).toContain("[ALERT] audit.write_failed");
+        expect(logs).toContain('"fallbackEventRecorded":true');
+        expect(logs).toContain('"fallbackEventInserted":true');
         expect(logs).not.toContain("Pregunta secreta de archivo");
       } finally {
         await dropTestTriggers();
@@ -256,6 +258,40 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)(
           reason: "audit_insert_failed",
         });
         expect(JSON.stringify(failures[0])).not.toContain("Pregunta publicada secreta");
+      } finally {
+        await dropTestTriggers();
+      }
+    });
+
+    it("keeps mixed content/status patches fail-closed when audit insert fails", async () => {
+      const item = await insertKnowledge("published", "Pregunta publicada original");
+      await installAuditFailureTrigger({ action: "knowledge.updated", entityId: item.id });
+      try {
+        const response = await app.inject({
+          method: "PATCH",
+          url: `/api/knowledge/${item.id}`,
+          headers: authHeaders(),
+          payload: {
+            status: "draft",
+            question: "Pregunta mixta no auditada",
+            expectedUpdatedAt: item.updatedAt.toISOString(),
+          },
+        });
+
+        expect(response.statusCode).toBe(500);
+        const row = await currentItem(item.id);
+        expect(row).toMatchObject({
+          status: "published",
+          question: "Pregunta publicada original",
+        });
+        expect(await auditRowsFor(item.id)).toHaveLength(0);
+        expect(
+          (await auditFailureEvents()).filter((payload) => payload.entityId === item.id),
+        ).toHaveLength(0);
+        const logs = logChunks.join("");
+        expect(logs).toContain("[ALERT] audit.write_failed");
+        expect(logs).toContain('"fields":["question","status"]');
+        expect(logs).not.toContain("Pregunta mixta no auditada");
       } finally {
         await dropTestTriggers();
       }
@@ -360,7 +396,8 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)(
         ).toHaveLength(0);
         const logs = logChunks.join("");
         expect(logs).toContain("[ALERT] audit.write_failed");
-        expect(logs).toContain("fallbackEventRecorded");
+        expect(logs).toContain('"fallbackEventRecorded":false');
+        expect(logs).toContain('"fallbackEventInserted":false');
         expect(logs).not.toContain("Pregunta sin eventos");
       } finally {
         await dropTestTriggers();

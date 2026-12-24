@@ -35,9 +35,9 @@ Si el insert de auditoría falla en una operación de contención, PostgreSQL re
 | Operación | Clasificación | Comportamiento si falla la auditoría |
 |---|---|---|
 | `DELETE /knowledge/:id` (archivar) | **Contención crítica** | La mutación **se confirma** aunque falle `audit_logs`; se registra evento durable `audit.write_failed` en `events` y se emite log `[ALERT] audit.write_failed`; el operador verifica/reconcilia con runbook. |
-| `PATCH` con cambio de estado que retira visibilidad o toca `archived` (p. ej. `published -> draft`, `published -> archived`, `archived -> draft`) | **Contención/administrativa crítica** | Mismo tratamiento fail-open controlado que archivar. |
+| `PATCH` **solo de status** que retira visibilidad o toca `archived` (p. ej. `published -> draft`, `published -> archived`, `archived -> draft`) | **Contención/administrativa crítica** | Mismo tratamiento fail-open controlado que archivar. |
 | `POST /knowledge` (crear) | **No contención** | **Fail-closed**: rollback completo; no se crea la FAQ sin auditoría. Se registra `[ALERT] audit.write_failed` seguro y se devuelve error. |
-| `PATCH` de contenido sin retirar visibilidad, o `draft -> published` (publicar) | **No contención** | **Fail-closed**: rollback completo; no se edita/publica sin auditoría. Se registra `[ALERT] audit.write_failed` seguro y se devuelve error. |
+| `PATCH` de contenido, **contenido + status mixto**, o `draft -> published` (publicar) | **No contención** | **Fail-closed**: rollback completo; no se edita/publica sin auditoría. Se registra `[ALERT] audit.write_failed` seguro y se devuelve error. |
 
 Regla puente para el futuro: cualquier transición de estado que **reduzca exposición** (`published -> draft/archived`) o **administre archivado** (`archived -> draft`) debe usar la ruta fail-open controlada; crear/editar/publicar mantiene fail-closed. El helper de clasificación debe ser puro y testeado para que futuras rutas no diverjan.
 
@@ -50,7 +50,7 @@ Para operaciones de contención:
    - si `writeAudit` falla: se hace `ROLLBACK TO SAVEPOINT` (la transacción principal sigue viva), se intenta registrar un evento durable `audit.write_failed` en `events` con otro savepoint, y **se confirma la mutación de contención** igualmente.
 2. El evento fallback contiene solo metadatos operativos, nunca contenido de la FAQ:
    - `tenantId`, `actorUserId`, `action` original (`knowledge.archived` / `knowledge.updated`), `entityType`, `entityId`, `fields` (nombres de campos, no valores), `reason: "audit_insert_failed"`, `errorName` seguro, `occurredAt`, `requestId`;
-   - `event_key` único determinista/requests-safe (p. ej. `audit.write_failed:${action}:${entityId}:${requestId}`) para idempotencia básica.
+   - `event_key` único con nonce por intento (`audit.write_failed:${action}:${entityId}:${uuid}`), porque `x-request-id` es controlado por el cliente y no sirve como ancla de idempotencia; `requestId` se conserva en el payload para correlación.
 3. Si el propio insert del evento fallback falla, **no se revierte la contención**: se registra log estructurado `[ALERT] audit.write_failed` con `tenantId`, `action`, `entityId`, `actorUserId`, `errorName` (sin contenido/PII) y se devuelve éxito de la operación de contención. El runbook define la verificación manual.
 4. Si la base de datos está completamente caída, la mutación misma no puede confirmarse; esta política **no promete disponibilidad durante una caída total de DB**. Solo resuelve el fallo específico de auditoría cuando la escritura de negocio sí puede confirmarse.
 
@@ -228,7 +228,7 @@ Actualizar `docs/deployment/operations-runbook.md` y `docs/operations/useful-que
 - **Fallo total de DB:** la mutación no puede confirmarse; no se promete contención; se trata como incidente DB normal.
 - **Clasificación errónea de PATCH:** probabilidad de dejar una operación de contención en fail-closed o de fail-open una publicación; helper puro + tests por transición + tabla de política en ADR.
 - **Fuga de PII al log/evento:** payload allow-list de metadatos; nunca incluir question/answer/category/locale ni error crudo; test explícito.
-- **Duplicados de eventos:** `eventKey` con request id/acción/entidad; `onConflictDoNothing` si aplica; duplicados no dañan contención.
+- **Duplicados/colisiones de eventos:** `eventKey` con nonce único por intento (no confiando en `x-request-id`), `onConflictDoNothing` defensivo y reporte de `inserted`; `requestId` queda en payload/alerta.
 - **No retry automático:** aceptado para V1; el evento durable es la fuente de reconciliación; outbox queda fuera de alcance.
 
 ---
