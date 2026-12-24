@@ -8,9 +8,15 @@ JSON, reutilizando settings/knowledge/health/preview existentes. El progreso se
 deriva del estado real (sin tabla nueva si es posible); no bloquea a tenants
 existentes ni cambia el shell de 2 destinos.
 
-## Dependencias y no-alcance
+## Dependencias, estado actual y no-alcance
 
-- Depende de #24 (Asistente), #25 (form/modelo de config), #66 (preview) y #69
+- **Estado actual (re-auditado 2026-12-24):** #24 está implementado (#77):
+  `AssistantScreen` tiene tabs y `KnowledgeTab` ya expone **Publicar** para
+  drafts (`PATCH /knowledge/:id` con `expectedUpdatedAt`, maneja 409 y recarga).
+  `SummaryTab` existe con 5 tarjetas reales; aún no hay onboarding ni
+  `/asistente/onboarding`. `UnsavedChangesProvider` existe pero solo ofrece
+  dos acciones (ver extensión en `00-foundation.md`).
+- Depende de #24 (hecho), #25 (form/modelo de config), #66 (preview) y #69
   (health/canal).
 - No añade esquema/migración; no crea endpoints nuevos salvo que se demuestre
   imprescindible (no debería).
@@ -20,7 +26,7 @@ existentes ni cambia el shell de 2 destinos.
 - No implementa contenido vertical por giro, pagos ni planes.
 - No convierte el onboarding en obligatorio: no redirigir por middleware ni
   bloquear Bandeja/Asistente; es accesible desde Asistente/Resumen y ruta
-  propia.
+  propia (`AppHeader.isActive` ya considera `/asistente/*` como Asistente).
 
 ## Ruta y entrada
 
@@ -64,9 +70,11 @@ Cada paso tiene condición `complete` y `status` (`complete|pending|attention`):
      completo.
    - Completo si existe al menos 1 knowledge item con `status="published"`.
      Si solo hay drafts, estado `attention` “Tienes borradores sin publicar”
-     con enlace a Conocimiento; allí #24 expone la acción **Publicar** para
-     filas draft (`PATCH /knowledge/:id {status:"published"}`). No inventar
-     endpoint.
+     con enlace a Conocimiento; allí #24 ya expone la acción **Publicar** para
+     filas draft (`PATCH /knowledge/:id {status:"published",
+     expectedUpdatedAt}`; la API exige `expectedUpdatedAt` para draft→published
+     y devuelve 409 si cambió). No inventar endpoint; Teach debe mostrar el
+     error 409 accesible y refrescar la lista si ocurre.
 3. **Cómo se comunica (Communicate)**
    - Edita `assistant.tone`, `assistant.fallback`, `assistant.autoReplyEnabled`,
      `assistant.maxReplyLength` (y opcionalmente `enabled`).
@@ -93,7 +101,10 @@ Cada paso tiene condición `complete` y `status` (`complete|pending|attention`):
      respuesta.
    - Completo cuando el usuario completó al menos una prueba exitosa en esta
      sesión de navegador; persistir solo en `sessionStorage` con clave por
-     `tenantId` (p. ej. `onboarding.try.<tenantId> = "1"`), no en DB.
+     `tenantId` **y** `userId` (p. ej.
+     `onboarding.try.<tenantId>.<userId> = "1"`, mismo patrón que
+     `lib/knowledge-draft.ts`), no en DB. No reutilizar una clave solo por
+     tenant para no compartir el hito entre usuarios del mismo tenant.
      `sessionStorage` puede lanzar en modo privado/cuota: envolver en
      try/catch y caer a estado en memoria sin romper el paso.
      Si no se puede/está vacío, estado `pending` con “Probar ahora” (paso
@@ -135,14 +146,19 @@ Cada paso tiene condición `complete` y `status` (`complete|pending|attention`):
     el botón “Siguiente” en pasos de config intenta guardar borrador primero
   (si falla validación, muestra errores y no avanza);
   - pasos sin edición (Connect/Try/Go live) solo leen/refresh.
-- Cambios sin guardar: usar el `UnsavedChangesProvider` compartido
-  (`00-foundation.md`):
+- Cambios sin guardar: usar el `UnsavedChangesProvider` compartido y su
+  **extensión compatible** (`00-foundation.md`); hoy el provider solo tiene
+  **Seguir editando** / **Descartar y salir**, así que #67 debe añadir el
+  `saveDraft` opcional y la acción **Guardar borrador y salir** sin romper
+  `KnowledgeTab`:
   - en pasos de config, “Siguiente”/“Atrás” intentan guardar borrador si hay
     cambios; si falla validación/red, no avanzar y mostrar errores;
   - al intentar abandonar el wizard (link del shell, tab Asistente, logout,
     cerrar/recargar pestaña) con dirty, mostrar confirmación accesible
-    **Seguir editando** / **Descartar y salir** (y **Guardar borrador y salir**
-    si aplica); `beforeunload` para recarga/cierre;
+    **Seguir editando** / **Descartar y salir** / **Guardar borrador y salir**
+    (cuando el guardado sea posible); `beforeunload` para recarga/cierre;
+  - si “Guardar borrador y salir” falla, permanecer en el wizard con errores y
+    sin navegar; si tiene éxito, actualizar snapshot/dirty y navegar;
   - mantener un solo estado de config en el wizard para no perder cambios
     entre pasos 1/3/4.
 - Navegación por stepper permite saltar a pasos completados o actuales; no
@@ -175,9 +191,12 @@ Modificados:
 - `apps/dashboard/components/assistant/preview-tab.tsx` (#66) — reutilizable
   embebido o callback `onPreviewSuccess` para marcar Try; si se embebe, evitar
   doble cabecera/aviso.
-- `apps/dashboard/components/assistant/knowledge-tab.tsx` (#24) — si se extrae
-  `KnowledgeForm` reutilizable para Teach (o se usa un mini-form con mismo
-  endpoint/validación).
+- `apps/dashboard/components/assistant/knowledge-tab.tsx` (#24, ya implementado
+  con publicar) — extraer `KnowledgeForm` reutilizable para Teach si compensa,
+  o usar un mini-form con mismo endpoint/validación; conservar su
+  comportamiento actual y tests.
+- `apps/dashboard/components/unsaved-changes-provider.tsx` — extensión
+  `saveDraft` descrita en `00-foundation.md` (compartida con #25).
 - `apps/dashboard/app/globals.css` — stepper, layout wizard.
 - `apps/dashboard/lib/config-model.ts` (#25) — sin cambios de contrato, solo
   consumo.
@@ -207,11 +226,14 @@ E2E con mocks completos (sin DB):
 - Errores de guardado/carga: no avanza, muestra `role=alert`, reintento.
 - Dirty guard: con cambios sin guardar, intentar salir a Bandeja/Asistente
   muestra diálogo; **Seguir editando** conserva valores; **Descartar y salir**
-  navega; **Guardar borrador y salir** persiste draft y navega; `beforeunload`
-  está registrado; sin dirty no hay diálogo.
+  navega; **Guardar borrador y salir** persiste draft y navega; si el guardado
+  falla permanece en el wizard; `beforeunload` está registrado; sin dirty no
+  hay diálogo; los tests del guard de `KnowledgeTab` siguen pasando.
 - Resumen muestra progreso X/7 y CTA correcto; no es obligatorio (Bandeja sigue
   accesible).
-- Teclado/foco/aria y móvil 375px sin overflow.
+- Teclado/foco/aria y móvil 375px sin overflow; actualizar mocks de
+  `/api/backend/**` en specs existentes si el shell/onboarding añade llamadas
+  (`dashboard/health`).
 - Gate `pnpm verify`; probar que test de derivación falla si se cambia una
   condición antes del fix.
 

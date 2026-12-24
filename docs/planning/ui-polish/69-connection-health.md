@@ -8,10 +8,16 @@ tenant-scoped que resume salud de DB/API, canal de WhatsApp, modo LLM efectivo,
 tarjeta de detalle en Resumen. Sin exponer secretos/PII y sin cambios de
 esquema.
 
-## Dependencias y no-alcance
+## Dependencias, estado actual y no-alcance
 
-- Depende de #23 (shell/provider) y #24 (Resumen).
-- #67 consume este endpoint para el paso “Conectar WhatsApp”.
+- **Estado actual (re-auditado 2026-12-24):** #23/#24 están implementados
+  (#75/#77): `AppShellProvider`/`useAppShell` expone `{user, loading, error,
+  refresh}`; `AppHeader` consume el usuario y muestra nav/account menu;
+  `SummaryTab` muestra 5 tarjetas reales (`dashboard/summary`) y `lastEventAt`.
+  No existe aún `/api/dashboard/health` ni `useShellHealth`. `formatDateTime`
+  usa zona fija `America/Hermosillo` hasta #72.
+- Depende de #23/#24 (hechos). #67 consume este endpoint para el paso
+  “Conectar WhatsApp”.
 - No hace llamadas externas a Meta/LLM en el health check (evita latencia,
   costos y dependencia de red); verifica estado configurado/activo y datos
   persistidos. No sustituye `/ready` (liveness de Railway) ni `/api/health`
@@ -49,11 +55,14 @@ Respuesta 200:
 
 Notas de contrato:
 
-- `whatsapp`: consulta `tenantChannels` del tenant (`isActive=true`, orden
-  `createdAt desc`). `configured` = existe fila de canal (activo o no) para el
-  tenant; `active` = existe activo. No devolver `phoneNumberId` ni
-  `displayName` si no se necesita (empezar sin ellos; si UI lo requiere,
-  `displayName` no es secreto pero se puede omitir).
+- `whatsapp`: consulta `tenantChannels` del tenant scopeada por `tenantId`
+  (p. ej. dos consultas o agregado): `configured` = existe al menos una fila
+  de canal (activa o inactiva); `active` = existe una fila con `isActive=true`
+  (orden `createdAt desc` si se usa el canal para otra cosa). No devolver
+  `phoneNumberId` ni `displayName` si no se necesita (empezar sin ellos; si UI
+  lo requiere, `displayName` no es secreto pero se puede omitir). Añadir test
+  de canal inactivo (`configured=true`, `active=false` → `disconnected` con
+  `channel_inactive`).
 - `llm.mode`: `resolveLlmMode(deps.env.LLM_MODE, deps.env.LLM_API_KEY)` (o
   helper exportado de `ai-service.ts`), nunca modelo/endpoint/key. Si resolver
   lanza (config inválida al arranque no debería), devolver `offline`/degradado
@@ -69,7 +78,11 @@ Notas de contrato:
   `occurred_at desc limit 1`), extrayendo **solo** campos seguros del payload:
   `reason`, `errorCode`, `action`, `occurredAt` (sanitizar strings, longitudes
   máximas; nunca devolver customerName, conversationId, phone ni payload
-  completo). Si no hay, `null`.
+  completo). Si no hay, `null`. El payload real se escribe en
+  `services/reply-sender.ts` (`reason: "send_failed"|"channel_not_configured"`)
+  y `message-processor.ts` (`reason: "reply_failed"`): `errorCode`/`action`
+  pueden faltar (p. ej. reply_failed); tratarlos como opcionales y no
+  reconstruir payloads completos. `occurredAt` sale de `events.occurredAt`.
 - `pending.handoffs`: conversaciones open del tenant con
   `owner='handoff_requested'` (esperan que una persona las tome).
   `pending.humanOwned`: open con `owner='human_owned'` (alguien ya las atiende;
@@ -131,10 +144,14 @@ Notas de contrato:
 
 - `HealthIndicator` en `AppHeader` (desktop y móvil; en móvil compacto como
   dot + texto corto / aria-label) usando contexto de salud del
-  `AppShellProvider` extendido en #69:
+  `AppShellProvider` extendido en #69 (hoy el provider solo expone
+  `{user, loading, error, refresh}` y carga `/api/me` con `AbortController`):
   - fetch inicial `GET dashboard/health`; polling visible-only 60 s; refresh
     tras acciones? botón/reintento en tarjeta; manejo de 401/403 existente
-    vía `api`; `AbortController`/cancelación al desmontar.
+    vía `api`; `AbortController`/cancelación al desmontar;
+  - el fetch de salud va separado de `/api/me` (no bloquea el shell si falla;
+    si responde 503/404/red, estado `unknown`); exponer `useShellHealth()`
+    con `{health, loading, error, refresh}`.
   - estados visuales/etiquetas:
     - `operational`: “Asistente activo” (dot verde/ok);
     - `attention`: “Requiere atención” (dot ámbar/attention);
@@ -166,7 +183,8 @@ Notas de contrato:
     - `channel_missing/inactive`: “WhatsApp no está conectado; revisa la
       configuración del canal” (sin botón que no exista).
   - Si `unknown`: mostrar error con reintento, no datos inventados.
-- Timestamps con `formatDateTime` (zona actual de UI); no PII.
+- Timestamps con `formatDateTime` (hoy zona fija `America/Hermosillo`; el
+  cambio timezone-aware es follow-up #72); no PII.
 
 ## Archivos y componentes
 
@@ -179,13 +197,20 @@ Nuevos:
 
 Modificados:
 
-- `apps/api/src/routes/api.ts` — endpoint `/dashboard/health`.
+- `apps/api/src/routes/api.ts` — endpoint `/dashboard/health` (el grupo `/api`
+  ya tiene `authenticate` y `@fastify/rate-limit` global; mantener límite
+  global actual o ajustar solo si hace falta).
 - `apps/api/src/app.ts`/`app-types.ts` si se inyecta algo nuevo (idealmente
-  reutilizar `deps.env`, `deps.db`; sin cambios de deps).
+  reutilizar `deps.env`, `deps.db`, `deps.ai`; sin cambios de deps).
 - `apps/dashboard/components/app-shell-provider.tsx` — salud en contexto.
 - `apps/dashboard/components/app-header.tsx`, `assistant/summary-tab.tsx`.
 - `apps/dashboard/lib/types.ts` — tipos de health.
 - `apps/dashboard/app/globals.css` — estilos indicador/tarjeta.
+- Mocks/E2E existentes que montan el shell (`e2e/assistant.spec.ts`,
+  `e2e/inbox.spec.ts`, `e2e/conversation-thread.spec.ts`,
+  `e2e-screenshots/full-pages.spec.ts`): añadir mock de
+  `dashboard/health` o verificar que un 404/503 se degrada a `unknown` sin
+  romper los flujos; nuevo `e2e/health.spec.ts`.
 - Tests de API: `apps/api/test/health.integration.test.ts` o unit + integración.
 
 ## Pruebas y evidencia
@@ -216,6 +241,9 @@ E2E dashboard (`health.spec.ts`, mocks):
   indicador muestra etiqueta/estado correcto y enlace a Resumen; tarjeta de
   Resumen muestra razones/errorCode/action y reintento.
 - Carga inicial falla y luego retry funciona; no bloquea Bandeja/Asistente.
+- Los specs existentes que montan el shell siguen pasando con health mockeado
+  o con fallo degradado a `unknown`; verificar que no hay requests sin mockear
+  que oculten errores.
 - Responsive 375px: indicador visible/usable; sin overflow.
 - Gate `pnpm verify`; probar que test de estado falla si se cambia la
   precedencia o ventana antes del fix.

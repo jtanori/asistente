@@ -8,6 +8,11 @@
 > - **Deferred:** fuera de alcance, con issue/condición de retoma.
 > - **Rejected:** no se cambia; decisión explícita con rationale.
 > - **Accepted risk:** se acepta con mitigación/prueba.
+>
+> **Estado 2026-12-24:** #23 y #24 se implementaron en #75/#77. La revisión
+> original se conserva como registro; la **segunda pasada** (sección 12) se
+> hizo contra el código actual antes de iniciar #25. Las filas de #23/#24 se
+> mantienen como referencia histórica y no bloquean los planes abiertos.
 
 ## 1. Cross-cutting
 
@@ -161,12 +166,56 @@
 1. **Navegación atrás/adelante del navegador con dirty state:** `beforeunload`
    cubre recarga/cierre; interceptar `popstate` en Next App Router puede ser
    frágil. Plan: interceptar clicks internos/tabs/logout con diálogo propio y
-   documentar/probar back nativo; si se requiere bloqueo total, evaluar sin
-   añadir dependencias no aprobadas.
+   documentar/probar back nativo; seguimiento abierto en **#79**.
 2. **Preview con cambios sin guardar:** sigue requiriendo Guardar borrador; el
-   guard ofrece guardarlo al ir a Probar. Reevaluar si UX pide preview directo
-   de cambios sin guardar.
-3. **Timezone:** resuelto como follow-up #72; hasta entonces el editor #25 no
-   promete cambio de formato.
-4. **Dependencias/plan docs:** públicas en el repo solo cuando se apruebe el
-   PR de documentación; `docs/planning/ui-polish/` está listo.
+   guard extendido de #25 ofrece guardarlo al ir a Probar. Reevaluar si UX pide
+   preview directo de cambios sin guardar.
+3. **Timezone:** resuelto como follow-up #72; hasta entonces #25/#69 no
+   prometen formato con la zona del negocio.
+4. **Dependencias/plan docs:** planes versionados en #74; re-auditoría de
+   planes en #108 antes de iniciar #25. `docs/planning/ui-polish/` está listo
+   para implementación.
+
+## 12. Segunda pasada — re-auditoría contra `main` (2026-12-24, antes de #25)
+
+| ID | Hallazgo | Disposición |
+|---|---|---|
+| X-10 | El `UnsavedChangesProvider` real (#24/#77) solo ofrece **Seguir editando / Descartar y salir** y registra `dirty` + `onDiscard`; los planes #25/#67 asumían `saveDraft` y acciones de guardar/probar/salir sin especificar la extensión. | **Fixed en plan:** `00-foundation.md` documenta el estado real y la extensión compatible (`saveDraft` opcional, etiqueta según destino, fallo sin navegar, compatibilidad KnowledgeTab); actualizados #25/#67. |
+| X-11 | `--text-muted` ya se corrigió a #6B6F78 en #23/#24, pero `--text-faint: #7B7F88` mide 3.75:1 sobre canvas / 4.01:1 sobre blanco y se usa en placeholders/texto de disabled. | **Fixed en plan:** #71 y `00-foundation.md` registran los ratios medidos y exigen ajustar texto informativo a >=4.5:1 (placeholders incluidos); estados disabled con criterio documentado. |
+| X-12 | El plan #25 decía “Mantener `schemaVersion` visible pero solo lectura/oculto”, contradiciendo el issue (“ocultar `schemaVersion` y jerga técnica del modo principal”). | **Fixed en plan:** oculto en el formulario principal; conservado en payload/JSON avanzado. |
+| X-13 | El alcance de #66 menciona “selector de idioma/contexto”, pero forzar idioma divergiría del pipeline (detección por texto) y la aceptación solo exige probar ES/EN. | **Rejected (con rationale):** sin selector forzado; chips de ejemplo ES/EN + indicador de contexto borrador/publicado + idioma detectado. Documentado en #66; reconsiderar solo con aprobación si producto lo pide. |
+| X-14 | El plan #69 decía consultar `tenantChannels` con `isActive=true` pero también derivar `configured` de filas inactivas; la query quedaba ambigua. | **Fixed en plan:** dos condiciones/agregado tenant-scoped (`configured` = existe fila; `active` = existe `isActive=true`) + test de canal inactivo → `disconnected/channel_inactive`. |
+| X-15 | Añadir el fetch de `dashboard/health` al shell (#69) haría que los E2E existentes (`assistant`, `inbox`, `conversation-thread`, screenshots) recibieran 404 en un endpoint no mockeado; el plan no lo mencionaba. | **Fixed en plan:** actualizar mocks de specs existentes o verificar degradación a `unknown` sin romper flujos; añadir `health.spec.ts`. |
+| X-16 | El plan #67 proponía guardar “Try” en `sessionStorage` con clave solo por `tenantId`, compartiendo el hito entre usuarios del mismo tenant. | **Fixed en plan:** clave `tenantId:userId` (mismo patrón que `lib/knowledge-draft.ts`) con try/catch y fallback en memoria. |
+| X-17 | El plan #67 decía que #24 “expone” Publicar en futuro, pero ya está implementado en #77 y la API exige `expectedUpdatedAt` para draft→published (409 si cambia). | **Fixed en plan:** actualizado el estado actual; Teach/Conocimiento usan `PATCH` con `expectedUpdatedAt`, muestran 409 accesible y refrescan. |
+| X-18 | El test legacy de `assistant.spec.ts` (`settings tab preserves JSON draft/publish editing and errors`) asume JSON como editor principal; #25 lo reemplazará y podría perder cobertura de JSON avanzado/guard. | **Fixed en plan:** #25 indica reemplazar/ampliar el test conservando JSON avanzado y añadir casos de guard; #71 incluye regresión de specs existentes. |
+| X-19 | El plan #69 decía “zona actual de UI” para timestamps, pero `formatDateTime` sigue fija en `America/Hermosillo` hasta #72. | **Fixed en plan:** aclarado que se usa `formatDateTime` actual y #72 es follow-up. |
+| X-20 | El rate limit de preview puede ejecutarse en `onRequest` antes del `preHandler` de auth; keyear por `request.auth.userId` no estaría disponible y el plugin global usa IP (todos los usuarios detrás del proxy Next). | **Fixed en plan:** #66 recomienda hash del `Authorization` o limiter propio posterior a auth (`tenantId:userId`), sin guardar token; test con dos usuarios misma IP. |
+| X-21 | El plan #66 no explicitaba de dónde sale `configVersion` de published (`ConfigService.getPublishedConfig` devuelve solo config en caché); riesgo de query no tenant-scoped o de exponer fila cruda. | **Fixed en plan:** `getLatestDraft` ya da `{config,version}`; para published, query tenant-scoped a `configVersions` o `null`, sin exponer fila cruda. |
+| X-22 | El README de planes decía “Pendiente commit/PR de esta documentación” pese a que #74 ya la versionó; el estado de #23/#24 no estaba reflejado. | **Fixed en plan:** README/00-foundation actualizados con estado #23/#24 hechos, #25 siguiente, y enlace a #79/#72/#108. |
+| X-23 | Los planes #25/#66/#67 asumían que el guard/borrador de conocimiento se implementaba en #24, pero #24 ya cerró con `useUnsavedChangesGuard` + `sessionStorage`; mantener compatibilidad es obligatorio al extender el provider. | **Fixed en plan:** requisito explícito de no romper `KnowledgeTab`/`assistant.spec.ts` al extender el provider (#25/#67/#71). |
+
+### Disposiciones de la segunda pasada
+
+- **Fixed en plan:** X-10, X-11, X-12, X-14, X-15, X-16, X-17, X-18, X-19,
+  X-20, X-21, X-22, X-23.
+- **Rejected con rationale:** X-13 (no selector forzado de idioma en #66).
+- **Deferred / issues abiertos:** Back/Forward completo (#79), timezone (#72),
+  preview con cambios sin guardar (reevaluar tras #66), eventos de alerta con
+  `errorCode/action` faltantes tratados como opcionales en #69.
+- **Accept risk:** los hallazgos históricos de #23/#24 quedan cubiertos por
+  #75/#77; no se reabren en #25 salvo regresión.
+
+### Estado de implementación de #23/#24 (referencia)
+
+- #23 (plan `23-inbox-shell.md`) implementado en #75; #24
+  (`24-assistant-tabs.md`) implementado en #77.
+- Contratos ya presentes y usados por los planes abiertos:
+  - `GET /api/conversations/:id` devuelve últimos 200 mensajes en orden asc.
+  - `KnowledgeTab` publica drafts con `expectedUpdatedAt` (409/422 cubiertos).
+  - `AssistantScreen` tabs con `GuardedLink`/`aria-current`; sin pestaña
+    `probar` todavía.
+  - `AppHeader` nav/account menu, `AppShellProvider`, `UnsavedChangesProvider`,
+    `GuardedLink`, `lib/knowledge-draft.ts`, `lib/api.ts` con `AbortSignal`.
+- No hay cambios de API/esquema pendientes para #25; #69/#66 añaden endpoints
+  nuevos tenant-scoped; #67 reutiliza los existentes.

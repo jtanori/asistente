@@ -7,12 +7,33 @@ por formularios estructurados con lenguaje de negocio, validación inline,
 borrador/publicar explícitos y un modo **JSON avanzado** colapsable
 sincronizado. Sin cambios de esquema/API de configuración.
 
+## Estado actual (re-auditado 2026-12-24)
+
+- #24 ya está implementado (#77): `AssistantScreen` tiene tabs
+  `resumen|conocimiento|configuracion` (con `parseTab` y `GuardedLink`), y
+  `settings-tab.tsx` muestra 5 checkboxes + un textarea JSON como editor
+  principal (239 líneas), con guardar borrador/publicar, GET/PUT/POST reales y
+  errores `issuesFromBody`.
+- `lib/api.ts` ya tiene `ApiError`, `issuesFromBody`, `messageFromBody` y
+  `signal`; `UnsavedChangesProvider`/`useUnsavedChangesGuard`/`GuardedLink` ya
+  existen (#24/#77), pero el diálogo actual solo ofrece **Seguir editando** /
+  **Descartar y salir** (ver extensión requerida en `00-foundation.md`).
+- El enlace “Contenido legal” ya aparece para `user.platformRole` (tipos
+  `admin|legal|null`); `/settings/legal` sigue fuera de esta pestaña.
+- `e2e/assistant.spec.ts` tiene un test legacy de edición JSON que debe
+  reemplazarse/ampliarse al formulario estructurado conservando cobertura del
+  modo JSON avanzado.
+- `formatDateTime` sigue con zona fija `America/Hermosillo`; #72 es follow-up.
+
 ## Dependencias y no-alcance
 
-- Depende de #24 (`settings-tab.tsx` aislado dentro de `/asistente`).
+- Depende de #24 (implementado en #77; `settings-tab.tsx` aislado dentro de
+  `/asistente`).
 - Usa `GET /settings`, `PUT /settings/draft`, `POST /settings/publish` tal
-  como existen.
-- No implementa preview (#66) ni onboarding guiado (#67).
+  como existen (`PUT` devuelve `{ok, version}`; `POST` publica y reemplaza
+  todas las filas de versiones por diseño actual).
+- No implementa preview (#66) ni onboarding guiado (#67); solo enlaza con
+  “Probar”/guarda borrador antes de navegar según el guard.
 - No añade campos al `tenantConfigSchema`, no cambia validaciones del API
   salvo que se demuestre imprescindible (evitarlo).
 - No cambia el editor de contenido legal (`/settings/legal`); no lo mezcla en
@@ -113,9 +134,10 @@ Secciones/fieldsets con leyenda y texto de ayuda orientado a resultados:
      texto editado ni se crean dos estados contradictorios. Cambios en
      formulario (cuando JSON es válido o está cerrado) reescriben el texto
      JSON desde `config`.
-   - Mantener `schemaVersion` visible pero solo lectura/oculto en form normal;
-     en JSON se conserva.
-   - No incluir `ownerAlerts` en el form? Sí, según reconciliación #25.
+   - Ocultar `schemaVersion` y jerga técnica del formulario principal; se
+     conserva en el payload/JSON avanzado (no editable en el form normal).
+   - Incluir la subsección `ownerAlerts` en el formulario estructurado (según
+     reconciliación de #25), con los tres campos obligatorios al habilitar.
 
 ## Estado, borrador y publicado
 
@@ -148,17 +170,25 @@ Secciones/fieldsets con leyenda y texto de ayuda orientado a resultados:
   conservar cambios locales y mostrar error.
 - **Cambios sin guardar / confirmación al descartar (decisión maintainer):**
   registrar `dirty` en el `UnsavedChangesProvider` compartido (ver
-  `00-foundation.md`):
-  - `beforeunload` nativo al recargar/cerrar pestaña con cambios pendientes;
+  `00-foundation.md`, incluida la **extensión requerida** del provider:
+  actualmente solo tiene dos acciones y no acepta `saveDraft`):
+  - `beforeunload` nativo al recargar/cerrar pestaña con cambios pendientes
+    (ya manejado por el provider);
   - al intentar navegar fuera (tabs de Asistente incluida la de Probar, links
     del shell, logout), mostrar diálogo accesible: **Seguir editando** /
     **Descartar y salir**; si el destino es Probar, ofrecer además **Guardar
     borrador y probar** (valida/guarda draft y navega si OK; si falla, mostrar
     errores y quedarse).
+  - implementar la extensión del provider de forma compatible con
+    `KnowledgeTab` (#24) y sus tests existentes; si el guardado falla, no
+    navegar y conservar el formulario.
   - si el usuario descarta, limpiar dirty y navegar; si cancela, permanecer en
     el editor sin perder cambios.
   - no mostrar confirm si no hay dirty real (comparación canónica); no romper
     el guard al guardar borrador/publicar (actualizar snapshot).
+  - el editor usa estado local en memoria; a diferencia de `KnowledgeTab` no
+    se exige borrador en `sessionStorage` en #25 (fuera de alcance salvo que el
+    PR lo justifique). El límite de Back/Forward del navegador queda en #79.
 - **Límite conocido**: la API al publicar borra las filas de versiones
   anteriores y deja solo published; el UI no promete historial de versiones.
 - **Límite conocido**: `formatDateTime` sigue en zona fija
@@ -189,11 +219,19 @@ Nuevos:
 
 Modificados:
 
-- `apps/dashboard/components/assistant/settings-tab.tsx` (#24) — envuelve/
-  reemplaza editor manteniendo carga/errores.
+- `apps/dashboard/components/assistant/settings-tab.tsx` (actualmente JSON
+  primario + 5 checkboxes) — reemplazar por el editor estructurado
+  manteniendo carga/errores y el enlace legal existente.
+- `apps/dashboard/components/unsaved-changes-provider.tsx` — extensión
+  compatible de `saveDraft`/acción de guardado descrita en `00-foundation.md`.
+- `apps/dashboard/components/app-header.tsx` / `guarded-link.tsx` — solo si la
+  extensión del proveedor requiere pasar el destino/etiqueta de guardado;
+  mantener el comportamiento actual de logout/tabs.
 - `apps/dashboard/app/globals.css` — estilos fieldset, errores inline, badges,
-  details JSON.
-- `apps/dashboard/e2e/assistant.spec.ts` — flujos estructurados + JSON.
+  details JSON (usar tokens existentes; `--text-muted` ya es #6B6F78).
+- `apps/dashboard/e2e/assistant.spec.ts` — actualizar el test legacy
+  `settings tab preserves JSON draft/publish editing and errors` a flujos
+  estructurados + JSON avanzado; añadir casos de guardado y confirmación.
 - `apps/dashboard/app/(app)/settings/page.tsx` ya es redirect (#24).
 
 ## Implementación por pasos
@@ -225,7 +263,11 @@ E2E con mocks:
 - Guard de cambios sin guardar: con cambios dirty, `beforeunload` registrado;
   click en tab Asistente/otro link muestra diálogo; **Seguir editando** conserva
   cambios; **Descartar y salir** navega; **Guardar borrador y probar** hace
-  `PUT settings/draft` y luego navega a Probar; sin cambios no aparece diálogo.
+  `PUT settings/draft` y luego navega a Probar; sin cambios no aparece diálogo;
+  preservar los tests actuales del guard de `KnowledgeTab` al extender el
+  provider.
+- Regresión: los tests existentes de `assistant.spec.ts` de tabs, conocimiento,
+  gaps y overflow móvil siguen pasando.
 - Móvil 375px sin overflow; gate `pnpm verify`.
 
 ## Riesgos y mitigaciones
