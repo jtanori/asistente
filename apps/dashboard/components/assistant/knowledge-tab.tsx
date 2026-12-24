@@ -683,7 +683,7 @@ export function KnowledgeTab() {
                 </tbody>
               </table>
             </div>
-            <ul className="knowledge-cards" aria-label="Preguntas guardadas">
+            <ul className="knowledge-cards" aria-label="Conocimiento guardado">
               {items.map((item) => (
                 <li className="knowledge-card" key={item.id}>
                   <div className="row-between">

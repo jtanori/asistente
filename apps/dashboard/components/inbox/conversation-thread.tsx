@@ -176,7 +176,7 @@ export function ConversationThread({
       <div
         className="thread"
         role="log"
-        aria-label="Mensajes de la conversación"
+        aria-label="Hilo de conversación"
         aria-live="polite"
         aria-relevant="additions"
       >
