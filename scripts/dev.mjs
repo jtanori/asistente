@@ -46,9 +46,7 @@ if ((target === "all" || target === "dashboard") && !env.PORT) {
     const parsed = new URL(rawDashboardUrl);
     if (parsed.port) env.PORT = parsed.port;
   } catch {
-    console.warn(
-      `DASHBOARD_URL is not a valid URL (${rawDashboardUrl}); Next will use its default port.`,
-    );
+    console.warn("DASHBOARD_URL is not a valid URL; Next will use its default port.");
   }
 }
 
