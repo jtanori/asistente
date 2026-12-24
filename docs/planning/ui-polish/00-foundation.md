@@ -3,14 +3,20 @@
 > Planificación previa a implementación. Todos los issues de UI Polish deben
 > respetar estos acuerdos para evitar contratos divergentes entre PRs.
 > Reconciliación de producto: `docs/design/wasistant-ui-direction-unified.md`.
+>
+> **Re-auditoría 2026-12-24:** #23 y #24 ya están implementados (#75/#77); los
+> planes de #25/#69/#66/#67/#71 se revisaron contra el código actual. Ver
+> `adversarial-review.md` (segunda pasada).
 
-## 1. Secuencia recomendada
+## 1. Secuencia y estado
 
-Orden propuesto (un issue por PR, rama nueva desde `main` actualizado):
+Orden vigente (un issue por PR, rama nueva desde `main` actualizado):
 
-1. **#23** — Bandeja + shell (base visual Warm Precision y shell).
-2. **#24** — Asistente con pestañas Resumen / Conocimiento / Configuración.
-3. **#25** — Editor estructurado de configuración + helpers de config.
+1. ✅ **#23** — Bandeja + shell (implementado en #75; plan histórico).
+2. ✅ **#24** — Asistente con pestañas Resumen / Conocimiento / Configuración
+   (implementado en #77; plan histórico).
+3. ⏭️ **#25** — Editor estructurado de configuración + helpers de config
+   (siguiente).
 4. **#69** — Salud de conexión (endpoint + indicador en shell/Resumen).
 5. **#66** — Preview del asistente (endpoint + pestaña Probar).
 6. **#67** — Onboarding guiado (reutiliza #24/#25/#66/#69).
@@ -66,23 +72,27 @@ component en el layout `(app)`):
 
 ### Contextos
 
-- `AppShellUserContext`: usuario de `/api/me`, estado loading/error, `refresh`.
-  #23 lo crea.
-- #69 extiende el provider con salud (`/api/dashboard/health`) y expone
-  `useShellHealth()` para el indicador de cabecera y la pestaña Resumen.
+- **Ya implementado (#23/#24):** `AppShellProvider`/`useAppShell` en
+  `apps/dashboard/components/app-shell-provider.tsx` expone `{ user, loading,
+  error, refresh }`, carga `/api/me` con `AbortController` y no bloquea el
+  shell si falla.
+- #69 extiende el provider (o añade un contexto hijo en el mismo layout) con
+  salud (`/api/dashboard/health`) y expone `useShellHealth()` para el indicador
+  de cabecera y la tarjeta de Resumen; el fetch de salud no debe bloquear ni
+  duplicar el de `/api/me`, y debe cancelarse al desmontar.
 - Los errores de `/me` no bloquean la operación: el shell usa fallback y el
   menú muestra solo acciones disponibles.
 
 ### Cliente API
 
-`apps/dashboard/lib/api.ts`:
+`apps/dashboard/lib/api.ts` (estado actual):
 
-- Mantener manejo de 401 → `/login` y 403 `password_change_required` →
+- Maneja 401 → `/login` y 403 `password_change_required` →
   `/cambiar-password`.
-- Añadir opcionalmente `signal?: AbortSignal` a `RequestOptions` para cancelar
-  polling al desmontar/cambiar selección (sin cambiar la firma existente).
-- Añadir helpers pequeños para `errorStatus(error)` / `errorCode(error)` si se
-  necesitan en UI; no duplicar parsing de body.
+- `RequestOptions` ya acepta `signal?: AbortSignal`; usarlo en polling/fetches
+  nuevos al desmontar o cambiar selección.
+- `ApiError`, `issuesFromBody(error)` y `messageFromBody(error, fallback)` ya
+  existen; reutilizarlos en lugar de parsear bodies a mano.
 
 ### Polling
 
@@ -98,55 +108,67 @@ component en el layout `(app)`):
 Decisión del maintainer: además de avisar, las pantallas con cambios locales
 pendientes deben pedir confirmación antes de descartarlos.
 
-- Hook/contexto compartido `useUnsavedChangesGuard` / `UnsavedChangesProvider`
-  (client, sin dependencias nuevas):
-  - registra `dirty: boolean` y un callback opcional `saveDraft` si el formulario
-    puede guardar;
-  - `beforeunload` nativo del navegador cuando `dirty` (aviso del navegador al
-    recargar/cerrar pestaña; el texto lo controla el navegador);
-  - intercepta navegación interna (links del shell/tabs, logout, `router.push`
-    propio) y muestra un diálogo accesible de confirmación: **Seguir editando**
-    / **Descartar y salir** (y **Guardar borrador y continuar** si hay
-    `saveDraft` válido y el usuario lo elige);
-  - si el destino es **Probar** desde el editor de configuración, ofrecer
-    “Guardar borrador y probar” / “Descartar y probar” / “Seguir editando”.
-  - navegación del navegador (atrás/adelante) no se puede interceptar de forma
-    fiable en App Router sin router propio; cubrir `beforeunload`, clicks
-    internos interceptables y documentar la limitación. Si se puede usar
-    `history`/`popstate` sin romper el router, añadir guard y probarlo; no
-    introducir dependencias nuevas sin aprobación.
+**Estado actual (#24/#77):** `UnsavedChangesProvider`, `useUnsavedChanges`,
+`useUnsavedChangesGuard(dirty, onDiscard)` y `GuardedLink` ya existen en
+`apps/dashboard/components/unsaved-changes-provider.tsx` y
+`guarded-link.tsx`:
+- registran `dirty` + `onDiscard` por formulario, manejan `beforeunload` y
+  `GuardedLink` intercepta navegación interna (links/tabs/logout) con
+  `onNavigate` de Next;
+- el `<dialog>` nativo ofrece solo **Seguir editando** / **Descartar y salir**
+  (Escape = seguir editando);
+- `KnowledgeTab` ya lo usa con borrador recuperable en `sessionStorage`
+  (`lib/knowledge-draft.ts`, clave por `tenantId:userId`).
+
+**Extensión requerida para #25 y #67 (no está implementada todavía):**
+- Extender el provider de forma **compatible** (sin romper `KnowledgeTab` ni
+  sus tests) para que un guard pueda declarar un `saveDraft` opcional que
+  persista y devuelva éxito/fallo;
+- el diálogo debe ofrecer, cuando corresponda: **Seguir editando** /
+  **Descartar y salir** / **Guardar borrador y salir**; y si el destino es
+  **Probar** desde el editor de configuración (#25), **Guardar borrador y
+  probar** / **Descartar y probar** / **Seguir editando**;
+- si `saveDraft` falla (validación/red), permanecer en el editor, mostrar
+  errores accesibles y no navegar; si tiene éxito, actualizar snapshot/dirty y
+  navegar;
+- el diálogo debe mantener foco atrapado/retornado, título/descripción
+  accesibles, Escape = seguir editando y evitar scroll de fondo;
+- navegación **atrás/adelante** del navegador no se intercepta de forma fiable
+  con App Router sin router propio; cubrir `beforeunload`, clicks internos
+  interceptables y dejar el caso completo como follow-up **#79**. No introducir
+  dependencias nuevas sin aprobación.
 - Aplicar el guard en:
   - #25 editor de configuración (config local != snapshot guardado/publicado);
-  - #67 wizard de onboarding (cambios de config no guardados, además de guardar
-    al avanzar según el plan);
-  - #24 formulario de Conocimiento cuando hay una pregunta/edición pendiente;
+  - #67 wizard de onboarding (cambios de config no guardados, guardar al
+    avanzar/atrás según el plan y **Guardar borrador y salir**);
+  - #24 formulario de Conocimiento (ya implementado; mantener compatibilidad);
   - otros formularios nuevos que manejen estado local con cambios
     potencialmente perdidos (#71 audita que no falte ninguno).
-- El diálogo debe ser accesible (título/descripción, foco atrapado/retornado,
-  Escape = seguir editando) y coherente con Warm Precision; usar `<dialog>`
-  nativo o `window.confirm` como fallback mínimo, pero preferir diálogo propio
-  para poder ofrecer las tres acciones.
 - No pedir confirmación si no hay cambios reales (comparar snapshot canónico,
   no solo `onChange`) ni en la conversación efímera de Preview (#66), que no
-  persiste ni tiene cambios guardables.
+  persiste ni tiene cambios guardables. Si se navega de Configuración a Probar
+  con cambios, el guard de #25 ofrece guardar borrador antes de navegar.
 
 ## 4. Base visual Warm Precision
 
 Implementación en CSS existente (`apps/dashboard/app/globals.css`), sin añadir
 librería de UI ni rediseñar el sistema desde cero.
 
-Tokens base:
+Tokens base (estado actual en `globals.css` al 2026-12-24):
 
-- Crimson `#C8103E` (`--accent`), hover `#A30D32`, tint accesible `#FCECF0`.
-- Canvas `#F8F7F5` (`--bg`), Surface `#FFFFFF`, Ink `#22252B`.
-- Muted: `#737780` de la paleta da 4.19:1 sobre `#F8F7F5` y 4.49:1 sobre
-  blanco (no cumple AA 4.5:1). Usar `#6B6F78` (4.70:1 sobre canvas y >4.5:1
-  sobre blanco) como `--text-muted`; documentar el ajuste en #71.
+- Crimson `#C8103E` (`--accent`, 5.45:1 sobre canvas / 5.83:1 sobre blanco),
+  hover `#A30D32`, tint accesible `#FCECF0`.
+- Canvas `#F8F7F5` (`--bg`), Surface `#FFFFFF`, Ink `#22252B` (14.34:1).
+- Muted: `--text-muted` ya usa `#6B6F78` (4.70:1 sobre canvas / 5.04:1 sobre
+  blanco), aplicado en #23/#24.
+- **Pendiente #71:** `--text-faint: #7B7F88` mide 3.75:1 sobre canvas y 4.01:1
+  sobre blanco (por debajo de AA 4.5:1); se usa en placeholders y texto de
+  botones deshabilitados. Ajustar placeholders/texto informativo a un token
+  >=4.5:1 (p. ej. `#6B6F78`) y documentar el criterio de estados
+  deshabilitados; `--danger` (6.14:1), `--attention` (4.69:1) y `--ok`
+  (4.68:1) cumplen sobre canvas; el acento Crimson no debe usarse como color de
+  error.
 - Borders suaves (`#E8E4DF`, strong `#D6D0C9`), radios 12/8 px.
-- `--danger`, `--attention` y `--ok` con contraste verificado; el acento Crimson
-  no debe usarse como color de error. `--text-faint`/placeholders se revisan
-  también (objetivo >=4.5:1 en texto informativo; estados deshabilitados con
-  criterio documentado).
 
 Clases/patrones iniciales en #23 y consolidados en #71:
 
@@ -213,9 +235,17 @@ Clases/patrones iniciales en #23 y consolidados en #71:
 
 - Cada PR corre `pnpm verify` (o `SKIP_DB_TESTS=1 pnpm verify` si no hay
   Postgres, declarándolo) + CI. No afirmar checks no ejecutados.
-- E2E Playwright sin DB con `page.route("**/api/backend/**", ...)`; actualizar
-  `e2e/conversation-thread.spec.ts` y `e2e-screenshots/full-pages.spec.ts` a las
-  rutas nuevas. Mantener `e2e/legal-pages.spec.ts` sin regresiones.
+- E2E Playwright sin DB con `page.route("**/api/backend/**", ...)`; los specs
+  actuales (`e2e/inbox.spec.ts`, `e2e/assistant.spec.ts`,
+  `e2e/conversation-thread.spec.ts`, `e2e/legal-pages.spec.ts` y
+  `e2e-screenshots/full-pages.spec.ts`) ya usan las rutas nuevas. Mantener
+  `e2e/legal-pages.spec.ts` sin regresiones y actualizar los mocks al añadir
+  endpoints (#69 health, #66 preview, #67 onboarding) o al reemplazar el test
+  legacy de edición JSON de `assistant.spec.ts` en #25.
+- `assistant.spec.ts` ya cubre tabs, knowledge CRUD/publicar/prefill de gaps,
+  guard de cambios sin guardar, draft en `sessionStorage`, edición JSON actual
+  y overflow móvil; #25 debe actualizar el caso de configuración al formulario
+  estructurado conservando cobertura del JSON avanzado.
 - Nuevas pruebas de API: unitarias con gateway fake y, si toca DB, integración
   con `DATABASE_URL_TEST` real; usar `createTenantFixture` y limpiar tenant.
 - Convenciones existentes: `tenant-scope.convention.test.ts` exige `tenantId`

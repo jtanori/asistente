@@ -8,19 +8,33 @@ del tenant, mediante una conversación efímera **sin enviar WhatsApp ni escribi
 en la base de datos**. Endpoint autenticado + pestaña **Probar** dentro de
 Asistente.
 
-## Dependencias y no-alcance
+## Dependencias, estado actual y no-alcance
 
-- Depende de #24 (Asistente con tabs), #25 (config borrador estructurada) y
-  #69 (opcionalmente muestra salud; el preview no depende del endpoint de
-  salud).
+- **Estado actual (re-auditado 2026-12-24):** #24 está implementado (#77);
+  `AssistantScreen` reconoce `resumen|conocimiento|configuracion` con
+  `parseTab` y tabs como `GuardedLink` (`aria-current`). Aún no existe ruta de
+  preview ni pestaña `probar`. `settings-tab.tsx` sigue siendo el editor JSON
+  actual hasta #25; `KnowledgeTab` ya tiene acción **Publicar** con
+  `PATCH /knowledge/:id` + `expectedUpdatedAt`.
+- Depende de #24 (hecho), #25 (config borrador estructurada, en curso) y #69
+  (opcionalmente muestra salud; el preview no depende del endpoint de salud).
 - No persiste conversaciones, mensajes, leads, handoffs, events, knowledge gaps,
   audit logs ni configuraciones; no llama a Meta/WhatsApp.
 - No es copilot de conversaciones reales, ni campañas, ni envío de mensajes de
   prueba reales.
 - No permite editar configuración desde el preview; para reflejar cambios hay
-  que guardar borrador en Configuración (ver advertencia UX).
+  que guardar borrador en Configuración (ver advertencia UX y guard de #25).
 - No implementa selector forzado de idioma: el idioma lo detecta el asistente
   según el texto; la UI ofrece ejemplos ES/EN y muestra el idioma detectado.
+  El “selector de idioma/contexto” del alcance del issue se cubre con chips de
+  ejemplo ES/EN + indicador de contexto (borrador/publicado); forzar un idioma
+  divergiría del pipeline real (ver disposición 66-10 en adversarial review).
+- Referencias actuales del pipeline: `apps/api/src/services/fast-path.ts`
+  (`matchFastPath`, `resolveFastPathLocale`), `apps/api/src/copy.ts`
+  (`buildFastPathReply`, `HANDOFF_NOTICE`, `DECLINE_NO_HANDOFF`,
+  `FALLBACK_NO_HANDOFF`), `message-processor.ts` (constantes privadas
+  `HISTORY_LIMIT = 10`, `HISTORY_MAX_CHARS = 4000`, `leadDraftFromTurn`,
+  reglas de reply efectivo) y `@ab/ai` `generateTurn`/`applyTurnSafety`.
 
 ## Contrato API
 
@@ -110,6 +124,11 @@ Respuesta 200:
   no `"published"`), `configVersion` (versión usada; null si no se puede
   determinar), `knowledgePublished`, `knowledgeDraft` (conteos de filas
   incluidas; archived excluidas).
+- Implementación sugerida para `configVersion`: `ConfigService.getLatestDraft`
+  ya devuelve `{ config, version }`; para published, `getPublishedConfig`
+  devuelve solo el config validado en caché, así que obtener la versión con
+  una query tenant-scoped a `configVersions` (o devolver `null` si no se
+  quiere añadir query) sin exponer la fila cruda.
 
 Errores:
 
@@ -131,16 +150,17 @@ Errores:
   con handoff activo sin webhook puede probarse; el webhook no interviene en
   la respuesta). Si no hay draft, usar la publicada validada con
   `validatePublishConfig` (`getPublishedConfig` + versión). No usar `published`
-  si hay draft inválido.
+  si hay draft inválido; si no hay draft ni published (o published no valida)
+  → 409 `config_unavailable`.
 - **Conocimiento:** filas del tenant con status `published` **y** `draft`
-  (excluir `archived`), orden estable (category/question o id) para prompts
-  deterministas; mapear `{id, question, answer, locale}`. El pipeline real usa
-  solo `published`; el preview incluye draft para poder probar contenido antes
-  de publicarlo y devuelve `knowledgeDraft`>0 para avisarlo en UI con badge
-  “borrador (no usado en producción)”. Si se prefiere paridad estricta,
-  alternativa es incluir solo published; la decisión de este plan es incluir
-  borradores con aviso explícito porque el issue pide “borrador/publicado según
-  corresponda”.
+  (excluir `archived`), orden estable (`category`, `question`, `id`) para
+  prompts deterministas; mapear `{id, question, answer, locale}`. El pipeline
+  real usa solo `published`; el preview incluye draft para poder probar
+  contenido antes de publicarlo y devuelve `knowledgeDraft`>0 para avisarlo en
+  UI con badge “borrador (no usado en producción)”. Si se prefiere paridad
+  estricta, alternativa es incluir solo published; la decisión de este plan es
+  incluir borradores con aviso explícito porque el issue pide
+  “borrador/publicado según corresponda”.
 - No usar `message-processor` completo (no se puede: escribe/claims/marca
   leído/envía). Crear servicio puro `apps/api/src/services/assistant-preview.ts`:
   - `buildPreviewTurn(deps, {tenantId, text, history})`:
@@ -157,12 +177,17 @@ Errores:
        requiredLeadFields, handoffEnabled). `generateTurn` ya aplica
        `applyTurnSafety`; no duplicar safety net.
     5. aplicar reglas de reply efectivo y `wouldHandoff`/lead/missingFields
-       anteriores.
+       anteriores (mismas condiciones que `message-processor.ts` actual:
+       `turn.isLead && config.modules.leadCapture`, `computeMissingFields`,
+       reply vacío/`DECLINE_NO_HANDOFF`/`FALLBACK_NO_HANDOFF`).
   - Para reducir divergencia con el pipeline, extraer una función pura
-    `buildGenerateTurnInput` en `services/turn-input.ts` (o similar) y usarla
-    tanto en `message-processor` como en `assistant-preview`; cambio mínimo y
-    cubierto por tests de pipeline existentes. Si se evita tocar el processor,
-    duplicar solo el mapeo y añadir test de paridad; preferir helper compartido.
+    `buildGenerateTurnInput` y el builder de historial en
+    `services/turn-input.ts` (o similar) y usarla tanto en `message-processor`
+    como en `assistant-preview`; mover allí las constantes `HISTORY_LIMIT=10`
+    y `HISTORY_MAX_CHARS=4000` (hoy privadas en `message-processor.ts`) y
+    cubrir con los tests de pipeline existentes. Si se evita tocar el
+    processor, duplicar solo el mapeo y añadir test de paridad; preferir helper
+    compartido.
   - No usar `withRetry`: no duplicar costo/latencia; un fallo de LLM se
     devuelve como error controlado (el pipeline real sí reintenta).
   - No escribir logs con `text`/history/reply; log seguro `{tenantId, tier,
@@ -173,27 +198,30 @@ Errores:
     configService, ai). Esto garantiza por diseño la ausencia de side effects.
 - Rate limit específico en la ruta: **no keyear por IP**, porque el proxy de
   Next (`apps/dashboard/app/api/backend/[...path]/route.ts`) llama al API desde
-  el servidor y todos los usuarios compartirían la misma IP fuente. Keyear por
-  usuario/tenant autenticado (p. ej. `keyGenerator` con `request.auth?.userId`
-  si el hook ya corrió, o hash del header `Authorization` en `onRequest`; si
-  se usa contador propio en memoria, clave `tenantId:userId` con limpieza).
-  Límite sugerido 20 req/min por usuario; test con dos usuarios distintos
-  detrás de la misma IP simulada. UI maneja 429 con mensaje de espera.
+  el servidor y todos los usuarios compartirían la misma IP fuente. El plugin
+  global `@fastify/rate-limit` usa IP y el `authenticate` es un `preHandler`;
+  para la ruta de preview, keyear por hash del header `Authorization` (o un
+  limiter propio posterior a auth con clave `tenantId:userId`, sin guardar el
+  token en claro) y verificar el orden real de hooks con un test. Límite
+  sugerido 20 req/min por usuario/token; test con dos usuarios distintos detrás
+  de la misma IP simulada. UI maneja 429 con mensaje de espera.
 - Convención tenant-scope: todas las queries de knowledge/config incluyen
   `tenantId` (configService ya lo hace; knowledge select explícito).
 
 ## UI — pestaña Probar
 
-- Añadir `?tab=probar` a `/asistente` (en #66; #24 deja tabs extensibles).
-  Enlace visible “Probar” en las tabs de Asistente.
+- Añadir `?tab=probar` a `/asistente`: actualizar `parseTab`, `TABS` y el
+  render de `assistant-screen.tsx` (hoy solo `resumen|conocimiento|configuracion`).
+  Enlace visible “Probar” en las tabs de Asistente y `aria-current` correcto.
 - Layout:
   - Cabecera “Probar asistente” + aviso permanente: “Simulación local: no se
     envía por WhatsApp ni se guarda la conversación.”
-  - Indicador de contexto de config: cuando respuesta/initial `/settings`
-    indique draft, mostrar “Probando borrador guardado vX (no publicado)”; si
-    no, “Usando configuración publicada”. Aviso si hay cambios sin guardar en
-    Configuración no se puede detectar entre tabs: texto “Para probar cambios
-    sin guardar, guarda primero un borrador en Configuración.”
+  - Indicador de contexto de config: cuando la respuesta indique draft, mostrar
+    “Probando borrador guardado vX (no publicado)”; si no, “Usando
+    configuración publicada”. Aviso si hay cambios sin guardar en Configuración
+    no se puede detectar entre tabs: texto “Para probar cambios sin guardar,
+    guarda primero un borrador en Configuración.” El guard extendido de #25
+    (ver `00-foundation.md`) ofrece guardar borrador al navegar a Probar.
   - Estado vacío con chips de ejemplo ES/EN que rellenan/envían texto:
     “Hola”, “¿A qué hora es el check-in?”, “Hello”, “What time is check-in?”.
   - Hilo efímero local con burbujas user/assistant (mismas clases visuales
@@ -214,9 +242,11 @@ Errores:
     se pierde (no persistencia). La conversación de prueba es efímera:
     abandonar la pestaña no requiere confirmación de descarte (no hay cambios
     guardables); la confirmación aplica a formularios con dirty state (config
-    #25, onboarding #67, conocimiento #24). Si se llega a Probar desde
-    Configuración con cambios sin guardar, el guard de #25 ofrece guardar
-    borrador antes de navegar.
+    #25, onboarding #67, conocimiento #24, ya implementado con
+    `useUnsavedChangesGuard`). Si se llega a Probar desde Configuración con
+    cambios sin guardar, el guard de #25 (extensión pendiente del provider)
+    ofrece guardar borrador antes de navegar; implementar #66 sobre esa
+    extensión o coordinar el orden con #25.
 - Llamadas:
   - `POST assistant/preview` con `{ text, history }` donde `history` son los
     mensajes previos locales (role user/assistant) sin incluir el nuevo texto;
@@ -245,13 +275,16 @@ Nuevos:
 
 Modificados:
 
-- `apps/api/src/routes/api.ts` — ruta `POST /assistant/preview` + rate limit.
+- `apps/api/src/routes/api.ts` — ruta `POST /assistant/preview` + rate limit
+  (el grupo `/api` ya tiene `authenticate` como `preHandler`).
 - `apps/api/src/services/message-processor.ts` (si se extrae helper de input
   compartido; cambio mínimo) o `turn-input.ts`.
-- `apps/dashboard/app/(app)/asistente/page.tsx` — agregar tab `probar`.
+- `apps/dashboard/components/assistant/assistant-screen.tsx` — agregar tab
+  `probar` a `parseTab`/`TABS`/render (no `asistente/page.tsx`).
 - `apps/dashboard/lib/types.ts` — tipos PreviewRequest/Response/Source.
 - `apps/dashboard/app/globals.css` — estilos preview/badges.
-- `apps/dashboard/e2e/assistant.spec.ts` — ajustar tabs si es necesario.
+- `apps/dashboard/e2e/assistant.spec.ts` — ajustar tabs/mocks si es necesario
+  (el mock de `/api/backend/**` debe seguir cubriendo todas las rutas).
 
 ## Implementación por pasos
 
@@ -297,7 +330,8 @@ E2E (`preview.spec.ts`):
   en segundo mensaje incluye turnos previos; “Nueva conversación” limpia.
 - Mock draft vs published muestra aviso correcto; mock 409/429/500 muestra
   errores accesibles y reintento; botón disabled mientras pending.
-- Teclado/aria y móvil 375px sin overflow.
+- Teclado/aria y móvil 375px sin overflow; `assistant.spec.ts` (tabs,
+  conocimiento, guards, overflow) sigue pasando sin regresiones.
 - Gate `pnpm verify`; probar que test de “no side effects” falla si se añade un
   insert/update o llamada a wa antes del fix.
 

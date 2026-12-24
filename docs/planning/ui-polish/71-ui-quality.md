@@ -8,9 +8,19 @@ reintento y regiones accesibles, revisar teclado/foco/contraste, eliminar deuda
 inline y verificar responsive real en móvil. No añade features de producto ni
 cambia API/esquema.
 
-## Dependencias y no-alcance
+## Dependencias, estado actual y no-alcance
 
 - Se ejecuta **después** de #23, #24, #25, #69, #66 y #67 y **antes** de #53.
+- **Estado actual (re-auditado 2026-12-24):** #23/#24 implementados (#75/#77).
+  Ya existen `AppShellProvider`, `AppHeader` con nav/menú de cuenta,
+  `UnsavedChangesProvider` + `GuardedLink` con `<dialog>` nativo, tabs de
+  Asistente con `aria-current`, `role="log" aria-live="polite"` en el hilo de
+  conversación, panel de contexto con `<dialog>` en móvil, y
+  `--text-muted: #6B6F78` ya corregido. `--text-faint: #7B7F88` sigue midiendo
+  3.75:1 sobre canvas / 4.01:1 sobre blanco y se usa en placeholders/disabled
+  (ver punto 2). El único `style={{...}}` inline encontrado está en
+  `cambiar-password/page.tsx`. No existen aún los componentes `components/ui/*`
+  ni `ui-quality.spec.ts`.
 - No rediseña la dirección visual ni introduce librería UI nueva.
 - No implementa un audit WCAG formal externo; cubre checklist práctica y
   pruebas automatizadas donde es posible.
@@ -38,7 +48,8 @@ Crear componentes cliente pequeños y reutilizables en
 
 - `ErrorState({ title?, message, onRetry?, retryLabel? })`:
   `role="alert"`, mensaje visible, botón **Reintentar** si `onRetry`, foco
-  opcional; compatible visual con `.error-box`.
+  opcional; compatible visual con `.error-box` (hoy usado en múltiples
+  pantallas; conservar clases donde los tests existentes las buscan).
 - `EmptyState({ title, description?, action? })`: mensaje claro orientado a
   siguiente paso.
 - `LoadingState({ label?, variant? })`: `aria-busy="true"` en contenedor o
@@ -72,39 +83,48 @@ Reglas de uso:
 
 - **Shell/nav:**
   - `<header>` con marca, `<nav aria-label="Secciones">`, `aria-current="page"`
-    en destino activo; skip link “Saltar al contenido” al inicio; `<main
-    id="contenido">`.
+    en destino activo (ya implementado en #23/#24); **falta** skip link “Saltar
+    al contenido” al inicio; `<main id="contenido">` ya existe en el layout.
   - Menú de cuenta: botón con `aria-haspopup="menu"`/`aria-expanded`,
-    `role="menu"` si se implementa como tal (o lista de enlaces accesible),
-    cierre con Escape, click fuera, retorno de foco al botón; orden de tab
-    lógico.
-  - Bottom nav móvil: `aria-label`, iconos/textos con nombre accesible,
-    target >=44 px, `aria-current`.
+    `role="menu"` (ya implementado), cierre con Escape/click fuera y retorno de
+    foco al botón (verificar y cubrir con E2E); orden de tab lógico.
+  - Bottom nav móvil: `aria-label`, textos con nombre accesible, target >=44
+    px, `aria-current` (revisar los existentes en #71).
 - **Bandeja:**
   - Lista de conversaciones como botones/enlaces con foco visible y
     `aria-current` en seleccionada; filtros con `aria-pressed` o links.
-  - Hilo: `role="log"`/`aria-live="polite"` controlado; cada mensaje con
-    etiqueta de remitente/hora legible; errores de envío visibles.
-  - Sheet de contexto con `<dialog>` nativo (`showModal`), título
-    `aria-labelledby`, cierre Escape/backdrop/botón y retorno de foco; en
-    desktop panel normal.
+  - Hilo: `role="log"`/`aria-live="polite"` ya existe en
+    `conversation-thread.tsx`; revisar que no re-anuncie todo el hilo en cada
+    polling y anunciar solo mensajes nuevos/errores; cada mensaje con
+    etiqueta de remitente/hora legible.
+  - Sheet de contexto ya usa `<dialog>` nativo (`showModal`) en `inbox-screen.tsx`;
+    verificar `aria-labelledby`, cierre Escape/backdrop/botón y retorno de foco;
+    en desktop panel normal.
   - Composer: label, `aria-describedby` para ayuda/error, Enter/Shift+Enter
     según decisión documentada, foco no atrapado.
-- **Asistente/tabs:** tabs como enlaces/URL-state con semántica clara
-  (`nav aria-label` + `aria-current`), o `role=tablist/tab/tabpanel` con
-  flechas si se opta por widget; evitar mezclar patrones. Foco visible en
-  todos los controles.
+- **Asistente/tabs:** tabs ya implementados como enlaces/URL-state (`nav
+  aria-label` + `aria-current` en `assistant-screen.tsx`); mantener ese patrón
+  (no migrar a `role=tablist`); añadir tab Probar en #66 y verificar foco
+  visible. Formularios #25/#67 y tarjeta health #69 deben seguir las reglas
+  ARIA de abajo.
+- **Diálogo de cambios sin guardar:** `<dialog>` nativo ya implementado en
+  `UnsavedChangesProvider`; al extenderlo en #25/#67 verificar foco
+  atrapado/retornado, Escape = seguir editando, acciones extra y que los tests
+  de `KnowledgeTab` sigan pasando.
 - **Formularios (#25/#67):** cada input/select/textarea con `<label htmlFor>`;
   fieldsets con legend; errores `aria-invalid` y `aria-describedby`; summary
   con `role=alert`; no depender solo del color para errores/estados.
 - **Contraste:** calcular ratios de tokens Warm Precision (texto normal >=4.5:1,
-  texto grande/UI >=3:1, estados deshabilitados revisados). Valores base
-  verificados: `#22252B` sobre `#F8F7F5` = 14.34:1; `#C8103E` sobre blanco =
-  5.83:1; `#737780` sobre `#F8F7F5` = 4.19:1 (no cumple) → usar
-  `--text-muted: #6B6F78` = 4.70:1 sobre canvas y >4.5:1 sobre blanco.
-  Ajustar `--text-faint`/placeholders y documentar valores finales; el acento
-  Crimson no se usa para errores. Añadir prueba E2E que calcule contraste de
-  pares clave desde `getComputedStyle` (helper JS puro sin nuevas
+  texto grande/UI >=3:1, estados deshabilitados revisados). Valores medidos al
+  2026-12-24: `#22252B` sobre `#F8F7F5` = 14.34:1; `#C8103E` sobre blanco =
+  5.83:1; `--text-muted: #6B6F78` = 4.70:1 sobre canvas / 5.04:1 sobre blanco
+  (ya aplicado); `--danger #B42318` = 6.14:1, `--attention #B45309` = 4.69:1,
+  `--ok #15803D` = 4.68:1 sobre canvas. **Pendiente:** `--text-faint: #7B7F88`
+  = 3.75:1 sobre canvas / 4.01:1 sobre blanco (no cumple AA) y se usa en
+  placeholders y texto de botones deshabilitados; ajustar texto informativo a
+  >=4.5:1 (p. ej. `#6B6F78`) y documentar el criterio de deshabilitados. El
+  acento Crimson no se usa para errores. Añadir prueba E2E que calcule
+  contraste de pares clave desde `getComputedStyle` (helper JS puro sin nuevas
   dependencias).
 - **Movimiento:** respetar `prefers-reduced-motion` ya existente; no añadir
   animaciones bloqueantes.
@@ -180,9 +200,11 @@ E2E `ui-quality.spec.ts` con mocks:
   `/?tab=clientes`, `/asistente?tab=resumen`, `?tab=conocimiento`,
   `?tab=configuracion`, `?tab=probar`, `/asistente/onboarding`: sin overflow
   horizontal; acciones críticas visibles; sheet/composer usables.
-- **Regresiones:** `conversation-thread.spec.ts`, `legal-pages.spec.ts`,
+- **Regresiones:** `inbox.spec.ts`, `assistant.spec.ts`,
+  `conversation-thread.spec.ts`, `legal-pages.spec.ts`,
   `check-dashboard-routes.sh` siguen pasando; `/settings/legal` sin cambios
-  funcionales.
+  funcionales; actualizar los mocks de `/api/backend/**` con health/preview si
+  aún no están en cada spec.
 - **Gate:** `pnpm verify`; probar que el test de contraste/overflow/retry falla
   antes de la corrección correspondiente (evidencia de gate rojo→verde).
 
