@@ -59,3 +59,16 @@
 El enfoque es acotado, no cambia contratos del API y cubre la recuperación
 explícita de conflictos sin reintentos silenciosos ni pérdida de borradores.
 **Listo para implementación.**
+
+
+---
+
+## Revisión post-implementación — CodeRabbit round 1 (PR #120)
+
+| ID | Severidad | Finding | Disposición | Evidencia |
+|---|---|---|---|---|
+| CR-81-1 | **Minor** | El lookup de conflicto usando `GET knowledge` (límite 500) + `status=archived` no encuentra una FAQ activa que quedó fuera de las primeras 500 filas tras una edición concurrente. | **Deferred → #121** | Requiere una lectura tenant-scoped por id o filtro aditivo (cambio de contrato API no declarado en el plan); se crea follow-up #121. En este PR se corrige el mensaje para conservar el texto local y no afirmar que la FAQ ya no existe; no se amplía el API sin aprobación de alcance. |
+| CR-81-2 | **Major** | El fallback de archivadas fusionaba todas las FAQ archivadas en la lista activa; las vistas las etiquetaban como “Publicada” y ofrecían Editar/Archivar sobre registros de recuperación. | **Fixed** | `fetchKnowledgeConflictSnapshot` ya no fusiona archivadas en `items` (solo devuelve `current` para el panel); ambas vistas usan `statusLabel(item.status)` (Borrador/Publicada/Archivada). |
+| CR-81-3 | **Minor** | El GET de conflicto no tenía timeout; una petición colgada dejaba `pending=true` y el formulario/botones deshabilitados indefinidamente. | **Fixed** | `fetchKnowledgeConflictSnapshot` recibe `AbortSignal`; el flujo usa `AbortController` con timeout de 10s y mensaje distinto para abort/timeout, preservando el texto local y liberando `pending` en `finally`. |
+
+Sin cambios de alcance/API; el flujo normal de conflicto y el E2E siguen cubiertos por CI.

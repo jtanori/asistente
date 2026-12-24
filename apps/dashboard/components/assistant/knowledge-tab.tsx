@@ -53,20 +53,25 @@ function isKnowledgeConflictError(error: unknown): boolean {
   );
 }
 
-async function fetchKnowledgeConflictSnapshot(itemId: string): Promise<{
+const CONFLICT_FETCH_TIMEOUT_MS = 10_000;
+
+async function fetchKnowledgeConflictSnapshot(
+  itemId: string,
+  signal?: AbortSignal,
+): Promise<{
   items: KnowledgeItem[];
   current: KnowledgeItem | null;
 }> {
-  const active = await api<{ items: KnowledgeItem[] }>("knowledge");
-  let items = active.items;
-  let current = items.find((item) => item.id === itemId) ?? null;
+  const active = await api<{ items: KnowledgeItem[] }>("knowledge", { signal });
+  let current = active.items.find((item) => item.id === itemId) ?? null;
   if (!current) {
-    const archived = await api<{ items: KnowledgeItem[] }>("knowledge?status=archived");
-    const known = new Set(items.map((item) => item.id));
-    items = [...items, ...archived.items.filter((item) => !known.has(item.id))];
+    const archived = await api<{ items: KnowledgeItem[] }>("knowledge?status=archived", {
+      signal,
+    });
     current = archived.items.find((item) => item.id === itemId) ?? null;
   }
-  return { items, current };
+  // Never merge recovery-only archived records into the active saved list.
+  return { items: active.items, current };
 }
 
 function statusLabel(status: string): string {
@@ -274,13 +279,20 @@ export function KnowledgeTab() {
       if (!mountedRef.current) return;
       if (isKnowledgeConflictError(cause) && submittedForm.id) {
         const seq = ++itemsSeq.current;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), CONFLICT_FETCH_TIMEOUT_MS);
         try {
-          const snapshot = await fetchKnowledgeConflictSnapshot(submittedForm.id);
+          const snapshot = await fetchKnowledgeConflictSnapshot(
+            submittedForm.id,
+            controller.signal,
+          );
           if (!mountedRef.current || seq !== itemsSeq.current) return;
           setItems(snapshot.items);
           if (formRef.current.id !== submittedForm.id) return;
           if (!snapshot.current) {
-            setError("La pregunta ya no está disponible. Actualiza la lista antes de continuar.");
+            setError(
+              "No se pudo cargar la versión actual de esta pregunta. Tu texto local se conserva; actualiza la lista antes de continuar.",
+            );
             return;
           }
           setConflict({
@@ -291,10 +303,18 @@ export function KnowledgeTab() {
           setError(null);
           setIssues([]);
           setNotice(null);
-        } catch {
+        } catch (refreshCause) {
           if (!mountedRef.current || seq !== itemsSeq.current) return;
-          setError("Otra persona actualizó la pregunta. Recarga la lista antes de reintentar.");
+          if (refreshCause instanceof Error && refreshCause.name === "AbortError") {
+            setError(
+              "No se pudo cargar la versión actual a tiempo. Tu texto local se conserva; intenta de nuevo.",
+            );
+          } else {
+            setError("Otra persona actualizó la pregunta. Recarga la lista antes de reintentar.");
+          }
           loadItems({ keepError: true });
+        } finally {
+          clearTimeout(timeout);
         }
         return;
       }
@@ -769,7 +789,7 @@ export function KnowledgeTab() {
                       <td className="muted">{item.answer}</td>
                       <td>
                         <span className={`badge badge-${item.status}`}>
-                          {item.status === "draft" ? "Borrador" : "Publicada"}
+                          {statusLabel(item.status)}
                         </span>
                       </td>
                       <td>{itemActions(item)}</td>
@@ -784,7 +804,7 @@ export function KnowledgeTab() {
                   <div className="row-between">
                     <strong>{item.question}</strong>
                     <span className={`badge badge-${item.status}`}>
-                      {item.status === "draft" ? "Borrador" : "Publicada"}
+                      {statusLabel(item.status)}
                     </span>
                   </div>
                   <p className="muted flush">{item.answer}</p>

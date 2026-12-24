@@ -170,7 +170,12 @@ En `knowledge-tab.tsx`:
   `itemsSeq` y abortar si cambió/desmontó; no aplicar si el formulario actual
   ya es otro item.
 - **FAQ archivada entre la edición y el 409:** segundo GET a
-  `knowledge?status=archived`; si no existe, error seguro sin reintento.
+  `knowledge?status=archived`; se usa solo para el panel de conflicto, sin
+  fusionar archivadas en la lista activa. Si no aparece, error seguro que
+  conserva el texto local sin reintento.
+- **FAQ activa fuera de las primeras 500 filas:** limitación conocida por el
+  tope de `GET knowledge`; lookup directo por id queda como follow-up #121.
+  Mientras tanto se conserva el texto local y se muestra error seguro.
 - **Doble clic en Guardar/adoptar:** `pending` deshabilita botones; guard de
   `formRef` evita aplicar escrituras de un formulario reemplazado.
 - **Draft local:** se conserva en sessionStorage; al descartar/cargar versión
