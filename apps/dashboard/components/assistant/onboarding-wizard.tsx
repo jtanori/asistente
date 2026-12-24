@@ -1183,11 +1183,7 @@ export function OnboardingWizard() {
 
           {stepId === "try" ? (
             <div className="stack">
-              {tryDone ? (
-                <p className="notice flush" role="status">
-                  Ya probaste el asistente en esta sesión.
-                </p>
-              ) : (
+              {tryDone ? null : (
                 <p className="meta flush">
                   Envía una pregunta de prueba para completar este paso.
                 </p>
