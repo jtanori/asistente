@@ -49,4 +49,6 @@ export const INTENT_LABELS: Record<string, string> = {
   greeting: "Saludo",
   escalation_request: "Escalación",
   other: "Consulta",
+  thanks: "Agradecimiento",
+  bye: "Despedida",
 };

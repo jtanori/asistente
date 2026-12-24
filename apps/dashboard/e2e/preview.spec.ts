@@ -1,0 +1,438 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const BASE_URL = "http://127.0.0.1:3010";
+const NOW = "2026-12-23T12:00:00.000Z";
+
+const HEALTH = {
+  checkedAt: NOW,
+  status: "operational",
+  reasons: [],
+  database: { ok: true },
+  whatsapp: { configured: true, active: true },
+  llm: { mode: "live" },
+  pending: { handoffs: 0, humanOwned: 0 },
+  lastSuccessAt: NOW,
+  lastFailureAt: null,
+  lastAlert: null,
+};
+
+const ME = {
+  user: {
+    id: "user-1",
+    email: "owner@demo.local",
+    fullName: "Dueño Demo",
+    role: "owner",
+    platformRole: "admin",
+    tenantId: "tenant-1",
+    tenantName: "Casa Prueba",
+  },
+};
+
+const SETTINGS = {
+  published: {
+    schemaVersion: 1,
+    business: { name: "Casa Prueba" },
+    assistant: { enabled: true, autoReplyEnabled: true },
+    modules: { leadCapture: true, humanHandoff: false, vacationRental: true },
+  },
+  publishedVersion: 1,
+  draft: null as Record<string, unknown> | null,
+  draftVersion: null as number | null,
+};
+
+function previewResponse(overrides: Record<string, unknown> = {}) {
+  return {
+    wouldReply: true,
+    skipReason: null,
+    tier: 1,
+    reply: "Respuesta de prueba",
+    language: "es",
+    intent: "faq_question",
+    answerType: "knowledge",
+    explicitEscalation: false,
+    isLead: false,
+    lead: null,
+    missingFields: [],
+    needsHuman: false,
+    handoffReason: null,
+    wouldHandoff: false,
+    usedKnowledgeIds: [],
+    sources: [],
+    context: {
+      configSource: "published",
+      configVersion: 1,
+      knowledgePublished: 1,
+      knowledgeDraft: 0,
+    },
+    ...overrides,
+  };
+}
+
+interface PreviewMockState {
+  responses: Array<{ status: number; body: unknown; delayMs?: number }>;
+  requests: Array<{
+    text: string;
+    history: Array<{ role: string; content: string }>;
+  }>;
+  settings: typeof SETTINGS;
+  lastDraftPut?: unknown;
+}
+
+function initialState(): PreviewMockState {
+  return {
+    responses: [],
+    requests: [],
+    settings: {
+      published: structuredClone(SETTINGS.published),
+      publishedVersion: 1,
+      draft: null,
+      draftVersion: null,
+    },
+  };
+}
+
+async function mockApi(page: Page, state: PreviewMockState): Promise<void> {
+  await page.route("**/api/backend/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\/api\/backend\//, "");
+    const method = request.method();
+
+    if (path === "me") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(ME),
+      });
+      return;
+    }
+    if (path === "dashboard/health") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(HEALTH),
+      });
+      return;
+    }
+    if (path === "settings" && method === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(state.settings),
+      });
+      return;
+    }
+    if (path === "settings/draft" && method === "PUT") {
+      const body = request.postDataJSON() as { config: Record<string, unknown> };
+      state.lastDraftPut = body;
+      state.settings.draft = body.config;
+      state.settings.draftVersion = 2;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ ok: true, version: 2 }),
+      });
+      return;
+    }
+    if (path === "assistant/preview" && method === "POST") {
+      const body = request.postDataJSON() as {
+        text: string;
+        history: Array<{ role: string; content: string }>;
+      };
+      state.requests.push({ text: body.text, history: body.history ?? [] });
+      const next = state.responses.shift();
+      if (next?.delayMs) {
+        await new Promise((resolve) => setTimeout(resolve, next.delayMs));
+      }
+      await route.fulfill({
+        status: next?.status ?? 200,
+        contentType: "application/json",
+        body: JSON.stringify(next?.body ?? previewResponse()),
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 404,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "not_mocked", path }),
+    });
+  });
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.context().addCookies([
+    { name: "ab_token", value: "e2e-session", url: BASE_URL },
+  ]);
+});
+
+test("preview tab sends questions with history, shows metadata and resets", async ({ page }) => {
+  const state = initialState();
+  const firstReply = "¡Hola! Soy el asistente de Casa Prueba. ¿En qué puedo ayudarte?";
+  state.responses = [
+    {
+      status: 200,
+      body: previewResponse({
+        tier: 0,
+        reply: firstReply,
+        intent: "greeting",
+        answerType: "chitchat",
+        sources: [],
+        context: {
+          configSource: "draft",
+          configVersion: 4,
+          knowledgePublished: 2,
+          knowledgeDraft: 1,
+        },
+      }),
+    },
+    {
+      status: 200,
+      body: previewResponse({
+        reply: "El check-in es a las 15:00.",
+        isLead: true,
+        lead: { name: "Ana", service: null, date: null, partySize: 2 },
+        missingFields: ["service"],
+        usedKnowledgeIds: ["k-pub", "k-draft"],
+        sources: [
+          {
+            id: "k-pub",
+            question: "¿A qué hora es el check-in?",
+            locale: "es",
+            status: "published",
+          },
+          {
+            id: "k-draft",
+            question: "¿Incluye desayuno?",
+            locale: "es",
+            status: "draft",
+          },
+        ],
+        context: {
+          configSource: "draft",
+          configVersion: 4,
+          knowledgePublished: 2,
+          knowledgeDraft: 1,
+        },
+      }),
+    },
+  ];
+  await mockApi(page, state);
+  await page.goto("/asistente?tab=probar");
+
+  await expect(page.getByRole("link", { name: "Probar" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.getByRole("heading", { name: "Probar asistente" })).toBeVisible();
+  await expect(
+    page.getByText("Simulación local: no se envía por WhatsApp ni se guarda la conversación."),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Para probar cambios sin guardar, guarda primero un borrador en Configuración."),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Hola", exact: true }).click();
+  await expect(page.getByLabel("Pregunta de prueba")).toHaveValue("Hola");
+  await page.getByRole("button", { name: "Enviar" }).click();
+
+  await expect(page.locator('[data-preview-role="user"]')).toContainText("Hola");
+  const assistantMessage = page.locator('[data-preview-role="assistant"]');
+  await expect(assistantMessage).toContainText(firstReply);
+  await expect(assistantMessage.getByText("Español")).toBeVisible();
+  await expect(assistantMessage.getByText("Saludo")).toBeVisible();
+  await expect(assistantMessage.getByText("Charla")).toBeVisible();
+  await expect(assistantMessage.getByText("Pasaría a persona: No")).toBeVisible();
+  await expect(
+    page.getByText("Probando borrador guardado v4 (no publicado)"),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/La prueba incluye borradores de conocimiento/),
+  ).toBeVisible();
+  expect(state.requests[0]).toEqual({ text: "Hola", history: [] });
+
+  await page.getByLabel("Pregunta de prueba").fill("¿A qué hora es el check-in?");
+  await page.getByLabel("Pregunta de prueba").press("Enter");
+  await expect.poll(() => state.requests.length).toBe(2);
+  expect(state.requests[1]).toEqual({
+    text: "¿A qué hora es el check-in?",
+    history: [
+      { role: "user", content: "Hola" },
+      { role: "assistant", content: firstReply },
+    ],
+  });
+
+  await expect(page.locator('[data-preview-role="assistant"]')).toHaveCount(2);
+  const second = page.locator('[data-preview-role="assistant"]').nth(1);
+  await expect(second).toContainText("El check-in es a las 15:00.");
+  await expect(second).toContainText("¿A qué hora es el check-in?");
+  await expect(second).toContainText("Publicada");
+  await expect(second).toContainText("¿Incluye desayuno?");
+  await expect(second).toContainText("Borrador");
+  await expect(second).toContainText("Nombre: Ana");
+  await expect(second).toContainText("Faltarían: Servicio");
+
+  await page.getByRole("button", { name: "Nueva conversación" }).click();
+  await expect(page.locator('[data-preview-role="user"]')).toHaveCount(0);
+  await expect(page.locator('[data-preview-role="assistant"]')).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Hola", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Pregunta de prueba")).toHaveValue("");
+});
+
+test("preview shows a clear notice instead of a fake reply when assistant is disabled", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.responses = [
+    {
+      status: 200,
+      body: previewResponse({
+        wouldReply: false,
+        skipReason: "assistant_disabled",
+        tier: null,
+        reply: null,
+        language: null,
+        intent: null,
+        answerType: null,
+        sources: [],
+        context: {
+          configSource: "published",
+          configVersion: 1,
+          knowledgePublished: 0,
+          knowledgeDraft: 0,
+        },
+      }),
+    },
+  ];
+  await mockApi(page, state);
+  await page.goto("/asistente?tab=probar");
+
+  await page.getByLabel("Pregunta de prueba").fill("Hola");
+  await page.getByRole("button", { name: "Enviar" }).click();
+
+  const notice = page.locator('[data-preview-role="notice"]');
+  await expect(notice).toContainText("El asistente está desactivado en la configuración.");
+  await expect(notice.getByRole("link", { name: "Ir a Configuración" })).toHaveAttribute(
+    "href",
+    "/asistente?tab=configuracion",
+  );
+  await expect(page.locator('[data-preview-role="assistant"]')).toHaveCount(0);
+  await expect(page.getByText("Usando configuración publicada")).toBeVisible();
+});
+
+test("preview maps 500/429/409 errors and retries the last attempt", async ({ page }) => {
+  const state = initialState();
+  state.responses = [
+    { status: 500, body: { error: "preview_failed" } },
+    { status: 200, body: previewResponse({ reply: "Respuesta tras reintento" }) },
+    { status: 429, body: { error: "too_many_requests" } },
+    { status: 409, body: { error: "config_unavailable" } },
+  ];
+  await mockApi(page, state);
+  await page.goto("/asistente?tab=probar");
+
+  await page.getByLabel("Pregunta de prueba").fill("¿Hay kayaks?");
+  await page.getByRole("button", { name: "Enviar" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "No se pudo generar la respuesta" }),
+  ).toBeVisible();
+  await expect(page.locator('[data-preview-role="user"]')).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Reintentar" }).click();
+  await expect(page.locator('[data-preview-role="assistant"]')).toContainText(
+    "Respuesta tras reintento",
+  );
+  await expect(page.locator('[data-preview-role="user"]')).toHaveCount(1);
+  expect(state.requests[1]).toEqual({
+    text: "¿Hay kayaks?",
+    history: [],
+  });
+
+  await page.getByLabel("Pregunta de prueba").fill("Otra pregunta");
+  await page.getByRole("button", { name: "Enviar" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Demasiadas pruebas seguidas" }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Reintentar" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Guarda o publica una configuración para probar." }),
+  ).toBeVisible();
+});
+
+test("preview disables sending while pending", async ({ page }) => {
+  const state = initialState();
+  state.responses = [
+    {
+      status: 200,
+      delayMs: 200,
+      body: previewResponse({ reply: "Respuesta lenta" }),
+    },
+  ];
+  await mockApi(page, state);
+  await page.goto("/asistente?tab=probar");
+
+  await page.getByLabel("Pregunta de prueba").fill("Hola");
+  await page.getByRole("button", { name: "Enviar" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Probando respuesta…" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Enviando…" })).toBeDisabled();
+  await expect(page.getByLabel("Pregunta de prueba")).toBeDisabled();
+  await expect(page.locator('[data-preview-role="assistant"]')).toContainText(
+    "Respuesta lenta",
+  );
+});
+
+test("preview is usable on mobile without horizontal overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const state = initialState();
+  state.responses = [
+    {
+      status: 200,
+      body: previewResponse({
+        reply: "Respuesta móvil con un texto suficientemente largo para probar el ajuste.",
+        sources: [
+          {
+            id: "k-pub",
+            question: "¿A qué hora es el check-in?",
+            locale: "es",
+            status: "published",
+          },
+        ],
+      }),
+    },
+  ];
+  await mockApi(page, state);
+  await page.goto("/asistente?tab=probar");
+
+  await page.getByLabel("Pregunta de prueba").fill("¿A qué hora es el check-in?");
+  await page.getByRole("button", { name: "Enviar" }).click();
+  await expect(page.locator('[data-preview-role="assistant"]')).toBeVisible();
+  await expect(page.getByLabel("Pregunta de prueba")).toBeVisible();
+  const noOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  );
+  expect(noOverflow).toBe(true);
+});
+
+test("settings unsaved guard offers save draft and test for the Probar destination", async ({
+  page,
+}) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/asistente?tab=configuracion");
+
+  await page.getByLabel("Nombre del negocio").fill("Casa Guardada");
+  await page.getByRole("link", { name: "Probar" }).click();
+  const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Guardar borrador y probar" }),
+  ).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Descartar y probar" })).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Guardar borrador y probar" }).click();
+  await expect.poll(() => state.lastDraftPut).toBeTruthy();
+  const draftBody = state.lastDraftPut as { config: Record<string, unknown> };
+  expect(draftBody.config.business).toMatchObject({ name: "Casa Guardada" });
+  await expect(page).toHaveURL(/\/asistente\?tab=probar/);
+  await expect(page.getByRole("heading", { name: "Probar asistente" })).toBeVisible();
+});

@@ -20,6 +20,15 @@ import type { AppDeps } from "../app-types.ts";
 import type { AuthContext } from "../types.ts";
 import { sendStaffMessage } from "../services/reply-sender.ts";
 import { getDashboardHealth } from "../services/dashboard-health-service.ts";
+import {
+  PREVIEW_HISTORY_CHARS_MAX,
+  PREVIEW_HISTORY_MAX,
+  PREVIEW_TEXT_MAX,
+  PreviewConfigUnavailableError,
+  PreviewDraftValidationError,
+  buildPreviewTurn,
+  createPreviewRateLimiter,
+} from "../services/assistant-preview.ts";
 import { z } from "zod";
 
 const ownerValues = ["automated", "handoff_requested", "human_owned"] as const;
@@ -64,6 +73,26 @@ const knowledgeGapsQuerySchema = z.object({
 
 const draftSchema = z.object({ config: z.unknown() });
 
+const previewHistorySchema = z.object({
+  role: z.enum(["user", "assistant"]),
+  content: z.string().trim().min(1).max(PREVIEW_TEXT_MAX),
+});
+
+const previewSchema = z
+  .object({
+    text: z.string().trim().min(1).max(PREVIEW_TEXT_MAX),
+    history: z.array(previewHistorySchema).max(PREVIEW_HISTORY_MAX).default([]),
+  })
+  .refine(
+    (value) =>
+      value.history.reduce((sum, item) => sum + item.content.length, 0) <=
+      PREVIEW_HISTORY_CHARS_MAX,
+    {
+      path: ["history"],
+      message: `history must total at most ${PREVIEW_HISTORY_CHARS_MAX} characters`,
+    },
+  );
+
 function authOf(request: FastifyRequest): AuthContext {
   if (!request.auth) throw new Error("authenticate preHandler did not run");
   return request.auth;
@@ -81,6 +110,7 @@ export function registerApiRoutes(
   authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>,
 ): void {
   const { db } = deps;
+  const previewRateLimiter = createPreviewRateLimiter();
 
   app.register(
     async (api) => {
@@ -160,6 +190,63 @@ export function registerApiRoutes(
             error: "health_unavailable",
             checkedAt: new Date().toISOString(),
           });
+        }
+      });
+
+      api.post("/assistant/preview", async (request, reply) => {
+        const auth = authOf(request);
+        const limit = previewRateLimiter.check(`${auth.tenantId}:${auth.userId}`);
+        if (!limit.allowed) {
+          return reply
+            .code(429)
+            .header("retry-after", String(limit.retryAfterSeconds))
+            .send({ error: "too_many_requests", message: "too many requests" });
+        }
+
+        const parsed = previewSchema.safeParse(request.body ?? {});
+        if (!parsed.success) {
+          return reply
+            .code(422)
+            .send({ error: "validation_failed", issues: parsed.error.issues });
+        }
+
+        const startedAt = Date.now();
+        try {
+          const result = await buildPreviewTurn(
+            { db: deps.db, configService: deps.configService, ai: deps.ai },
+            {
+              tenantId: auth.tenantId,
+              text: parsed.data.text,
+              history: parsed.data.history,
+            },
+          );
+          deps.logger.info(
+            {
+              tenantId: auth.tenantId,
+              tier: result.tier,
+              configSource: result.context.configSource,
+              answerType: result.answerType,
+              durationMs: Date.now() - startedAt,
+            },
+            "assistant.preview",
+          );
+          return result;
+        } catch (error) {
+          if (error instanceof PreviewConfigUnavailableError) {
+            return reply.code(409).send({ error: "config_unavailable" });
+          }
+          if (error instanceof PreviewDraftValidationError) {
+            return reply.code(422).send({ error: "validation_failed", issues: error.issues });
+          }
+          deps.logger.warn(
+            {
+              tenantId: auth.tenantId,
+              errorName: error instanceof Error ? error.name : "unknown",
+              durationMs: Date.now() - startedAt,
+            },
+            "assistant.preview_failed",
+          );
+          return reply.code(502).send({ error: "preview_failed" });
         }
       });
 

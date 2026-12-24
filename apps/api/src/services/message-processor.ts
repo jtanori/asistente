@@ -1,6 +1,6 @@
 import { and, eq, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { computeMissingFields, shouldAutoRespond } from "@ab/core";
-import type { LeadDraft, SupportedLocale } from "@ab/core";
+import type { SupportedLocale } from "@ab/core";
 import type { TurnResult } from "@ab/ai";
 import { contacts, conversations, knowledgeItems, leads, messages } from "@ab/database";
 import {
@@ -14,43 +14,17 @@ import { matchFastPath, resolveFastPathLocale } from "./fast-path.ts";
 import { recordKnowledgeGap } from "./knowledge-gap-service.ts";
 import type { PipelineDeps } from "./pipeline-deps.ts";
 import { resolveChannelPhoneNumber, sendOutbound } from "./reply-sender.ts";
+import {
+  HISTORY_LIMIT,
+  buildGenerateTurnInput,
+  buildHistory,
+  leadDraftFromTurn,
+} from "./turn-input.ts";
 
 export type ProcessResult = { status: "skipped" } | { status: "processed" };
 
 /** A row claimed by a live run is younger than this before the sweeper may steal it. */
 const CLAIM_MAX_AGE_MS = 5 * 60 * 1000;
-const HISTORY_LIMIT = 10;
-const HISTORY_MAX_CHARS = 4000;
-
-function leadDraftFromTurn(lead: TurnResult["lead"]): LeadDraft {
-  if (!lead) return {};
-  const draft: LeadDraft = {};
-  if (lead.name) draft.name = lead.name;
-  if (lead.service) draft.service = lead.service;
-  if (lead.date) draft.date = lead.date;
-  if (lead.partySize !== null) draft.partySize = lead.partySize;
-  return draft;
-}
-
-function buildHistory(
-  rows: Array<{ sender: string; body: string }>,
-): Array<{ role: "user" | "assistant"; content: string }> {
-  const mapped = rows
-    .slice()
-    .reverse()
-    .map((item) => ({
-      role: item.sender === "customer" ? ("user" as const) : ("assistant" as const),
-      content: item.body,
-    }));
-
-  let totalChars = mapped.reduce((sum, item) => sum + item.content.length, 0);
-  while (totalChars > HISTORY_MAX_CHARS && mapped.length > 1) {
-    const dropped = mapped.shift();
-    if (!dropped) break;
-    totalChars -= dropped.content.length;
-  }
-  return mapped;
-}
 
 /**
  * The non-durable half of the inbound path: one unified LLM turn → lead
@@ -277,23 +251,14 @@ async function runProcessor(
   try {
     turn = await withRetry(
       () =>
-        deps.ai.generateTurn({
-          businessName: config.business.name,
-          tone: config.assistant.tone,
-          defaultLanguage: config.business.defaultLanguage,
-          supportedLanguages: config.business.languages,
-          maxLength: config.assistant.maxReplyLength,
-          knowledge: knowledgeRows.map((item) => ({
-            id: item.id,
-            question: item.question,
-            answer: item.answer,
-            locale: item.locale as SupportedLocale,
-          })),
-          history,
-          text: row.text,
-          requiredLeadFields: config.lead.requiredFields,
-          handoffEnabled: config.handoff.enabled,
-        }),
+        deps.ai.generateTurn(
+          buildGenerateTurnInput({
+            config,
+            knowledge: knowledgeRows,
+            history,
+            text: row.text,
+          }),
+        ),
       { retries: 1, baseMs: 250 },
     );
   } catch (error) {
