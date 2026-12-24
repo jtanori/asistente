@@ -72,6 +72,10 @@ checks passed".
 
 Every PR must stay bound to the acceptance criteria of its linked issue (see
 `.github/PULL_REQUEST_TEMPLATE.md`, enforced by `.github/workflows/pr-scope.yml`).
+Dependabot PRs (`dependabot[bot]` author and `dependabot/` head branch) are
+exempt from the linked-issue/7-section body contract, but still require
+`verify` green, resolved review conversations and maintainer review. Any
+human-authored dependency PR uses the normal contract.
 
 - **Scope lock before coding:** read the linked issue's acceptance criteria
   and non-goals; declare the allowed files/areas in the PR body. If the work
