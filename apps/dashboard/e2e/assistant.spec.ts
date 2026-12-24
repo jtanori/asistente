@@ -626,7 +626,7 @@ test("knowledge form confirms before discarding unsaved changes on tab navigatio
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Descartar y salir" }).click();
   await expect(page).toHaveURL(/tab=configuracion/);
-  await expect(page.getByLabel("Configuración")).toBeVisible();
+  await expect(page.getByLabel("Nombre del negocio")).toBeVisible();
 });
 
 test("browser back preserves the unsaved knowledge draft in sessionStorage", async ({
@@ -650,37 +650,156 @@ test("browser back preserves the unsaved knowledge draft in sessionStorage", asy
   await expect(page.getByRole("status")).toContainText("Recuperamos un borrador sin guardar.");
 });
 
-test("settings tab preserves JSON draft/publish editing and errors", async ({ page }) => {
+test("settings structured editor saves draft, publishes and maps errors", async ({ page }) => {
   const state = initialState();
   await mockApi(page, state);
   await page.goto("/asistente?tab=configuracion");
 
-  await expect(page.getByLabel("Configuración")).toBeVisible();
-  await page.getByLabel("El asistente responde mensajes").uncheck();
+  await expect(page.getByLabel("Nombre del negocio")).toHaveValue("Casa Prueba");
+  await expect(page.getByLabel("Zona horaria")).toHaveValue("America/Hermosillo");
+  await expect(page.getByText("schemaVersion")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Contenido legal" })).toBeVisible();
+
+  await page.getByLabel("Nombre del negocio").fill("  Casa Actualizada  ");
+  await page.getByLabel("Tono").selectOption("formal");
+  await page.getByLabel("Restaurante").check();
+
+  // Publish rules are validated locally before calling the API.
+  await page.getByLabel("Activar traspaso a una persona").check();
+  await page.getByRole("button", { name: "Publicar" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "URL del webhook de traspaso" }),
+  ).toBeVisible();
+  expect(state.lastPublishPost).toBeUndefined();
+
+  await page.getByLabel(/Avisarme por WhatsApp/).check();
+  await page.getByLabel("URL del webhook de traspaso").fill("https://hooks.example.test/handoff");
+  await page.getByLabel("Ofrecer traspaso a una persona").check();
+  await page.getByRole("button", { name: "Publicar" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Teléfono del dueño" }),
+  ).toBeVisible();
+
+  await page.getByLabel(/Avisarme por WhatsApp/).uncheck();
   await page.getByRole("button", { name: "Guardar borrador" }).click();
   await expect.poll(() => state.lastDraftPut).toBeTruthy();
   const draftBody = state.lastDraftPut as { config: Record<string, unknown> };
-  expect(draftBody.config.assistant).toMatchObject({ enabled: false });
+  expect(draftBody.config.schemaVersion).toBe(1);
+  expect(draftBody.config.business).toMatchObject({ name: "Casa Actualizada" });
+  expect(draftBody.config.assistant).toMatchObject({ tone: "formal" });
+  expect(draftBody.config.modules).toMatchObject({ restaurant: true, humanHandoff: true });
+  expect(draftBody.config.handoff).toMatchObject({
+    enabled: true,
+    notifyWebhookUrl: "https://hooks.example.test/handoff",
+  });
+  expect(draftBody.config.notifications).toEqual({});
   await expect(page.getByRole("status")).toContainText("Borrador guardado");
+  await expect(page.getByText("Borrador v2 sin publicar")).toBeVisible();
 
   state.publishValidation = [
-    { path: "handler", message: "Publish rule violated" },
+    { path: "business.name", message: "Publish rule violated" },
   ];
   await page.getByRole("button", { name: "Publicar" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Publish rule violated" })).toBeVisible();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Nombre del negocio: Publish rule violated" }),
+  ).toBeVisible();
 
   state.publishValidation = undefined;
   await page.getByRole("button", { name: "Publicar" }).click();
   await expect.poll(() => state.lastPublishPost).toBeTruthy();
+  const publishBody = state.lastPublishPost as { config: Record<string, unknown> };
+  expect(publishBody.config.business).toMatchObject({ name: "Casa Actualizada" });
   await expect(page.getByRole("status")).toContainText("Configuración publicada");
 
-  state.publishValidation = undefined;
   await page.goto("/knowledge");
   await expect(page).toHaveURL(/\/asistente\?tab=conocimiento$/);
   await page.goto("/settings");
   await expect(page).toHaveURL(/\/asistente\?tab=configuracion$/);
+  await expect(page.getByLabel("Nombre del negocio")).toBeVisible();
   await page.goto("/settings/legal");
   await expect(page).toHaveURL(/\/settings\/legal$/);
+});
+
+test("settings JSON advanced stays in sync and blocks invalid JSON", async ({ page }) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/asistente?tab=configuracion");
+
+  await page.getByText("Opciones avanzadas (JSON)").click();
+  const jsonField = page.getByLabel("Configuración avanzada (JSON)");
+  await expect(jsonField).toBeVisible();
+  const original = JSON.parse(await jsonField.inputValue()) as Record<string, unknown>;
+  const edited = {
+    ...original,
+    customField: "keep-me",
+    business: {
+      ...(original.business as Record<string, unknown>),
+      name: "Casa JSON",
+    },
+    assistant: {
+      ...(original.assistant as Record<string, unknown>),
+      tone: "concise",
+    },
+  };
+  await jsonField.fill(JSON.stringify(edited, null, 2));
+  await expect(page.getByLabel("Nombre del negocio")).toHaveValue("Casa JSON");
+  await expect(page.getByLabel("Tono")).toHaveValue("concise");
+
+  await jsonField.fill("{ not valid json");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "El JSON no es válido" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Nombre del negocio")).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Guardar borrador" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Publicar" })).toBeDisabled();
+
+  await jsonField.fill("[]");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "debe ser un objeto JSON" }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Descartar cambios JSON" }).click();
+  await expect(page.getByLabel("Nombre del negocio")).toBeEnabled();
+  await expect(page.getByLabel("Nombre del negocio")).toHaveValue("Casa JSON");
+
+  await jsonField.fill(JSON.stringify(edited, null, 2));
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await expect.poll(() => state.lastDraftPut).toBeTruthy();
+  const draftBody = state.lastDraftPut as { config: Record<string, unknown> };
+  expect(draftBody.config.customField).toBe("keep-me");
+  expect(draftBody.config.business).toMatchObject({ name: "Casa JSON" });
+});
+
+test("settings form confirms before discarding unsaved changes and can save before leaving", async ({
+  page,
+}) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/asistente?tab=configuracion");
+
+  await page.getByLabel("Nombre del negocio").fill("Cambio sin guardar");
+  const beforeUnloadPrevented = await page.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(beforeUnloadPrevented).toBe(true);
+
+  await page.getByRole("link", { name: "Conocimiento" }).click();
+  const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Seguir editando" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel("Nombre del negocio")).toHaveValue("Cambio sin guardar");
+  expect(state.lastDraftPut).toBeUndefined();
+
+  await page.getByRole("link", { name: "Conocimiento" }).click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Guardar borrador y salir" }).click();
+  await expect.poll(() => state.lastDraftPut).toBeTruthy();
+  const draftBody = state.lastDraftPut as { config: Record<string, unknown> };
+  expect(draftBody.config.business).toMatchObject({ name: "Cambio sin guardar" });
+  await expect(page).toHaveURL(/tab=conocimiento/);
 });
 
 test("assistant tabs are usable on mobile without horizontal overflow", async ({ page }) => {
@@ -693,7 +812,7 @@ test("assistant tabs are usable on mobile without horizontal overflow", async ({
   await page.getByRole("link", { name: "Conocimiento" }).click();
   await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
   await page.getByRole("link", { name: "Configuración" }).click();
-  await expect(page.getByLabel("Configuración")).toBeVisible();
+  await expect(page.getByLabel("Nombre del negocio")).toBeVisible();
 
   const noOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,
