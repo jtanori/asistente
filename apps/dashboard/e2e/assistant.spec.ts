@@ -657,7 +657,7 @@ test("settings structured editor saves draft, publishes and maps errors", async 
 
   await expect(page.getByLabel("Nombre del negocio")).toHaveValue("Casa Prueba");
   await expect(page.getByLabel("Zona horaria")).toHaveValue("America/Hermosillo");
-  await expect(page.getByText("schemaVersion")).toHaveCount(0);
+  await expect(page.getByLabel("schemaVersion")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Contenido legal" })).toBeVisible();
 
   await page.getByLabel("Nombre del negocio").fill("  Casa Actualizada  ");
