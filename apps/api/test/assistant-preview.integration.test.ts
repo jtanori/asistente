@@ -234,23 +234,29 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("assistant preview API", () => {
     return response;
   }
 
-  async function tableCounts(tenantId: string): Promise<Record<string, unknown>> {
+  async function tableSnapshot(tenantId: string): Promise<string> {
     const rows = await db.execute(sql`
-      select
-        (select count(*)::int from conversations where tenant_id = ${tenantId}) as conversations,
-        (select count(*)::int from messages where tenant_id = ${tenantId}) as messages,
-        (select count(*)::int from leads where tenant_id = ${tenantId}) as leads,
-        (select count(*)::int from handoffs where tenant_id = ${tenantId}) as handoffs,
-        (select count(*)::int from events where tenant_id = ${tenantId}) as events,
-        (select count(*)::int from audit_logs where tenant_id = ${tenantId}) as audit_logs,
-        (select count(*)::int from config_versions where tenant_id = ${tenantId}) as config_versions,
-        (select count(*)::int from knowledge_items where tenant_id = ${tenantId}) as knowledge_items
+      select jsonb_build_object(
+        'conversations', (select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]'::jsonb) from conversations t where t.tenant_id = ${tenantId}),
+        'messages', (select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]'::jsonb) from messages t where t.tenant_id = ${tenantId}),
+        'leads', (select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]'::jsonb) from leads t where t.tenant_id = ${tenantId}),
+        'handoffs', (select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]'::jsonb) from handoffs t where t.tenant_id = ${tenantId}),
+        'events', (select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]'::jsonb) from events t where t.tenant_id = ${tenantId}),
+        'audit_logs', (select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]'::jsonb) from audit_logs t where t.tenant_id = ${tenantId}),
+        'config_versions', (select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]'::jsonb) from config_versions t where t.tenant_id = ${tenantId}),
+        'knowledge_items', (select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]'::jsonb) from knowledge_items t where t.tenant_id = ${tenantId}),
+        'tenant_channels', (select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]'::jsonb) from tenant_channels t where t.tenant_id = ${tenantId}),
+        'users', (select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]'::jsonb) from users t where t.tenant_id = ${tenantId}),
+        'contacts', (select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]'::jsonb) from contacts t where t.tenant_id = ${tenantId}),
+        'tenants', (select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]'::jsonb) from tenants t where t.id = ${tenantId}),
+        'legal_content', (select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]'::jsonb) from legal_content t)
+      )::text as snapshot
     `);
-    return (rows[0] ?? {}) as Record<string, unknown>;
+    return String((rows[0] as { snapshot?: unknown } | undefined)?.snapshot ?? "");
   }
 
   it("uses the draft config and tenant knowledge without side effects or PII in logs", async () => {
-    const before = await tableCounts(tenantA);
+    const before = await tableSnapshot(tenantA);
     nextTurn = turn({
       answerType: "knowledge",
       usedKnowledgeIds: [kPubA, kDraftA, kPubB, kArchA],
@@ -306,7 +312,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("assistant preview API", () => {
     expect(input?.businessName).toBe("Casa Draft A");
     expect(input?.knowledge.map((item) => item.id)).toEqual([kPubA, kDraftA]);
 
-    expect(await tableCounts(tenantA)).toEqual(before);
+    expect(await tableSnapshot(tenantA)).toBe(before);
     const logs = logChunks.join("");
     expect(logs).not.toContain("Pregunta secreta check-in");
     expect(logs).not.toContain("Respuesta secreta 15:00");
@@ -429,11 +435,11 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("assistant preview API", () => {
   });
 
   it("keeps preview free of writes for other tenants too", async () => {
-    const before = await tableCounts(tenantB);
+    const before = await tableSnapshot(tenantB);
     const response = await preview(tokenB, { text: "Hola" });
     expect(response.statusCode).toBe(200);
     expect(response.json()).toMatchObject({ tier: 0, wouldReply: true });
-    expect(await tableCounts(tenantB)).toEqual(before);
+    expect(await tableSnapshot(tenantB)).toBe(before);
     expect(aiCalls).toHaveLength(0);
   });
 });

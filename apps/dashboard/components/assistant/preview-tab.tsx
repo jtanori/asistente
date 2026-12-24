@@ -1,7 +1,7 @@
 "use client";
 
 import { GuardedLink as Link } from "@/components/guarded-link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import { INTENT_LABELS } from "@/lib/format";
 import {
@@ -126,7 +126,28 @@ export function PreviewTab() {
   const [error, setError] = useState<string | null>(null);
   const [lastAttempt, setLastAttempt] = useState<LastAttempt | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const threadRef = useRef<HTMLDivElement>(null);
+  const threadEndRef = useRef<HTMLDivElement>(null);
+  const stickToBottomRef = useRef(true);
   const counterRef = useRef(0);
+
+  useEffect(() => {
+    if (!stickToBottomRef.current) return;
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    threadEndRef.current?.scrollIntoView({
+      behavior: reducedMotion ? "auto" : "smooth",
+      block: "nearest",
+    });
+  }, [entries.length]);
+
+  function handleThreadScroll(): void {
+    const thread = threadRef.current;
+    if (!thread) return;
+    stickToBottomRef.current =
+      thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
+  }
 
   function nextEntryId(): string {
     counterRef.current += 1;
@@ -142,6 +163,7 @@ export function PreviewTab() {
     const requestHistory = trimPreviewHistory(priorHistory);
     const entryId = retryEntryId ?? nextEntryId();
     if (!retryEntryId) {
+      stickToBottomRef.current = true;
       setEntries((previous) => [
         ...previous,
         { id: entryId, role: "user", content: trimmed },
@@ -206,6 +228,7 @@ export function PreviewTab() {
 
   function resetConversation(): void {
     if (pending) return;
+    stickToBottomRef.current = true;
     setEntries([]);
     setHistory([]);
     setContext(null);
@@ -293,7 +316,11 @@ export function PreviewTab() {
           </div>
         </div>
       ) : (
-        <div className="thread preview-thread">
+        <div
+          ref={threadRef}
+          className="thread preview-thread"
+          onScroll={handleThreadScroll}
+        >
           {entries.map((entry) => {
             if (entry.role === "user") {
               return (
@@ -339,6 +366,7 @@ export function PreviewTab() {
               </div>
             );
           })}
+          <div ref={threadEndRef} aria-hidden="true" />
         </div>
       )}
 

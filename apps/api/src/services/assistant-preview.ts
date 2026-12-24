@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, ne } from "drizzle-orm";
 import { computeMissingFields } from "@ab/core";
 import type { LeadField, SupportedLocale } from "@ab/core";
-import { validateDraftConfig } from "@ab/config";
+import { validateDraftConfig, validatePublishConfig } from "@ab/config";
 import type { TenantConfig } from "@ab/config";
 import type { TurnResult } from "@ab/ai";
 import { configVersions, knowledgeItems } from "@ab/database";
@@ -179,11 +179,10 @@ async function resolvePreviewConfig(
     return { config: validated.config, source: "draft", version: draft.version };
   }
 
-  const published = await deps.configService.getPublishedConfig(tenantId);
-  if (!published) throw new PreviewConfigUnavailableError();
-
-  const versionRows = await deps.db
-    .select({ version: configVersions.version })
+  // Read config and version from the same row so a concurrent publish cannot
+  // make the response report a version that was not actually tested.
+  const publishedRows = await deps.db
+    .select({ config: configVersions.config, version: configVersions.version })
     .from(configVersions)
     .where(
       and(
@@ -193,11 +192,15 @@ async function resolvePreviewConfig(
     )
     .orderBy(desc(configVersions.version))
     .limit(1);
+  const publishedRow = publishedRows[0];
+  if (!publishedRow) throw new PreviewConfigUnavailableError();
+  const validated = validatePublishConfig(publishedRow.config);
+  if (!validated.ok) throw new PreviewConfigUnavailableError();
 
   return {
-    config: published,
+    config: validated.config,
     source: "published",
-    version: versionRows[0]?.version ?? null,
+    version: publishedRow.version,
   };
 }
 

@@ -45,17 +45,20 @@ function config(overrides: Partial<TenantConfig> = {}): TenantConfig {
 
 function fakeDb(
   knowledgeRows: KnowledgeRow[],
-  publishedVersion: number | null,
+  published: TenantConfig | number | null,
+  version = 1,
 ): Db {
+  const publishedConfig = typeof published === "number" ? config() : published;
+  const publishedVersion = typeof published === "number" ? published : version;
   return {
     select: () => ({
       from: (table: unknown) => {
         const isKnowledge = table === knowledgeItems;
         const rows = isKnowledge
           ? knowledgeRows
-          : publishedVersion === null
+          : publishedConfig === null
             ? []
-            : [{ version: publishedVersion }];
+            : [{ version: publishedVersion, config: publishedConfig }];
         const result = {
           where: () => result,
           orderBy: () => (isKnowledge ? Promise.resolve(rows) : result),
@@ -119,7 +122,7 @@ describe("buildPreviewTurn", () => {
     const ai = fakeAi(turn());
     const result = await buildPreviewTurn(
       {
-        db: fakeDb(KNOWLEDGE, 7),
+        db: fakeDb(KNOWLEDGE, cfg, 7),
         configService: fakeConfigService({ draft: null, published: cfg }),
         ai,
       },
@@ -151,11 +154,16 @@ describe("buildPreviewTurn", () => {
   it("handles fast-path explicit escalation with handoff enabled and disabled", async () => {
     const ai = fakeAi(turn());
     const enabledConfig = config({
-      handoff: { enabled: true, businessHoursOnly: false },
+      modules: { ...config().modules, humanHandoff: true },
+      handoff: {
+        enabled: true,
+        businessHoursOnly: false,
+        notifyWebhookUrl: "https://hooks.example.test/handoff",
+      },
     });
     const enabled = await buildPreviewTurn(
       {
-        db: fakeDb(KNOWLEDGE, 1),
+        db: fakeDb(KNOWLEDGE, enabledConfig, 1),
         configService: fakeConfigService({ draft: null, published: enabledConfig }),
         ai,
       },
@@ -191,14 +199,15 @@ describe("buildPreviewTurn", () => {
 
   it("returns wouldReply=false with the right skip reason and context", async () => {
     const ai = fakeAi(turn());
+    const disabledConfig = config({
+      assistant: { ...config().assistant, enabled: false },
+    });
     const disabled = await buildPreviewTurn(
       {
-        db: fakeDb(KNOWLEDGE, 1),
+        db: fakeDb(KNOWLEDGE, disabledConfig, 1),
         configService: fakeConfigService({
           draft: null,
-          published: config({
-            assistant: { ...config().assistant, enabled: false },
-          }),
+          published: disabledConfig,
         }),
         ai,
       },
@@ -217,14 +226,15 @@ describe("buildPreviewTurn", () => {
       context: { knowledgePublished: 1, knowledgeDraft: 1 },
     });
 
+    const autoReplyConfig = config({
+      assistant: { ...config().assistant, autoReplyEnabled: false },
+    });
     const autoReplyOff = await buildPreviewTurn(
       {
-        db: fakeDb(KNOWLEDGE, 1),
+        db: fakeDb(KNOWLEDGE, autoReplyConfig, 1),
         configService: fakeConfigService({
           draft: null,
-          published: config({
-            assistant: { ...config().assistant, autoReplyEnabled: false },
-          }),
+          published: autoReplyConfig,
         }),
         ai,
       },
@@ -309,7 +319,7 @@ describe("buildPreviewTurn", () => {
     ];
     const result = await buildPreviewTurn(
       {
-        db: fakeDb(KNOWLEDGE, 1),
+        db: fakeDb(KNOWLEDGE, cfg, 1),
         configService: fakeConfigService({ draft: null, published: cfg }),
         ai,
       },
@@ -359,7 +369,7 @@ describe("buildPreviewTurn", () => {
     );
     const result = await buildPreviewTurn(
       {
-        db: fakeDb(KNOWLEDGE, 1),
+        db: fakeDb(KNOWLEDGE, cfg, 1),
         configService: fakeConfigService({ draft: null, published: cfg }),
         ai,
       },
@@ -393,11 +403,16 @@ describe("buildPreviewTurn", () => {
     });
 
     const handoffEnabled = config({
-      handoff: { enabled: true, businessHoursOnly: false },
+      modules: { ...config().modules, humanHandoff: true },
+      handoff: {
+        enabled: true,
+        businessHoursOnly: false,
+        notifyWebhookUrl: "https://hooks.example.test/handoff",
+      },
     });
     const emptyWithHandoff = await buildPreviewTurn(
       {
-        db: fakeDb(KNOWLEDGE, 1),
+        db: fakeDb(KNOWLEDGE, handoffEnabled, 1),
         configService: fakeConfigService({ draft: null, published: handoffEnabled }),
         ai: fakeAi(
           turn({
