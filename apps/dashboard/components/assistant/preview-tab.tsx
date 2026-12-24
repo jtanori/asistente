@@ -117,7 +117,13 @@ function ResponseMeta({ response }: { response: PreviewResponse }) {
   );
 }
 
-export function PreviewTab() {
+export function PreviewTab({
+  embedded = false,
+  onPreviewSuccess,
+}: {
+  embedded?: boolean;
+  onPreviewSuccess?: () => void;
+} = {}) {
   const [entries, setEntries] = useState<PreviewEntry[]>([]);
   const [history, setHistory] = useState<PreviewHistoryTurn[]>([]);
   const [context, setContext] = useState<PreviewContext | null>(null);
@@ -206,6 +212,9 @@ export function PreviewTab() {
         ]),
       );
       setLastAttempt(null);
+      if (response.wouldReply && reply.trim().length > 0) {
+        onPreviewSuccess?.();
+      }
     } catch (cause) {
       setError(previewErrorMessage(cause));
     } finally {
@@ -248,7 +257,9 @@ export function PreviewTab() {
     <div className="stack preview-panel">
       <div className="row-between">
         <div>
-          <h2 className="section-title flush">Probar asistente</h2>
+          {embedded ? null : (
+            <h2 className="section-title flush">Probar asistente</h2>
+          )}
           <p className="meta flush">
             Simulación local: no se envía por WhatsApp ni se guarda la conversación.
           </p>

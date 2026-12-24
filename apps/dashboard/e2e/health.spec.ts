@@ -96,6 +96,29 @@ async function mockApi(page: Page, state: HealthMockState): Promise<void> {
       return;
     }
 
+    if (path === "settings") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          published: null,
+          publishedVersion: null,
+          draft: null,
+          draftVersion: null,
+        }),
+      });
+      return;
+    }
+
+    if (path === "knowledge") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ items: [] }),
+      });
+      return;
+    }
+
     if (path === "dashboard/health") {
       if (state.healthErrorRemaining > 0) {
         state.healthErrorRemaining -= 1;
