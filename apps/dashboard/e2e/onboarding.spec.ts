@@ -266,7 +266,9 @@ test("new tenant completes guided steps and publishes", async ({ page }) => {
   await page.getByRole("button", { name: "Siguiente" }).click();
 
   await expect(page.getByText("Paso 5 de 7")).toBeVisible();
-  await expect(page.getByText("WhatsApp conectado y activo.")).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "WhatsApp conectado y activo." }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Siguiente" }).click();
 
   await expect(page.getByText("Paso 6 de 7")).toBeVisible();
@@ -366,7 +368,9 @@ test("connect step shows inactive channel explanation and retries", async ({ pag
   ).toBeVisible();
   state.health = ACTIVE_HEALTH;
   await page.getByRole("button", { name: "Reintentar" }).click();
-  await expect(page.getByText("WhatsApp conectado y activo.")).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "WhatsApp conectado y activo." }),
+  ).toBeVisible();
 });
 
 test("publish 422 errors are shown on the publish step", async ({ page }) => {
