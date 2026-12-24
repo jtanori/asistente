@@ -13,7 +13,7 @@ import {
   tenants,
   users,
 } from "@ab/database";
-import { writeAudit } from "../audit.ts";
+import { writeAudit, type AuditEntry } from "../audit.ts";
 import { ConflictError, NotFoundError, OutsideServiceWindowError } from "../errors.ts";
 import { SERVICE_WINDOW_MESSAGE } from "../copy.ts";
 import type { AppDeps } from "../app-types.ts";
@@ -30,6 +30,16 @@ import {
   createPreviewRateLimiter,
 } from "../services/assistant-preview.ts";
 import { PreviewCapacityError } from "../services/llm-capacity.ts";
+import {
+  AuditWriteError,
+  isContainmentKnowledgeChange,
+  logAuditFailure,
+  makeAuditFailureRecord,
+  recordAuditFailureEventInSavepoint,
+  writeAuditInSavepoint,
+  type AuditFailureEventResult,
+  type AuditFailureRecord,
+} from "../services/knowledge-audit.ts";
 import { z } from "zod";
 
 const ownerValues = ["automated", "handoff_requested", "human_owned"] as const;
@@ -565,33 +575,54 @@ export function registerApiRoutes(
           return reply.code(422).send({ error: "validation_failed", issues: parsed.error.issues });
         }
 
-        const id = await db.transaction(async (tx) => {
-          const inserted = await tx
-            .insert(knowledgeItems)
-            .values({
+        let id: string;
+        try {
+          id = await db.transaction(async (tx) => {
+            const inserted = await tx
+              .insert(knowledgeItems)
+              .values({
+                tenantId: auth.tenantId,
+                locale: parsed.data.locale,
+                category: parsed.data.category,
+                question: parsed.data.question,
+                answer: parsed.data.answer,
+                status: parsed.data.status ?? "published",
+              })
+              .returning({ id: knowledgeItems.id });
+
+            const insertedId = inserted[0]?.id;
+            if (!insertedId) throw new Error("knowledge insert failed");
+
+            const auditEntry: AuditEntry = {
               tenantId: auth.tenantId,
-              locale: parsed.data.locale,
-              category: parsed.data.category,
-              question: parsed.data.question,
-              answer: parsed.data.answer,
-              status: parsed.data.status ?? "published",
-            })
-            .returning({ id: knowledgeItems.id });
+              actorUserId: auth.userId,
+              action: "knowledge.created",
+              entityType: "knowledge_item",
+              entityId: insertedId,
+              details: { locale: parsed.data.locale, category: parsed.data.category },
+            };
+            const auditAttempt = await writeAuditInSavepoint(tx, auditEntry);
+            if (!auditAttempt.ok) {
+              throw new AuditWriteError(
+                makeAuditFailureRecord({
+                  tenantId: auth.tenantId,
+                  actorUserId: auth.userId,
+                  action: auditEntry.action,
+                  entityType: auditEntry.entityType,
+                  entityId: insertedId,
+                  entry: auditEntry,
+                  attempt: auditAttempt,
+                  requestId: request.id,
+                }),
+              );
+            }
 
-          const insertedId = inserted[0]?.id;
-          if (!insertedId) throw new Error("knowledge insert failed");
-
-          await writeAudit(tx, {
-            tenantId: auth.tenantId,
-            actorUserId: auth.userId,
-            action: "knowledge.created",
-            entityType: "knowledge_item",
-            entityId: insertedId,
-            details: { locale: parsed.data.locale, category: parsed.data.category },
+            return insertedId;
           });
-
-          return insertedId;
-        });
+        } catch (error) {
+          if (error instanceof AuditWriteError) logAuditFailure(deps.logger, error.failure);
+          throw error;
+        }
 
         return reply.code(201).send({ id });
       });
@@ -617,68 +648,100 @@ export function registerApiRoutes(
         const expectedDate = expectedUpdatedAt ? new Date(expectedUpdatedAt) : null;
         const now = new Date();
 
-        const result = await db.transaction(async (tx) => {
-          const existingRows = await tx
-            .select({
-              id: knowledgeItems.id,
-              status: knowledgeItems.status,
-              updatedAt: knowledgeItems.updatedAt,
-            })
-            .from(knowledgeItems)
-            .where(and(eq(knowledgeItems.id, id), eq(knowledgeItems.tenantId, auth.tenantId)))
-            .limit(1)
-            .for("update");
-          const existing = existingRows[0];
-          if (!existing) return { kind: "not_found" as const };
-
-          if (data.status === "published") {
-            if (existing.status === "archived") {
-              return {
-                kind: "conflict" as const,
-                message: "only draft knowledge items can be published",
-              };
-            }
-            if (existing.status === "draft" && !expectedDate) {
-              return {
-                kind: "validation_failed" as const,
-                issue: {
-                  path: "expectedUpdatedAt",
-                  message: "required when publishing a draft",
-                },
-              };
-            }
-          }
-
-          // A supplied revision is always enforced so older editors cannot
-          // overwrite content that changed (including after another operator
-          // published the row). Omitting it preserves legacy content-only
-          // writes unless the request is a draft -> published transition.
-          if (expectedDate && existing.updatedAt.getTime() !== expectedDate.getTime()) {
-            return {
-              kind: "conflict" as const,
-              message: "knowledge item changed; reload and review again",
+        type PatchResult =
+          | { kind: "not_found" }
+          | { kind: "validation_failed"; issue: { path: string; message: string } }
+          | { kind: "conflict"; message: string }
+          | {
+              kind: "ok";
+              auditFailure?: AuditFailureRecord;
+              fallbackEventResult?: AuditFailureEventResult;
             };
-          }
 
-          const updated = await tx
-            .update(knowledgeItems)
-            .set({ ...patch, updatedAt: now })
-            .where(and(eq(knowledgeItems.id, id), eq(knowledgeItems.tenantId, auth.tenantId)))
-            .returning({ id: knowledgeItems.id });
+        let result: PatchResult;
+        try {
+          result = await db.transaction(async (tx): Promise<PatchResult> => {
+            const existingRows = await tx
+              .select({
+                id: knowledgeItems.id,
+                status: knowledgeItems.status,
+                updatedAt: knowledgeItems.updatedAt,
+              })
+              .from(knowledgeItems)
+              .where(and(eq(knowledgeItems.id, id), eq(knowledgeItems.tenantId, auth.tenantId)))
+              .limit(1)
+              .for("update");
+            const existing = existingRows[0];
+            if (!existing) return { kind: "not_found" };
 
-          if (updated.length === 0) return { kind: "not_found" as const };
+            if (data.status === "published") {
+              if (existing.status === "archived") {
+                return {
+                  kind: "conflict",
+                  message: "only draft knowledge items can be published",
+                };
+              }
+              if (existing.status === "draft" && !expectedDate) {
+                return {
+                  kind: "validation_failed",
+                  issue: {
+                    path: "expectedUpdatedAt",
+                    message: "required when publishing a draft",
+                  },
+                };
+              }
+            }
 
-          await writeAudit(tx, {
-            tenantId: auth.tenantId,
-            actorUserId: auth.userId,
-            action: "knowledge.updated",
-            entityType: "knowledge_item",
-            entityId: id,
-            details: { fields: Object.keys(patch) },
+            // A supplied revision is always enforced so older editors cannot
+            // overwrite content that changed (including after another operator
+            // published the row). Omitting it preserves legacy content-only
+            // writes unless the request is a draft -> published transition.
+            if (expectedDate && existing.updatedAt.getTime() !== expectedDate.getTime()) {
+              return {
+                kind: "conflict",
+                message: "knowledge item changed; reload and review again",
+              };
+            }
+
+            const updated = await tx
+              .update(knowledgeItems)
+              .set({ ...patch, updatedAt: now })
+              .where(and(eq(knowledgeItems.id, id), eq(knowledgeItems.tenantId, auth.tenantId)))
+              .returning({ id: knowledgeItems.id });
+
+            if (updated.length === 0) return { kind: "not_found" };
+
+            const auditEntry: AuditEntry = {
+              tenantId: auth.tenantId,
+              actorUserId: auth.userId,
+              action: "knowledge.updated",
+              entityType: "knowledge_item",
+              entityId: id,
+              details: { fields: Object.keys(patch) },
+            };
+            const containment = isContainmentKnowledgeChange(existing.status, patch);
+            const auditAttempt = await writeAuditInSavepoint(tx, auditEntry);
+            if (auditAttempt.ok) return { kind: "ok" };
+
+            const failure = makeAuditFailureRecord({
+              tenantId: auth.tenantId,
+              actorUserId: auth.userId,
+              action: auditEntry.action,
+              entityType: auditEntry.entityType,
+              entityId: id,
+              entry: auditEntry,
+              attempt: auditAttempt,
+              requestId: request.id,
+            });
+            if (!containment) throw new AuditWriteError(failure);
+
+            const fallbackEventResult = await recordAuditFailureEventInSavepoint(tx, failure);
+            return { kind: "ok", auditFailure: failure, fallbackEventResult };
           });
-
-          return { kind: "ok" as const };
-        });
+        } catch (error) {
+          if (error instanceof AuditWriteError) logAuditFailure(deps.logger, error.failure);
+          throw error;
+        }
 
         if (result.kind === "not_found") return notFound(reply);
         if (result.kind === "validation_failed") {
@@ -689,6 +752,18 @@ export function registerApiRoutes(
         }
         if (result.kind === "conflict") {
           return reply.code(409).send({ error: "conflict", message: result.message });
+        }
+        if (result.auditFailure) {
+          logAuditFailure(deps.logger, result.auditFailure, {
+            eventRecorded: result.fallbackEventResult?.ok ?? false,
+            eventInserted: result.fallbackEventResult?.inserted ?? false,
+            ...(result.fallbackEventResult?.errorName
+              ? { fallbackErrorName: result.fallbackEventResult.errorName }
+              : {}),
+            ...(result.fallbackEventResult?.errorCode
+              ? { fallbackErrorCode: result.fallbackEventResult.errorCode }
+              : {}),
+          });
         }
         return { ok: true };
       });
@@ -737,27 +812,62 @@ export function registerApiRoutes(
         const auth = authOf(request);
         const { id } = request.params as { id: string };
 
-        const archivedId = await db.transaction(async (tx) => {
+        type ArchiveResult = {
+          archivedId: string | null;
+          auditFailure?: AuditFailureRecord;
+          fallbackEventResult?: AuditFailureEventResult;
+        };
+
+        const result = await db.transaction(async (tx): Promise<ArchiveResult> => {
           const updated = await tx
             .update(knowledgeItems)
             .set({ status: "archived", updatedAt: new Date() })
             .where(and(eq(knowledgeItems.id, id), eq(knowledgeItems.tenantId, auth.tenantId)))
             .returning({ id: knowledgeItems.id });
 
-          if (updated.length === 0) return null;
+          if (updated.length === 0) return { archivedId: null };
 
-          await writeAudit(tx, {
+          const auditEntry: AuditEntry = {
             tenantId: auth.tenantId,
             actorUserId: auth.userId,
             action: "knowledge.archived",
             entityType: "knowledge_item",
             entityId: id,
-          });
+          };
+          const auditAttempt = await writeAuditInSavepoint(tx, auditEntry);
+          if (auditAttempt.ok) return { archivedId: updated[0]?.id ?? null };
 
-          return updated[0]?.id ?? null;
+          const failure = makeAuditFailureRecord({
+            tenantId: auth.tenantId,
+            actorUserId: auth.userId,
+            action: auditEntry.action,
+            entityType: auditEntry.entityType,
+            entityId: id,
+            entry: auditEntry,
+            attempt: auditAttempt,
+            requestId: request.id,
+          });
+          const fallbackEventResult = await recordAuditFailureEventInSavepoint(tx, failure);
+          return {
+            archivedId: updated[0]?.id ?? null,
+            auditFailure: failure,
+            fallbackEventResult,
+          };
         });
 
-        if (!archivedId) return notFound(reply);
+        if (!result.archivedId) return notFound(reply);
+        if (result.auditFailure) {
+          logAuditFailure(deps.logger, result.auditFailure, {
+            eventRecorded: result.fallbackEventResult?.ok ?? false,
+            eventInserted: result.fallbackEventResult?.inserted ?? false,
+            ...(result.fallbackEventResult?.errorName
+              ? { fallbackErrorName: result.fallbackEventResult.errorName }
+              : {}),
+            ...(result.fallbackEventResult?.errorCode
+              ? { fallbackErrorCode: result.fallbackEventResult.errorCode }
+              : {}),
+          });
+        }
 
         return { ok: true, status: "archived" };
       });

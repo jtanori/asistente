@@ -21,6 +21,19 @@ from audit_logs where action = 'settings.published' order by created_at desc;
 select action, entity_id, actor, created_at
 from audit_logs where action like 'knowledge.%' order by created_at desc;
 
+-- knowledge audit fallback events (audit_logs insert failed during containment)
+select id, event_key, payload, occurred_at
+from events
+where type = 'audit.write_failed'
+  -- and tenant_id = '<tenant-id>'
+order by occurred_at desc limit 50;
+
+-- verify a knowledge item left assistant eligibility
+select id, status, updated_at
+from knowledge_items
+where id = '<knowledge-id>';
+-- status='archived' (or draft after unpublish) is not eligible; only published is used by the assistant
+
 -- takeover / release
 select action, details->>'from' as from_owner, details->>'to' as to_owner, created_at
 from audit_logs where action in ('conversation.takeover','conversation.release')

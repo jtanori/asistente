@@ -326,6 +326,47 @@ Reglas del editor:
 - Cada guardado/aprobación queda en `audit_logs` (`tenant_id = NULL`,
   `legal_content.updated` / `legal_content.approved`).
 
+### Conocimiento: fallo de auditoría en contención (#80)
+
+Política híbrida: si falla el insert en `audit_logs` durante una operación de
+contención (Archivar, o un `PATCH` **solo de status** que despublica
+`published -> draft` o administra archivado), la mutación **se confirma igualmente**
+para que la FAQ deje de ser elegible; se intenta registrar un evento durable
+`events.type = 'audit.write_failed'` y se emite `[ALERT] audit.write_failed` en
+logs. Crear, editar contenido, publicar y cualquier `PATCH` mixto de
+contenido+status siguen siendo **fail-closed** (rollback completo si falla la
+auditoría).
+
+Verificación y reconciliación:
+
+1. Confirmar que la FAQ quedó fuera de recuperación:
+   ```sql
+   select id, status, updated_at
+   from knowledge_items
+   where id = '<knowledge-id>';
+   ```
+   `archived` o `draft` no son elegibles por el asistente; solo `published` se
+   usa en respuestas.
+2. Buscar el fallo durable:
+   ```sql
+   select id, event_key, payload, occurred_at
+   from events
+   where type = 'audit.write_failed'
+     and payload->>'entityId' = '<knowledge-id>'
+   order by occurred_at desc;
+   ```
+   y revisar logs: `railway logs --service api --lines 200 | grep 'audit.write_failed'`.
+3. Si `audit_logs` no tiene la fila canónica y se requiere para auditoría,
+   usar los metadatos del evento (`action`, `actorUserId`, `entityType`,
+   `entityId`, `fields`, `occurredAt`, `requestId`) y el log de alerta
+   (`fallbackEventRecorded`/`fallbackEventInserted`, `fields`) para
+   insertar/reconciliar manualmente la fila tras revisión del operador; si el
+   fallo de auditoría persiste, revisar permisos/salud de `audit_logs`/Postgres
+   antes de nuevas mutaciones.
+4. Un fallo total de Postgres impide confirmar la propia mutación; tratarlo como
+   incidente normal de base de datos. No hay reintento automático de auditoría en
+   V1 (el evento durable es la pista de reconciliación).
+
 Rotar un secreto de `api` (ejemplo sin exponer el valor):
 
 ```bash
