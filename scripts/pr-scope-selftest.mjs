@@ -41,10 +41,18 @@ function extractScript(yamlText) {
   return script;
 }
 
-function run(script, body) {
+function run(script, body, { author = "jtanori", headRef = "feat/test" } = {}) {
   let failure = null;
   const context = {
-    context: { payload: { pull_request: { body } } },
+    context: {
+      payload: {
+        pull_request: {
+          body,
+          user: { login: author },
+          head: { ref: headRef },
+        },
+      },
+    },
     core: { setFailed: (message) => { failure = message; } },
   };
   vm.createContext(context);
@@ -95,19 +103,37 @@ contract.issueUrl = contract.good.replace(
   "Closes https://github.com/jtanori/asistente/issues/4",
 );
 
-const expectations = {
-  good: true,
-  issueUrl: true,
-  noLinkedIssue: false,
-  linkOnly: false,
-  fencedTemplate: false,
+const cases = {
+  good: { body: contract.good, expected: true },
+  issueUrl: { body: contract.issueUrl, expected: true },
+  noLinkedIssue: { body: contract.noLinkedIssue, expected: false },
+  linkOnly: { body: contract.linkOnly, expected: false },
+  fencedTemplate: { body: contract.fencedTemplate, expected: false },
+  dependabot: {
+    body: "Bumps zod from 3.23.8 to 4.6.7.",
+    author: "dependabot[bot]",
+    headRef: "dependabot/npm_and_yarn/zod-4.6.7",
+    expected: true,
+  },
+  dependabotWrongRef: {
+    body: "Bumps zod from 3.23.8 to 4.6.7.",
+    author: "dependabot[bot]",
+    headRef: "feat/zod",
+    expected: false,
+  },
+  spoofedDependabotBranch: {
+    body: "Bumps zod from 3.23.8 to 4.6.7.",
+    author: "jtanori",
+    headRef: "dependabot/npm_and_yarn/zod-4.6.7",
+    expected: false,
+  },
 };
 
 const script = extractScript(readFileSync(WORKFLOW, "utf8"));
 let failures = 0;
 
-for (const [name, expected] of Object.entries(expectations)) {
-  const failure = run(script, contract[name]);
+for (const [name, { body, author, headRef, expected }] of Object.entries(cases)) {
+  const failure = run(script, body, { author, headRef });
   const passed = expected ? failure === null : failure !== null;
   if (passed) {
     console.log(`  ✓ pr-scope: ${name} ${expected ? "passes" : "fails"} as expected`);

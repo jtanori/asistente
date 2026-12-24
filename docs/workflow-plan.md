@@ -14,7 +14,7 @@ Lo que hace bien y por qué funciona:
 | `AGENTS.md` | Instrucciones para agentes: sandbox, comandos, *"Do not claim a check passed if it couldn't run"*, disciplina de alcance | El agente no inventa capacidades ni declara verde lo que no corrió |
 | `scripts/verify.sh` | Gate único: `fmt → clippy -D warnings → test → wasm check → shell scripts → mdbook`. CI corre **exactamente** lo mismo | Local y CI no divergen; "verde en local" significa verde en CI |
 | `.github/workflows/ci.yml` | 3 jobs (`native`, `wasm`, `docs`) con toolchain pineada | Cada job verifica una superficie distinta; nada depende de memoria |
-| `.github/workflows/pr-scope.yml` | Falla el PR si el cuerpo no trae issue enlazado (`Closes #`) y las secciones *acceptance criteria / In scope / Out of scope / Verification* | El contrato de alcance es enforced, no una sugerencia |
+| `.github/workflows/pr-scope.yml` | Falla el PR si el cuerpo no trae issue enlazado (`Closes #`) y las secciones *acceptance criteria / In scope / Out of scope / Verification*. Excepción acotada: autor `dependabot[bot]` + rama `dependabot/` (siguen exigidos `verify`, conversaciones resueltas y revisión del maintainer) | El contrato de alcance es enforced, no una sugerencia |
 | `.github/PULL_REQUEST_TEMPLATE.md` | `Closes #`, criterios copiados del issue, in/out of scope, verificación, *Scope rule* | Obliga a declarar alcance antes de codificar |
 | `.coderabbit.yaml` | Perfil `chill`, `request_changes_workflow: false` (advisory), `path_instructions` de alcance + seguridad, linters duplicados de CI desactivados, `gitleaks`/`semgrep` activos, `code_guidelines` desde `AGENTS.md` + arquitectura | Revisión automática sin ratchet que bloquee por hallazgos fuera de alcance |
 | `scripts/check_scripts.sh` | `bash -n` + comportamiento de seguridad de los scripts, sin red, <1 s. Lo corren `verify.sh` y CI | Los scripts del repo también son código verificado |
@@ -34,12 +34,12 @@ contrato de alcance para fusionar.
 | `AGENTS.md` | `AGENTS.md` — sandbox Node/pnpm, app legacy `src/` prohibida, disciplina de alcance, adversarial review obligatorio |
 | `scripts/verify.sh` | `scripts/verify.sh` — `typecheck → lint → unit → integration (Postgres) → dashboard build → routes smoke → audit:gate → secrets → workflow checks`. `pnpm verify` y `pnpm ci:local` (alias) lo invocan |
 | `ci.yml` (3 jobs) | `ci.yml` — job `verify` corre el gate completo (antes faltaban build del dashboard, `audit:gate` y `secrets`); job `deploy-railway` sin cambios |
-| `pr-scope.yml` | `.github/workflows/pr-scope.yml` — exige `Closes #` + secciones *Issue acceptance criteria / In scope / Out of scope / Verification / Adversarial review* |
+| `pr-scope.yml` | `.github/workflows/pr-scope.yml` — exige `Closes #` + secciones *Issue acceptance criteria / In scope / Out of scope / Verification / Adversarial review*; los PRs de Dependabot (`dependabot[bot]` + rama `dependabot/`) pasan sin ese cuerpo pero siguen sujetos a `verify` y conversaciones resueltas |
 | `PULL_REQUEST_TEMPLATE.md` | Reescrito con la misma estructura + enlace a la DoD y sección de adversarial review |
 | `.coderabbit.yaml` | `.coderabbit.yaml` — `chill`, advisory, instrucciones de alcance + seguridad (aislamiento por tenant/RLS, firma de webhook WhatsApp, sin secretos/PII en logs), `code_guidelines`: `AGENTS.md`, DoD, ADRs |
 | `check_scripts.sh` | `scripts/check-workflow.sh` — `bash -n` en `scripts/*.sh`, `node --check` en `scripts/*.mjs`, existencia de la DoD, YAML válido de templates, **paridad del gate** (`verify.sh` ≡ CI), **paridad de entorno** (CI define todas las variables que valida `env.ts`), self-test de `pr-scope`, y `CODEOWNERS` sin placeholders |
 | (sin equivalente) | `scripts/check-dashboard-routes.sh` — smoke test HTTP del middleware: públicas 200 sin sesión, protegidas 307 a `/login`, `/login` con cookie → `/`. Cubre el bug de #1 con un gate, no solo con revisión manual |
-| (sin equivalente) | `scripts/pr-scope-selftest.mjs` — ejecuta el JavaScript embebido de `pr-scope.yml` contra fixtures (issue enlazado, URL de issue, sin issue, solo el enlace, template dentro de un bloque de código). Ningún linter mira ese YAML y su fallo es silencioso |
+| (sin equivalente) | `scripts/pr-scope-selftest.mjs` — ejecuta el JavaScript embebido de `pr-scope.yml` contra fixtures (issue enlazado, URL de issue, sin issue, solo el enlace, template dentro de un bloque de código, Dependabot válido y rama/autor suplantados). Ningún linter mira ese YAML y su fallo es silencioso |
 | `ISSUE_IMPLEMENTATION_PLANS.md` | Este documento + regla en `AGENTS.md`: issue con criterios de aceptación antes de codificar |
 | Triage 3 buckets + regla de 2 rondas | Copiado a `AGENTS.md` y a la DoD |
 
@@ -79,7 +79,11 @@ Ahora:
 Ningún PR se abre sin una pasada adversarial sobre el diff, registrada en el
 cuerpo del PR (sección *Adversarial review* del template, enforced por
 `pr-scope.yml`). El pase se repite antes de cada push sobre el diff
-incremental/acumulado.
+incremental/acumulado. Los PRs generados por Dependabot (`dependabot[bot]` +
+rama `dependabot/`) son la única excepción al cuerpo de 7 secciones; el
+workflow exige ambos (autor y prefijo de rama) para evitar que una rama humana
+se autoexcluya, y esos PRs siguen sujetos a `verify`, conversaciones
+resueltas y revisión del maintainer.
 
 1. **Alcance:** ¿cada archivo cambiado está declarado en *In scope*? ¿Hay
    un issue por PR? ¿Cambios de API/esquema/auth/UX fuera de aceptación?

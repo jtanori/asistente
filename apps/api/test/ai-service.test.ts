@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { MockInstance } from "vitest";
 import { createAiService, isOfflineLlmKey, resolveLlmMode } from "../src/services/ai-service.ts";
 import { offlineAi } from "../src/services/offline-ai.ts";
 import type { Logger } from "../src/logger.ts";
@@ -152,7 +153,7 @@ describe("createAiService", () => {
 
 describe("loadEnv LLM configuration", () => {
   let snapshot: NodeJS.ProcessEnv;
-  let warnSpy: ReturnType<typeof vi.spyOn>;
+  let warnSpy: MockInstance<typeof console.warn>;
 
   function setEnv(overrides: Record<string, string | undefined> = {}): void {
     for (const key of [

@@ -9,7 +9,10 @@
 > documento, YAML de templates, sintaxis de scripts), `audit:gate` y
 > `secrets`, más la acción `gitleaks`. El resto de esta lista es checklist
 > manual del PR (ver `.github/PULL_REQUEST_TEMPLATE.md`, enforced por
-> `.github/workflows/pr-scope.yml`).
+> `.github/workflows/pr-scope.yml`; los PRs de Dependabot con autor
+> `dependabot[bot]` y rama `dependabot/` están exentos del cuerpo de 7
+> secciones, pero siguen sujetos a `verify`, conversaciones resueltas y
+> revisión del maintainer).
 
 ## 1. Alcance y trazabilidad
 

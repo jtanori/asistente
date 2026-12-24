@@ -1,51 +1,45 @@
 # Dependency audit — production dependencies
 
-Source: `pnpm audit --prod` (2026-12-21), pnpm 12.30.1, Node 22.
+Source: `pnpm audit --prod` (2026-12-23), pnpm 12.30.1, Node 22.
 
 ```
 $ pnpm audit --prod
-5 vulnerabilities found
-Severity: 2 moderate | 3 high | 0 critical
-
---- moderate | postcss | PostCSS has XSS via Unescaped </style> in its CSS Stringify Output
-     https://github.com/advisories/GHSA-qx2v-qp2m-jg93
-     paths: ['apps__dashboard>next>postcss']
---- high | postcss | Arbitrary file read and information disclosure via attacker-controlled
-              sourceMappingURL in CSS comments
-     https://github.com/advisories/GHSA-6g55-p6wh-862q
-     paths: ['apps__dashboard>next>postcss']
---- moderate | postcss | Incomplete fix of GHSA-6g55-p6wh-862q — attacker-controlled
-              sourceMappingURL reads arbitrary .map files when `from` is unset
-     https://github.com/advisories/GHSA-fxqj-rqcc-2cmp
-     paths: ['apps__dashboard>next>postcss']
---- high | postcss | Path Traversal in Previous Source Map Auto-Loading (sourceMappingURL)
-              leads to Arbitrary .map File Disclosure
-     https://github.com/advisories/GHSA-r28c-9q8g-f849
-     paths: ['apps__dashboard>next>postcss']
---- high | zod | Zod can exhaust memory while validating oversized constrained collections
-     https://github.com/advisories/GHSA-mrhx-c7xc-m3w5
-     paths: ['apps__api>zod', 'packages__ai>zod']
-
-metadata: {'info': 0, 'low': 0, 'moderate': 2, 'high': 3, 'critical': 0}
+No known vulnerabilities found
 ```
 
-> History: the **critical** advisory from the audit pass (`tar`, via
-> `bcrypt → @mapbox/node-pre-gyp`) is gone after replacing `bcrypt` with
-> `bcryptjs`. 31 vulnerabilities → 5.
+Full audit (`pnpm audit`, production + development dependencies) also reports
+0 advisories after the same upgrades.
 
-## Triage
+> History: `bcrypt → @mapbox/node-pre-gyp → tar` critical was removed by
+> replacing `bcrypt` with `bcryptjs` (31 → 5 advisories). The remaining 5
+> production advisories (4 postcss, 1 zod) and the development-tooling
+> advisories (vitest/@vitest/mocker, tinypool, esbuild) were resolved in #88
+> by upgrading zod to 4.6.7 (with openai ^6.49.0 for zod-4 peer compatibility;
+> openai 7 requires Node 22+, so the Node runtime upgrade stays in #103),
+> vitest to 4.1.12, postcss to 8.5.35 (root + pnpm-workspace overrides for
+> transitive Next pins), and overriding `@esbuild-kit/core-utils`'s esbuild
+> pin to 0.25.12. Root `engines.node` was tightened to `>=20.19.0` to match
+> Vite 7.3.8's minimum supported Node 20 line.
 
-| Package | Advisories | Dependency path | Exploitability in this deployment | Decision | Review trigger |
-|---|---|---|---|---|---|
-| `postcss` | 2 high, 2 moderate (source-map / `</style>` injection) | `apps/dashboard → next → postcss` | **Build time only.** postcss runs while compiling our own first-party CSS. There is no path for an attacker to supply a stylesheet, a `from` option, or a `sourceMappingURL` — the dashboard never processes user- or customer-provided CSS. Not reachable at runtime (Next serves pre-built assets). | **Accept** | Next.js upgrade (pick up the patched transitive postcss), or any future build step that ingests untrusted CSS |
-| `zod` | 1 high (memory exhaustion on oversized constrained collections) | `apps/api → zod`, `packages/ai → zod` | **Partially reachable, mitigated.** An unauthenticated caller could post a large payload to a zod-validated route. Mitigations already in place: Fastify `bodyLimit: 100 KiB` (C/M5) bounds any input; `/auth/login` and `/auth/change-password` are rate-limited at 10/min/IP; every other validated route sits behind JWT authentication; the webhook is HMAC-verified before any zod parse of its shape. Residual risk: a 100 KiB constrained array is still work for the validator, but bounded and cheap. | **Accept for the pilot** — fix at the next zod bump (3.23.8 → 3.25.x is peer-compatible with `openai@^4`; no code change expected) | Any report of CPU/memory spikes on validated endpoints, or the next `pnpm audit` run |
+## Resolved advisories
+
+| Package | Advisories | Resolution |
+|---|---|---|
+| `zod` | GHSA-mrhx-c7xc-m3w5 (high, memory exhaustion on oversized constrained collections) | Upgraded `zod` 3.23.8 → 4.6.7 in `packages/config`, `packages/ai` and `apps/api`; `openai` 4.104.0 → 6.49.0 because openai 4 peers on zod 3 and openai 7 requires Node 22+ (runtime upgrade tracked in #103). Unit tests and typecheck cover the Zod 4 behavior. |
+| `postcss` | GHSA-qx2v-qp2m-jg93 (moderate), GHSA-6g55-p6wh-862q (high), GHSA-fxqj-rqcc-2cmp (moderate), GHSA-r28c-9q8g-f849 (high) | Root `postcss` 8.5.23 → 8.5.35 plus a `pnpm-workspace.yaml` override to 8.5.35 for transitive copies pinned by Next (`next@15` pinned 8.4.31, `next@16` pinned 8.5.23). |
+| `vitest` / `@vitest/mocker` | GHSA-82fw-gwwq-j7x9 (moderate), GHSA-qxg6-89mg-rqv8 (moderate) | Upgraded `vitest` 3.2.7 → 4.1.12 in all workspaces (4.1.12 is the first patched version for GHSA-qxg6-89mg-rqv8). Test typing updated for Vitest 4. |
+| `tinypool` | GHSA-5gmw-xhrv-c9v3 (critical), GHSA-85c8-ppgw-ccpr (critical) | Removed from the dependency graph by the Vitest 4 upgrade (Vitest 3 was the only path to tinypool 1.1.1). |
+| `esbuild` | GHSA-67mh-4wv8-2f99 (moderate, dev server request leak) | Overrode the transitive `@esbuild-kit/core-utils > esbuild` pin 0.18.20 → 0.25.12 (used by drizzle-kit; fixed in 0.25.0). |
 
 ## Standing rules
 
-- `pnpm audit --prod` runs in CI (`.github/workflows/ci.yml`); a **critical** or
-  **high** advisory that is *reachable at runtime* blocks the pipeline rather than
-  being documented here.
-- Runtime-reachable input is bounded by design: `bodyLimit` 100 KiB, rate-limited
-  auth, signature-verified webhook, JWT on `/api/*`.
+- `pnpm audit --prod` runs in CI (`pnpm audit:gate`, `.github/workflows/ci.yml`);
+  a **critical** or **high** advisory that is reachable at runtime blocks the
+  pipeline rather than being documented here.
+- The allow-list in `scripts/audit-gate.mjs` is empty today. Any new advisory
+  must be triaged in this file with rationale and a review trigger before
+  adding it to the allow-list; silence is not acceptance.
+- Runtime-reachable input is still bounded by design: `bodyLimit` 100 KiB,
+  rate-limited auth, signature-verified webhook, JWT on `/api/*`.
 - Re-run this file's audit block after every dependency change and update the
   table in the same commit.

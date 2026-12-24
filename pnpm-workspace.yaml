@@ -2,6 +2,13 @@ packages:
   - "apps/*"
   - "packages/*"
 
+# Security overrides for transitive dependencies:
+# - next@15 pins postcss 8.4.31 (advisories fixed in 8.5.35)
+# - @esbuild-kit/core-utils pins esbuild 0.18.20 (advisory fixed in 0.25.0)
+overrides:
+  postcss: 8.5.35
+  "@esbuild-kit/core-utils>esbuild": 0.25.12
+
 # Build (postinstall) scripts that must run: bcrypt ships a native binding,
 # esbuild is required by drizzle-kit and vitest.
 allowBuilds:
