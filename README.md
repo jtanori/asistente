@@ -32,10 +32,16 @@ cp .env.example .env          # local dev defaults are included; replace for rea
 pnpm db:up                    # PostgreSQL on 127.0.0.1:55432 (isolated local stack)
 pnpm db:migrate
 pnpm db:seed                  # demo tenant + 14 knowledge items + owner user
-pnpm dev                      # @ab/api :3001 and @ab/dashboard :3000 together
+pnpm dev                      # @ab/api + @ab/dashboard together (ports from .env)
 # in a second terminal, wait until DB + API + dashboard answer:
 pnpm local:ready
 ```
+
+`pnpm dev` loads the repo-root `.env` (shell env wins) and derives Next's `PORT`
+from `DASHBOARD_URL`, so changing `API_PORT`, `API_BASE_URL`, and
+`DASHBOARD_URL` in `.env` is enough to run the local stack on isolated ports
+(for example `3101`/`3100`) without colliding with another project's Next dev
+server. `pnpm local:ready` reads the same `.env`.
 
 - `pnpm local:ready` polls PostgreSQL, API (`/health`, `/ready`) and dashboard
   (`/api/health`, `/login`) with a timeout (`LOCAL_READY_TIMEOUT`, default

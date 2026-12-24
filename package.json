@@ -6,7 +6,7 @@
     "node": ">=20.19.0"
   },
   "scripts": {
-    "dev": "pnpm --parallel --filter @ab/api --filter @ab/dashboard dev",
+    "dev": "node scripts/dev.mjs",
     "local:ready": "node scripts/local-ready.mjs",
     "screenshots": "pnpm --filter @ab/dashboard screenshots",
     "dev:legacy": "next dev",
@@ -24,8 +24,8 @@
     "db:generate": "pnpm --filter @ab/database db:generate",
     "db:migrate": "pnpm --filter @ab/database db:migrate",
     "db:seed": "node --experimental-strip-types packages/database/src/seed.ts",
-    "dev:api": "pnpm --filter @ab/api dev",
-    "dev:dashboard": "pnpm --filter @ab/dashboard dev",
+    "dev:api": "node scripts/dev.mjs api",
+    "dev:dashboard": "node scripts/dev.mjs dashboard",
     "simulate:inbound": "pnpm --filter @ab/api simulate:inbound",
     "backup:create": "pnpm --filter @ab/api exec tsx scripts/backup.ts",
     "backup:restore": "pnpm --filter @ab/api exec tsx scripts/restore.ts",

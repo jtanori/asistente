@@ -27,7 +27,7 @@ cp .env.example .env  # trae defaults locales válidos; reemplázalos para prove
 pnpm db:up            # PostgreSQL 16 aislado en 127.0.0.1:55432
 pnpm db:migrate       # aplica las migraciones de packages/database
 pnpm db:seed          # tenant demo Casa Pelícano + 14 ítems de conocimiento
-pnpm dev              # @ab/api (:3001) + @ab/dashboard (:3000) en paralelo
+pnpm dev              # @ab/api + @ab/dashboard en paralelo; puertos desde .env
 ```
 
 En **otra terminal**, espera a que base, API y dashboard respondan:
@@ -36,14 +36,21 @@ En **otra terminal**, espera a que base, API y dashboard respondan:
 pnpm local:ready
 ```
 
-Abre <http://localhost:3000>. Usuario sembrado: `owner@demo.local` /
+Abre la URL de `DASHBOARD_URL` de tu `.env` (por defecto
+<http://localhost:3000>). Usuario sembrado: `owner@demo.local` /
 `demo1234!`. El seed marca `must_change_password=true`: la API responde
 `403 password_change_required` hasta cambiar la contraseña.
 
+`pnpm dev` carga el `.env` de la raíz (el entorno del shell gana) y deriva
+`PORT` de Next desde `DASHBOARD_URL`; para evitar colisiones con otro proyecto
+que use el puerto 3000, cambia `API_PORT`, `API_BASE_URL` y `DASHBOARD_URL` en
+`.env` (por ejemplo `3101`, `http://localhost:3101` y
+`http://localhost:3100`). `pnpm local:ready` usa esos mismos valores.
+
 ### Esperar a que el stack esté listo
 
-- La API suele escuchar en `:3001` en segundos.
-- El dashboard tarda más en la primera compilación (`Ready in …`, ~30s en
+- La API suele escuchar en el `API_PORT` configurado (por defecto `:3001`) en segundos.
+- El dashboard escucha en el puerto de `DASHBOARD_URL` y tarda más en la primera compilación (`Ready in …`, ~30s en
   máquinas lentas) y el primer request a `/login` compila middleware/rutas
   antes de responder; un `curl` prematuro puede devolver `000`.
 - `pnpm local:ready` hace polling ligero (sin build ni tests) de PostgreSQL,
