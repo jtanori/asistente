@@ -8,7 +8,7 @@ aquí es lo mismo que luego se verifica en CI y se despliega a Railway.
 
 | Herramienta | Versión / nota |
 |---|---|
-| Node.js | ≥ 20 (`engines` del `package.json`; CI usa 20) |
+| Node.js | 24 LTS (`engines.node` ≥ 24.0.0; CI y Docker usan 24) |
 | pnpm | `12.30.1` vía corepack (`packageManager` del `package.json`) |
 | Docker | Docker Desktop / Engine con Compose v2 |
 | Git | — |

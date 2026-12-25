@@ -13,7 +13,7 @@ function loadDotEnv(): void {
       process.loadEnvFile(path);
       return;
     }
-    // Node 20 (CI) has no process.loadEnvFile — minimal fallback parser.
+    // Runtimes before Node 21.7 have no process.loadEnvFile — minimal fallback parser.
     for (const line of readFileSync(path, "utf8").split("\n")) {
       const match = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
       if (!match || match[1] === undefined) continue;
