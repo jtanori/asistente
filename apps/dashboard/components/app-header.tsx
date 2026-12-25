@@ -183,7 +183,7 @@ export function AppHeader() {
                   className="account-item"
                   onClick={() => setMenuOpen(false)}
                 >
-                  {t("link.dataRights")}
+                  {t("header.menu.dataRights")}
                 </Link>
                 {user?.platformRole ? (
                   <Link

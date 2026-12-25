@@ -590,5 +590,6 @@
   "legal.editor.approve": "Approve legal content",
   "legal.editor.approving": "Approving…",
   "legal.editor.saveBeforeApprove": "Save changes before approving",
-  "legal.editor.saveFirst": "Save content first"
+  "legal.editor.saveFirst": "Save content first",
+  "header.menu.dataRights": "Data rights"
 }

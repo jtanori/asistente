@@ -213,7 +213,10 @@ test("defaults to Spanish, switches to English, persists and keeps unsaved forms
   await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Cuenta" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Asistente" }).click();
+  await page
+    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("link", { name: "Asistente" })
+    .click();
   await page.getByRole("link", { name: "Conocimiento" }).click();
   await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
   await page.getByLabel("Pregunta").fill("Borrador bilingüe");
@@ -265,11 +268,14 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
   await expect(
     page.getByRole("button", { name: "Take over conversation" }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Context" })).toBeVisible();
+  await expect(page.locator("[data-context-toggle]")).toHaveText("Context");
   await page.getByRole("button", { name: "Leads" }).click();
   await expect(page.getByRole("heading", { name: "Leads" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Assistant" }).click();
+  await page
+    .getByRole("navigation", { name: "Sections" })
+    .getByRole("link", { name: "Assistant" })
+    .click();
   await expect(page.getByRole("heading", { name: "Assistant" })).toBeVisible();
   await expect(page.getByText("Open conversations")).toBeVisible();
   await page.getByRole("link", { name: "Knowledge" }).click();
