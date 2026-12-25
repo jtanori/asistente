@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadSeedLegalContent, tryLoadLegalDoc } from "./legal-docs";
+import { analyzeLegalContent } from "./legal-format";
 
 describe("legal docs seed/fallback", () => {
   it("ships approved public legal documents in the repo snapshot", () => {
@@ -16,5 +17,12 @@ describe("legal docs seed/fallback", () => {
       expect(content.documents[slug]?.es?.trim()).toBeTruthy();
       expect(content.documents[slug]?.en?.trim()).toBeTruthy();
     }
+  });
+
+  it("ships approved settings so the fallback has no unresolved placeholders", () => {
+    const analysis = analyzeLegalContent(loadSeedLegalContent());
+    expect(analysis.unknown).toEqual([]);
+    expect(analysis.unresolved).toEqual([]);
+    expect(analysis.missingDocuments).toEqual([]);
   });
 });

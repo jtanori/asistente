@@ -64,11 +64,11 @@ Los clientes finales hablan con un sistema automático. La divulgación recomend
 
 - El texto publicado vive en la fila singleton `default` de `legal_content`
   (BD), editable en `/settings/legal` por roles de plataforma `admin`/`legal`.
-  `docs/security/public/*.md` son el seed/fallback y snapshot versionado (aviso
-  integral LFPDPPP 2025 en `/privacy-policy`); `privacy-notice.md` conserva el
-  aviso simplificado y la línea de divulgación. El contenido aprobado de
-  producción se sincronizó en `docs/security/public/*.md` con
-  `status: approved`.
+  `docs/security/public/*.md` y `settings.json` son el seed/fallback y snapshot
+  versionado (aviso integral LFPDPPP 2025 en `/privacy-policy`);
+  `privacy-notice.md` conserva el aviso simplificado y la línea de divulgación.
+  El contenido aprobado de producción se sincronizó en `docs/security/public/`
+  con `status: approved` y los settings aprobados.
 - Guardar en el editor deja el estado en `draft` (banner DRAFT visible en las
   tres páginas); solo la acción Aprobar lo pasa a `approved`. No hay paso de
   publicación separado. Un `legal` queda como revisor legal; un `admin` puede

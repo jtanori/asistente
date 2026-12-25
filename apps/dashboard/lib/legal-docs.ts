@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { LEGAL_DOC_SLUGS } from "./legal-format";
-import type { LegalContent } from "./legal-format";
+import { LEGAL_DOC_SLUGS, LEGAL_SETTING_FIELDS } from "./legal-format";
+import type { LegalContent, LegalSettingKey, LegalSettings } from "./legal-format";
 
 export type LegalStatus = "draft" | "approved";
 
@@ -90,7 +90,25 @@ export function splitBilingualBody(body: string): { es?: string; en?: string } {
   };
 }
 
-/** Seed/fallback content from docs/security/public/*.md. */
+function loadSeedLegalSettings(): LegalSettings {
+  const fullPath = path.join(resolveDocsDir(), "settings.json");
+  if (!existsSync(fullPath)) return {};
+  try {
+    const parsed = JSON.parse(readFileSync(fullPath, "utf8")) as Record<string, unknown>;
+    const allowed = new Set<string>(LEGAL_SETTING_FIELDS.map((field) => field.key));
+    const settings: LegalSettings = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (allowed.has(key) && typeof value === "string" && value.trim().length > 0) {
+        settings[key as LegalSettingKey] = value;
+      }
+    }
+    return settings;
+  } catch {
+    return {};
+  }
+}
+
+/** Seed/fallback content from docs/security/public/*.md and settings.json. */
 export function loadSeedLegalContent(): LegalContent {
   const documents: LegalContent["documents"] = {};
   for (const slug of LEGAL_DOC_SLUGS) {
@@ -101,5 +119,5 @@ export function loadSeedLegalContent(): LegalContent {
       // Missing optional fallback file: omit this document.
     }
   }
-  return { settings: {}, documents };
+  return { settings: loadSeedLegalSettings(), documents };
 }
