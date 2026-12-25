@@ -1,13 +1,17 @@
-import { INTENT_LABELS, LEAD_STATUS_LABELS } from "./format";
+import { intentLabel, leadFieldLabel, leadStatusLabel } from "./format";
+import type { MessageKey, Translator } from "./i18n";
 import type { Lead, Owner } from "./types";
 
 export type InboxTab = "conversaciones" | "clientes";
 
-export const INBOX_FILTERS: ReadonlyArray<{ value: "" | Owner; label: string }> = [
-  { value: "", label: "Todas" },
-  { value: "automated", label: "Asistente" },
-  { value: "handoff_requested", label: "Requieren atención" },
-  { value: "human_owned", label: "Conmigo" },
+export const INBOX_FILTERS: ReadonlyArray<{
+  value: "" | Owner;
+  labelKey: MessageKey;
+}> = [
+  { value: "", labelKey: "inbox.filter.all" },
+  { value: "automated", labelKey: "inbox.filter.assistant" },
+  { value: "handoff_requested", labelKey: "inbox.filter.needsAttention" },
+  { value: "human_owned", labelKey: "inbox.filter.mine" },
 ];
 
 export function parseOwnerParam(value: string | null): "" | Owner {
@@ -47,13 +51,6 @@ export function isAbortError(error: unknown): boolean {
   );
 }
 
-const LEAD_FIELD_LABELS: Record<string, string> = {
-  name: "Nombre",
-  service: "Servicio",
-  date: "Fecha",
-  partySize: "Personas",
-};
-
 const PAYLOAD_ORDER = [
   "intent",
   "name",
@@ -72,6 +69,7 @@ function stringifyValue(value: unknown): string {
 
 export function formatLeadPayload(
   payload: Record<string, unknown>,
+  t: Translator,
 ): Array<{ label: string; value: string }> {
   const rows: Array<{ label: string; value: string }> = [];
   const seen = new Set<string>();
@@ -81,22 +79,23 @@ export function formatLeadPayload(
     seen.add(key);
     const raw = payload[key];
     if (key === "intent") {
-      const value = typeof raw === "string" ? (INTENT_LABELS[raw] ?? raw) : stringifyValue(raw);
-      if (value) rows.push({ label: "Intención", value });
+      const value =
+        typeof raw === "string" ? intentLabel(raw, t) : stringifyValue(raw);
+      if (value) rows.push({ label: t("leadPayload.intent"), value });
     } else if (key === "missingFields") {
       const value = Array.isArray(raw)
         ? raw
             .filter((item): item is string => typeof item === "string")
-            .map((item) => LEAD_FIELD_LABELS[item] ?? item)
+            .map((item) => leadFieldLabel(item, t))
             .join(", ")
         : stringifyValue(raw);
-      if (value) rows.push({ label: "Faltan", value });
+      if (value) rows.push({ label: t("leadPayload.missingFields"), value });
     } else if (key === "partySize") {
       const value = stringifyValue(raw);
-      if (value) rows.push({ label: "Personas", value });
+      if (value) rows.push({ label: leadFieldLabel("partySize", t), value });
     } else {
       const value = stringifyValue(raw);
-      if (value) rows.push({ label: LEAD_FIELD_LABELS[key] ?? key, value });
+      if (value) rows.push({ label: leadFieldLabel(key, t), value });
     }
   }
 
@@ -113,6 +112,6 @@ export function leadsForPhone(leads: Lead[], phone: string): Lead[] {
   return leads.filter((lead) => lead.phone === phone);
 }
 
-export function leadStatusLabel(status: string): string {
-  return LEAD_STATUS_LABELS[status] ?? status;
+export function leadStatusLabelFor(status: string, t: Translator): string {
+  return leadStatusLabel(status, t);
 }

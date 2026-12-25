@@ -12,6 +12,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import {
   createHistoryToken,
   ensureHistoryTracking,
@@ -53,6 +54,7 @@ interface UnsavedChangesContextValue {
 const UnsavedChangesContext = createContext<UnsavedChangesContextValue | null>(null);
 
 export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
   const guardsRef = useRef(new Map<string, GuardEntry>());
   const blockedTraversalRef = useRef<{ targetIndex: number; target: string } | null>(null);
   const restoringTraversalRef = useRef(false);
@@ -266,7 +268,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
         <dialog
           ref={dialogRef}
           className="unsaved-dialog"
-          aria-label="Cambios sin guardar"
+          aria-label={t("unsaved.title")}
           onClose={() => {
             if (!saving) setPending(null);
           }}
@@ -275,10 +277,8 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
             keepEditing();
           }}
         >
-          <h2 className="section-title">Cambios sin guardar</h2>
-          <p className="muted">
-            Si continúas, perderás los cambios que no has guardado.
-          </p>
+          <h2 className="section-title">{t("unsaved.title")}</h2>
+          <p className="muted">{t("unsaved.message")}</p>
           <div className="unsaved-actions">
             <button
               type="button"
@@ -286,7 +286,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
               disabled={saving}
               onClick={keepEditing}
             >
-              Seguir editando
+              {t("unsaved.keepEditing")}
             </button>
             {saveDraft ? (
               <button
@@ -298,10 +298,10 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
                 }}
               >
                 {saving
-                  ? "Guardando…"
+                  ? t("unsaved.saving")
                   : targetIsProbar
-                    ? "Guardar borrador y probar"
-                    : "Guardar borrador y salir"}
+                    ? t("unsaved.saveDraftAndTest")
+                    : t("unsaved.saveDraft")}
               </button>
             ) : null}
             <button
@@ -310,7 +310,9 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
               disabled={saving}
               onClick={discardAndContinue}
             >
-              {targetIsProbar ? "Descartar y probar" : "Descartar y salir"}
+              {targetIsProbar
+                ? t("unsaved.discardAndTest")
+                : t("unsaved.discard")}
             </button>
           </div>
         </dialog>

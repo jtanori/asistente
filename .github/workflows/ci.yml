@@ -80,6 +80,9 @@ jobs:
       - name: Run Lint
         run: pnpm lint
 
+      - name: Run i18n dictionary check
+        run: pnpm i18n:check
+
       - name: Run Tests
         run: pnpm test
 

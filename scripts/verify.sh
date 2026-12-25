@@ -59,6 +59,9 @@ pnpm typecheck
 step "lint"
 pnpm lint
 
+step "i18n dictionaries (ES/EN parity)"
+pnpm i18n:check
+
 step "workflow checks (DoD, templates, shell syntax)"
 ./scripts/check-workflow.sh
 

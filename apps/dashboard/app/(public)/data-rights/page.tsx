@@ -10,5 +10,5 @@ export function generateMetadata(): Metadata {
 
 export default async function DataRightsPage() {
   const doc = await loadPublicLegalDocument("data-rights");
-  return <LegalDocumentView heading="Tus derechos" {...doc} />;
+  return <LegalDocumentView docKey="data-rights" {...doc} />;
 }

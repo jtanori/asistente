@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api, issuesFromBody, messageFromBody } from "@/lib/api";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatNumber } from "@/lib/format";
 import {
   clearKnowledgeDraft,
   clearKnowledgeDraftIfMatches,
@@ -10,12 +10,14 @@ import {
   writeKnowledgeDraft,
 } from "@/lib/knowledge-draft";
 import { useAppShell } from "@/components/app-shell-provider";
+import { useI18n } from "@/components/i18n-provider";
 import { useSessionGuard } from "@/components/session-guard-provider";
 import { EmptyState, ErrorState, FormErrorSummary, InlineNotice, LoadingState } from "@/components/ui";
 import {
   useUnsavedChanges,
   useUnsavedChangesGuard,
 } from "@/components/unsaved-changes-provider";
+import type { MessageKey, Translator } from "@/lib/i18n";
 import type { ApiIssue, KnowledgeGap, KnowledgeItem } from "@/lib/types";
 
 type FormState = import("@/lib/knowledge-draft").KnowledgeDraft;
@@ -29,11 +31,11 @@ const EMPTY_FORM: FormState = {
   updatedAt: null,
 };
 
-const DAYS_OPTIONS = [
-  { value: "7", label: "Últimos 7 días" },
-  { value: "30", label: "Últimos 30 días" },
-  { value: "90", label: "Últimos 90 días" },
-] as const;
+const DAYS_OPTIONS: ReadonlyArray<{ value: string; labelKey: MessageKey }> = [
+  { value: "7", labelKey: "knowledge.days.7" },
+  { value: "30", labelKey: "knowledge.days.30" },
+  { value: "90", labelKey: "knowledge.days.90" },
+];
 
 interface KnowledgeConflict {
   itemId: string;
@@ -83,14 +85,19 @@ async function fetchKnowledgeConflictSnapshot(
   return { items: active.items, current };
 }
 
-function statusLabel(status: string): string {
-  if (status === "draft") return "Borrador";
-  if (status === "archived") return "Archivada";
-  return "Publicada";
+function statusLabel(status: string, t: Translator): string {
+  if (status === "draft") return t("knowledge.status.draft");
+  if (status === "archived") return t("knowledge.status.archived");
+  return t("knowledge.status.published");
 }
 
 export function KnowledgeTab() {
+  const { locale, t } = useI18n();
   const { user, tenantTimezone } = useAppShell();
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
   const [items, setItems] = useState<KnowledgeItem[] | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
@@ -176,7 +183,7 @@ export function KnowledgeTab() {
               const draft = readKnowledgeDraft(tenantId, userId);
               if (draft) {
                 setForm(draft);
-                setNotice("Recuperamos un borrador sin guardar.");
+                setNotice(tRef.current("knowledge.draftRestored"));
               }
             } else if (tenantId && userId) {
               // The operator kept typing while the initial load failed; make
@@ -187,10 +194,11 @@ export function KnowledgeTab() {
         })
         .catch((cause: unknown) => {
           if (seq !== itemsSeq.current) return;
+          const fallback = tRef.current("knowledge.loadError");
           setError(
             cause instanceof ApiError && cause.status >= 500
-              ? "No se pudieron cargar las preguntas."
-              : messageFromBody(cause, "No se pudieron cargar las preguntas."),
+              ? fallback
+              : messageFromBody(cause, fallback),
           );
         });
     },
@@ -217,7 +225,7 @@ export function KnowledgeTab() {
       })
       .catch((cause: unknown) => {
         if (seq !== gapsSeq.current) return;
-        setGapsError(messageFromBody(cause, "No se pudieron cargar las preguntas sin respuesta."));
+        setGapsError(messageFromBody(cause, tRef.current("knowledge.gapsLoadError")));
       })
       .finally(() => {
         if (seq === gapsSeq.current) setGapsLoading(false);
@@ -270,7 +278,7 @@ export function KnowledgeTab() {
           submittedForm,
         );
         if (!mountedRef.current) return;
-        setNotice("Pregunta actualizada.");
+        setNotice(t("knowledge.notice.updated"));
       } else {
         await api("knowledge", { method: "POST", body: payload });
         clearKnowledgeDraftIfMatches(
@@ -279,7 +287,7 @@ export function KnowledgeTab() {
           submittedForm,
         );
         if (!mountedRef.current) return;
-        setNotice("Pregunta guardada.");
+        setNotice(t("knowledge.notice.saved"));
       }
       setConflict(null);
       setForm((previous) => (previous === submittedForm ? EMPTY_FORM : previous));
@@ -299,9 +307,7 @@ export function KnowledgeTab() {
           setItems(snapshot.items);
           if (formRef.current.id !== submittedForm.id) return;
           if (!snapshot.current) {
-            setError(
-              "No se pudo cargar la versión actual de esta pregunta. Tu texto local se conserva; actualiza la lista antes de continuar.",
-            );
+            setError(t("knowledge.conflict.fetchError"));
             return;
           }
           setConflict({
@@ -315,11 +321,9 @@ export function KnowledgeTab() {
         } catch (refreshCause) {
           if (!mountedRef.current || seq !== itemsSeq.current) return;
           if (refreshCause instanceof Error && refreshCause.name === "AbortError") {
-            setError(
-              "No se pudo cargar la versión actual a tiempo. Tu texto local se conserva; intenta de nuevo.",
-            );
+            setError(t("knowledge.conflict.timeout"));
           } else {
-            setError("Otra persona actualizó la pregunta. Recarga la lista antes de reintentar.");
+            setError(t("knowledge.conflict.changed"));
           }
           loadItems({ keepError: true });
         } finally {
@@ -331,7 +335,7 @@ export function KnowledgeTab() {
       if (found.length > 0) {
         setIssues(found);
       } else {
-        setError(messageFromBody(cause, "No se pudo guardar la pregunta."));
+        setError(messageFromBody(cause, t("knowledge.saveError")));
         if (cause instanceof ApiError && cause.status === 409) {
           loadItems({ keepError: true });
         }
@@ -353,11 +357,11 @@ export function KnowledgeTab() {
         previous === snapshot && snapshot.id === item.id ? EMPTY_FORM : previous,
       );
       setConflict((previous) => (previous?.itemId === item.id ? null : previous));
-      setNotice("Pregunta archivada.");
+      setNotice(t("knowledge.notice.archived"));
       loadItems();
     } catch (cause) {
       if (!mountedRef.current) return;
-      setError(messageFromBody(cause, "No se pudo archivar la pregunta."));
+      setError(messageFromBody(cause, t("knowledge.archiveError")));
     }
   }
 
@@ -373,11 +377,11 @@ export function KnowledgeTab() {
         body: { status: "published", expectedUpdatedAt: item.updatedAt },
       });
       if (!mountedRef.current) return;
-      setNotice("Pregunta publicada.");
+      setNotice(t("knowledge.notice.published"));
       loadItems();
     } catch (cause) {
       if (!mountedRef.current) return;
-      setError(messageFromBody(cause, "No se pudo publicar la pregunta."));
+      setError(messageFromBody(cause, t("knowledge.publishError")));
       loadItems({ keepError: true });
     } finally {
       if (publishingRef.current === item.id) publishingRef.current = null;
@@ -437,7 +441,7 @@ export function KnowledgeTab() {
     setConflict(null);
     setError(null);
     setIssues([]);
-    setNotice("Revisión actual adoptada. Revisa tu texto y guarda de nuevo.");
+    setNotice(t("knowledge.notice.revisionAdopted"));
   }
 
   function loadServerVersion() {
@@ -456,7 +460,7 @@ export function KnowledgeTab() {
     setConflict(null);
     setError(null);
     setIssues([]);
-    setNotice("Versión actual cargada.");
+    setNotice(t("knowledge.notice.versionLoaded"));
   }
 
   function retryGaps() {
@@ -471,7 +475,7 @@ export function KnowledgeTab() {
   }
 
   if (!items && !error) {
-    return <LoadingState label="Cargando conocimiento…" variant="block" />;
+    return <LoadingState label={t("knowledge.loading")} variant="block" />;
   }
 
   const issueFor = (path: string) => issues.find((issue) => issue.path === path)?.message;
@@ -490,7 +494,7 @@ export function KnowledgeTab() {
             disabled={publishingId !== null || pending || form.id === item.id}
             onClick={() => publish(item)}
           >
-            {publishingId === item.id ? "Publicando…" : "Publicar"}
+            {publishingId === item.id ? t("knowledge.publishing") : t("knowledge.publish")}
           </button>
         ) : null}
         <button
@@ -499,7 +503,7 @@ export function KnowledgeTab() {
           disabled={pending || publishingId !== null}
           onClick={() => edit(item)}
         >
-          Editar
+          {t("knowledge.edit")}
         </button>
         <button
           type="button"
@@ -507,7 +511,7 @@ export function KnowledgeTab() {
           disabled={pending || publishingId !== null}
           onClick={() => archive(item)}
         >
-          Archivar
+          {t("knowledge.archive")}
         </button>
       </span>
     );
@@ -515,7 +519,7 @@ export function KnowledgeTab() {
 
   return (
     <div className="stack">
-      <h2 className="section-title flush">Conocimiento</h2>
+      <h2 className="section-title flush">{t("knowledge.title")}</h2>
 
       {error ? (
         <ErrorState
@@ -534,33 +538,37 @@ export function KnowledgeTab() {
 
       <section className="stack">
         <div>
-          <h2 className="section-title flush">{form.id ? "Editar pregunta" : "Nueva pregunta"}</h2>
-          <p className="meta mt-4">
-            El asistente solo responde con preguntas publicadas.
-          </p>
+          <h2 className="section-title flush">{form.id ? t("knowledge.heading.edit") : t("knowledge.heading.new")}</h2>
+          <p className="meta mt-4">{t("knowledge.publishedOnly")}</p>
         </div>
 
         {activeConflict ? (
           <div className="error-box stack" role="alert" aria-live="assertive">
-            <p className="state-title flush">Otra persona actualizó esta pregunta</p>
-            <p className="state-message flush">
-              Tu texto local se conserva. Revisa la versión actual y decide cómo continuar
-              antes de guardar.
-            </p>
+            <p className="state-title flush">{t("knowledge.conflict.title")}</p>
+            <p className="state-message flush">{t("knowledge.conflict.message")}</p>
             <div className="stack">
               <p className="meta flush">
-                Versión actual · {formatDateTime(activeConflict.serverItem.updatedAt, tenantTimezone)} ·{" "}
-                {statusLabel(activeConflict.serverItem.status)}
+                {t("knowledge.conflict.version", {
+                  date: formatDateTime(activeConflict.serverItem.updatedAt, tenantTimezone, locale),
+                  status: statusLabel(activeConflict.serverItem.status, t),
+                })}
               </p>
               <p className="flush">
-                <strong>Pregunta:</strong> {activeConflict.serverItem.question}
+                <strong>{t("knowledge.conflict.question")}</strong>{" "}
+                {activeConflict.serverItem.question}
               </p>
               <p className="flush">
-                <strong>Respuesta:</strong> {activeConflict.serverItem.answer}
+                <strong>{t("knowledge.conflict.answer")}</strong>{" "}
+                {activeConflict.serverItem.answer}
               </p>
               <p className="meta flush">
-                Categoría: {activeConflict.serverItem.category} · Idioma:{" "}
-                {activeConflict.serverItem.locale === "en" ? "Inglés" : "Español"}
+                {t("knowledge.conflict.meta", {
+                  category: activeConflict.serverItem.category,
+                  locale:
+                    activeConflict.serverItem.locale === "en"
+                      ? t("config.locale.en")
+                      : t("config.locale.es"),
+                })}
               </p>
             </div>
             <div className="row">
@@ -570,7 +578,7 @@ export function KnowledgeTab() {
                 disabled={pending}
                 onClick={adoptCurrentRevision}
               >
-                Usar revisión actual con mi texto
+                {t("knowledge.conflict.adopt")}
               </button>
               <button
                 type="button"
@@ -578,7 +586,7 @@ export function KnowledgeTab() {
                 disabled={pending}
                 onClick={loadServerVersion}
               >
-                Descartar mi texto y cargar versión actual
+                {t("knowledge.conflict.discard")}
               </button>
             </div>
           </div>
@@ -590,13 +598,13 @@ export function KnowledgeTab() {
           <div className="field-row">
             <div>
               <label className="label" htmlFor="categoria">
-                Categoría
+                {t("knowledge.form.category")}
               </label>
               <input
                 id="categoria"
                 className="input"
                 value={form.category}
-                placeholder="Servicios"
+                placeholder={t("knowledge.form.categoryPlaceholder")}
                 disabled={pending}
                 aria-invalid={issueFor("category") ? true : undefined}
                 aria-describedby={issueFor("category") ? "err-category" : undefined}
@@ -610,7 +618,7 @@ export function KnowledgeTab() {
             </div>
             <div>
               <label className="label" htmlFor="idioma">
-                Idioma
+                {t("knowledge.form.language")}
               </label>
               <select
                 id="idioma"
@@ -621,8 +629,8 @@ export function KnowledgeTab() {
                 aria-describedby={issueFor("locale") ? "err-locale" : undefined}
                 onChange={(event) => setForm({ ...form, locale: event.target.value })}
               >
-                <option value="es">Español</option>
-                <option value="en">Inglés</option>
+                <option value="es">{t("config.locale.es")}</option>
+                <option value="en">{t("config.locale.en")}</option>
               </select>
               {issueFor("locale") ? (
                 <p id="err-locale" className="error-text">
@@ -634,14 +642,14 @@ export function KnowledgeTab() {
 
           <div className="field">
             <label className="label" htmlFor="pregunta">
-              Pregunta
+              {t("knowledge.form.question")}
             </label>
             <input
               id="pregunta"
               ref={questionInputRef}
               className="input"
               value={form.question}
-              placeholder="¿Tienen kayaks?"
+              placeholder={t("knowledge.form.questionPlaceholder")}
               disabled={pending}
               aria-invalid={issueFor("question") ? true : undefined}
               aria-describedby={issueFor("question") ? "err-question" : undefined}
@@ -656,13 +664,13 @@ export function KnowledgeTab() {
 
           <div className="field">
             <label className="label" htmlFor="respuesta">
-              Respuesta aprobada
+              {t("knowledge.form.answer")}
             </label>
             <textarea
               id="respuesta"
               className="textarea"
               value={form.answer}
-              placeholder="Sí, dos kayaks están incluidos."
+              placeholder={t("knowledge.form.answerPlaceholder")}
               disabled={pending}
               aria-invalid={issueFor("answer") ? true : undefined}
               aria-describedby={issueFor("answer") ? "err-answer" : undefined}
@@ -677,7 +685,7 @@ export function KnowledgeTab() {
 
           <div className="row">
             <button type="submit" className="btn btn-primary" disabled={pending}>
-              {pending ? "Guardando…" : "Guardar"}
+              {pending ? t("knowledge.form.saving") : t("knowledge.form.save")}
             </button>
             {form.id ? (
               <button
@@ -686,7 +694,7 @@ export function KnowledgeTab() {
                 disabled={pending}
                 onClick={discardForm}
               >
-                Cancelar
+                {t("knowledge.form.cancel")}
               </button>
             ) : null}
           </div>
@@ -698,14 +706,12 @@ export function KnowledgeTab() {
       <section className="stack">
         <div className="row-between">
           <div>
-            <h2 className="section-title flush">Preguntas sin respuesta</h2>
-            <p className="meta mt-4">
-              Temas que el asistente no pudo responder con el conocimiento publicado.
-            </p>
+            <h2 className="section-title flush">{t("knowledge.gaps.title")}</h2>
+            <p className="meta mt-4">{t("knowledge.gaps.description")}</p>
           </div>
           <div className="row">
             <label className="meta" htmlFor="gaps-days">
-              Periodo
+              {t("knowledge.gaps.period")}
             </label>
             <select
               id="gaps-days"
@@ -715,7 +721,7 @@ export function KnowledgeTab() {
             >
               {DAYS_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.labelKey)}
                 </option>
               ))}
             </select>
@@ -725,12 +731,12 @@ export function KnowledgeTab() {
         {gapsError ? <ErrorState message={gapsError} onRetry={retryGaps} /> : null}
 
         {gapsLoading && !gaps ? (
-          <LoadingState label="Cargando preguntas sin respuesta…" />
+          <LoadingState label={t("knowledge.gaps.loading")} />
         ) : null}
 
         {gaps && gaps.length === 0 ? (
           <EmptyState
-            description={`Sin preguntas sin respuesta en los últimos ${gapDays} días.`}
+            description={t("knowledge.gaps.empty", { days: gapDays })}
           />
         ) : null}
 
@@ -743,14 +749,22 @@ export function KnowledgeTab() {
                 <li className="gap-card" key={`${gap.normalizedQuestion ?? "gap"}:${gap.locale ?? ""}:${index}`}>
                   <div className="gap-main">
                     <span className="gap-question">
-                      {question || "Pregunta sin texto"}
+                      {question || t("knowledge.gaps.untitled")}
                     </span>
                     <span className="meta">
-                      {gap.count} {gap.count === 1 ? "vez" : "veces"}
+                      {gap.count === 1
+                        ? t("knowledge.gaps.timesOne", { count: formatNumber(gap.count, locale) })
+                        : t("knowledge.gaps.timesMany", { count: formatNumber(gap.count, locale) })}
                       {" · "}
-                      {gap.locale === "en" ? "Inglés" : gap.locale === "es" ? "Español" : "—"}
+                      {gap.locale === "en"
+                        ? t("config.locale.en")
+                        : gap.locale === "es"
+                          ? t("config.locale.es")
+                          : "—"}
                       {" · "}
-                      {gap.lastSeen ? formatDateTime(gap.lastSeen, tenantTimezone) : "—"}
+                      {gap.lastSeen
+                        ? formatDateTime(gap.lastSeen, tenantTimezone, locale)
+                        : "—"}
                     </span>
                   </div>
                   <button
@@ -759,7 +773,7 @@ export function KnowledgeTab() {
                     disabled={!question || pending}
                     onClick={() => applyGapAsQuestion(gap)}
                   >
-                    Usar como pregunta
+                    {t("knowledge.gaps.useAsQuestion")}
                   </button>
                 </li>
               );
@@ -771,34 +785,34 @@ export function KnowledgeTab() {
       <hr className="hairline flush" />
 
       <section className="stack">
-        <h2 className="section-title flush">Preguntas guardadas</h2>
+        <h2 className="section-title flush">{t("knowledge.saved.title")}</h2>
 
         {items && items.length === 0 ? (
-          <EmptyState description="Aún no hay preguntas guardadas. Agrega la primera arriba." />
+          <EmptyState description={t("knowledge.saved.empty")} />
         ) : items ? (
           <>
             <div className="table-wrap knowledge-table">
               <table className="table">
                 <thead>
                   <tr>
-                    <th scope="col">Categoría</th>
-                    <th scope="col">Idioma</th>
-                    <th scope="col">Pregunta</th>
-                    <th scope="col">Respuesta</th>
-                    <th scope="col">Estado</th>
-                    <th scope="col">Acciones</th>
+                    <th scope="col">{t("knowledge.table.category")}</th>
+                    <th scope="col">{t("knowledge.table.language")}</th>
+                    <th scope="col">{t("knowledge.table.question")}</th>
+                    <th scope="col">{t("knowledge.table.answer")}</th>
+                    <th scope="col">{t("knowledge.table.status")}</th>
+                    <th scope="col">{t("knowledge.table.actions")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {items.map((item) => (
                     <tr key={item.id}>
                       <td>{item.category}</td>
-                      <td className="muted">{item.locale === "en" ? "Inglés" : "Español"}</td>
+                      <td className="muted">{item.locale === "en" ? t("config.locale.en") : t("config.locale.es")}</td>
                       <td>{item.question}</td>
                       <td className="muted">{item.answer}</td>
                       <td>
                         <span className={`badge badge-${item.status}`}>
-                          {statusLabel(item.status)}
+                          {statusLabel(item.status, t)}
                         </span>
                       </td>
                       <td>{itemActions(item)}</td>
@@ -807,18 +821,18 @@ export function KnowledgeTab() {
                 </tbody>
               </table>
             </div>
-            <ul className="knowledge-cards" aria-label="Conocimiento guardado">
+            <ul className="knowledge-cards" aria-label={t("knowledge.saved.aria")}>
               {items.map((item) => (
                 <li className="knowledge-card" key={item.id}>
                   <div className="row-between">
                     <strong>{item.question}</strong>
                     <span className={`badge badge-${item.status}`}>
-                      {statusLabel(item.status)}
+                      {statusLabel(item.status, t)}
                     </span>
                   </div>
                   <p className="muted flush">{item.answer}</p>
                   <p className="meta flush">
-                    {item.category} · {item.locale === "en" ? "Inglés" : "Español"}
+                    {item.category} · {item.locale === "en" ? t("config.locale.en") : t("config.locale.es")}
                   </p>
                   <div className="knowledge-card-actions">{itemActions(item)}</div>
                 </li>

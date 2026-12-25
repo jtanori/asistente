@@ -1,6 +1,8 @@
 "use client";
 
 import { GuardedLink as Link } from "@/components/guarded-link";
+import { useI18n } from "@/components/i18n-provider";
+import type { MessageKey } from "@/lib/i18n";
 import { useSearchParams } from "next/navigation";
 import { KnowledgeTab } from "./knowledge-tab";
 import { PreviewTab } from "./preview-tab";
@@ -9,11 +11,11 @@ import { SummaryTab } from "./summary-tab";
 
 type AssistantTab = "resumen" | "conocimiento" | "configuracion" | "probar";
 
-const TABS: Array<{ id: AssistantTab; label: string }> = [
-  { id: "resumen", label: "Resumen" },
-  { id: "conocimiento", label: "Conocimiento" },
-  { id: "configuracion", label: "Configuración" },
-  { id: "probar", label: "Probar" },
+const TABS: ReadonlyArray<{ id: AssistantTab; labelKey: MessageKey }> = [
+  { id: "resumen", labelKey: "assistant.tabs.summary" },
+  { id: "conocimiento", labelKey: "assistant.tabs.knowledge" },
+  { id: "configuracion", labelKey: "assistant.tabs.settings" },
+  { id: "probar", labelKey: "assistant.tabs.preview" },
 ];
 
 function parseTab(value: string | null): AssistantTab {
@@ -28,19 +30,18 @@ function parseTab(value: string | null): AssistantTab {
 }
 
 export function AssistantScreen() {
+  const { t } = useI18n();
   const searchParams = useSearchParams();
   const activeTab = parseTab(searchParams.get("tab"));
 
   return (
     <div className="assistant-page">
       <div>
-        <h1 className="page-title">Asistente</h1>
-        <p className="muted mt-4 flush">
-          Revisa cómo está trabajando tu asistente, enséñale respuestas y ajusta su configuración.
-        </p>
+        <h1 className="page-title">{t("assistant.title")}</h1>
+        <p className="muted mt-4 flush">{t("assistant.subtitle")}</p>
       </div>
 
-      <nav className="assistant-tabs" aria-label="Secciones de Asistente">
+      <nav className="assistant-tabs" aria-label={t("assistant.tabs.label")}>
         {TABS.map((tab) => {
           const active = tab.id === activeTab;
           return (
@@ -50,13 +51,13 @@ export function AssistantScreen() {
               className={`assistant-tab${active ? " active" : ""}`}
               aria-current={active ? "page" : undefined}
             >
-              {tab.label}
+              {t(tab.labelKey)}
             </Link>
           );
         })}
       </nav>
 
-      <section className="assistant-panel" aria-label="Contenido del asistente">
+      <section className="assistant-panel" aria-label={t("assistant.contentLabel")}>
         {activeTab === "resumen" ? <SummaryTab /> : null}
         {activeTab === "conocimiento" ? <KnowledgeTab /> : null}
         {activeTab === "configuracion" ? <SettingsTab /> : null}

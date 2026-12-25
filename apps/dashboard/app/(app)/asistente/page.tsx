@@ -4,7 +4,7 @@ import { LoadingState } from "@/components/ui";
 
 export default function AssistantPage() {
   return (
-    <Suspense fallback={<LoadingState label="Cargando asistente…" variant="block" />}>
+    <Suspense fallback={<LoadingState variant="block" />}>
       <AssistantScreen />
     </Suspense>
   );

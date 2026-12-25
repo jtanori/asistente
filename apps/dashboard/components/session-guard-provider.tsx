@@ -10,14 +10,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import { ErrorState } from "@/components/ui";
 import { useAppShell } from "./app-shell-provider";
 import { api, isSessionChangedError } from "@/lib/api";
 import { clearKnowledgeDraft } from "@/lib/knowledge-draft";
 import {
   SESSION_CHANGED_EVENT,
-  SESSION_CHANGED_MESSAGE,
-  SESSION_UNVERIFIED_MESSAGE,
   sameSession,
   sessionExpectationFromUser,
   setActiveSessionExpectation,
@@ -32,8 +31,9 @@ interface SessionGuardContextValue {
 const SessionGuardContext = createContext<SessionGuardContextValue | null>(null);
 
 export function SessionGuardProvider({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
   const { user } = useAppShell();
-  const [blockReason, setBlockReason] = useState<string | null>(null);
+  const [blockReason, setBlockReason] = useState<"changed" | "unverified" | null>(null);
   const expectedRef = useRef<SessionExpectation | null>(null);
   const capturedRef = useRef(false);
   const blockedRef = useRef(false);
@@ -60,7 +60,7 @@ export function SessionGuardProvider({ children }: { children: ReactNode }) {
     if (expected) {
       clearKnowledgeDraft(expected.tenantId, expected.userId);
     }
-    setBlockReason(SESSION_CHANGED_MESSAGE);
+    setBlockReason("changed");
   }, []);
 
   useEffect(() => {
@@ -113,7 +113,7 @@ export function SessionGuardProvider({ children }: { children: ReactNode }) {
     const expected = expectedRef.current;
     if (!expected) {
       blockedRef.current = true;
-      setBlockReason(SESSION_UNVERIFIED_MESSAGE);
+      setBlockReason("unverified");
       return false;
     }
     try {
@@ -144,9 +144,9 @@ export function SessionGuardProvider({ children }: { children: ReactNode }) {
     return (
       <main id="contenido" tabIndex={-1} className="container page app-main">
         <ErrorState
-          message={blockReason}
+          message={blockReason === "changed" ? t("session.changed") : t("session.unverified")}
           onRetry={() => window.location.reload()}
-          retryLabel="Recargar página"
+          retryLabel={t("session.reload")}
         />
       </main>
     );

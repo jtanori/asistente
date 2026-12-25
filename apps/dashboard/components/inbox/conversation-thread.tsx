@@ -2,19 +2,28 @@
 
 import { useState, type FormEvent } from "react";
 import { useTenantTimezone } from "@/components/app-shell-provider";
+import { useI18n } from "@/components/i18n-provider";
 import { EmptyState, ErrorState, InlineNotice, LoadingState } from "@/components/ui";
 import { ApiError, api, messageFromBody } from "@/lib/api";
-import { formatTime, OWNER_DOT_CLASS, OWNER_LABELS } from "@/lib/format";
+import { formatTime, OWNER_DOT_CLASS, ownerLabel } from "@/lib/format";
+import type { MessageKey, Translator } from "@/lib/i18n";
 import type { ConversationDetail, MessageItem } from "@/lib/types";
 
-const SENDER_LABELS: Record<string, string> = {
-  customer: "Cliente",
-  assistant: "Asistente",
-  staff: "Tú",
+const SENDER_KEYS: Record<string, MessageKey> = {
+  customer: "thread.sender.customer",
+  assistant: "thread.sender.assistant",
+  staff: "thread.sender.staff",
 };
 
-function captionFor(message: MessageItem, timeZone: string): string {
-  return `${SENDER_LABELS[message.sender] ?? message.sender} · ${formatTime(message.createdAt, timeZone)}`;
+function captionFor(
+  message: MessageItem,
+  timeZone: string,
+  locale: string,
+  t: Translator,
+): string {
+  const senderKey = SENDER_KEYS[message.sender];
+  const sender = senderKey ? t(senderKey) : message.sender;
+  return `${sender} · ${formatTime(message.createdAt, timeZone, locale)}`;
 }
 
 interface ConversationThreadProps {
@@ -36,6 +45,7 @@ export function ConversationThread({
   onBack,
   onOpenContext,
 }: ConversationThreadProps) {
+  const { locale, t } = useI18n();
   const tenantTimezone = useTenantTimezone();
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState<"takeover" | "send" | null>(null);
@@ -44,9 +54,9 @@ export function ConversationThread({
 
   if (error) {
     return (
-      <section className="inbox-thread-panel" aria-label="Conversación">
+      <section className="inbox-thread-panel" aria-label={t("thread.aria")}>
         <button type="button" className="btn-link mobile-back" onClick={onBack}>
-          Volver
+          {t("thread.back")}
         </button>
         <ErrorState message={error} onRetry={onRetry} />
       </section>
@@ -55,14 +65,14 @@ export function ConversationThread({
 
   if (!detail) {
     return (
-      <section className="inbox-thread-panel" aria-label="Conversación">
+      <section className="inbox-thread-panel" aria-label={t("thread.aria")}>
         <button type="button" className="btn-link mobile-back" onClick={onBack}>
-          Volver
+          {t("thread.back")}
         </button>
         {loading ? (
-          <LoadingState label="Cargando conversación…" />
+          <LoadingState label={t("thread.loading")} />
         ) : (
-          <EmptyState description="Selecciona una conversación." />
+          <EmptyState description={t("thread.empty")} />
         )}
       </section>
     );
@@ -82,12 +92,10 @@ export function ConversationThread({
       );
       await onRefresh();
       setNotice(
-        owned
-          ? "Conversación devuelta al asistente."
-          : "Conversación tomada por una persona.",
+        owned ? t("thread.notice.released") : t("thread.notice.takenOver"),
       );
     } catch (cause) {
-      const fallback = "No se pudo cambiar el estado de la conversación.";
+      const fallback = t("thread.error.ownership");
       setActionError(
         cause instanceof ApiError && cause.status >= 500
           ? fallback
@@ -113,9 +121,9 @@ export function ConversationThread({
       });
       setDraft("");
       await onRefresh();
-      setNotice("Mensaje procesado; revisa su estado en el hilo.");
+      setNotice(t("thread.notice.sent"));
     } catch (cause) {
-      const fallback = "No se pudo enviar el mensaje.";
+      const fallback = t("thread.error.send");
       setActionError(
         cause instanceof ApiError && cause.status >= 500
           ? fallback
@@ -127,14 +135,14 @@ export function ConversationThread({
   }
 
   return (
-    <section className="inbox-thread-panel" aria-label="Conversación">
+    <section className="inbox-thread-panel" aria-label={t("thread.aria")}>
       <div className="thread-header">
         <div className="thread-heading">
           <button type="button" className="btn-link mobile-back" onClick={onBack}>
-            Volver
+            {t("thread.back")}
           </button>
           <h2 className="page-title thread-title">
-            {conversation.contactName ?? "Sin nombre"}
+            {conversation.contactName ?? t("common.noName")}
           </h2>
           <div className="row mt-8">
             <span className="status">
@@ -142,7 +150,7 @@ export function ConversationThread({
                 className={OWNER_DOT_CLASS[conversation.owner] ?? "dot"}
                 aria-hidden="true"
               />
-              {OWNER_LABELS[conversation.owner] ?? conversation.owner}
+              {ownerLabel(conversation.owner, t)}
             </span>
             <span className="meta">{conversation.phone}</span>
           </div>
@@ -155,7 +163,7 @@ export function ConversationThread({
             data-context-toggle
             onClick={onOpenContext}
           >
-            Contexto
+            {t("thread.context")}
           </button>
           <button
             type="button"
@@ -164,10 +172,10 @@ export function ConversationThread({
             disabled={pending !== null}
           >
             {pending === "takeover"
-              ? "Cargando…"
+              ? t("common.loading")
               : owned
-                ? "Devolver al asistente"
-                : "Tomar conversación"}
+                ? t("thread.returnToAssistant")
+                : t("thread.takeOver")}
           </button>
         </div>
       </div>
@@ -178,12 +186,12 @@ export function ConversationThread({
       <div
         className="thread"
         role="log"
-        aria-label="Hilo de conversación"
+        aria-label={t("thread.logAria")}
         aria-live="polite"
         aria-relevant="additions"
       >
         {messages.length === 0 ? (
-          <p className="empty">Todavía no hay mensajes en esta conversación.</p>
+          <p className="empty">{t("thread.emptyMessages")}</p>
         ) : (
           messages.map((message) => {
             const customer = message.sender === "customer";
@@ -203,8 +211,8 @@ export function ConversationThread({
               >
                 <div className="bubble">{message.body}</div>
                 <div className="caption">
-                  {captionFor(message, tenantTimezone)}
-                  {failed ? <span className="text-danger"> · No se entregó</span> : null}
+                  {captionFor(message, tenantTimezone, locale, t)}
+                  {failed ? <span className="text-danger">{t("thread.notDelivered")}</span> : null}
                 </div>
               </article>
             );
@@ -216,32 +224,30 @@ export function ConversationThread({
         {owned ? (
           <form className="composer" onSubmit={send}>
             <label className="label visually-hidden" htmlFor="respuesta">
-              Mensaje
+              {t("thread.messageLabel")}
             </label>
             <textarea
               id="respuesta"
               className="textarea"
               rows={2}
-              placeholder="Escribe tu respuesta"
+              placeholder={t("thread.placeholder")}
               aria-describedby="respuesta-help"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
             />
             <p id="respuesta-help" className="meta flush visually-hidden">
-              El mensaje se envía con el botón Enviar.
+              {t("thread.help")}
             </p>
             <button
               type="submit"
               className="btn btn-primary"
               disabled={pending !== null || draft.trim().length === 0}
             >
-              {pending === "send" ? "Enviando…" : "Enviar"}
+              {pending === "send" ? t("thread.sending") : t("thread.send")}
             </button>
           </form>
         ) : (
-          <p className="muted flush">
-            Toma la conversación para responder. El asistente no responderá mientras tanto.
-          </p>
+          <p className="muted flush">{t("thread.takeToReply")}</p>
         )}
       </div>
     </section>

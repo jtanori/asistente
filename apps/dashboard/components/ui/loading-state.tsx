@@ -1,3 +1,7 @@
+"use client";
+
+import { useI18n } from "@/components/i18n-provider";
+
 interface LoadingStateProps {
   label?: string;
   variant?: "inline" | "block";
@@ -5,17 +9,18 @@ interface LoadingStateProps {
 }
 
 export function LoadingState({
-  label = "Cargando…",
+  label,
   variant = "inline",
   className,
 }: LoadingStateProps) {
+  const { t } = useI18n();
   return (
     <p
       className={`loading loading-${variant}${className ? ` ${className}` : ""}`}
       role="status"
       aria-busy="true"
     >
-      {label}
+      {label ?? t("common.loading")}
     </p>
   );
 }

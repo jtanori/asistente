@@ -1,8 +1,9 @@
 "use client";
 
 import { useTenantTimezone } from "@/components/app-shell-provider";
+import { useI18n } from "@/components/i18n-provider";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui";
-import { formatDateTime, OWNER_DOT_CLASS, OWNER_LABELS } from "@/lib/format";
+import { formatDateTime, OWNER_DOT_CLASS, ownerLabel } from "@/lib/format";
 import { INBOX_FILTERS } from "@/lib/inbox";
 import type { ConversationListItem, Owner } from "@/lib/types";
 
@@ -27,15 +28,16 @@ export function ConversationList({
   selectedId,
   onSelect,
 }: ConversationListProps) {
+  const { locale, t } = useI18n();
   const tenantTimezone = useTenantTimezone();
   return (
-    <aside className="inbox-sidebar" aria-label="Conversaciones">
+    <aside className="inbox-sidebar" aria-label={t("inbox.list.aria")}>
       <div className="sidebar-heading">
-        <h2 className="section-title flush">Conversaciones</h2>
+        <h2 className="section-title flush">{t("inbox.list.title")}</h2>
         <span className="meta">{items ? `${items.length}` : "—"}</span>
       </div>
 
-      <div className="filter-chips" role="group" aria-label="Filtrar conversaciones">
+      <div className="filter-chips" role="group" aria-label={t("inbox.list.filterAria")}>
         {INBOX_FILTERS.map((filter) => (
           <button
             key={filter.value || "all"}
@@ -44,21 +46,19 @@ export function ConversationList({
             aria-pressed={owner === filter.value}
             onClick={() => onOwnerChange(filter.value)}
           >
-            {filter.label}
+            {t(filter.labelKey)}
           </button>
         ))}
       </div>
 
       {error ? <ErrorState message={error} onRetry={onRetry} /> : null}
 
-      {!items && loading ? <LoadingState label="Cargando conversaciones…" /> : null}
+      {!items && loading ? <LoadingState label={t("inbox.list.loading")} /> : null}
 
       {items && items.length === 0 ? (
         <EmptyState
           description={
-            owner
-              ? "No hay conversaciones con este filtro."
-              : "Aún no hay conversaciones. Cuando llegue un mensaje por WhatsApp aparecerá aquí."
+            owner ? t("inbox.list.emptyFiltered") : t("inbox.list.empty")
           }
         />
       ) : null}
@@ -77,9 +77,9 @@ export function ConversationList({
                 >
                   <span className="conversation-item-top">
                     <span className="conversation-name">
-                      {item.contactName ?? "Sin nombre"}
+                      {item.contactName ?? t("common.noName")}
                     </span>
-                    <span className="meta">{formatDateTime(item.lastMessageAt, tenantTimezone)}</span>
+                    <span className="meta">{formatDateTime(item.lastMessageAt, tenantTimezone, locale)}</span>
                   </span>
                   <span className="meta conversation-phone">{item.phone}</span>
                   <span className="conversation-preview">
@@ -90,7 +90,7 @@ export function ConversationList({
                       className={OWNER_DOT_CLASS[item.owner] ?? "dot"}
                       aria-hidden="true"
                     />
-                    {OWNER_LABELS[item.owner] ?? item.owner}
+                    {ownerLabel(item.owner, t)}
                   </span>
                 </button>
               </li>
@@ -100,9 +100,7 @@ export function ConversationList({
       ) : null}
 
       {items && items.length === 100 ? (
-        <p className="meta sidebar-note">
-          Mostrando hasta 100 conversaciones recientes.
-        </p>
+        <p className="meta sidebar-note">{t("inbox.list.limit")}</p>
       ) : null}
     </aside>
   );

@@ -2,6 +2,7 @@
 
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useAppShell } from "@/components/app-shell-provider";
+import { useI18n } from "@/components/i18n-provider";
 import { useSessionGuard } from "@/components/session-guard-provider";
 import { EmptyState, ErrorState, FormErrorSummary, InlineNotice, LoadingState } from "@/components/ui";
 import { useUnsavedChangesGuard } from "@/components/unsaved-changes-provider";
@@ -23,39 +24,43 @@ import {
   type LeadField,
   type TenantConfig,
 } from "@/lib/config-model";
+import type { MessageKey } from "@/lib/i18n";
 import type { ApiIssue, SettingsResponse } from "@/lib/types";
 
-const TONE_OPTIONS: Array<{ value: AssistantTone; label: string }> = [
-  { value: "friendly", label: "Amigable" },
-  { value: "formal", label: "Formal" },
-  { value: "concise", label: "Conciso" },
+const TONE_OPTIONS: Array<{ value: AssistantTone; labelKey: MessageKey }> = [
+  { value: "friendly", labelKey: "config.tone.friendly" },
+  { value: "formal", labelKey: "config.tone.formal" },
+  { value: "concise", labelKey: "config.tone.concise" },
 ];
 
-const FALLBACK_OPTIONS: Array<{ value: AssistantFallback; label: string }> = [
-  { value: "human_handoff", label: "Pasar a una persona" },
-  { value: "polite_decline", label: "Rechazo cortés" },
+const FALLBACK_OPTIONS: Array<{ value: AssistantFallback; labelKey: MessageKey }> = [
+  { value: "human_handoff", labelKey: "config.fallback.humanHandoff" },
+  { value: "polite_decline", labelKey: "config.fallback.politeDecline" },
 ];
 
 const MODULE_OPTIONS: Array<{
   key: keyof TenantConfig["modules"];
-  label: string;
+  labelKey: MessageKey;
 }> = [
-  { key: "faq", label: "Preguntas frecuentes" },
-  { key: "leadCapture", label: "Capturar clientes cuando pidan cotización" },
-  { key: "humanHandoff", label: "Ofrecer traspaso a una persona" },
-  { key: "vacationRental", label: "Renta vacacional" },
-  { key: "tours", label: "Tours" },
-  { key: "restaurant", label: "Restaurante" },
+  { key: "faq", labelKey: "config.module.faq" },
+  { key: "leadCapture", labelKey: "config.module.leadCapture" },
+  { key: "humanHandoff", labelKey: "config.module.humanHandoff" },
+  { key: "vacationRental", labelKey: "config.module.vacationRental" },
+  { key: "tours", labelKey: "config.module.tours" },
+  { key: "restaurant", labelKey: "config.module.restaurant" },
 ];
 
-const LEAD_FIELD_OPTIONS: Array<{ key: LeadField; label: string }> = [
-  { key: "name", label: "Nombre" },
-  { key: "service", label: "Servicio" },
-  { key: "date", label: "Fecha" },
-  { key: "partySize", label: "Personas" },
+const LEAD_FIELD_OPTIONS: Array<{ key: LeadField; labelKey: MessageKey }> = [
+  { key: "name", labelKey: "leadField.name" },
+  { key: "service", labelKey: "leadField.service" },
+  { key: "date", labelKey: "leadField.date" },
+  { key: "partySize", labelKey: "leadField.partySize" },
 ];
 
-const LOCALE_LABELS: Record<ConfigLocale, string> = { es: "Español", en: "Inglés" };
+const LOCALE_LABEL_KEYS: Record<ConfigLocale, MessageKey> = {
+  es: "config.locale.es",
+  en: "config.locale.en",
+};
 
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
@@ -67,6 +72,11 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 }
 
 export function SettingsEditor() {
+  const { t } = useI18n();
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
   const { user, refresh: refreshShellUser } = useAppShell();
   const { verifySessionBeforeWrite } = useSessionGuard();
   const [settings, setSettings] = useState<SettingsResponse | null>(null);
@@ -82,7 +92,7 @@ export function SettingsEditor() {
   const [pending, setPending] = useState<"draft" | "publish" | null>(null);
   const errorSummaryRef = useRef<HTMLDivElement>(null);
 
-  const fallbackName = user?.tenantName?.trim() || "Mi negocio";
+  const fallbackName = user?.tenantName?.trim() || t("common.businessFallback");
   const fallbackNameRef = useRef(fallbackName);
   useEffect(() => {
     fallbackNameRef.current = fallbackName;
@@ -115,8 +125,8 @@ export function SettingsEditor() {
       .catch((cause: unknown) =>
         setError(
           cause instanceof ApiError && cause.status >= 500
-            ? "No se pudo cargar la configuración."
-            : messageFromBody(cause, "No se pudo cargar la configuración."),
+            ? t("settings.loadError")
+            : messageFromBody(cause, t("settings.loadError")),
         ),
       )
       .finally(() => setLoading(false));
@@ -131,10 +141,11 @@ export function SettingsEditor() {
       })
       .catch((cause: unknown) => {
         if (!active) return;
+        const fallback = tRef.current("settings.loadError");
         setError(
           cause instanceof ApiError && cause.status >= 500
-            ? "No se pudo cargar la configuración."
-            : messageFromBody(cause, "No se pudo cargar la configuración."),
+            ? fallback
+            : messageFromBody(cause, fallback),
         );
       })
       .finally(() => {
@@ -191,7 +202,7 @@ export function SettingsEditor() {
       return false;
     }
     const payload = buildPayload(config);
-    const foundIssues = validateClient(payload, publish ? "publish" : "draft");
+    const foundIssues = validateClient(payload, t, publish ? "publish" : "draft");
     if (foundIssues.length > 0) {
       setIssues(foundIssues);
       setNotice(null);
@@ -240,11 +251,11 @@ export function SettingsEditor() {
         const refreshed = await refreshShellUser();
         setNotice(
           refreshed
-            ? "Configuración publicada"
-            : "Configuración publicada. No se pudo actualizar la zona horaria mostrada; recarga la página para ver las horas actualizadas.",
+            ? t("settings.notice.published")
+            : t("settings.notice.publishedPending"),
         );
       } else {
-        setNotice("Borrador guardado");
+        setNotice(t("settings.notice.draftSaved"));
       }
       return true;
     } catch (cause) {
@@ -253,8 +264,8 @@ export function SettingsEditor() {
         setIssues(found);
       } else {
         const fallback = publish
-          ? "No se pudo publicar la configuración."
-          : "No se pudo guardar el borrador.";
+          ? t("settings.error.publish")
+          : t("settings.error.saveDraft");
         setError(
           cause instanceof ApiError && cause.status >= 500
             ? fallback
@@ -283,9 +294,9 @@ export function SettingsEditor() {
 
   if (!config) {
     return loading ? (
-      <LoadingState label="Cargando configuración…" variant="block" />
+      <LoadingState label={t("settings.loading")} variant="block" />
     ) : (
-      <EmptyState description="Sin configuración." />
+      <EmptyState description={t("settings.empty")} />
     );
   }
 
@@ -324,7 +335,7 @@ export function SettingsEditor() {
     setNotice(null);
     setIssues([]);
     setError(null);
-    const parsed = parseJsonConfig(value, fallbackNameRef.current);
+    const parsed = parseJsonConfig(value, fallbackNameRef.current, t);
     if (!parsed.ok) {
       setJsonError(parsed.message);
       return;
@@ -339,26 +350,32 @@ export function SettingsEditor() {
     <div className="stack">
       <div className="row-between">
         <div className="config-heading">
-          <p className="muted flush">
-            Ajusta cómo responde tu asistente. Guarda un borrador o publica los cambios.
-          </p>
+          <p className="muted flush">{t("settings.description")}</p>
           <p className="config-status flush" aria-live="polite">
             {settings?.publishedVersion ? (
               <span className="badge badge-published">
-                Publicada v{settings.publishedVersion}
+                {t("settings.status.publishedVersion", {
+                  version: settings.publishedVersion,
+                })}
               </span>
             ) : (
-              <span className="badge">Sin publicar</span>
+              <span className="badge">{t("settings.status.unpublished")}</span>
             )}
             {settings?.draftVersion ? (
-              <span className="badge badge-draft">Borrador v{settings.draftVersion} sin publicar</span>
+              <span className="badge badge-draft">
+                {t("settings.status.draftVersion", {
+                  version: settings.draftVersion,
+                })}
+              </span>
             ) : null}
-            {dirty ? <span className="badge badge-draft">Cambios sin guardar</span> : null}
+            {dirty ? (
+              <span className="badge badge-draft">{t("settings.status.unsaved")}</span>
+            ) : null}
           </p>
         </div>
         {showLegalLink ? (
           <Link className="btn btn-secondary" href="/settings/legal">
-            Contenido legal
+            {t("header.menu.legal")}
           </Link>
         ) : null}
       </div>
@@ -366,23 +383,23 @@ export function SettingsEditor() {
       {error ? <ErrorState message={error} /> : null}
 
       {jsonError ? (
-        <ErrorState message="Tienes un error en el JSON avanzado. Corrige el texto o usa “Descartar cambios JSON” para volver al formulario." />
+        <ErrorState message={t("settings.jsonErrorBanner")} />
       ) : null}
 
       <FormErrorSummary
         ref={errorSummaryRef}
         issues={issues}
-        title="Revisa la configuración antes de continuar:"
-        ariaLabel="Revisa la configuración"
-        formatIssue={issueLabel}
+        title={t("settings.issues.title")}
+        ariaLabel={t("settings.issues.aria")}
+        formatIssue={(issue) => issueLabel(issue, t)}
       />
 
       <fieldset className="config-fieldset">
-        <legend className="config-legend">Tu negocio</legend>
+        <legend className="config-legend">{t("settings.section.business")}</legend>
 
         <div className="field">
           <label className="label" htmlFor="config-business-name">
-            Nombre del negocio
+            {t("settings.business.name")}
           </label>
           <input
             id="config-business-name"
@@ -403,7 +420,7 @@ export function SettingsEditor() {
 
         <div className="field">
           <label className="label" htmlFor="config-business-timezone">
-            Zona horaria
+            {t("settings.business.timezone")}
           </label>
           <input
             id="config-business-timezone"
@@ -425,14 +442,13 @@ export function SettingsEditor() {
             }}
           />
           <p id="config-timezone-help" className="meta flush">
-            Por ejemplo America/Hermosillo. La zona publicada controla las fechas y horas del
-            panel; guardar un borrador no cambia las horas mostradas.
+            {t("settings.business.timezoneHelp")}
           </p>
           <FieldError id="err-business-timezone" message={errorFor("business.timezone")} />
         </div>
 
         <fieldset className="config-subfieldset">
-          <legend className="label">Idiomas disponibles</legend>
+          <legend className="label">{t("settings.business.languages")}</legend>
           <div className="checkbox-list">
             {CONFIG_LOCALES.map((locale) => {
               const checked = config.business.languages.includes(locale);
@@ -445,7 +461,7 @@ export function SettingsEditor() {
                     disabled={disabled || lastOne}
                     onChange={(event) => toggleLanguage(locale, event.target.checked)}
                   />
-                  {LOCALE_LABELS[locale]}
+                  {t(LOCALE_LABEL_KEYS[locale])}
                 </label>
               );
             })}
@@ -455,7 +471,7 @@ export function SettingsEditor() {
 
         <div className="field">
           <label className="label" htmlFor="config-default-language">
-            Idioma por defecto
+            {t("settings.business.defaultLanguage")}
           </label>
           <select
             id="config-default-language"
@@ -475,7 +491,7 @@ export function SettingsEditor() {
           >
             {config.business.languages.map((locale) => (
               <option key={locale} value={locale}>
-                {LOCALE_LABELS[locale]}
+                {t(LOCALE_LABEL_KEYS[locale])}
               </option>
             ))}
           </select>
@@ -487,7 +503,7 @@ export function SettingsEditor() {
 
         <div className="field">
           <label className="label" htmlFor="config-retention-days">
-            Días de retención
+            {t("settings.business.retentionDays")}
           </label>
           <input
             id="config-retention-days"
@@ -511,14 +527,14 @@ export function SettingsEditor() {
             }}
           />
           <p id="config-retention-help" className="meta flush">
-            Días que se conservan mensajes y eventos antes de la limpieza (7 a 3650).
+            {t("settings.business.retentionHelp")}
           </p>
           <FieldError id="err-retention-days" message={errorFor("retentionDays")} />
         </div>
       </fieldset>
 
       <fieldset className="config-fieldset">
-        <legend className="config-legend">Cómo responde</legend>
+        <legend className="config-legend">{t("settings.section.replies")}</legend>
 
         <div className="checkbox-list">
           <label className="checkbox-item">
@@ -533,7 +549,7 @@ export function SettingsEditor() {
                 });
               }}
             />
-            El asistente responde mensajes
+            {t("settings.assistant.enabled")}
           </label>
           <label className="checkbox-item">
             <input
@@ -547,14 +563,14 @@ export function SettingsEditor() {
                 });
               }}
             />
-            Respuestas automáticas activadas
+            {t("settings.assistant.autoReply")}
           </label>
         </div>
 
         <div className="field-row">
           <div className="field">
             <label className="label" htmlFor="config-assistant-tone">
-              Tono
+              {t("settings.assistant.tone")}
             </label>
             <select
               id="config-assistant-tone"
@@ -570,7 +586,7 @@ export function SettingsEditor() {
             >
               {TONE_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.labelKey)}
                 </option>
               ))}
             </select>
@@ -578,7 +594,7 @@ export function SettingsEditor() {
 
           <div className="field">
             <label className="label" htmlFor="config-assistant-fallback">
-              Si no sabe responder
+              {t("settings.assistant.fallback")}
             </label>
             <select
               id="config-assistant-fallback"
@@ -596,7 +612,7 @@ export function SettingsEditor() {
             >
               {FALLBACK_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.labelKey)}
                 </option>
               ))}
             </select>
@@ -606,7 +622,7 @@ export function SettingsEditor() {
 
         <div className="field">
           <label className="label" htmlFor="config-max-reply-length">
-            Largo máximo de respuesta
+            {t("settings.assistant.maxReplyLength")}
           </label>
           <input
             id="config-max-reply-length"
@@ -637,7 +653,7 @@ export function SettingsEditor() {
       </fieldset>
 
       <fieldset className="config-fieldset">
-        <legend className="config-legend">Qué puede hacer</legend>
+        <legend className="config-legend">{t("settings.section.capabilities")}</legend>
         <div className="checkbox-list">
           {MODULE_OPTIONS.map((option) => (
             <label className="checkbox-item" key={option.key}>
@@ -658,7 +674,7 @@ export function SettingsEditor() {
                   });
                 }}
               />
-              {option.label}
+              {t(option.labelKey)}
             </label>
           ))}
         </div>
@@ -671,7 +687,7 @@ export function SettingsEditor() {
         ))}
 
         <fieldset className="config-subfieldset">
-          <legend className="label">Datos del cliente que queremos pedir</legend>
+          <legend className="label">{t("settings.leadFieldsLegend")}</legend>
           <div className="checkbox-list">
             {LEAD_FIELD_OPTIONS.map((option) => (
               <label className="checkbox-item" key={option.key}>
@@ -681,7 +697,7 @@ export function SettingsEditor() {
                   disabled={disabled}
                   onChange={(event) => toggleLeadField(option.key, event.target.checked)}
                 />
-                {option.label}
+                {t(option.labelKey)}
               </label>
             ))}
           </div>
@@ -690,7 +706,7 @@ export function SettingsEditor() {
       </fieldset>
 
       <fieldset className="config-fieldset">
-        <legend className="config-legend">Traspaso a una persona</legend>
+        <legend className="config-legend">{t("settings.section.handoff")}</legend>
 
         <div className="checkbox-list">
           <label className="checkbox-item">
@@ -706,7 +722,7 @@ export function SettingsEditor() {
                 });
               }}
             />
-            Activar traspaso a una persona
+            {t("settings.handoff.enabled")}
           </label>
           <label className="checkbox-item">
             <input
@@ -720,13 +736,13 @@ export function SettingsEditor() {
                 });
               }}
             />
-            Solo en horario laboral
+            {t("settings.handoff.businessHoursOnly")}
           </label>
         </div>
 
         <div className="field">
           <label className="label" htmlFor="config-handoff-webhook">
-            URL del webhook de traspaso
+            {t("settings.handoff.webhook")}
           </label>
           <input
             id="config-handoff-webhook"
@@ -734,7 +750,7 @@ export function SettingsEditor() {
             type="url"
             value={config.handoff.notifyWebhookUrl ?? ""}
             disabled={disabled}
-            placeholder="https://ejemplo.com/webhook"
+            placeholder={t("settings.handoff.webhookPlaceholder")}
             aria-invalid={errorFor("handoff.notifyWebhookUrl") ? true : undefined}
             aria-describedby={
               errorFor("handoff.notifyWebhookUrl")
@@ -749,19 +765,18 @@ export function SettingsEditor() {
             }}
           />
           <p id="config-handoff-help" className="meta flush">
-            Se requiere al publicar si el traspaso está activo; también debes activar
-            “Ofrecer traspaso a una persona” en Qué puede hacer.
+            {t("settings.handoff.help")}
           </p>
           <FieldError id="err-handoff-webhook" message={errorFor("handoff.notifyWebhookUrl")} />
         </div>
       </fieldset>
 
       <fieldset className="config-fieldset">
-        <legend className="config-legend">Avisos y webhooks</legend>
+        <legend className="config-legend">{t("settings.section.notifications")}</legend>
 
         <div className="field">
           <label className="label" htmlFor="config-lead-webhook">
-            URL de webhook para nuevos clientes (opcional)
+            {t("settings.notifications.leadWebhook")}
           </label>
           <input
             id="config-lead-webhook"
@@ -769,7 +784,7 @@ export function SettingsEditor() {
             type="url"
             value={config.notifications.leadWebhookUrl ?? ""}
             disabled={disabled}
-            placeholder="https://ejemplo.com/leads"
+            placeholder={t("settings.notifications.leadWebhookPlaceholder")}
             aria-invalid={errorFor("notifications.leadWebhookUrl") ? true : undefined}
             aria-describedby={
               errorFor("notifications.leadWebhookUrl") ? "err-lead-webhook" : undefined
@@ -789,7 +804,7 @@ export function SettingsEditor() {
 
         <div className="field">
           <label className="label" htmlFor="config-alert-webhook">
-            URL de webhook para alertas (opcional)
+            {t("settings.notifications.alertWebhook")}
           </label>
           <input
             id="config-alert-webhook"
@@ -797,7 +812,7 @@ export function SettingsEditor() {
             type="url"
             value={config.notifications.alertWebhookUrl ?? ""}
             disabled={disabled}
-            placeholder="https://ejemplo.com/alertas"
+            placeholder={t("settings.notifications.alertWebhookPlaceholder")}
             aria-invalid={errorFor("notifications.alertWebhookUrl") ? true : undefined}
             aria-describedby={
               errorFor("notifications.alertWebhookUrl") ? "err-alert-webhook" : undefined
@@ -816,7 +831,7 @@ export function SettingsEditor() {
         </div>
 
         <fieldset className="config-subfieldset">
-          <legend className="label">Avisos por WhatsApp al dueño</legend>
+          <legend className="label">{t("settings.notifications.ownerAlertsLegend")}</legend>
           <div className="checkbox-list">
             <label className="checkbox-item">
               <input
@@ -833,17 +848,14 @@ export function SettingsEditor() {
                   });
                 }}
               />
-              Avisarme por WhatsApp cuando haya handoffs o clientes nuevos
+              {t("settings.notifications.ownerAlertsEnabled")}
             </label>
           </div>
-          <p className="meta flush">
-            Si lo activas, al publicar necesitas teléfono, nombre de plantilla e idioma de
-            plantilla.
-          </p>
+          <p className="meta flush">{t("settings.notifications.ownerAlertsHelp")}</p>
 
           <div className="field">
             <label className="label" htmlFor="config-owner-alert-phone">
-              Teléfono del dueño
+              {t("settings.notifications.ownerPhone")}
             </label>
             <input
               id="config-owner-alert-phone"
@@ -876,7 +888,7 @@ export function SettingsEditor() {
           <div className="field-row">
             <div className="field">
               <label className="label" htmlFor="config-owner-alert-template">
-                Nombre de la plantilla de WhatsApp
+                {t("settings.notifications.templateName")}
               </label>
               <input
                 id="config-owner-alert-template"
@@ -910,14 +922,14 @@ export function SettingsEditor() {
 
             <div className="field">
               <label className="label" htmlFor="config-owner-alert-language">
-                Idioma de la plantilla
+                {t("settings.notifications.templateLanguage")}
               </label>
               <input
                 id="config-owner-alert-language"
                 className="input"
                 value={config.notifications.ownerAlerts?.templateLanguage ?? ""}
                 disabled={disabled}
-                placeholder="es o es_MX"
+                placeholder={t("settings.notifications.templateLanguagePlaceholder")}
                 aria-invalid={
                   errorFor("notifications.ownerAlerts.templateLanguage") ? true : undefined
                 }
@@ -946,16 +958,12 @@ export function SettingsEditor() {
       </fieldset>
 
       <details className="config-advanced">
-        <summary>Opciones avanzadas (JSON)</summary>
+        <summary>{t("settings.advanced.summary")}</summary>
         <div className="stack config-advanced-body">
-          <p className="meta flush">
-            Edita la configuración completa. Si el JSON es válido, el formulario se actualiza;
-            si tiene un error, corrige el texto o descarta esos cambios para volver al
-            formulario.
-          </p>
+          <p className="meta flush">{t("settings.advanced.help")}</p>
           <div className="field">
             <label className="label" htmlFor="config-json">
-              Configuración avanzada (JSON)
+              {t("settings.advanced.label")}
             </label>
             <textarea
               id="config-json"
@@ -986,7 +994,7 @@ export function SettingsEditor() {
                   setError(null);
                 }}
               >
-                Descartar cambios JSON
+                {t("settings.advanced.discardJson")}
               </button>
             </div>
           ) : null}
@@ -1004,7 +1012,7 @@ export function SettingsEditor() {
             void save(false);
           }}
         >
-          {pending === "draft" ? "Guardando…" : "Guardar borrador"}
+          {pending === "draft" ? t("settings.actions.savingDraft") : t("settings.actions.saveDraft")}
         </button>
         <button
           type="button"
@@ -1014,7 +1022,7 @@ export function SettingsEditor() {
             void save(true);
           }}
         >
-          {pending === "publish" ? "Publicando…" : "Publicar"}
+          {pending === "publish" ? t("settings.actions.publishing") : t("settings.actions.publish")}
         </button>
       </div>
     </div>

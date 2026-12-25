@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import { hardNavigate } from "@/lib/navigation";
 import { LoadingState } from "@/components/ui";
 
@@ -14,6 +15,7 @@ import { LoadingState } from "@/components/ui";
  * during render (useSearchParams inside Suspense — no effect, no extra state).
  */
 function ChangePasswordForm() {
+  const { t } = useI18n();
   const searchParams = useSearchParams();
   const [email, setEmail] = useState(searchParams.get("email") ?? "");
   const [currentPassword, setCurrentPassword] = useState("");
@@ -38,7 +40,7 @@ function ChangePasswordForm() {
         if (changed.status === 422 && Array.isArray(body?.issues)) {
           setError(body.issues.map((issue: { message: string }) => issue.message).join(". "));
         } else {
-          setError("No coincide la contraseña actual.");
+          setError(t("changePassword.error.currentMismatch"));
         }
         setPending(false);
         return;
@@ -51,7 +53,7 @@ function ChangePasswordForm() {
       });
 
       if (!session.ok) {
-        setError("Contraseña actualizada, pero no se pudo iniciar sesión.");
+        setError(t("changePassword.error.session"));
         setPending(false);
         return;
       }
@@ -60,7 +62,7 @@ function ChangePasswordForm() {
       // which does not invalidate the App Router cache (see lib/navigation.ts).
       hardNavigate("/");
     } catch {
-      setError("No se pudo conectar con el servidor.");
+      setError(t("changePassword.error.connect"));
       setPending(false);
     }
   }
@@ -68,8 +70,8 @@ function ChangePasswordForm() {
   return (
     <main className="login-screen">
       <div className="login-card">
-        <h1 className="section-title">Cambiar contraseña</h1>
-        <p className="meta flush">Debes cambiar la contraseña antes de continuar.</p>
+        <h1 className="section-title">{t("changePassword.title")}</h1>
+        <p className="meta flush">{t("changePassword.meta")}</p>
 
         <form onSubmit={submit} className="stack">
           {error ? (
@@ -80,7 +82,7 @@ function ChangePasswordForm() {
 
           <div className="field">
             <label className="label" htmlFor="email">
-              Correo
+              {t("changePassword.email")}
             </label>
             <input
               id="email"
@@ -94,7 +96,7 @@ function ChangePasswordForm() {
 
           <div className="field">
             <label className="label" htmlFor="current-password">
-              Contraseña actual
+              {t("changePassword.current")}
             </label>
             <input
               id="current-password"
@@ -108,7 +110,7 @@ function ChangePasswordForm() {
 
           <div className="field">
             <label className="label" htmlFor="new-password">
-              Contraseña nueva
+              {t("changePassword.new")}
             </label>
             <input
               id="new-password"
@@ -121,7 +123,7 @@ function ChangePasswordForm() {
           </div>
 
           <button type="submit" className="btn btn-primary" disabled={pending}>
-            {pending ? "Cargando…" : "Guardar"}
+            {pending ? t("changePassword.loading") : t("changePassword.submit")}
           </button>
         </form>
       </div>
@@ -131,7 +133,7 @@ function ChangePasswordForm() {
 
 export default function CambiarPasswordPage() {
   return (
-    <Suspense fallback={<p className="loading">Cargando…</p>}>
+    <Suspense fallback={<LoadingState />}>
       <ChangePasswordForm />
     </Suspense>
   );

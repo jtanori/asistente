@@ -10,5 +10,5 @@ export function generateMetadata(): Metadata {
 
 export default async function PrivacyPolicyPage() {
   const doc = await loadPublicLegalDocument("privacy-policy");
-  return <LegalDocumentView heading="Aviso de privacidad" {...doc} />;
+  return <LegalDocumentView docKey="privacy-policy" {...doc} />;
 }

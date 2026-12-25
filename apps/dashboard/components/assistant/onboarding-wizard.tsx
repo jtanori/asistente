@@ -2,6 +2,7 @@
 
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useAppShell, useShellHealth } from "@/components/app-shell-provider";
+import { useI18n } from "@/components/i18n-provider";
 import { useSessionGuard } from "@/components/session-guard-provider";
 import { ErrorState, FormErrorSummary, InlineNotice, LoadingState } from "@/components/ui";
 import { useUnsavedChangesGuard } from "@/components/unsaved-changes-provider";
@@ -29,6 +30,7 @@ import {
   onboardingStepNumber,
   type OnboardingStepId,
 } from "@/lib/onboarding-progress";
+import type { MessageKey, Translator } from "@/lib/i18n";
 import type {
   ApiIssue,
   DashboardHealth,
@@ -43,43 +45,51 @@ const CONFIG_STEPS: ReadonlySet<OnboardingStepId> = new Set([
   "capabilities",
 ]);
 
-const TONE_OPTIONS: Array<{ value: AssistantTone; label: string }> = [
-  { value: "friendly", label: "Amigable" },
-  { value: "formal", label: "Formal" },
-  { value: "concise", label: "Conciso" },
+const TONE_OPTIONS: Array<{ value: AssistantTone; labelKey: MessageKey }> = [
+  { value: "friendly", labelKey: "config.tone.friendly" },
+  { value: "formal", labelKey: "config.tone.formal" },
+  { value: "concise", labelKey: "config.tone.concise" },
 ];
 
-const FALLBACK_OPTIONS: Array<{ value: AssistantFallback; label: string }> = [
-  { value: "human_handoff", label: "Pasar a una persona" },
-  { value: "polite_decline", label: "Rechazo cortés" },
+const FALLBACK_OPTIONS: Array<{ value: AssistantFallback; labelKey: MessageKey }> = [
+  { value: "human_handoff", labelKey: "config.fallback.humanHandoff" },
+  { value: "polite_decline", labelKey: "config.fallback.politeDecline" },
 ];
 
 const MODULE_OPTIONS: Array<{
   key: keyof TenantConfig["modules"];
-  label: string;
+  labelKey: MessageKey;
 }> = [
-  { key: "faq", label: "Preguntas frecuentes" },
-  { key: "leadCapture", label: "Capturar clientes cuando pidan cotización" },
-  { key: "humanHandoff", label: "Ofrecer traspaso a una persona" },
-  { key: "vacationRental", label: "Renta vacacional" },
-  { key: "tours", label: "Tours" },
-  { key: "restaurant", label: "Restaurante" },
+  { key: "faq", labelKey: "config.module.faq" },
+  { key: "leadCapture", labelKey: "config.module.leadCapture" },
+  { key: "humanHandoff", labelKey: "config.module.humanHandoff" },
+  { key: "vacationRental", labelKey: "config.module.vacationRental" },
+  { key: "tours", labelKey: "config.module.tours" },
+  { key: "restaurant", labelKey: "config.module.restaurant" },
 ];
 
-const LEAD_FIELD_OPTIONS: Array<{ key: LeadField; label: string }> = [
-  { key: "name", label: "Nombre" },
-  { key: "service", label: "Servicio" },
-  { key: "date", label: "Fecha" },
-  { key: "partySize", label: "Personas" },
+const LEAD_FIELD_OPTIONS: Array<{ key: LeadField; labelKey: MessageKey }> = [
+  { key: "name", labelKey: "leadField.name" },
+  { key: "service", labelKey: "leadField.service" },
+  { key: "date", labelKey: "leadField.date" },
+  { key: "partySize", labelKey: "leadField.partySize" },
 ];
 
-const LOCALE_LABELS: Record<ConfigLocale, string> = { es: "Español", en: "Inglés" };
-
-const STATUS_LABEL: Record<string, string> = {
-  complete: "Completo",
-  pending: "Pendiente",
-  attention: "Atención",
+const LOCALE_LABEL_KEYS: Record<ConfigLocale, MessageKey> = {
+  es: "config.locale.es",
+  en: "config.locale.en",
 };
+
+const STATUS_LABEL_KEYS: Record<string, MessageKey> = {
+  complete: "onboarding.status.complete",
+  pending: "onboarding.status.pending",
+  attention: "onboarding.status.attention",
+};
+
+function statusLabelFor(status: string, t: Translator): string {
+  const key = STATUS_LABEL_KEYS[status];
+  return key ? t(key) : status;
+}
 
 function tryStorageKey(tenantId: string | undefined, userId: string | undefined): string | null {
   if (!tenantId || !userId) return null;
@@ -105,6 +115,11 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 }
 
 export function OnboardingWizard() {
+  const { t } = useI18n();
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, refresh: refreshShellUser } = useAppShell();
@@ -142,7 +157,7 @@ export function OnboardingWizard() {
   const [publishedNow, setPublishedNow] = useState(false);
   const errorSummaryRef = useRef<HTMLDivElement>(null);
 
-  const fallbackName = user?.tenantName?.trim() || "Mi negocio";
+  const fallbackName = user?.tenantName?.trim() || t("common.businessFallback");
   const fallbackNameRef = useRef(fallbackName);
   const tryKey = tryStorageKey(user?.tenantId, user?.id);
   const tryKeyRef = useRef<string | null>(tryKey);
@@ -173,22 +188,26 @@ export function OnboardingWizard() {
         setLoadError(null);
         setSelectedStepId((current) => {
           if (current) return current;
-          const next = deriveOnboardingSteps({
-            config: nextConfig,
-            settings: settingsData,
-            knowledge: knowledgeData.items,
-            health: healthResponse,
-            tryDone: readTryDone(tryKeyRef.current),
-          }).nextStepId;
+          const next = deriveOnboardingSteps(
+            {
+              config: nextConfig,
+              settings: settingsData,
+              knowledge: knowledgeData.items,
+              health: healthResponse,
+              tryDone: readTryDone(tryKeyRef.current),
+            },
+            tRef.current,
+          ).nextStepId;
           return next ?? "publish";
         });
       })
       .catch((cause: unknown) => {
         if (!active) return;
+        const fallback = tRef.current("onboarding.loadError");
         setLoadError(
           cause instanceof ApiError && cause.status >= 500
-            ? "No se pudo cargar la puesta en marcha."
-            : messageFromBody(cause, "No se pudo cargar la puesta en marcha."),
+            ? fallback
+            : messageFromBody(cause, fallback),
         );
       })
       .finally(() => {
@@ -207,15 +226,18 @@ export function OnboardingWizard() {
   const progress = useMemo(
     () =>
       config && settings
-        ? deriveOnboardingSteps({
-            config,
-            settings,
-            knowledge,
-            health: healthData,
-            tryDone,
-          })
+        ? deriveOnboardingSteps(
+            {
+              config,
+              settings,
+              knowledge,
+              health: healthData,
+              tryDone,
+            },
+            t,
+          )
         : null,
-    [config, settings, knowledge, healthData, tryDone],
+    [config, settings, knowledge, healthData, tryDone, t],
   );
   const stepId: OnboardingStepId = selectedStepId ?? "meet";
   const activeStep = progress?.steps.find((step) => step.id === stepId);
@@ -251,7 +273,7 @@ export function OnboardingWizard() {
   async function saveDraft(): Promise<boolean> {
     if (!config || saving) return false;
     const payload = buildPayload(config);
-    const found = validateClient(payload, "draft");
+    const found = validateClient(payload, t, "draft");
     if (found.length > 0) {
       setIssues(found);
       setNotice(null);
@@ -288,12 +310,12 @@ export function OnboardingWizard() {
       setConfig(nextConfig);
       setBaseConfig(nextConfig);
       setBaseKey(configKey(nextConfig));
-      setNotice("Borrador guardado.");
+      setNotice(t("onboarding.notice.draftSaved"));
       return true;
     } catch (cause) {
       const foundIssues = issuesFromBody(cause);
       if (foundIssues.length > 0) setIssues(foundIssues);
-      else setError(messageFromBody(cause, "No se pudo guardar el borrador."));
+      else setError(messageFromBody(cause, t("settings.error.saveDraft")));
       return false;
     } finally {
       setSaving(false);
@@ -366,7 +388,7 @@ export function OnboardingWizard() {
     };
     if (!payload.category || !payload.question || !payload.answer) {
       setIssues([
-        { path: "faq", message: "Completa categoría, pregunta y respuesta." },
+        { path: "faq", message: t("onboarding.faq.required") },
       ]);
       return;
     }
@@ -398,11 +420,11 @@ export function OnboardingWizard() {
         ]);
       }
       setFaq({ locale: faq.locale, category: "", question: "", answer: "" });
-      setNotice("Pregunta creada y publicada.");
+      setNotice(t("onboarding.faq.created"));
     } catch (cause) {
       const found = issuesFromBody(cause);
       if (found.length > 0) setIssues(found);
-      else setError(messageFromBody(cause, "No se pudo crear la pregunta."));
+      else setError(messageFromBody(cause, t("onboarding.faq.createError")));
     } finally {
       setCreatingFaq(false);
     }
@@ -411,7 +433,7 @@ export function OnboardingWizard() {
   async function publishConfig(): Promise<void> {
     if (!config || publishing) return;
     const payload = buildPayload(config);
-    const found = validateClient(payload, "publish");
+    const found = validateClient(payload, t, "publish");
     if (found.length > 0) {
       setIssues(found);
       setNotice(null);
@@ -447,19 +469,17 @@ export function OnboardingWizard() {
       setConfig(nextConfig);
       setBaseConfig(nextConfig);
       setBaseKey(configKey(nextConfig));
-      setNotice("Tu asistente está publicado.");
+      setNotice(t("onboarding.notice.published"));
       setPublishedNow(true);
       const refreshed = await refreshShellUser();
       if (!refreshed) {
-        setNotice(
-          "Tu asistente está publicado. No se pudo actualizar la zona horaria mostrada; recarga la página para ver las horas actualizadas.",
-        );
+        setNotice(t("onboarding.notice.publishedPending"));
       }
       void refreshOnboardingHealth();
     } catch (cause) {
       const foundIssues = issuesFromBody(cause);
       if (foundIssues.length > 0) setIssues(foundIssues);
-      else setError(messageFromBody(cause, "No se pudo publicar la configuración."));
+      else setError(messageFromBody(cause, t("settings.error.publish")));
     } finally {
       setPublishing(false);
     }
@@ -478,14 +498,14 @@ export function OnboardingWizard() {
   }
 
   if (loading) {
-    return <LoadingState label="Cargando puesta en marcha…" variant="block" />;
+    return <LoadingState label={t("onboarding.loading")} variant="block" />;
   }
 
   if (loadError || !config || !settings || !progress) {
     return (
       <div className="stack">
         <ErrorState
-          message={loadError ?? "No se pudo cargar la puesta en marcha."}
+          message={loadError ?? t("onboarding.loadError")}
           onRetry={() => {
             setLoading(true);
             setLoadError(null);
@@ -539,24 +559,20 @@ export function OnboardingWizard() {
     <div className="stack onboarding-page">
       <div className="row-between">
         <div>
-          <h1 className="page-title">Puesta en marcha</h1>
-          <p className="muted mt-4 flush">
-            Configura tu asistente paso a paso y publícalo cuando esté listo.
-          </p>
+          <h1 className="page-title">{t("onboarding.title")}</h1>
+          <p className="muted mt-4 flush">{t("onboarding.subtitle")}</p>
         </div>
         <Link href="/asistente?tab=resumen" className="btn btn-secondary">
-          Volver a Resumen
+          {t("onboarding.backToSummary")}
         </Link>
       </div>
 
       {allComplete ? (
-        <InlineNotice tone="success">
-          Todo listo: tu asistente está configurado y publicado.
-        </InlineNotice>
+        <InlineNotice tone="success">{t("onboarding.allComplete")}</InlineNotice>
       ) : null}
 
       <div className="onboarding-layout">
-        <nav aria-label="Pasos de puesta en marcha">
+        <nav aria-label={t("onboarding.stepsNavAria")}>
           <ol className="onboarding-steps">
             {progress.steps.map((step) => {
               const active = step.id === stepId;
@@ -573,7 +589,7 @@ export function OnboardingWizard() {
                     <span className="onboarding-step-main">
                       <span className="onboarding-step-title">{step.title}</span>
                       <span className={`badge onboarding-status-${step.status}`}>
-                        {STATUS_LABEL[step.status] ?? step.status}
+                        {statusLabelFor(step.status, t)}
                       </span>
                     </span>
                   </button>
@@ -585,19 +601,20 @@ export function OnboardingWizard() {
 
         <section
           className="onboarding-panel"
-          aria-label={`Paso ${stepNumber} de 7: ${
-            activeStep?.title ?? ""
-          }`}
+          aria-label={t("onboarding.stepAria", {
+            number: stepNumber,
+            title: activeStep?.title ?? "",
+          })}
         >
           <div className="onboarding-step-header">
             <div>
-              <p className="meta flush">Paso {stepNumber} de 7</p>
+              <p className="meta flush">{t("onboarding.stepLabel", { number: stepNumber })}</p>
               <h2 className="section-title flush">{activeStep?.title}</h2>
               {activeStep ? <p className="meta flush">{activeStep.detail}</p> : null}
             </div>
             {activeStep ? (
               <span className={`badge onboarding-status-${activeStep.status}`}>
-                {STATUS_LABEL[activeStep.status] ?? activeStep.status}
+                {statusLabelFor(activeStep.status, t)}
               </span>
             ) : null}
           </div>
@@ -605,19 +622,19 @@ export function OnboardingWizard() {
           <FormErrorSummary
             ref={errorSummaryRef}
             issues={issues}
-            title="Revisa antes de continuar:"
-            ariaLabel="Revisa los pasos"
-            formatIssue={issueLabel}
+            title={t("onboarding.issues.title")}
+            ariaLabel={t("onboarding.issues.aria")}
+            formatIssue={(issue) => issueLabel(issue, t)}
           />
           {error ? <InlineNotice tone="error">{error}</InlineNotice> : null}
           {notice ? <InlineNotice tone="success">{notice}</InlineNotice> : null}
 
           {stepId === "meet" ? (
             <fieldset className="config-fieldset">
-              <legend className="config-legend">Tu negocio</legend>
+              <legend className="config-legend">{t("settings.section.business")}</legend>
               <div className="field">
                 <label className="label" htmlFor="onboarding-business-name">
-                  Nombre del negocio
+                  {t("settings.business.name")}
                 </label>
                 <input
                   id="onboarding-business-name"
@@ -642,7 +659,7 @@ export function OnboardingWizard() {
               </div>
               <div className="field">
                 <label className="label" htmlFor="onboarding-business-timezone">
-                  Zona horaria
+                  {t("settings.business.timezone")}
                 </label>
                 <input
                   id="onboarding-business-timezone"
@@ -660,8 +677,7 @@ export function OnboardingWizard() {
                   }}
                 />
                 <p id="onboarding-timezone-help" className="meta flush">
-                  Por ejemplo America/Hermosillo. La zona publicada controla las fechas y horas
-                  del panel; guardar un borrador no cambia las horas mostradas.
+                  {t("settings.business.timezoneHelp")}
                 </p>
                 <FieldError
                   id="err-onboarding-business-timezone"
@@ -669,7 +685,7 @@ export function OnboardingWizard() {
                 />
               </div>
               <fieldset className="config-subfieldset">
-                <legend className="label">Idiomas disponibles</legend>
+                <legend className="label">{t("settings.business.languages")}</legend>
                 <div className="checkbox-list">
                   {CONFIG_LOCALES.map((locale) => {
                     const checked = config.business.languages.includes(locale);
@@ -682,7 +698,7 @@ export function OnboardingWizard() {
                           disabled={saving || lastOne}
                           onChange={(event) => toggleLanguage(locale, event.target.checked)}
                         />
-                        {LOCALE_LABELS[locale]}
+                        {t(LOCALE_LABEL_KEYS[locale])}
                       </label>
                     );
                   })}
@@ -694,7 +710,7 @@ export function OnboardingWizard() {
               </fieldset>
               <div className="field">
                 <label className="label" htmlFor="onboarding-default-language">
-                  Idioma por defecto
+                  {t("settings.business.defaultLanguage")}
                 </label>
                 <select
                   id="onboarding-default-language"
@@ -710,7 +726,7 @@ export function OnboardingWizard() {
                 >
                   {config.business.languages.map((locale) => (
                     <option key={locale} value={locale}>
-                      {LOCALE_LABELS[locale]}
+                      {t(LOCALE_LABEL_KEYS[locale])}
                     </option>
                   ))}
                 </select>
@@ -721,27 +737,32 @@ export function OnboardingWizard() {
           {stepId === "teach" ? (
             <div className="stack">
               <p className="meta flush">
-                Publicadas: {knowledge.filter((item) => item.status === "published").length} ·
-                Borradores: {knowledge.filter((item) => item.status === "draft").length}
+                {t("onboarding.teach.publishedCount", {
+                  published: knowledge.filter((item) => item.status === "published").length,
+                  draft: knowledge.filter((item) => item.status === "draft").length,
+                })}
               </p>
               {knowledge.filter((item) => item.status === "draft").length > 0 &&
               knowledge.filter((item) => item.status === "published").length === 0 ? (
                 <InlineNotice tone="warning">
-                  Tienes borradores sin publicar. Puedes publicarlos desde{" "}
-                  <Link href="/asistente?tab=conocimiento">Conocimiento</Link>.
+                  {t("onboarding.teach.draftWarning")}
+                  <Link href="/asistente?tab=conocimiento">
+                    {t("assistant.tabs.knowledge")}
+                  </Link>
+                  .
                 </InlineNotice>
               ) : null}
               <form className="stack" onSubmit={(event) => void createFaq(event)}>
                 <div className="field-row">
                   <div className="field">
                     <label className="label" htmlFor="onboarding-faq-category">
-                      Categoría
+                      {t("knowledge.form.category")}
                     </label>
                     <input
                       id="onboarding-faq-category"
                       className="input"
                       value={faq.category}
-                      placeholder="Ej. Check-in"
+                      placeholder={t("onboarding.faq.categoryPlaceholder")}
                       disabled={creatingFaq}
                       onChange={(event) =>
                         setFaq({ ...faq, category: event.target.value })
@@ -750,7 +771,7 @@ export function OnboardingWizard() {
                   </div>
                   <div className="field">
                     <label className="label" htmlFor="onboarding-faq-locale">
-                      Idioma
+                      {t("knowledge.form.language")}
                     </label>
                     <select
                       id="onboarding-faq-locale"
@@ -761,20 +782,20 @@ export function OnboardingWizard() {
                         setFaq({ ...faq, locale: event.target.value as ConfigLocale })
                       }
                     >
-                      <option value="es">Español</option>
-                      <option value="en">Inglés</option>
+                      <option value="es">{t("config.locale.es")}</option>
+                      <option value="en">{t("config.locale.en")}</option>
                     </select>
                   </div>
                 </div>
                 <div className="field">
                   <label className="label" htmlFor="onboarding-faq-question">
-                    Pregunta frecuente
+                    {t("onboarding.faq.question")}
                   </label>
                   <input
                     id="onboarding-faq-question"
                     className="input"
                     value={faq.question}
-                    placeholder="¿A qué hora es el check-in?"
+                    placeholder={t("onboarding.faq.questionPlaceholder")}
                     disabled={creatingFaq}
                     onChange={(event) =>
                       setFaq({ ...faq, question: event.target.value })
@@ -783,13 +804,13 @@ export function OnboardingWizard() {
                 </div>
                 <div className="field">
                   <label className="label" htmlFor="onboarding-faq-answer">
-                    Respuesta aprobada
+                    {t("knowledge.form.answer")}
                   </label>
                   <textarea
                     id="onboarding-faq-answer"
                     className="textarea"
                     value={faq.answer}
-                    placeholder="El check-in es a partir de las 15:00."
+                    placeholder={t("onboarding.faq.answerPlaceholder")}
                     disabled={creatingFaq}
                     onChange={(event) =>
                       setFaq({ ...faq, answer: event.target.value })
@@ -802,13 +823,13 @@ export function OnboardingWizard() {
                     className="btn btn-primary"
                     disabled={creatingFaq}
                   >
-                    {creatingFaq ? "Agregando…" : "Agregar pregunta"}
+                    {creatingFaq ? t("onboarding.faq.adding") : t("onboarding.faq.add")}
                   </button>
                   <Link
                     href="/asistente?tab=conocimiento"
                     className="btn btn-secondary"
                   >
-                    Gestionar conocimiento
+                    {t("onboarding.faq.manage")}
                   </Link>
                 </div>
               </form>
@@ -817,7 +838,7 @@ export function OnboardingWizard() {
 
           {stepId === "communicate" ? (
             <fieldset className="config-fieldset">
-              <legend className="config-legend">Cómo responde</legend>
+              <legend className="config-legend">{t("settings.section.replies")}</legend>
               <div className="checkbox-list">
                 <label className="checkbox-item">
                   <input
@@ -831,7 +852,7 @@ export function OnboardingWizard() {
                       });
                     }}
                   />
-                  El asistente responde mensajes
+                  {t("settings.assistant.enabled")}
                 </label>
                 <label className="checkbox-item">
                   <input
@@ -845,13 +866,13 @@ export function OnboardingWizard() {
                       });
                     }}
                   />
-                  Respuestas automáticas activadas
+                  {t("settings.assistant.autoReply")}
                 </label>
               </div>
               <div className="field-row">
                 <div className="field">
                   <label className="label" htmlFor="onboarding-tone">
-                    Tono
+                    {t("settings.assistant.tone")}
                   </label>
                   <select
                     id="onboarding-tone"
@@ -867,14 +888,14 @@ export function OnboardingWizard() {
                   >
                     {TONE_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>
-                        {option.label}
+                        {t(option.labelKey)}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div className="field">
                   <label className="label" htmlFor="onboarding-fallback">
-                    Si no sabe responder
+                    {t("settings.assistant.fallback")}
                   </label>
                   <select
                     id="onboarding-fallback"
@@ -891,7 +912,7 @@ export function OnboardingWizard() {
                   >
                     {FALLBACK_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>
-                        {option.label}
+                        {t(option.labelKey)}
                       </option>
                     ))}
                   </select>
@@ -903,7 +924,7 @@ export function OnboardingWizard() {
               </div>
               <div className="field">
                 <label className="label" htmlFor="onboarding-max-reply-length">
-                  Largo máximo de respuesta
+                  {t("settings.assistant.maxReplyLength")}
                 </label>
                 <input
                   id="onboarding-max-reply-length"
@@ -938,7 +959,7 @@ export function OnboardingWizard() {
           {stepId === "capabilities" ? (
             <>
               <fieldset className="config-fieldset">
-                <legend className="config-legend">Qué puede hacer</legend>
+                <legend className="config-legend">{t("settings.section.capabilities")}</legend>
                 <div className="checkbox-list">
                   {MODULE_OPTIONS.map((option) => (
                     <label className="checkbox-item" key={option.key}>
@@ -953,12 +974,12 @@ export function OnboardingWizard() {
                           });
                         }}
                       />
-                      {option.label}
+                      {t(option.labelKey)}
                     </label>
                   ))}
                 </div>
                 <fieldset className="config-subfieldset">
-                  <legend className="label">Datos del cliente que queremos pedir</legend>
+                  <legend className="label">{t("settings.leadFieldsLegend")}</legend>
                   <div className="checkbox-list">
                     {LEAD_FIELD_OPTIONS.map((option) => (
                       <label className="checkbox-item" key={option.key}>
@@ -970,7 +991,7 @@ export function OnboardingWizard() {
                             toggleLeadField(option.key, event.target.checked)
                           }
                         />
-                        {option.label}
+                        {t(option.labelKey)}
                       </label>
                     ))}
                   </div>
@@ -978,7 +999,7 @@ export function OnboardingWizard() {
               </fieldset>
 
               <fieldset className="config-fieldset">
-                <legend className="config-legend">Traspaso a una persona</legend>
+                <legend className="config-legend">{t("settings.section.handoff")}</legend>
                 <div className="checkbox-list">
                   <label className="checkbox-item">
                     <input
@@ -992,7 +1013,7 @@ export function OnboardingWizard() {
                         });
                       }}
                     />
-                    Activar traspaso a una persona
+                    {t("settings.handoff.enabled")}
                   </label>
                   <label className="checkbox-item">
                     <input
@@ -1006,12 +1027,12 @@ export function OnboardingWizard() {
                         });
                       }}
                     />
-                    Solo en horario laboral
+                    {t("settings.handoff.businessHoursOnly")}
                   </label>
                 </div>
                 <div className="field">
                   <label className="label" htmlFor="onboarding-handoff-webhook">
-                    URL del webhook de traspaso
+                    {t("settings.handoff.webhook")}
                   </label>
                   <input
                     id="onboarding-handoff-webhook"
@@ -1019,7 +1040,7 @@ export function OnboardingWizard() {
                     className="input"
                     value={config.handoff.notifyWebhookUrl ?? ""}
                     disabled={saving}
-                    placeholder="https://ejemplo.com/webhook"
+                    placeholder={t("settings.handoff.webhookPlaceholder")}
                     aria-invalid={errorFor("handoff.notifyWebhookUrl") ? true : undefined}
                     onChange={(event) => {
                       const value = event.target.value;
@@ -1036,7 +1057,7 @@ export function OnboardingWizard() {
               </fieldset>
 
               <fieldset className="config-fieldset">
-                <legend className="config-legend">Avisos por WhatsApp al dueño</legend>
+                <legend className="config-legend">{t("settings.notifications.ownerAlertsLegend")}</legend>
                 <div className="checkbox-list">
                   <label className="checkbox-item">
                     <input
@@ -1053,12 +1074,12 @@ export function OnboardingWizard() {
                         });
                       }}
                     />
-                    Avisarme por WhatsApp cuando haya handoffs o clientes nuevos
+                    {t("settings.notifications.ownerAlertsEnabled")}
                   </label>
                 </div>
                 <div className="field">
                   <label className="label" htmlFor="onboarding-owner-phone">
-                    Teléfono del dueño
+                    {t("settings.notifications.ownerPhone")}
                   </label>
                   <input
                     id="onboarding-owner-phone"
@@ -1085,7 +1106,7 @@ export function OnboardingWizard() {
                 <div className="field-row">
                   <div className="field">
                     <label className="label" htmlFor="onboarding-owner-template">
-                      Nombre de la plantilla de WhatsApp
+                      {t("settings.notifications.templateName")}
                     </label>
                     <input
                       id="onboarding-owner-template"
@@ -1106,14 +1127,14 @@ export function OnboardingWizard() {
                   </div>
                   <div className="field">
                     <label className="label" htmlFor="onboarding-owner-language">
-                      Idioma de la plantilla
+                      {t("settings.notifications.templateLanguage")}
                     </label>
                     <input
                       id="onboarding-owner-language"
                       className="input"
                       value={config.notifications.ownerAlerts?.templateLanguage ?? ""}
                       disabled={saving}
-                      placeholder="es o es_MX"
+                      placeholder={t("settings.notifications.templateLanguagePlaceholder")}
                       onChange={(event) => {
                         const value = event.target.value;
                         updateConfig((draft) => {
@@ -1133,25 +1154,22 @@ export function OnboardingWizard() {
           {stepId === "connect" ? (
             <div className="stack">
               {healthFetching ? (
-                <LoadingState label="Verificando estado de WhatsApp…" />
+                <LoadingState label={t("onboarding.connect.checking")} />
               ) : healthError || !healthData ? (
                 <ErrorState
-                  message="No se pudo verificar el estado del canal de WhatsApp."
+                  message={t("onboarding.connect.checkError")}
                   onRetry={() => void refreshOnboardingHealth()}
                 />
               ) : healthData.whatsapp.active ? (
-                <InlineNotice tone="success">WhatsApp conectado y activo.</InlineNotice>
+                <InlineNotice tone="success">{t("onboarding.connect.active")}</InlineNotice>
               ) : (
                 <InlineNotice tone="warning">
                   <p className="flush">
                     {healthData.whatsapp.configured
-                      ? "El canal de WhatsApp está inactivo."
-                      : "Falta configurar un canal de WhatsApp."}
+                      ? t("onboarding.connect.inactive")
+                      : t("onboarding.connect.missing")}
                   </p>
-                  <p className="meta flush">
-                    La conexión del canal la configura el equipo/soporte de Wasistant; no se
-                    puede conectar desde aquí.
-                  </p>
+                  <p className="meta flush">{t("onboarding.connect.help")}</p>
                 </InlineNotice>
               )}
               {!(healthError || !healthData) ? (
@@ -1162,7 +1180,7 @@ export function OnboardingWizard() {
                     onClick={() => void refreshOnboardingHealth()}
                     disabled={healthFetching}
                   >
-                    {healthFetching ? "Actualizando…" : "Reintentar"}
+                    {healthFetching ? t("common.refreshing") : t("common.retry")}
                   </button>
                 </div>
               ) : null}
@@ -1172,9 +1190,7 @@ export function OnboardingWizard() {
           {stepId === "try" ? (
             <div className="stack">
               {tryDone ? null : (
-                <p className="meta flush">
-                  Envía una pregunta de prueba para completar este paso.
-                </p>
+                <p className="meta flush">{t("onboarding.try.hint")}</p>
               )}
               <PreviewTab embedded onPreviewSuccess={markTrySuccess} />
             </div>
@@ -1184,26 +1200,30 @@ export function OnboardingWizard() {
             <div className="stack">
               <dl className="health-facts">
                 <div>
-                  <dt>Configuración publicada</dt>
+                  <dt>{t("onboarding.publish.publishedConfig")}</dt>
                   <dd>
                     {hasPublished
-                      ? `Versión ${settings.publishedVersion ?? "—"}`
-                      : "Sin publicar todavía"}
+                      ? t("onboarding.publish.version", {
+                          version: settings.publishedVersion ?? "—",
+                        })
+                      : t("onboarding.publish.unpublished")}
                   </dd>
                 </div>
                 <div>
-                  <dt>Borrador guardado</dt>
+                  <dt>{t("onboarding.publish.draftSaved")}</dt>
                   <dd>
                     {hasDraft
-                      ? `Versión ${settings.draftVersion ?? "—"} (sin publicar)`
-                      : "Sin cambios pendientes"}
+                      ? t("onboarding.publish.draftVersion", {
+                          version: settings.draftVersion ?? "—",
+                        })
+                      : t("onboarding.publish.noPending")}
                   </dd>
                 </div>
               </dl>
 
               {pendingSteps.length > 0 ? (
                 <InlineNotice tone="warning">
-                  <p className="flush">Pasos pendientes antes de publicar:</p>
+                  <p className="flush">{t("onboarding.publish.pendingSteps")}</p>
                   <ul>
                     {pendingSteps.map((step) => (
                       <li key={step.id}>
@@ -1217,8 +1237,8 @@ export function OnboardingWizard() {
               {!canPublish ? (
                 <p className="meta flush">
                   {hasPublished
-                    ? "No hay cambios pendientes por publicar."
-                    : "Guarda un borrador en los pasos anteriores para poder publicar."}
+                    ? t("onboarding.publish.noChanges")
+                    : t("onboarding.publish.saveDraftFirst")}
                 </p>
               ) : null}
 
@@ -1229,15 +1249,15 @@ export function OnboardingWizard() {
                   onClick={() => void publishConfig()}
                   disabled={!canPublish || publishing}
                 >
-                  {publishing ? "Publicando…" : "Publicar configuración"}
+                  {publishing ? t("settings.actions.publishing") : t("onboarding.publish.publishButton")}
                 </button>
                 {publishedNow ? (
                   <>
                     <Link href="/" className="btn btn-secondary">
-                      Ir a la Bandeja
+                      {t("onboarding.publish.goToInbox")}
                     </Link>
                     <Link href="/asistente?tab=probar" className="btn btn-secondary">
-                      Probar asistente
+                      {t("onboarding.publish.testAssistant")}
                     </Link>
                   </>
                 ) : null}
@@ -1252,7 +1272,7 @@ export function OnboardingWizard() {
               onClick={previousStep}
               disabled={stepNumber <= 1 || saving || publishing}
             >
-              Atrás
+              {t("onboarding.actions.back")}
             </button>
             <div className="row">
               <button
@@ -1261,7 +1281,7 @@ export function OnboardingWizard() {
                 onClick={() => void saveAndExit()}
                 disabled={saving || publishing || creatingFaq}
               >
-                {saving ? "Guardando…" : "Guardar y salir"}
+                {saving ? t("onboarding.actions.saving") : t("onboarding.actions.saveAndExit")}
               </button>
               {stepNumber < 7 ? (
                 <button
@@ -1270,7 +1290,7 @@ export function OnboardingWizard() {
                   onClick={nextStep}
                   disabled={saving || publishing || creatingFaq}
                 >
-                  {saving ? "Guardando…" : "Siguiente"}
+                  {saving ? t("onboarding.actions.saving") : t("onboarding.actions.next")}
                 </button>
               ) : null}
             </div>

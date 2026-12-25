@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import { hardNavigate } from "@/lib/navigation";
 
 export default function LoginPage() {
+  const { t } = useI18n();
   const [email, setEmail] = useState("owner@demo.local");
   const [password, setPassword] = useState("demo1234!");
   const [error, setError] = useState<string | null>(null);
@@ -25,11 +27,11 @@ export default function LoginPage() {
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as { error?: string } | null;
         if (response.status === 429) {
-          setError("Demasiados intentos. Espera un minuto e inténtalo de nuevo.");
+          setError(t("login.error.rateLimit"));
         } else if (response.status >= 500 || body?.error === "upstream_unavailable") {
-          setError("No se pudo conectar con el servidor.");
+          setError(t("login.error.connect"));
         } else {
-          setError("No coincide el correo o la contraseña.");
+          setError(t("login.error.credentials"));
         }
         setPending(false);
         return;
@@ -50,7 +52,7 @@ export default function LoginPage() {
 
       hardNavigate("/");
     } catch {
-      setError("No se pudo conectar con el servidor.");
+      setError(t("login.error.connect"));
       setPending(false);
     }
   }
@@ -58,7 +60,7 @@ export default function LoginPage() {
   return (
     <main className="login-screen">
       <div className="login-card">
-        <h1 className="section-title">Iniciar sesión</h1>
+        <h1 className="section-title">{t("login.title")}</h1>
 
         <form onSubmit={submit} className="stack">
           {error ? (
@@ -69,7 +71,7 @@ export default function LoginPage() {
 
           <div className="field">
             <label className="label" htmlFor="email">
-              Correo
+              {t("login.email")}
             </label>
             <input
               id="email"
@@ -83,7 +85,7 @@ export default function LoginPage() {
 
           <div className="field">
             <label className="label" htmlFor="password">
-              Contraseña
+              {t("login.password")}
             </label>
             <input
               id="password"
@@ -96,16 +98,16 @@ export default function LoginPage() {
           </div>
 
           <button type="submit" className="btn btn-primary" disabled={pending}>
-            {pending ? "Cargando…" : "Iniciar sesión"}
+            {pending ? t("login.loading") : t("login.submit")}
           </button>
         </form>
 
         <p className="login-legal">
-          <Link href="/privacy-policy">Privacidad</Link>
+          <Link href="/privacy-policy">{t("link.privacy")}</Link>
           <span aria-hidden="true"> · </span>
-          <Link href="/terms">Términos</Link>
+          <Link href="/terms">{t("link.terms")}</Link>
           <span aria-hidden="true"> · </span>
-          <Link href="/data-rights">Tus derechos</Link>
+          <Link href="/data-rights">{t("link.dataRights")}</Link>
         </p>
       </div>
     </main>
