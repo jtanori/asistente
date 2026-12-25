@@ -73,7 +73,8 @@ Nota: no se agrega `.nvmrc` para mantener el cambio acotado a lo pedido
   de consistencia (`grep` sin `node:20`/`node-version: 20` en Docker/CI).
 - CI (autoridad): `pnpm verify` completo en Node 24 (typecheck, lint, tests,
   dashboard build, routes smoke, Playwright E2E, workflow checks, audit gate,
-  secret scan, gitleaks) y deploy Railway en main.
+  secret scan, gitleaks); deploy Railway en main queda pendiente de validación
+  tras el merge.
 - No se ejecuta Docker build local (sin Docker en sandbox de máquina
   restringida); CI/validación de Dockerfile por CI/Railway.
 
