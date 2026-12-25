@@ -22,12 +22,12 @@
     "@ab/core": "workspace:*",
     "bcryptjs": "^3.0.2",
     "dotenv": "^17.3.1",
-    "drizzle-orm": "0.45.2",
+    "drizzle-orm": "0.45.4",
     "postgres": "^4.3.0"
   },
   "devDependencies": {
     "@types/node": "^22.19.15",
-    "drizzle-kit": "^0.31.10",
+    "drizzle-kit": "^0.31.11",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12"
   }
