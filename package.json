@@ -13,6 +13,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "i18n:check": "node scripts/check-i18n.mjs",
     "typecheck": "tsc --noEmit && pnpm -r typecheck",
     "test": "pnpm -r test",
     "test:integration": "DATABASE_URL_TEST=${DATABASE_URL_TEST:-postgresql://postgres:postgres@127.0.0.1:55432/automation_test} pnpm --filter @ab/api test",

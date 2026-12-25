@@ -113,6 +113,7 @@ fi
 gate_commands=(
   "pnpm typecheck"
   "pnpm lint"
+  "pnpm i18n:check"
   "pnpm test"
   "pnpm --filter @ab/dashboard build"
   "./scripts/check-dashboard-routes.sh"

@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { useTenantTimezone } from "@/components/app-shell-provider";
+import { useI18n } from "@/components/i18n-provider";
 import { EmptyState, ErrorState, InlineNotice, LoadingState } from "@/components/ui";
 import { ApiError, api, messageFromBody } from "@/lib/api";
-import { formatDateTime, LEAD_STATUS_LABELS, OWNER_DOT_CLASS, OWNER_LABELS } from "@/lib/format";
+import { formatDateTime, LEAD_STATUS_OPTIONS, OWNER_DOT_CLASS, ownerLabel } from "@/lib/format";
 import { formatLeadPayload, leadsForPhone } from "@/lib/inbox";
 import type { ConversationDetail, Lead } from "@/lib/types";
 
@@ -27,6 +28,7 @@ export function ContextPanel({
   onLeadUpdated,
   onOpenClients,
 }: ContextPanelProps) {
+  const { locale, t } = useI18n();
   const tenantTimezone = useTenantTimezone();
   const [pendingLeadId, setPendingLeadId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -41,9 +43,9 @@ export function ContextPanel({
     try {
       await api(`leads/${leadId}`, { method: "PATCH", body: { status } });
       await onLeadUpdated();
-      setNotice("Estado del cliente actualizado.");
+      setNotice(t("context.notice.updated"));
     } catch (cause) {
-      const fallback = "No se pudo actualizar el estado del cliente.";
+      const fallback = t("context.error.status");
       setActionError(
         cause instanceof ApiError && cause.status >= 500
           ? fallback
@@ -57,42 +59,42 @@ export function ContextPanel({
   return (
     <div className="context-content">
       <section className="context-section">
-        <h3 className="context-title">Contacto</h3>
+        <h3 className="context-title">{t("context.title.contact")}</h3>
         <dl className="context-facts">
           <div>
-            <dt>Nombre</dt>
-            <dd>{conversation.contactName ?? "Sin nombre"}</dd>
+            <dt>{t("context.name")}</dt>
+            <dd>{conversation.contactName ?? t("common.noName")}</dd>
           </div>
           <div>
-            <dt>Teléfono</dt>
+            <dt>{t("context.phone")}</dt>
             <dd>{conversation.phone}</dd>
           </div>
           <div>
-            <dt>Estado</dt>
+            <dt>{t("context.status")}</dt>
             <dd>
               <span className="status">
                 <span
                   className={OWNER_DOT_CLASS[conversation.owner] ?? "dot"}
                   aria-hidden="true"
                 />
-                {OWNER_LABELS[conversation.owner] ?? conversation.owner}
+                {ownerLabel(conversation.owner, t)}
               </span>
             </dd>
           </div>
           <div>
-            <dt>Último mensaje</dt>
-            <dd>{formatDateTime(conversation.lastMessageAt, tenantTimezone)}</dd>
+            <dt>{t("context.lastMessage")}</dt>
+            <dd>{formatDateTime(conversation.lastMessageAt, tenantTimezone, locale)}</dd>
           </div>
           <div>
-            <dt>Conversación desde</dt>
-            <dd>{formatDateTime(conversation.createdAt, tenantTimezone)}</dd>
+            <dt>{t("context.since")}</dt>
+            <dd>{formatDateTime(conversation.createdAt, tenantTimezone, locale)}</dd>
           </div>
         </dl>
       </section>
 
       <section className="context-section">
         <div className="row-between">
-          <h3 className="context-title flush">Cliente</h3>
+          <h3 className="context-title flush">{t("context.client")}</h3>
           <button type="button" className="btn-link" onClick={onOpenClients}>
             Ver clientes
           </button>
@@ -103,28 +105,32 @@ export function ContextPanel({
 
         {leadsError ? <ErrorState message={leadsError} onRetry={onRetryLeads} /> : null}
 
-        {leadsLoading && !leads ? <LoadingState label="Cargando cliente…" /> : null}
+        {leadsLoading && !leads ? <LoadingState label={t("context.loading")} /> : null}
 
         {leads && matchedLeads.length === 0 ? (
-          <EmptyState description="No hay un cliente reciente para este contacto." />
+          <EmptyState description={t("context.empty")} />
         ) : null}
 
         {matchedLeads.map((lead, index) => {
-          const fields = formatLeadPayload(lead.payload);
+          const fields = formatLeadPayload(lead.payload, t);
           return (
             <article className="lead-card" key={lead.id}>
               <div className="lead-card-top">
-                <span className="meta">{formatDateTime(lead.createdAt, tenantTimezone)}</span>
+                <span className="meta">{formatDateTime(lead.createdAt, tenantTimezone, locale)}</span>
                 <select
                   className="select select-status"
-                  aria-label={index === 0 ? "Estado del cliente" : `Estado del cliente ${index + 1}`}
+                  aria-label={
+                    index === 0
+                      ? t("context.statusAria")
+                      : t("context.statusAriaIndexed", { index: index + 1 })
+                  }
                   value={lead.status}
                   disabled={pendingLeadId === lead.id}
                   onChange={(event) => changeLeadStatus(lead.id, event.target.value)}
                 >
-                  {Object.entries(LEAD_STATUS_LABELS).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
+                  {LEAD_STATUS_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {t(option.labelKey)}
                     </option>
                   ))}
                 </select>
@@ -139,14 +145,14 @@ export function ContextPanel({
                   ))}
                 </dl>
               ) : (
-                <p className="meta flush">Sin datos capturados.</p>
+                <p className="meta flush">{t("context.noData")}</p>
               )}
             </article>
           );
         })}
 
         {matchedLeads.length === 3 ? (
-          <p className="meta flush">Mostrando los 3 clientes más recientes de este contacto.</p>
+          <p className="meta flush">{t("context.showingRecent")}</p>
         ) : null}
       </section>
     </div>

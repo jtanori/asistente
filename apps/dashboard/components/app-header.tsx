@@ -3,15 +3,17 @@
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useI18n } from "@/components/i18n-provider";
+import type { MessageKey } from "@/lib/i18n";
 import { clearAllKnowledgeDrafts } from "@/lib/knowledge-draft";
 import { hardNavigate } from "@/lib/navigation";
 import { useAppShell } from "./app-shell-provider";
 import { HealthIndicator } from "./health-indicator";
 import { useUnsavedChanges } from "./unsaved-changes-provider";
 
-const DESTINATIONS = [
-  { href: "/", label: "Bandeja" },
-  { href: "/asistente", label: "Asistente" },
+const DESTINATIONS: ReadonlyArray<{ href: string; labelKey: MessageKey }> = [
+  { href: "/", labelKey: "nav.inbox" },
+  { href: "/asistente", labelKey: "nav.assistant" },
 ];
 
 function isActive(pathname: string, href: string): boolean {
@@ -21,6 +23,7 @@ function isActive(pathname: string, href: string): boolean {
 
 export function AppHeader() {
   const pathname = usePathname();
+  const { locale, setLocale, t } = useI18n();
   const { user } = useAppShell();
   const { confirmDiscard } = useUnsavedChanges();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -78,11 +81,11 @@ export function AppHeader() {
     <>
       <header className="app-header">
         <div className="app-header-inner">
-          <Link href="/" className="wordmark" aria-label={`${wordmark}, ir a Bandeja`}>
+          <Link href="/" className="wordmark" aria-label={t("header.wordmarkAria", { name: wordmark })}>
             {wordmark}
           </Link>
 
-          <nav className="app-nav" aria-label="Secciones">
+          <nav className="app-nav" aria-label={t("nav.sections")}>
             {DESTINATIONS.map((destination) => {
               const active = isActive(pathname, destination.href);
               return (
@@ -92,7 +95,7 @@ export function AppHeader() {
                   className={`nav-link${active ? " active" : ""}`}
                   aria-current={active ? "page" : undefined}
                 >
-                  {destination.label}
+                  {t(destination.labelKey)}
                 </Link>
               );
             })}
@@ -110,7 +113,7 @@ export function AppHeader() {
               aria-controls="account-menu"
               onClick={() => setMenuOpen((open) => !open)}
             >
-              Cuenta
+              {t("header.account")}
             </button>
 
             {menuOpen ? (
@@ -122,13 +125,41 @@ export function AppHeader() {
                   </div>
                 ) : null}
 
+                <div
+                  className="account-language"
+                  role="group"
+                  aria-label={t("header.language")}
+                >
+                  <span className="account-language-label">{t("header.language")}</span>
+                  <div className="account-language-options">
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={locale === "es"}
+                      className="account-item account-language-option"
+                      onClick={() => setLocale("es")}
+                    >
+                      {t("language.es")}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={locale === "en"}
+                      className="account-item account-language-option"
+                      onClick={() => setLocale("en")}
+                    >
+                      {t("language.en")}
+                    </button>
+                  </div>
+                </div>
+
                 <Link
                   href={passwordHref}
                   role="menuitem"
                   className="account-item"
                   onClick={() => setMenuOpen(false)}
                 >
-                  Cambiar contraseña
+                  {t("header.menu.password")}
                 </Link>
                 <Link
                   href="/privacy-policy"
@@ -136,7 +167,7 @@ export function AppHeader() {
                   className="account-item"
                   onClick={() => setMenuOpen(false)}
                 >
-                  Privacidad
+                  {t("link.privacy")}
                 </Link>
                 <Link
                   href="/terms"
@@ -144,7 +175,7 @@ export function AppHeader() {
                   className="account-item"
                   onClick={() => setMenuOpen(false)}
                 >
-                  Términos
+                  {t("link.terms")}
                 </Link>
                 <Link
                   href="/data-rights"
@@ -152,7 +183,7 @@ export function AppHeader() {
                   className="account-item"
                   onClick={() => setMenuOpen(false)}
                 >
-                  Derechos de datos
+                  {t("header.menu.dataRights")}
                 </Link>
                 {user?.platformRole ? (
                   <Link
@@ -161,7 +192,7 @@ export function AppHeader() {
                     className="account-item"
                     onClick={() => setMenuOpen(false)}
                   >
-                    Contenido legal
+                    {t("header.menu.legal")}
                   </Link>
                 ) : null}
                 <button
@@ -171,7 +202,7 @@ export function AppHeader() {
                   onClick={logout}
                   disabled={loggingOut}
                 >
-                  {loggingOut ? "Saliendo…" : "Salir"}
+                  {loggingOut ? t("header.menu.loggingOut") : t("header.menu.logout")}
                 </button>
               </div>
             ) : null}
@@ -179,7 +210,7 @@ export function AppHeader() {
         </div>
       </header>
 
-      <nav className="bottom-nav" aria-label="Navegación principal">
+      <nav className="bottom-nav" aria-label={t("nav.main")}>
         {DESTINATIONS.map((destination) => {
           const active = isActive(pathname, destination.href);
           return (
@@ -189,7 +220,7 @@ export function AppHeader() {
               className={`bottom-nav-link${active ? " active" : ""}`}
               aria-current={active ? "page" : undefined}
             >
-              {destination.label}
+              {t(destination.labelKey)}
             </Link>
           );
         })}

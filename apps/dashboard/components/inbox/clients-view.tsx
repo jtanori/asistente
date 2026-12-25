@@ -2,10 +2,13 @@
 
 import { useState } from "react";
 import { useTenantTimezone } from "@/components/app-shell-provider";
+import { useI18n } from "@/components/i18n-provider";
 import { EmptyState, ErrorState, InlineNotice, LoadingState } from "@/components/ui";
 import { ApiError, api, messageFromBody } from "@/lib/api";
-import { formatDateTime, INTENT_LABELS, LEAD_STATUS_LABELS } from "@/lib/format";
+import { formatDateTime, LEAD_STATUS_OPTIONS, intentLabel } from "@/lib/format";
+import { formatNumber } from "@/lib/format";
 import { formatLeadPayload } from "@/lib/inbox";
+import type { Translator } from "@/lib/i18n";
 import type { ConversationListItem, Lead } from "@/lib/types";
 
 interface ClientsViewProps {
@@ -18,8 +21,8 @@ interface ClientsViewProps {
   onLeadUpdated: () => Promise<void> | void;
 }
 
-function leadName(lead: Lead): string {
-  return lead.contactName ?? lead.phone ?? "Sin nombre";
+function leadName(lead: Lead, t: Translator): string {
+  return lead.contactName ?? lead.phone ?? t("common.noName");
 }
 
 export function ClientsView({
@@ -31,6 +34,7 @@ export function ClientsView({
   onOpenConversation,
   onLeadUpdated,
 }: ClientsViewProps) {
+  const { locale, t } = useI18n();
   const tenantTimezone = useTenantTimezone();
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [pendingLeadId, setPendingLeadId] = useState<string | null>(null);
@@ -46,9 +50,9 @@ export function ClientsView({
     try {
       await api(`leads/${leadId}`, { method: "PATCH", body: { status } });
       await onLeadUpdated();
-      setNotice("Estado del cliente actualizado.");
+      setNotice(t("context.notice.updated"));
     } catch (cause) {
-      const fallback = "No se pudo actualizar el estado del cliente.";
+      const fallback = t("context.error.status");
       setActionError(
         cause instanceof ApiError && cause.status >= 500
           ? fallback
@@ -73,12 +77,16 @@ export function ClientsView({
   }
 
   return (
-    <section className="clients-view" aria-label="Clientes">
+    <section className="clients-view" aria-label={t("clients.aria")}>
       <div className="row-between">
         <div>
-          <h2 className="section-title flush">Clientes</h2>
+          <h2 className="section-title flush">{t("clients.title")}</h2>
           <p className="meta mt-4">
-            {leads ? `${leads.length} ${leads.length === 1 ? "cliente" : "clientes"}` : "—"}
+            {leads
+              ? leads.length === 1
+                ? t("clients.countOne", { count: formatNumber(leads.length, locale) })
+                : t("clients.countMany", { count: formatNumber(leads.length, locale) })
+              : "—"}
           </p>
         </div>
       </div>
@@ -88,22 +96,22 @@ export function ClientsView({
 
       {error ? <ErrorState message={error} onRetry={onRetry} /> : null}
 
-      {loading && !leads ? <LoadingState label="Cargando clientes…" /> : null}
+      {loading && !leads ? <LoadingState label={t("clients.loading")} /> : null}
 
       {leads && leads.length === 0 ? (
-        <EmptyState description="Aún no hay clientes. Cuando el asistente tome los datos de un mensaje aparecerán aquí." />
+        <EmptyState description={t("clients.empty")} />
       ) : null}
 
       {leads && leads.length > 0 ? (
         <div className="clients-layout" data-has-detail={selectedLead ? "true" : "false"}>
           <ul className="clients-list">
             {leads.map((lead) => {
-              const name = leadName(lead);
+              const name = leadName(lead, t);
               const hasConversation = Boolean(matchingConversation(lead));
               const intent =
                 typeof lead.payload.intent === "string"
-                  ? (INTENT_LABELS[lead.payload.intent] ?? lead.payload.intent)
-                  : "Consulta";
+                  ? intentLabel(lead.payload.intent, t)
+                  : t("clients.defaultIntent");
               return (
                 <li className="client-card" key={lead.id}>
                   <div className="client-card-main">
@@ -111,7 +119,9 @@ export function ClientsView({
                       type="button"
                       className="btn-link client-open"
                       aria-label={
-                        hasConversation ? `Abrir conversación de ${name}` : `Ver cliente ${name}`
+                        hasConversation
+                          ? t("clients.openConversationAria", { name })
+                          : t("clients.viewAria", { name })
                       }
                       onClick={() => openLead(lead)}
                     >
@@ -119,19 +129,19 @@ export function ClientsView({
                     </button>
                     <span className="meta">{lead.phone}</span>
                     <span className="meta">
-                      {formatDateTime(lead.createdAt, tenantTimezone)} · {intent}
+                      {formatDateTime(lead.createdAt, tenantTimezone, locale)} · {intent}
                     </span>
                   </div>
                   <select
                     className="select select-status"
-                    aria-label={`Estado de ${name}`}
+                    aria-label={t("clients.statusAria", { name })}
                     value={lead.status}
                     disabled={pendingLeadId === lead.id}
                     onChange={(event) => changeStatus(lead.id, event.target.value)}
                   >
-                    {Object.entries(LEAD_STATUS_LABELS).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
+                    {LEAD_STATUS_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {t(option.labelKey)}
                       </option>
                     ))}
                   </select>
@@ -140,7 +150,7 @@ export function ClientsView({
             })}
           </ul>
 
-          <aside className="client-detail" aria-label="Detalle del cliente">
+          <aside className="client-detail" aria-label={t("clients.detailAria")}>
             {selectedLead ? (
               <div className="stack">
                 <button
@@ -148,15 +158,15 @@ export function ClientsView({
                   className="btn-link"
                   onClick={() => setSelectedLeadId(null)}
                 >
-                  Volver a clientes
+                  {t("clients.back")}
                 </button>
                 <div>
-                  <h3 className="section-title flush">{leadName(selectedLead)}</h3>
+                  <h3 className="section-title flush">{leadName(selectedLead, t)}</h3>
                   <p className="meta mt-4">{selectedLead.phone}</p>
                 </div>
                 <div className="field">
                   <label className="label" htmlFor="client-detail-status">
-                    Estado del cliente
+                    {t("context.statusAria")}
                   </label>
                   <select
                     id="client-detail-status"
@@ -165,15 +175,15 @@ export function ClientsView({
                     disabled={pendingLeadId === selectedLead.id}
                     onChange={(event) => changeStatus(selectedLead.id, event.target.value)}
                   >
-                    {Object.entries(LEAD_STATUS_LABELS).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
+                    {LEAD_STATUS_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {t(option.labelKey)}
                       </option>
                     ))}
                   </select>
                 </div>
                 <dl className="context-facts context-facts-compact">
-                  {formatLeadPayload(selectedLead.payload).map((field) => (
+                  {formatLeadPayload(selectedLead.payload, t).map((field) => (
                     <div key={field.label}>
                       <dt>{field.label}</dt>
                       <dd>{field.value}</dd>
@@ -181,21 +191,19 @@ export function ClientsView({
                   ))}
                 </dl>
                 {!matchingConversation(selectedLead) ? (
-                  <p className="muted flush">Sin conversación registrada</p>
+                  <p className="muted flush">{t("clients.noConversation")}</p>
                 ) : (
                   <button
                     type="button"
                     className="btn btn-primary"
                     onClick={() => openLead(selectedLead)}
                   >
-                    Abrir conversación
+                    {t("clients.openConversation")}
                   </button>
                 )}
               </div>
             ) : (
-              <p className="empty flush">
-                Selecciona un cliente para ver sus datos. Si tiene conversación, se abrirá el hilo.
-              </p>
+              <p className="empty flush">{t("clients.selectPrompt")}</p>
             )}
           </aside>
         </div>

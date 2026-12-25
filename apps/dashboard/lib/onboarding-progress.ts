@@ -1,5 +1,6 @@
 import { validateClient } from "./config-model";
 import type { TenantConfig } from "./config-model";
+import type { MessageKey, Translator } from "./i18n";
 import type { DashboardHealth, KnowledgeItem, SettingsResponse } from "./types";
 
 export type OnboardingStepId =
@@ -28,14 +29,18 @@ export interface OnboardingProgress {
   nextStepId: OnboardingStepId | null;
 }
 
-export const ONBOARDING_STEPS: ReadonlyArray<{ id: OnboardingStepId; number: number; title: string }> = [
-  { id: "meet", number: 1, title: "Conoce a tu asistente" },
-  { id: "teach", number: 2, title: "Enséñale" },
-  { id: "communicate", number: 3, title: "Cómo se comunica" },
-  { id: "capabilities", number: 4, title: "Qué puede hacer" },
-  { id: "connect", number: 5, title: "Conecta WhatsApp" },
-  { id: "try", number: 6, title: "Pruébalo" },
-  { id: "publish", number: 7, title: "Publicar" },
+export const ONBOARDING_STEPS: ReadonlyArray<{
+  id: OnboardingStepId;
+  number: number;
+  titleKey: MessageKey;
+}> = [
+  { id: "meet", number: 1, titleKey: "onboarding.steps.meet" },
+  { id: "teach", number: 2, titleKey: "onboarding.steps.teach" },
+  { id: "communicate", number: 3, titleKey: "onboarding.steps.communicate" },
+  { id: "capabilities", number: 4, titleKey: "onboarding.steps.capabilities" },
+  { id: "connect", number: 5, titleKey: "onboarding.steps.connect" },
+  { id: "try", number: 6, titleKey: "onboarding.steps.try" },
+  { id: "publish", number: 7, titleKey: "onboarding.steps.publish" },
 ];
 
 export function onboardingStepIdFromNumber(value: string | null | undefined): OnboardingStepId | null {
@@ -49,20 +54,24 @@ export function onboardingStepNumber(id: OnboardingStepId): number {
   return ONBOARDING_STEPS.find((step) => step.id === id)?.number ?? 1;
 }
 
-export function onboardingStepTitle(id: OnboardingStepId): string {
-  return ONBOARDING_STEPS.find((step) => step.id === id)?.title ?? id;
+export function onboardingStepTitle(id: OnboardingStepId, t: Translator): string {
+  const key = ONBOARDING_STEPS.find((step) => step.id === id)?.titleKey;
+  return key ? t(key) : id;
 }
 
-export function deriveOnboardingSteps(input: {
-  config: TenantConfig;
-  settings: SettingsResponse | null;
-  knowledge: KnowledgeItem[];
-  health: DashboardHealth | null;
-  tryDone: boolean;
-}): OnboardingProgress {
+export function deriveOnboardingSteps(
+  input: {
+    config: TenantConfig;
+    settings: SettingsResponse | null;
+    knowledge: KnowledgeItem[];
+    health: DashboardHealth | null;
+    tryDone: boolean;
+  },
+  t: Translator,
+): OnboardingProgress {
   const { config, settings, knowledge, health, tryDone } = input;
-  const draftIssues = validateClient(config, "draft");
-  const publishIssues = validateClient(config, "publish");
+  const draftIssues = validateClient(config, t, "draft");
+  const publishIssues = validateClient(config, t, "publish");
 
   const businessReady = !draftIssues.some((issue) =>
     issue.path.startsWith("business."),
@@ -96,100 +105,108 @@ export function deriveOnboardingSteps(input: {
     meet: businessReady
       ? {
           status: "complete",
-          detail: "Nombre, zona horaria e idiomas configurados.",
+          detail: t("onboarding.detail.meetComplete"),
         }
       : {
           status: "pending",
-          detail: "Revisa el nombre del negocio, la zona horaria y los idiomas.",
+          detail: t("onboarding.detail.meetPending"),
         },
     teach:
       publishedKnowledge > 0
         ? {
             status: "complete",
-            detail: `${publishedKnowledge} pregunta(s) publicada(s).`,
+            detail: t("onboarding.detail.teachPublished", {
+              count: publishedKnowledge,
+            }),
           }
         : draftKnowledge > 0
           ? {
               status: "attention",
-              detail: `Tienes ${draftKnowledge} borrador(es) sin publicar; publícalos en Conocimiento.`,
+              detail: t("onboarding.detail.teachDrafts", {
+                count: draftKnowledge,
+              }),
             }
           : {
               status: "pending",
-              detail: "Agrega al menos una pregunta frecuente publicada.",
+              detail: t("onboarding.detail.teachPending"),
             },
     communicate: assistantReady
       ? {
           status: "complete",
-          detail: "Tono, idioma y respuestas automáticas definidos.",
+          detail: t("onboarding.detail.communicateComplete"),
         }
       : {
           status: "pending",
-          detail: "Revisa tono, fallback y largo máximo de respuesta.",
+          detail: t("onboarding.detail.communicatePending"),
         },
     capabilities:
       capabilityDraftIssues.length > 0
         ? {
             status: "pending",
-            detail: "Revisa los módulos, traspaso y avisos configurados.",
+            detail: t("onboarding.detail.capabilitiesReviewModules"),
           }
         : capabilityPublishIssues.length > 0
           ? {
               status: "attention",
-              detail: "Revisa las reglas de publicación de traspaso/avisos antes de publicar.",
+              detail: t("onboarding.detail.capabilitiesReviewRules"),
             }
           : {
               status: "complete",
-              detail: "Módulos, traspaso y avisos listos.",
+              detail: t("onboarding.detail.capabilitiesComplete"),
             },
     connect: health?.whatsapp.active
       ? {
           status: "complete",
-          detail: "WhatsApp conectado y activo.",
+          detail: t("onboarding.detail.connectComplete"),
         }
       : !health
         ? {
             status: "pending",
-            detail: "Verificando el estado del canal de WhatsApp.",
+            detail: t("onboarding.detail.connectChecking"),
           }
         : health.whatsapp.configured
           ? {
               status: "attention",
-              detail: "El canal de WhatsApp está inactivo; reintenta o consulta a soporte.",
+              detail: t("onboarding.detail.connectInactive"),
             }
           : {
               status: "attention",
-              detail: "Falta configurar el canal de WhatsApp; lo configura el equipo de Wasistant.",
+              detail: t("onboarding.detail.connectMissing"),
             },
     try: tryDone
       ? {
           status: "complete",
-          detail: "Ya probaste el asistente en esta sesión.",
+          detail: t("onboarding.detail.tryComplete"),
         }
       : {
           status: "pending",
-          detail: "Haz una prueba de conversación para ver cómo responde.",
+          detail: t("onboarding.detail.tryPending"),
         },
     publish:
       !settings || (settings.published === null && settings.draft === null)
         ? {
             status: "pending",
-            detail: "Guarda un borrador y publícalo para activar tu asistente.",
+            detail: t("onboarding.detail.publishPending"),
           }
         : settings.draft !== null
           ? {
               status: "attention",
-              detail: "Hay cambios en borrador sin publicar.",
+              detail: t("onboarding.detail.publishDraft"),
             }
           : {
               status: "complete",
-              detail: `Configuración publicada${
-                settings.publishedVersion ? ` v${settings.publishedVersion}` : ""
-              }.`,
+              detail: t("onboarding.detail.publishComplete", {
+                version: settings.publishedVersion
+                  ? ` v${settings.publishedVersion}`
+                  : "",
+              }),
             },
   };
 
   const steps = ONBOARDING_STEPS.map((step) => ({
-    ...step,
+    id: step.id,
+    number: step.number,
+    title: t(step.titleKey),
     ...statuses[step.id],
   }));
   const completed = steps.filter((step) => step.status === "complete").length;

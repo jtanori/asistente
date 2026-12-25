@@ -1,3 +1,4 @@
+import { translate, type MessageKey, type Translator } from "./i18n";
 import type { ApiIssue } from "./types";
 
 export type ConfigLocale = "es" | "en";
@@ -66,29 +67,29 @@ export const MODULE_KEYS = [
 export const OWNER_ALERT_PHONE_PATTERN = /^\+[1-9]\d{7,14}$/;
 export const OWNER_ALERT_TEMPLATE_LANGUAGE_PATTERN = /^(?:es|en)(?:_[A-Z]{2})?$/;
 
-const FIELD_LABELS: Record<string, string> = {
-  "business.name": "Nombre del negocio",
-  "business.timezone": "Zona horaria",
-  "business.languages": "Idiomas disponibles",
-  "business.defaultLanguage": "Idioma por defecto",
-  retentionDays: "Días de retención",
-  "assistant.enabled": "El asistente responde mensajes",
-  "assistant.autoReplyEnabled": "Respuestas automáticas",
-  "assistant.tone": "Tono",
-  "assistant.fallback": "Si no sabe responder",
-  "assistant.maxReplyLength": "Largo máximo de respuesta",
-  "modules.humanHandoff": "Traspaso a una persona",
-  "modules.leadCapture": "Captura de clientes",
-  "lead.requiredFields": "Datos del cliente",
-  "handoff.enabled": "Traspaso a una persona",
-  "handoff.businessHoursOnly": "Horario laboral",
-  "handoff.notifyWebhookUrl": "URL del webhook de traspaso",
-  "notifications.leadWebhookUrl": "URL de webhook para nuevos clientes",
-  "notifications.alertWebhookUrl": "URL de webhook para alertas",
-  "notifications.ownerAlerts.enabled": "Avisos por WhatsApp al dueño",
-  "notifications.ownerAlerts.phone": "Teléfono del dueño",
-  "notifications.ownerAlerts.templateName": "Nombre de la plantilla",
-  "notifications.ownerAlerts.templateLanguage": "Idioma de la plantilla",
+const FIELD_LABEL_KEYS: Record<string, MessageKey> = {
+  "business.name": "config.field.business.name",
+  "business.timezone": "config.field.business.timezone",
+  "business.languages": "config.field.business.languages",
+  "business.defaultLanguage": "config.field.business.defaultLanguage",
+  retentionDays: "config.field.retentionDays",
+  "assistant.enabled": "config.field.assistant.enabled",
+  "assistant.autoReplyEnabled": "config.field.assistant.autoReplyEnabled",
+  "assistant.tone": "config.field.assistant.tone",
+  "assistant.fallback": "config.field.assistant.fallback",
+  "assistant.maxReplyLength": "config.field.assistant.maxReplyLength",
+  "modules.humanHandoff": "config.field.modules.humanHandoff",
+  "modules.leadCapture": "config.field.modules.leadCapture",
+  "lead.requiredFields": "config.field.lead.requiredFields",
+  "handoff.enabled": "config.field.handoff.enabled",
+  "handoff.businessHoursOnly": "config.field.handoff.businessHoursOnly",
+  "handoff.notifyWebhookUrl": "config.field.handoff.notifyWebhookUrl",
+  "notifications.leadWebhookUrl": "config.field.notifications.leadWebhookUrl",
+  "notifications.alertWebhookUrl": "config.field.notifications.alertWebhookUrl",
+  "notifications.ownerAlerts.enabled": "config.field.notifications.ownerAlerts.enabled",
+  "notifications.ownerAlerts.phone": "config.field.notifications.ownerAlerts.phone",
+  "notifications.ownerAlerts.templateName": "config.field.notifications.ownerAlerts.templateName",
+  "notifications.ownerAlerts.templateLanguage": "config.field.notifications.ownerAlerts.templateLanguage",
 };
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -139,12 +140,12 @@ function defaultModules(): TenantConfig["modules"] {
   };
 }
 
-export function defaultConfig(businessName = "Mi negocio"): TenantConfig {
+export function defaultConfig(businessName = ""): TenantConfig {
   return {
     schemaVersion: 1,
     retentionDays: 90,
     business: {
-      name: businessName.trim() || "Mi negocio",
+      name: businessName.trim(),
       timezone: "America/Hermosillo",
       languages: ["es"],
       defaultLanguage: "es",
@@ -172,7 +173,7 @@ export function defaultConfig(businessName = "Mi negocio"): TenantConfig {
  * Fill missing known fields with safe defaults while preserving unknown fields
  * (root and nested) so the advanced JSON editor does not drop future options.
  */
-export function normalizeLoadedConfig(raw: unknown, fallbackName = "Mi negocio"): TenantConfig {
+export function normalizeLoadedConfig(raw: unknown, fallbackName = ""): TenantConfig {
   const base = defaultConfig(fallbackName);
   if (!isPlainObject(raw)) return base;
 
@@ -369,16 +370,18 @@ export function configToJson(config: TenantConfig): string {
 
 export function parseJsonConfig(
   text: string,
-  fallbackName = "Mi negocio",
+  fallbackName = "",
+  t?: Translator,
 ): { ok: true; config: TenantConfig } | { ok: false; message: string } {
+  const tr: Translator = t ?? ((key) => translate("es", key));
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
-    return { ok: false, message: "El JSON no es válido. Revisa comas, comillas y llaves." };
+    return { ok: false, message: tr("config.validation.jsonInvalid") };
   }
   if (!isPlainObject(parsed)) {
-    return { ok: false, message: "La configuración debe ser un objeto JSON (no una lista ni null)." };
+    return { ok: false, message: tr("config.validation.jsonNotObject") };
   }
   return { ok: true, config: normalizeLoadedConfig(parsed, fallbackName) };
 }
@@ -387,12 +390,13 @@ function validateOptionalUrl(
   value: string | undefined,
   path: string,
   add: (path: string, message: string) => void,
+  t: Translator,
 ): void {
   if (value === undefined || value.trim() === "") return;
   try {
     new URL(value.trim());
   } catch {
-    add(path, "Debe ser una URL válida (por ejemplo https://ejemplo.com/webhook).");
+    add(path, t("config.validation.urlInvalid"));
   }
 }
 
@@ -402,6 +406,7 @@ function validateOptionalUrl(
  */
 export function validateClient(
   config: TenantConfig,
+  t: Translator,
   mode: ValidationMode = "draft",
 ): ApiIssue[] {
   const issues: ApiIssue[] = [];
@@ -410,17 +415,17 @@ export function validateClient(
   };
 
   if (config.business.name.trim().length === 0) {
-    add("business.name", "Escribe el nombre del negocio.");
+    add("business.name", t("config.validation.businessNameRequired"));
   }
   if (config.business.timezone.trim().length === 0) {
-    add("business.timezone", "Escribe una zona horaria, por ejemplo America/Hermosillo.");
+    add("business.timezone", t("config.validation.timezoneRequired"));
   }
   if (config.business.languages.length === 0) {
-    add("business.languages", "Selecciona al menos un idioma.");
+    add("business.languages", t("config.validation.languagesMin"));
   } else if (!config.business.languages.includes(config.business.defaultLanguage)) {
     add(
       "business.defaultLanguage",
-      "El idioma por defecto debe estar entre los idiomas seleccionados.",
+      t("config.validation.defaultLanguageIncluded"),
     );
   }
   if (
@@ -428,19 +433,19 @@ export function validateClient(
     config.retentionDays < 7 ||
     config.retentionDays > 3650
   ) {
-    add("retentionDays", "Usa un número entero entre 7 y 3650 días.");
+    add("retentionDays", t("config.validation.retentionRange"));
   }
   if (
     !Number.isInteger(config.assistant.maxReplyLength) ||
     config.assistant.maxReplyLength < 100 ||
     config.assistant.maxReplyLength > 4000
   ) {
-    add("assistant.maxReplyLength", "Usa un número entero entre 100 y 4000 caracteres.");
+    add("assistant.maxReplyLength", t("config.validation.maxReplyLengthRange"));
   }
 
-  validateOptionalUrl(config.handoff.notifyWebhookUrl, "handoff.notifyWebhookUrl", add);
-  validateOptionalUrl(config.notifications.leadWebhookUrl, "notifications.leadWebhookUrl", add);
-  validateOptionalUrl(config.notifications.alertWebhookUrl, "notifications.alertWebhookUrl", add);
+  validateOptionalUrl(config.handoff.notifyWebhookUrl, "handoff.notifyWebhookUrl", add, t);
+  validateOptionalUrl(config.notifications.leadWebhookUrl, "notifications.leadWebhookUrl", add, t);
+  validateOptionalUrl(config.notifications.alertWebhookUrl, "notifications.alertWebhookUrl", add, t);
 
   const owner = config.notifications.ownerAlerts;
   if (owner) {
@@ -448,18 +453,18 @@ export function validateClient(
     if (phone && !OWNER_ALERT_PHONE_PATTERN.test(phone)) {
       add(
         "notifications.ownerAlerts.phone",
-        "Usa formato internacional con +, por ejemplo +521555000000.",
+        t("config.validation.phoneFormat"),
       );
     }
     const templateName = owner.templateName?.trim() ?? "";
     if (templateName && templateName.length > 64) {
-      add("notifications.ownerAlerts.templateName", "Usa como máximo 64 caracteres.");
+      add("notifications.ownerAlerts.templateName", t("config.validation.templateNameMax"));
     }
     const templateLanguage = owner.templateLanguage?.trim() ?? "";
     if (templateLanguage && !OWNER_ALERT_TEMPLATE_LANGUAGE_PATTERN.test(templateLanguage)) {
       add(
         "notifications.ownerAlerts.templateLanguage",
-        "Usa es, en o un código como es_MX / en_US.",
+        t("config.validation.templateLanguageFormat"),
       );
     }
   }
@@ -469,39 +474,39 @@ export function validateClient(
       if (!config.modules.humanHandoff) {
         add(
           "modules.humanHandoff",
-          "Actívalo para poder publicar con el traspaso a una persona encendido.",
+          t("config.validation.handoffModuleRequired"),
         );
       }
       if (!config.handoff.notifyWebhookUrl?.trim()) {
         add(
           "handoff.notifyWebhookUrl",
-          "Configura la URL del webhook para publicar con el traspaso activo.",
+          t("config.validation.handoffWebhookRequired"),
         );
       }
     }
     if (config.assistant.fallback === "human_handoff" && !config.handoff.enabled) {
       add(
         "assistant.fallback",
-        "Para pasar a una persona primero activa el traspaso a una persona.",
+        t("config.validation.assistantFallbackHandoff"),
       );
     }
     if (owner?.enabled) {
       if (!owner.phone?.trim()) {
         add(
           "notifications.ownerAlerts.phone",
-          "Escribe el teléfono del dueño para activar los avisos por WhatsApp.",
+          t("config.validation.ownerPhoneRequired"),
         );
       }
       if (!owner.templateName?.trim()) {
         add(
           "notifications.ownerAlerts.templateName",
-          "Escribe el nombre de la plantilla de WhatsApp.",
+          t("config.validation.ownerTemplateNameRequired"),
         );
       }
       if (!owner.templateLanguage?.trim()) {
         add(
           "notifications.ownerAlerts.templateLanguage",
-          "Escribe el idioma de la plantilla (por ejemplo es o es_MX).",
+          t("config.validation.ownerTemplateLanguageRequired"),
         );
       }
     }
@@ -510,7 +515,8 @@ export function validateClient(
   return issues;
 }
 
-export function issueLabel(issue: ApiIssue): string {
-  const label = FIELD_LABELS[issue.path];
+export function issueLabel(issue: ApiIssue, t: Translator): string {
+  const key = FIELD_LABEL_KEYS[issue.path];
+  const label = key ? t(key) : null;
   return label ? `${label}: ${issue.message}` : `${issue.path}: ${issue.message}`;
 }

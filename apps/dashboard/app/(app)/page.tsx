@@ -4,7 +4,7 @@ import { LoadingState } from "@/components/ui";
 
 export default function InboxPage() {
   return (
-    <Suspense fallback={<LoadingState label="Cargando bandeja…" variant="block" />}>
+    <Suspense fallback={<LoadingState variant="block" />}>
       <InboxScreen />
     </Suspense>
   );

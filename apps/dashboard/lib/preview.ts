@@ -1,15 +1,17 @@
+import { leadFieldLabel } from "./format";
+import type { MessageKey, Translator } from "./i18n";
 import type { PreviewAnswerType, PreviewHistoryTurn } from "./types";
 
 export const PREVIEW_TEXT_MAX = 2000;
 export const PREVIEW_HISTORY_MAX = 10;
 export const PREVIEW_HISTORY_CHARS_MAX = 4000;
 
-export const PREVIEW_EXAMPLES = [
-  { label: "Hola", text: "Hola" },
-  { label: "¿A qué hora es el check-in?", text: "¿A qué hora es el check-in?" },
-  { label: "Hello", text: "Hello" },
-  { label: "What time is check-in?", text: "What time is check-in?" },
-] as const;
+export const PREVIEW_EXAMPLES: ReadonlyArray<{ key: MessageKey }> = [
+  { key: "preview.example.greeting" },
+  { key: "preview.example.checkin" },
+  { key: "preview.example.hello" },
+  { key: "preview.example.checkinEn" },
+];
 
 export function trimPreviewHistory(turns: PreviewHistoryTurn[]): PreviewHistoryTurn[] {
   const trimmed = turns
@@ -27,22 +29,22 @@ export function trimPreviewHistory(turns: PreviewHistoryTurn[]): PreviewHistoryT
   return trimmed;
 }
 
-export function languageLabel(locale: string | null | undefined): string {
-  if (locale === "es") return "Español";
-  if (locale === "en") return "Inglés";
+export function languageLabel(locale: string | null | undefined, t: Translator): string {
+  if (locale === "es") return t("config.locale.es");
+  if (locale === "en") return t("config.locale.en");
   return locale ?? "—";
 }
 
-export function answerTypeLabel(answerType: PreviewAnswerType | null): string {
-  if (answerType === "chitchat") return "Charla";
-  if (answerType === "knowledge") return "Conocimiento";
-  if (answerType === "decline") return "Sin respuesta aprobada";
+export function answerTypeLabel(
+  answerType: PreviewAnswerType | null,
+  t: Translator,
+): string {
+  if (answerType === "chitchat") return t("preview.answerType.chitchat");
+  if (answerType === "knowledge") return t("preview.answerType.knowledge");
+  if (answerType === "decline") return t("preview.answerType.decline");
   return "—";
 }
 
-export const LEAD_FIELD_LABELS: Record<string, string> = {
-  name: "Nombre",
-  service: "Servicio",
-  date: "Fecha",
-  partySize: "Personas",
-};
+export function previewLeadFieldLabel(field: string, t: Translator): string {
+  return leadFieldLabel(field, t);
+}

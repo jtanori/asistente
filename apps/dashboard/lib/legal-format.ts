@@ -1,3 +1,5 @@
+import { translate, type MessageKey } from "./i18n";
+
 export const LEGAL_DOC_SLUGS = ["privacy-policy", "terms", "data-rights"] as const;
 export type LegalDocSlug = (typeof LEGAL_DOC_SLUGS)[number];
 
@@ -43,28 +45,28 @@ export interface LegalAnalysis {
 
 export const LEGAL_SETTING_FIELDS: ReadonlyArray<{
   key: LegalSettingKey;
-  label: string;
+  labelKey: MessageKey;
   type?: "text" | "date" | "textarea";
 }> = [
-  { key: "entityName", label: "Razón social completa" },
-  { key: "address", label: "Domicilio completo" },
-  { key: "websiteUrl", label: "URL del sitio web" },
-  { key: "arcoEmail", label: "Correo ARCO" },
-  { key: "arcoFormUrl", label: "URL del formulario ARCO" },
-  { key: "arcoAddress", label: "Domicilio para solicitudes ARCO" },
-  { key: "privacyPhone", label: "Teléfono de contacto / privacidad" },
-  { key: "dpoName", label: "Encargado de protección de datos / departamento" },
-  { key: "dpoEmail", label: "Correo del encargado de protección de datos" },
-  { key: "dpoPhone", label: "Teléfono del encargado de protección de datos" },
-  { key: "noticeUrl", label: "URL del aviso de privacidad integral" },
-  { key: "lastUpdated", label: "Última actualización", type: "date" },
-  { key: "internationalTransferDetails", label: "Detalle de transferencias internacionales", type: "textarea" },
+  { key: "entityName", labelKey: "legal.field.entityName" },
+  { key: "address", labelKey: "legal.field.address" },
+  { key: "websiteUrl", labelKey: "legal.field.websiteUrl" },
+  { key: "arcoEmail", labelKey: "legal.field.arcoEmail" },
+  { key: "arcoFormUrl", labelKey: "legal.field.arcoFormUrl" },
+  { key: "arcoAddress", labelKey: "legal.field.arcoAddress" },
+  { key: "privacyPhone", labelKey: "legal.field.privacyPhone" },
+  { key: "dpoName", labelKey: "legal.field.dpoName" },
+  { key: "dpoEmail", labelKey: "legal.field.dpoEmail" },
+  { key: "dpoPhone", labelKey: "legal.field.dpoPhone" },
+  { key: "noticeUrl", labelKey: "legal.field.noticeUrl" },
+  { key: "lastUpdated", labelKey: "legal.field.lastUpdated", type: "date" },
+  { key: "internationalTransferDetails", labelKey: "legal.field.internationalTransferDetails", type: "textarea" },
 ];
 
-export const LEGAL_DOC_LABELS: Record<LegalDocSlug, string> = {
-  "privacy-policy": "Privacidad",
-  terms: "Términos",
-  "data-rights": "Tus derechos",
+export const LEGAL_DOC_LABEL_KEYS: Record<LegalDocSlug, MessageKey> = {
+  "privacy-policy": "link.privacy",
+  terms: "link.terms",
+  "data-rights": "link.dataRights",
 };
 
 const KEY_SET = new Set<string>(LEGAL_SETTING_FIELDS.map((field) => field.key));
@@ -105,7 +107,7 @@ export function renderLegalTokens(
     const key = rawKey as LegalSettingKey;
     const value = settings[key];
     if (typeof value !== "string" || value.trim().length === 0) {
-      return `[Pendiente: ${rawKey}]`;
+      return `[${translate(locale, "legal.pendingPlaceholder")}: ${rawKey}]`;
     }
     const trimmed = value.trim();
     if (rawKey === "lastUpdated") {

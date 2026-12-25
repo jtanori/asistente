@@ -3,14 +3,16 @@
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useCallback, useEffect, useState } from "react";
 import { useTenantTimezone } from "@/components/app-shell-provider";
+import { useI18n } from "@/components/i18n-provider";
 import { ErrorState, InlineNotice, LoadingState } from "@/components/ui";
 import { ApiError, api, messageFromBody } from "@/lib/api";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatNumber } from "@/lib/format";
 import type { Summary } from "@/lib/types";
 import { HealthSummaryCard } from "./health-summary-card";
 import { OnboardingBanner } from "./onboarding-banner";
 
 export function SummaryTab() {
+  const { locale, t } = useI18n();
   const tenantTimezone = useTenantTimezone();
   const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -22,20 +24,21 @@ export function SummaryTab() {
       .then((data) => {
         setSummary(data);
         setError(null);
-        if (announce) setNotice("Resumen actualizado.");
+        if (announce) setNotice(t("summary.updated"));
       })
       .catch((cause: unknown) => {
         setNotice(null);
+        const fallback = t("summary.loadError");
         setError(
           cause instanceof ApiError && cause.status >= 500
-            ? "No se pudo cargar el resumen."
-            : messageFromBody(cause, "No se pudo cargar el resumen."),
+            ? fallback
+            : messageFromBody(cause, fallback),
         );
       })
       .finally(() => {
         setLoading(false);
       });
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     load();
@@ -59,7 +62,7 @@ export function SummaryTab() {
   if (!summary) {
     return (
       <LoadingState
-        label={loading ? "Cargando resumen…" : "Sin datos todavía."}
+        label={loading ? t("summary.loading") : t("summary.empty")}
         variant="block"
       />
     );
@@ -69,7 +72,7 @@ export function SummaryTab() {
     <div className="stack">
       <div className="row-between">
         <p className="muted flush">
-          Así está trabajando tu asistente con los datos disponibles ahora.
+          {t("summary.intro")}
         </p>
         <button
           type="button"
@@ -77,7 +80,7 @@ export function SummaryTab() {
           onClick={refresh}
           disabled={loading}
         >
-          {loading ? "Actualizando…" : "Actualizar"}
+          {loading ? t("common.refreshing") : t("common.refresh")}
         </button>
       </div>
 
@@ -86,42 +89,44 @@ export function SummaryTab() {
 
       <div className="summary-grid">
         <Link href="/" className="summary-card">
-          <span className="summary-label">Conversaciones abiertas</span>
-          <span className="summary-value">{summary.openConversations}</span>
-          <span className="meta">Ver Bandeja</span>
+          <span className="summary-label">{t("summary.cards.openConversations")}</span>
+          <span className="summary-value">{formatNumber(summary.openConversations, locale)}</span>
+          <span className="meta">{t("summary.viewInbox")}</span>
         </Link>
 
         <Link href="/?owner=automated" className="summary-card">
-          <span className="summary-label">Con el asistente</span>
-          <span className="summary-value">{summary.automatedConversations}</span>
-          <span className="meta">Ver conversaciones del asistente</span>
+          <span className="summary-label">{t("summary.cards.withAssistant")}</span>
+          <span className="summary-value">{formatNumber(summary.automatedConversations, locale)}</span>
+          <span className="meta">{t("summary.cards.withAssistantMeta")}</span>
         </Link>
 
         <div className="summary-card summary-card-static">
-          <span className="summary-label">Handoffs activos</span>
-          <span className="summary-value">{summary.activeHandoffs}</span>
+          <span className="summary-label">{t("summary.cards.activeHandoffs")}</span>
+          <span className="summary-value">{formatNumber(summary.activeHandoffs, locale)}</span>
           <span className="summary-actions">
-            <Link href="/?owner=handoff_requested">Requieren atención</Link>
-            <Link href="/?owner=human_owned">Conmigo</Link>
+            <Link href="/?owner=handoff_requested">{t("summary.cards.needsAttention")}</Link>
+            <Link href="/?owner=human_owned">{t("summary.cards.withMe")}</Link>
           </span>
         </div>
 
         <Link href="/?tab=clientes" className="summary-card">
-          <span className="summary-label">Clientes nuevos</span>
-          <span className="summary-value">{summary.newLeads}</span>
-          <span className="meta">Ver clientes</span>
+          <span className="summary-label">{t("summary.cards.newLeads")}</span>
+          <span className="summary-value">{formatNumber(summary.newLeads, locale)}</span>
+          <span className="meta">{t("summary.viewLeads")}</span>
         </Link>
 
         <div className="summary-card summary-card-static">
-          <span className="summary-label">Fallos registrados (histórico)</span>
-          <span className="summary-value">{summary.failedMessages}</span>
-          <span className="meta">Incluye fallos históricos de envío</span>
+          <span className="summary-label">{t("summary.cards.failed")}</span>
+          <span className="summary-value">{formatNumber(summary.failedMessages, locale)}</span>
+          <span className="meta">{t("summary.cards.failedMeta")}</span>
         </div>
       </div>
 
       <p className="meta flush">
-        <span>Último evento:</span>{" "}
-        {summary.lastEventAt ? formatDateTime(summary.lastEventAt, tenantTimezone) : "Sin eventos aún"}
+        <span>{t("summary.lastEvent")}</span>{" "}
+        {summary.lastEventAt
+          ? formatDateTime(summary.lastEventAt, tenantTimezone, locale)
+          : t("summary.noEvents")}
       </p>
 
       <OnboardingBanner />

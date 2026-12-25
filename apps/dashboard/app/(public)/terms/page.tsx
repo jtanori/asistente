@@ -10,5 +10,5 @@ export function generateMetadata(): Metadata {
 
 export default async function TermsPage() {
   const doc = await loadPublicLegalDocument("terms");
-  return <LegalDocumentView heading="Términos del servicio" {...doc} />;
+  return <LegalDocumentView docKey="terms" {...doc} />;
 }

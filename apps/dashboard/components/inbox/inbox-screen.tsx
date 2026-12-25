@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useI18n } from "@/components/i18n-provider";
 import { ApiError, api, messageFromBody } from "@/lib/api";
 import { EmptyState } from "@/components/ui";
 import {
@@ -23,6 +24,11 @@ import { ConversationList } from "./conversation-list";
 import { ConversationThread } from "./conversation-thread";
 
 export function InboxScreen() {
+  const { t } = useI18n();
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -71,10 +77,11 @@ export function InboxScreen() {
       })
       .catch((cause: unknown) => {
         if (seq !== listSeq.current) return;
+        const fallback = tRef.current("inbox.error.conversations");
         setConversationsError(
           cause instanceof ApiError && cause.status >= 500
-            ? "No se pudieron cargar las conversaciones."
-            : messageFromBody(cause, "No se pudieron cargar las conversaciones."),
+            ? fallback
+            : messageFromBody(cause, fallback),
         );
       })
       .finally(() => {
@@ -92,10 +99,11 @@ export function InboxScreen() {
       })
       .catch((cause: unknown) => {
         if (seq !== leadsSeq.current) return;
+        const fallback = tRef.current("inbox.error.leads");
         setLeadsError(
           cause instanceof ApiError && cause.status >= 500
-            ? "No se pudieron cargar los clientes."
-            : messageFromBody(cause, "No se pudieron cargar los clientes."),
+            ? fallback
+            : messageFromBody(cause, fallback),
         );
       })
       .finally(() => {
@@ -115,10 +123,11 @@ export function InboxScreen() {
       })
       .catch((cause: unknown) => {
         if (seq !== detailSeq.current) return;
+        const fallback = tRef.current("inbox.error.conversation");
         setDetailError(
           cause instanceof ApiError && cause.status >= 500
-            ? "No se pudo cargar la conversación."
-            : messageFromBody(cause, "No se pudo cargar la conversación."),
+            ? fallback
+            : messageFromBody(cause, fallback),
         );
       });
   }, [selectedId]);
@@ -254,15 +263,15 @@ export function InboxScreen() {
   return (
     <div className="inbox-page">
       <div className="inbox-toolbar">
-        <h1 className="page-title">Bandeja</h1>
-        <div className="view-toggle" role="group" aria-label="Vista de bandeja">
+        <h1 className="page-title">{t("inbox.title")}</h1>
+        <div className="view-toggle" role="group" aria-label={t("inbox.viewToggle")}>
           <button
             type="button"
             className={tab === "conversaciones" ? "active" : undefined}
             aria-pressed={tab === "conversaciones"}
             onClick={() => handleViewChange("conversaciones")}
           >
-            Conversaciones
+            {t("inbox.tab.conversations")}
           </button>
           <button
             type="button"
@@ -270,7 +279,7 @@ export function InboxScreen() {
             aria-pressed={tab === "clientes"}
             onClick={() => handleViewChange("clientes")}
           >
-            Clientes
+            {t("inbox.tab.clients")}
           </button>
         </div>
       </div>
@@ -310,12 +319,12 @@ export function InboxScreen() {
               onOpenContext={() => setContextOpen(true)}
             />
           ) : (
-            <section className="inbox-thread-panel inbox-empty" aria-label="Conversación">
-              <EmptyState description="Selecciona una conversación de la lista para ver el hilo y responder." />
+            <section className="inbox-thread-panel inbox-empty" aria-label={t("thread.aria")}>
+              <EmptyState description={t("inbox.empty.selectConversation")} />
             </section>
           )}
 
-          <aside className="inbox-context-panel" aria-label="Contexto">
+          <aside className="inbox-context-panel" aria-label={t("inbox.context")}>
             {activeDetail ? (
               <ContextPanel
                 conversation={activeDetail.conversation}
@@ -327,7 +336,7 @@ export function InboxScreen() {
                 onOpenClients={handleOpenClients}
               />
             ) : (
-              <EmptyState description="Selecciona una conversación para ver el contexto del cliente." />
+              <EmptyState description={t("inbox.empty.selectContext")} />
             )}
           </aside>
         </div>
@@ -337,7 +346,7 @@ export function InboxScreen() {
         <dialog
           ref={dialogRef}
           className="context-dialog"
-          aria-label="Contexto"
+          aria-label={t("inbox.context")}
           onClose={() => setContextOpen(false)}
           onCancel={(event) => {
             event.preventDefault();
@@ -348,14 +357,14 @@ export function InboxScreen() {
           }}
         >
           <div className="context-dialog-header">
-            <h2 className="section-title flush">Contexto</h2>
+            <h2 className="section-title flush">{t("inbox.context")}</h2>
             <button
               type="button"
               className="btn btn-secondary"
-              aria-label="Cerrar contexto"
+              aria-label={t("inbox.closeContext")}
               onClick={closeContext}
             >
-              Cerrar
+              {t("common.close")}
             </button>
           </div>
           <ContextPanel

@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LegalBody } from "@/components/legal-body";
+import { useI18n } from "@/components/i18n-provider";
 import { useSessionGuard } from "@/components/session-guard-provider";
 import { api, issuesFromBody, messageFromBody } from "@/lib/api";
 import {
   analyzeLegalContent,
-  LEGAL_DOC_LABELS,
+  LEGAL_DOC_LABEL_KEYS,
   LEGAL_DOC_SLUGS,
   LEGAL_LOCALES,
   LEGAL_SETTING_FIELDS,
@@ -80,9 +81,14 @@ function snapshotOf(settings: LegalSettings, documents: LegalDocuments): string 
 }
 
 export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
+  const { t } = useI18n();
   const { verifySessionBeforeWrite } = useSessionGuard();
   const initialSettings: LegalSettings = { ...EMPTY_SETTINGS, ...seedContent.settings };
   const initialDocuments = normalizeDocuments(seedContent.documents);
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);
   const [platformRole, setPlatformRole] = useState<"admin" | "legal" | null>(null);
@@ -128,7 +134,7 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
         if (statusCode === 403) {
           setForbidden(true);
         } else {
-          setError(messageFromBody(cause, "No se pudo cargar la configuración legal."));
+          setError(messageFromBody(cause, tRef.current("legal.editor.loadError")));
         }
       })
       .finally(() => {
@@ -199,13 +205,11 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
       setHasSavedContent(true);
       setStatus("draft");
       setApprovalMode(null);
-      setNotice(
-        "Guardado. El contenido vigente quedó en DRAFT hasta que se apruebe (no hay paso de publicación).",
-      );
+      setNotice(t("legal.editor.saveSuccess"));
     } catch (cause) {
       const found = issuesFromBody(cause);
       if (found.length > 0) setIssues(found);
-      else setError(messageFromBody(cause, "No se pudo guardar el contenido legal."));
+      else setError(messageFromBody(cause, t("legal.editor.saveError")));
     } finally {
       setPending(null);
     }
@@ -215,8 +219,8 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
     if (!canApprove) return;
     const label =
       platformRole === "admin"
-        ? "Confirmo que revisé el contenido legal y los placeholders están completos (autorrevisión de admin)."
-        : "Confirmo que revisé el contenido legal y los placeholders están completos.";
+        ? t("legal.editor.approveConfirmAdmin")
+        : t("legal.editor.approveConfirmLegal");
     if (!window.confirm(label)) return;
 
     setPending("approve");
@@ -233,26 +237,26 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
       setApprovalMode(response.approvalMode);
       setNotice(
         response.approvalMode === "self_approved"
-          ? "Aprobado por admin (autorrevisión). El banner DRAFT desaparece de las páginas públicas."
-          : "Aprobado por revisor legal. El banner DRAFT desaparece de las páginas públicas.",
+          ? t("legal.editor.approvedSelf")
+          : t("legal.editor.approvedLegal"),
       );
     } catch (cause) {
       const found = issuesFromBody(cause);
       if (found.length > 0) setIssues(found);
-      else setError(messageFromBody(cause, "No se pudo aprobar el contenido legal."));
+      else setError(messageFromBody(cause, t("legal.editor.approveError")));
     } finally {
       setPending(null);
     }
   }
 
-  if (loading) return <p className="loading">Cargando…</p>;
+  if (loading) return <p className="loading">{t("legal.editor.loading")}</p>;
 
   if (forbidden) {
     return (
       <div className="stack">
-        <h1 className="page-title">Contenido legal</h1>
+        <h1 className="page-title">{t("legal.editor.title")}</h1>
         <div className="error-box" role="alert">
-          Tu cuenta no tiene permiso para editar el contenido legal.
+          {t("legal.editor.forbidden")}
         </div>
       </div>
     );
@@ -261,7 +265,7 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
   if (error && !platformRole) {
     return (
       <div className="stack">
-        <h1 className="page-title">Contenido legal</h1>
+        <h1 className="page-title">{t("legal.editor.title")}</h1>
         <div className="error-box" role="alert">
           {error}
         </div>
@@ -272,20 +276,18 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
   return (
     <div className="stack">
       <div className="row-between">
-        <h1 className="page-title">Contenido legal</h1>
+        <h1 className="page-title">{t("legal.editor.title")}</h1>
         <span className={`status ${status === "approved" ? "dot" : "dot-espera"}`}>
           {status === "approved"
             ? approvalMode === "self_approved"
-              ? "Aprobado (autorrevisión admin)"
-              : "Aprobado (revisor legal)"
-            : "DRAFT"}
+              ? t("legal.editor.status.approvedSelf")
+              : t("legal.editor.status.approvedLegal")
+            : t("legal.editor.status.draft")}
         </span>
       </div>
 
       <p className="notice flush">
-        <strong>Control legal:</strong> Guardar actualiza el contenido vigente y regresa el aviso a
-        DRAFT. No hay paso de publicación; el banner DRAFT desaparece solo al pulsar Aprobar. Los
-        documentos con un solo idioma se muestran solo en ese idioma.
+        <strong>{t("legal.editor.controlTitle")}</strong> {t("legal.editor.controlText")}
       </p>
 
       {error ? (
@@ -309,36 +311,33 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
       {notice ? <p className="notice flush">{notice}</p> : null}
 
       {dirty ? (
-        <p className="notice flush">
-          Tienes cambios sin guardar. Guarda antes de aprobar el contenido legal.
-        </p>
+        <p className="notice flush">{t("legal.editor.unsaved")}</p>
       ) : !hasSavedContent ? (
-        <p className="notice flush">
-          El contenido inicial aún no está guardado en la base de datos. Guárdalo para poder
-          aprobarlo.
-        </p>
+        <p className="notice flush">{t("legal.editor.uninitialized")}</p>
       ) : null}
 
       {unknownKeys.length > 0 ? (
         <div className="error-box" role="alert">
-          Placeholders desconocidos: {unknownKeys.map((key) => `legal.${key}`).join(", ")}. Al
-          guardar serán rechazados.
+          {t("legal.editor.unknownPlaceholders", {
+            keys: unknownKeys.map((key) => `legal.${key}`).join(", "),
+          })}
         </div>
       ) : null}
 
       {unresolvedKeys.length > 0 ? (
         <p className="notice flush">
-          Placeholders sin dato (se muestran como <code>[Pendiente]</code> y bloquean la aprobación):{" "}
-          {unresolvedKeys.join(", ")}.
+          {t("legal.editor.unresolvedPlaceholders", {
+            keys: unresolvedKeys.join(", "),
+          })}
         </p>
       ) : null}
 
       <section className="stack">
-        <h2 className="section-title">Datos legales</h2>
+        <h2 className="section-title">{t("legal.editor.dataTitle")}</h2>
         {LEGAL_SETTING_FIELDS.map((field) => (
           <div className="field" key={field.key}>
             <label className="label" htmlFor={`legal-${field.key}`}>
-              {field.label}
+              {t(field.labelKey)}
             </label>
             {field.type === "textarea" ? (
               <textarea
@@ -365,7 +364,7 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
       <hr className="hairline flush" />
 
       <section className="stack">
-        <h2 className="section-title">Documentos legales</h2>
+        <h2 className="section-title">{t("legal.editor.docsTitle")}</h2>
 
         <div className="row">
           {LEGAL_DOC_SLUGS.map((item) => (
@@ -379,7 +378,7 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
                 setNotice(null);
               }}
             >
-              {LEGAL_DOC_LABELS[item]}
+              {t(LEGAL_DOC_LABEL_KEYS[item])}
             </button>
           ))}
         </div>
@@ -393,14 +392,14 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
               disabled={pending !== null}
               onClick={() => setLocale(item)}
             >
-              {item === "es" ? "Español (ES)" : "English (EN)"}
+              {item === "es" ? t("legal.editor.localeEs") : t("legal.editor.localeEn")}
             </button>
           ))}
         </div>
 
         <div className="field">
           <label className="label" htmlFor="legal-markdown">
-            Markdown — {LEGAL_DOC_LABELS[slug]} ({locale.toUpperCase()})
+            {t("legal.editor.markdownLabel", { doc: t(LEGAL_DOC_LABEL_KEYS[slug]), locale: locale.toUpperCase() })}
           </label>
           <textarea
             id="legal-markdown"
@@ -412,14 +411,12 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
             onChange={(event) => updateBody(event.target.value)}
           />
           {activeBody.trim().length === 0 ? (
-            <p className="muted">
-              Sin contenido en este idioma: la página pública no mostrará esta sección.
-            </p>
+            <p className="muted">{t("legal.editor.emptyBody")}</p>
           ) : null}
         </div>
 
         <div className="stack">
-          <span className="label">Insertar placeholder</span>
+          <span className="label">{t("legal.editor.insertPlaceholder")}</span>
           <div className="row row-tight">
             {LEGAL_SETTING_FIELDS.map((field) => (
               <button
@@ -436,9 +433,9 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
         </div>
 
         <div className="stack">
-          <h3 className="section-title">Vista previa</h3>
+          <h3 className="section-title">{t("legal.editor.preview")}</h3>
           <div className="preview legal-doc">
-            <h2 className="section-title">{locale === "es" ? "Español" : "English"}</h2>
+            <h2 className="section-title">{locale === "es" ? t("legal.spanishSection") : t("legal.englishSection")}</h2>
             <LegalBody body={renderLegalTokens(activeBody, settings, locale)} />
           </div>
         </div>
@@ -450,7 +447,7 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
             disabled={pending !== null}
             onClick={() => save()}
           >
-            {pending === "save" ? "Guardando…" : "Guardar"}
+            {pending === "save" ? t("legal.editor.saving") : t("legal.editor.save")}
           </button>
           <button
             type="button"
@@ -458,14 +455,14 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
             disabled={!canApprove}
             title={
               dirty
-                ? "Guarda los cambios antes de aprobar"
+                ? t("legal.editor.saveBeforeApprove")
                 : !hasSavedContent
-                  ? "Guarda el contenido primero"
+                  ? t("legal.editor.saveFirst")
                   : undefined
             }
             onClick={() => approve()}
           >
-            {pending === "approve" ? "Aprobando…" : "Aprobar contenido legal"}
+            {pending === "approve" ? t("legal.editor.approving") : t("legal.editor.approve")}
           </button>
         </div>
       </section>

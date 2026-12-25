@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { useI18n } from "@/components/i18n-provider";
 
 /**
  * Layout de las páginas públicas (legales). No usa el layout (app), que
@@ -7,16 +10,17 @@ import type { ReactNode } from "react";
  * solo ve el contenido y enlaces entre las páginas legales.
  */
 export default function PublicLayout({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
   return (
     <main className="container page legal">
       {children}
       <hr className="hairline" />
-      <nav className="legal-nav" aria-label="Páginas legales">
-        <Link href="/privacy-policy">Privacidad</Link>
+      <nav className="legal-nav" aria-label={t("legal.nav.label")}>
+        <Link href="/privacy-policy">{t("link.privacy")}</Link>
         <span aria-hidden="true"> · </span>
-        <Link href="/terms">Términos</Link>
+        <Link href="/terms">{t("link.terms")}</Link>
         <span aria-hidden="true"> · </span>
-        <Link href="/data-rights">Tus derechos</Link>
+        <Link href="/data-rights">{t("link.dataRights")}</Link>
       </nav>
     </main>
   );

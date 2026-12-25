@@ -1,0 +1,334 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const BASE_URL = "http://127.0.0.1:3010";
+const NOW = "2026-12-23T12:00:00.000Z";
+
+const ME = {
+  user: {
+    id: "user-1",
+    email: "owner@demo.local",
+    fullName: "Dueño Demo",
+    role: "owner",
+    platformRole: "admin",
+    tenantId: "tenant-1",
+    tenantName: "Casa Prueba",
+    tenantTimezone: "America/Hermosillo",
+  },
+};
+
+const ACTIVE_HEALTH = {
+  checkedAt: NOW,
+  status: "operational",
+  reasons: [],
+  database: { ok: true },
+  whatsapp: { configured: true, active: true },
+  llm: { mode: "live" },
+  pending: { handoffs: 0, humanOwned: 0 },
+  lastSuccessAt: NOW,
+  lastFailureAt: null,
+  lastAlert: null,
+};
+
+const SUMMARY = {
+  openConversations: 3,
+  automatedConversations: 2,
+  activeHandoffs: 1,
+  newLeads: 4,
+  failedMessages: 0,
+  lastEventAt: NOW,
+};
+
+function fullConfig(name = "Casa Prueba") {
+  return {
+    schemaVersion: 1,
+    retentionDays: 90,
+    business: {
+      name,
+      timezone: "America/Hermosillo",
+      languages: ["es", "en"],
+      defaultLanguage: "es",
+    },
+    assistant: {
+      enabled: true,
+      tone: "friendly",
+      fallback: "polite_decline",
+      autoReplyEnabled: true,
+      maxReplyLength: 900,
+    },
+    modules: {
+      faq: true,
+      leadCapture: true,
+      humanHandoff: false,
+      vacationRental: false,
+      tours: false,
+      restaurant: false,
+    },
+    lead: { requiredFields: ["name", "service", "date", "partySize"] },
+    handoff: { enabled: false, businessHoursOnly: false },
+    notifications: {},
+  };
+}
+
+async function mockApi(page: Page): Promise<void> {
+  await page.route("**/api/backend/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\/api\/backend\//, "");
+    const method = request.method();
+    const json = async (status: number, body: unknown) => {
+      await route.fulfill({
+        status,
+        contentType: "application/json",
+        body: JSON.stringify(body),
+      });
+    };
+
+    if (path === "me") return json(200, ME);
+    if (path === "dashboard/health") return json(200, ACTIVE_HEALTH);
+    if (path === "dashboard/summary") return json(200, SUMMARY);
+    if (path === "settings" && method === "GET") {
+      return json(200, {
+        published: fullConfig(),
+        publishedVersion: 1,
+        draft: null,
+        draftVersion: null,
+      });
+    }
+    if (path === "settings/draft" && method === "PUT") {
+      return json(200, { ok: true, version: 1 });
+    }
+    if (path === "settings/publish" && method === "POST") {
+      return json(200, { ok: true, version: 2 });
+    }
+    if (path === "knowledge" && method === "GET") {
+      return json(200, {
+        items: [
+          {
+            id: "kn-1",
+            locale: "es",
+            category: "Check-in",
+            question: "¿A qué hora es el check-in?",
+            answer: "A las 15:00",
+            status: "published",
+            updatedAt: NOW,
+          },
+        ],
+      });
+    }
+    if (path === "knowledge-gaps" && method === "GET") {
+      return json(200, { gaps: [] });
+    }
+    if (path === "conversations" && method === "GET") {
+      return json(200, {
+        conversations: [
+          {
+            id: "conv-1",
+            owner: "handoff_requested",
+            status: "open",
+            lastMessageAt: NOW,
+            contactName: "María López",
+            phone: "+5215550000001",
+            lastMessage: { body: "Hola", createdAt: NOW },
+          },
+        ],
+      });
+    }
+    if (path === "conversations/conv-1" && method === "GET") {
+      return json(200, {
+        conversation: {
+          id: "conv-1",
+          owner: "handoff_requested",
+          status: "open",
+          lastMessageAt: NOW,
+          createdAt: NOW,
+          contactName: "María López",
+          phone: "+5215550000001",
+        },
+        messages: [
+          {
+            id: "m-1",
+            sender: "customer",
+            direction: "inbound",
+            status: "received",
+            body: "Hola",
+            createdAt: NOW,
+          },
+        ],
+      });
+    }
+    if (path === "leads" && method === "GET") {
+      return json(200, {
+        leads: [
+          {
+            id: "lead-1",
+            status: "new",
+            payload: { intent: "booking_request", partySize: 4 },
+            createdAt: NOW,
+            contactName: "María López",
+            phone: "+5215550000001",
+          },
+        ],
+      });
+    }
+    if (path === "platform/legal" && method === "GET") {
+      return json(200, {
+        platformRole: "admin",
+        content: {
+          settings: {},
+          documents: {
+            "privacy-policy": { es: "# Privacidad", en: "# Privacy" },
+          },
+        },
+        status: "approved",
+        approvalMode: "legal_review",
+        approvedAt: NOW,
+        analysis: { unknown: [], unresolved: [], missingDocuments: [] },
+      });
+    }
+
+    return json(200, { ok: true });
+  });
+}
+
+async function setLocale(page: Page, locale: "es" | "en"): Promise<void> {
+  await page.addInitScript((value) => {
+    window.localStorage.setItem("ab.ui.locale.v1", value);
+  }, locale);
+}
+
+async function authenticate(page: Page): Promise<void> {
+  await page.context().addCookies([
+    { name: "ab_token", value: "e2e-session", url: BASE_URL },
+  ]);
+}
+
+test("defaults to Spanish, switches to English, persists and keeps unsaved forms", async ({
+  page,
+}) => {
+  await authenticate(page);
+  await mockApi(page);
+  await page.goto("/");
+
+  await expect(page.locator("html")).toHaveAttribute("lang", "es");
+  await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cuenta" })).toBeVisible();
+
+  await page
+    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("link", { name: "Asistente" })
+    .click();
+  await page.getByRole("link", { name: "Conocimiento" }).click();
+  await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
+  await page.getByLabel("Pregunta").fill("Borrador bilingüe");
+
+  await page.getByRole("button", { name: "Cuenta" }).click();
+  const languageGroup = page.getByRole("group", { name: "Idioma" });
+  await expect(languageGroup).toBeVisible();
+  await languageGroup.getByRole("menuitemradio", { name: "English" }).click();
+
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("heading", { name: "Knowledge" })).toBeVisible();
+  await expect(page.getByLabel("Question")).toHaveValue("Borrador bilingüe");
+  await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("link", { name: "Settings" }).click();
+  const dialog = page.getByRole("dialog", { name: "Unsaved changes" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Keep editing" }).click();
+  await expect(page.getByLabel("Question")).toHaveValue("Borrador bilingüe");
+
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("heading", { name: "Knowledge" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Account" }).click();
+  await page
+    .getByRole("group", { name: "Language" })
+    .getByRole("menuitemradio", { name: "Español" })
+    .click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "es");
+  await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
+});
+
+test("English UI covers inbox, assistant, onboarding, legal editor and public pages", async ({
+  page,
+}) => {
+  await setLocale(page, "en");
+  await authenticate(page);
+  await mockApi(page);
+  await page.goto("/");
+
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "All" })).toBeVisible();
+  await page.getByRole("button", { name: /María López/ }).click();
+  await expect(page.getByRole("heading", { name: "María López" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Take over conversation" }),
+  ).toBeVisible();
+  await expect(page.locator("[data-context-toggle]")).toHaveText("Context");
+  await page.getByRole("button", { name: "Leads" }).click();
+  await expect(page.getByRole("heading", { name: "Leads" })).toBeVisible();
+
+  await page
+    .getByRole("navigation", { name: "Sections" })
+    .getByRole("link", { name: "Assistant" })
+    .click();
+  await expect(page.getByRole("heading", { name: "Assistant" })).toBeVisible();
+  await expect(page.getByText("Open conversations")).toBeVisible();
+  await page.getByRole("link", { name: "Knowledge" }).click();
+  await expect(page.getByRole("heading", { name: "Knowledge" })).toBeVisible();
+  await expect(page.getByLabel("Category")).toBeVisible();
+  await expect(page.getByLabel("Question")).toBeVisible();
+  await expect(page.getByLabel("Approved answer")).toBeVisible();
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByLabel("Business name")).toHaveValue("Casa Prueba");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByRole("status")).toContainText("Draft saved");
+  await page.getByRole("link", { name: "Test" }).click();
+  await expect(page.getByRole("heading", { name: "Test assistant" })).toBeVisible();
+  await expect(page.getByLabel("Test question")).toBeVisible();
+
+  await page.goto("/asistente/onboarding?step=1");
+  await expect(page.getByRole("heading", { name: "Setup" })).toBeVisible();
+  await expect(page.getByText("Step 1 of 7")).toBeVisible();
+  await expect(page.getByLabel("Business name")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next" })).toBeVisible();
+
+  await page.goto("/settings/legal");
+  await expect(page.getByRole("heading", { name: "Legal content" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Privacy", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Terms", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your rights", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Full legal entity name")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
+
+  await page.goto("/privacy-policy");
+  await expect(page.locator("h1")).toHaveText("Privacy notice");
+  await expect(page.locator(".legal-doc")).toContainText("requires legal review");
+  const legalNav = page.getByRole("navigation", { name: "Legal pages" });
+  await expect(legalNav.getByRole("link", { name: "Privacy" })).toBeVisible();
+  await expect(legalNav.getByRole("link", { name: "Your rights" })).toBeVisible();
+
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByLabel("Email")).toBeVisible();
+  await expect(page.getByLabel("Password")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Terms" })).toBeVisible();
+});
+
+test("English mobile layout does not overflow horizontally", async ({ page }) => {
+  await setLocale(page, "en");
+  await authenticate(page);
+  await mockApi(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
+  const noOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  );
+  expect(noOverflow).toBe(true);
+});

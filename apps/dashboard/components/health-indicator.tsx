@@ -2,37 +2,40 @@
 
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useShellHealth } from "@/components/app-shell-provider";
+import { useI18n } from "@/components/i18n-provider";
+import type { MessageKey } from "@/lib/i18n";
 import type { ShellHealthStatus } from "@/lib/types";
 
-const COPY: Record<
+const COPY_KEYS: Record<
   ShellHealthStatus,
-  { label: string; short: string; tone: "ok" | "attention" | "danger" | "unknown" }
+  { labelKey: MessageKey; shortKey: MessageKey; tone: "ok" | "attention" | "danger" | "unknown" }
 > = {
-  operational: { label: "Asistente activo", short: "Activo", tone: "ok" },
-  attention: { label: "Requiere atención", short: "Atención", tone: "attention" },
-  disconnected: { label: "Sin conexión", short: "Sin conexión", tone: "danger" },
-  unknown: { label: "No se pudo verificar", short: "Sin verificar", tone: "unknown" },
+  operational: { labelKey: "health.status.operational", shortKey: "health.short.operational", tone: "ok" },
+  attention: { labelKey: "health.status.attention", shortKey: "health.short.attention", tone: "attention" },
+  disconnected: { labelKey: "health.status.disconnected", shortKey: "health.short.disconnected", tone: "danger" },
+  unknown: { labelKey: "health.status.unknown", shortKey: "health.short.unknown", tone: "unknown" },
 };
 
 export function HealthIndicator() {
+  const { t } = useI18n();
   const { health, loading, status } = useShellHealth();
   const verifying = loading && !health;
-  const copy = verifying
-    ? { label: "Verificando…", short: "Verificando", tone: "unknown" as const }
-    : COPY[status];
+  const label = verifying ? t("health.verifying") : t(COPY_KEYS[status].labelKey);
+  const short = verifying ? t("health.verifyingShort") : t(COPY_KEYS[status].shortKey);
+  const tone = verifying ? ("unknown" as const) : COPY_KEYS[status].tone;
   const ariaLabel = verifying
-    ? "Verificando salud del asistente"
-    : `${copy.label}. Ver detalle de salud del asistente`;
+    ? t("health.aria.verifying")
+    : t("health.aria.detail", { label });
 
   return (
     <Link
       href="/asistente?tab=resumen#salud"
-      className={`health-indicator health-${copy.tone}`}
+      className={`health-indicator health-${tone}`}
       aria-label={ariaLabel}
     >
-      <span className={`health-dot health-dot-${copy.tone}`} aria-hidden="true" />
-      <span className="health-label health-label-long">{copy.label}</span>
-      <span className="health-label health-label-short">{copy.short}</span>
+      <span className={`health-dot health-dot-${tone}`} aria-hidden="true" />
+      <span className="health-label health-label-long">{label}</span>
+      <span className="health-label health-label-short">{short}</span>
     </Link>
   );
 }

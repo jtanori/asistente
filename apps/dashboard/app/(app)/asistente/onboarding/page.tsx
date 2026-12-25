@@ -4,7 +4,7 @@ import { LoadingState } from "@/components/ui";
 
 export default function AssistantOnboardingPage() {
   return (
-    <Suspense fallback={<LoadingState label="Cargando puesta en marcha…" variant="block" />}>
+    <Suspense fallback={<LoadingState variant="block" />}>
       <OnboardingWizard />
     </Suspense>
   );

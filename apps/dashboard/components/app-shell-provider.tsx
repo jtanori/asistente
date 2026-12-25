@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import { api, messageFromBody } from "@/lib/api";
 import { resolveTimeZone } from "@/lib/format";
 import type {
@@ -41,6 +42,11 @@ const ShellHealthContext = createContext<ShellHealthContextValue | null>(null);
 const HEALTH_POLL_MS = 60_000;
 
 export function AppShellProvider({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
   const [user, setUser] = useState<MeUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +71,7 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
       .catch((cause: unknown) => {
         if (!active || seq !== userRequestSeq.current) return;
         if (controller.signal.aborted) return;
-        setError(messageFromBody(cause, "No se pudo cargar tu cuenta."));
+        setError(messageFromBody(cause, tRef.current("shell.error.userLoad")));
       })
       .finally(() => {
         if (active && seq === userRequestSeq.current) setLoading(false);
@@ -92,7 +98,7 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
         if (controller.signal.aborted) return;
         setHealth(null);
         setHealthError(
-          messageFromBody(cause, "No se pudo verificar la salud del asistente."),
+          messageFromBody(cause, tRef.current("shell.error.healthLoad")),
         );
       })
       .finally(() => {
@@ -131,7 +137,7 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
       return true;
     } catch (cause) {
       if (seq !== userRequestSeq.current) return false;
-      setError(messageFromBody(cause, "No se pudo cargar tu cuenta."));
+      setError(messageFromBody(cause, tRef.current("shell.error.userLoad")));
       return false;
     } finally {
       if (seq === userRequestSeq.current) setLoading(false);

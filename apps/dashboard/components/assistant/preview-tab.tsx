@@ -2,17 +2,19 @@
 
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useEffect, useRef, useState } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import { ErrorState, InlineNotice, LoadingState } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
-import { INTENT_LABELS } from "@/lib/format";
+import { formatNumber, intentLabel } from "@/lib/format";
 import {
-  LEAD_FIELD_LABELS,
   PREVIEW_EXAMPLES,
   PREVIEW_TEXT_MAX,
   answerTypeLabel,
   languageLabel,
+  previewLeadFieldLabel,
   trimPreviewHistory,
 } from "@/lib/preview";
+import type { Translator } from "@/lib/i18n";
 import type {
   PreviewContext,
   PreviewHistoryTurn,
@@ -34,68 +36,84 @@ interface LastAttempt {
   entryId: string;
 }
 
-function previewErrorMessage(cause: unknown): string {
+function previewErrorMessage(cause: unknown, t: Translator): string {
   if (cause instanceof ApiError) {
-    if (cause.status === 429) return "Demasiadas pruebas seguidas; espera un momento.";
-    if (cause.status === 409) return "Guarda o publica una configuración para probar.";
-    if (cause.status === 422) return "Revisa el texto de la prueba e intenta de nuevo.";
-    if (cause.status >= 500) return "No se pudo generar la respuesta. Intenta de nuevo.";
+    if (cause.status === 429) return t("preview.error.rateLimit");
+    if (cause.status === 409) return t("preview.error.config");
+    if (cause.status === 422) return t("preview.error.validation");
+    if (cause.status >= 500) return t("preview.error.server");
   }
-  return "No se pudo conectar con el asistente. Intenta de nuevo.";
+  return t("preview.error.connect");
 }
 
-function skipNoticeText(reason: PreviewSkipReason | undefined): string {
-  if (reason === "assistant_disabled") {
-    return "El asistente está desactivado en la configuración.";
-  }
-  if (reason === "auto_reply_disabled") {
-    return "Las respuestas automáticas están desactivadas en la configuración.";
-  }
-  return "El asistente no respondería con la configuración actual.";
+function skipNoticeText(reason: PreviewSkipReason | undefined, t: Translator): string {
+  if (reason === "assistant_disabled") return t("preview.skip.assistantDisabled");
+  if (reason === "auto_reply_disabled") return t("preview.skip.autoReplyDisabled");
+  return t("preview.skip.default");
 }
 
-function ResponseMeta({ response }: { response: PreviewResponse }) {
+function ResponseMeta({
+  response,
+  t,
+}: {
+  response: PreviewResponse;
+  t: Translator;
+}) {
   const leadText = response.lead
     ? [
-        response.lead.name ? `Nombre: ${response.lead.name}` : null,
-        response.lead.service ? `Servicio: ${response.lead.service}` : null,
-        response.lead.date ? `Fecha: ${response.lead.date}` : null,
-        response.lead.partySize !== null ? `Personas: ${response.lead.partySize}` : null,
+        response.lead.name
+          ? t("preview.lead.name", { value: response.lead.name })
+          : null,
+        response.lead.service
+          ? t("preview.lead.service", { value: response.lead.service })
+          : null,
+        response.lead.date
+          ? t("preview.lead.date", { value: response.lead.date })
+          : null,
+        response.lead.partySize !== null
+          ? t("preview.lead.partySize", { value: response.lead.partySize })
+          : null,
       ]
         .filter(Boolean)
         .join(" · ")
     : "";
   const missingText = response.missingFields
-    .map((field) => LEAD_FIELD_LABELS[field] ?? field)
+    .map((field) => previewLeadFieldLabel(field, t))
     .join(", ");
 
   return (
     <div className="preview-meta">
       <div className="row preview-badges">
         {response.language ? (
-          <span className="badge">{languageLabel(response.language)}</span>
+          <span className="badge">{languageLabel(response.language, t)}</span>
         ) : null}
         {response.intent ? (
-          <span className="badge">{INTENT_LABELS[response.intent] ?? response.intent}</span>
+          <span className="badge">{intentLabel(response.intent, t)}</span>
         ) : null}
         {response.answerType ? (
-          <span className="badge">{answerTypeLabel(response.answerType)}</span>
+          <span className="badge">{answerTypeLabel(response.answerType, t)}</span>
         ) : null}
         <span className="badge">
-          {response.wouldHandoff ? "Pasaría a persona: Sí" : "Pasaría a persona: No"}
+          {response.wouldHandoff
+            ? t("preview.meta.handoffYes")
+            : t("preview.meta.handoffNo")}
         </span>
-        {response.tier === 0 ? <span className="badge">Respuesta rápida</span> : null}
+        {response.tier === 0 ? (
+          <span className="badge">{t("preview.meta.quickReply")}</span>
+        ) : null}
       </div>
 
       {response.sources.length > 0 ? (
         <div className="preview-sources">
-          <p className="meta flush">Fuentes usadas:</p>
+          <p className="meta flush">{t("preview.meta.sources")}</p>
           <ul>
             {response.sources.map((source) => (
               <li key={source.id}>
                 <span>{source.question}</span>{" "}
                 <span className={`badge badge-${source.status}`}>
-                  {source.status === "draft" ? "Borrador" : "Publicada"}
+                  {source.status === "draft"
+                    ? t("knowledge.status.draft")
+                    : t("knowledge.status.published")}
                 </span>
               </li>
             ))}
@@ -105,14 +123,20 @@ function ResponseMeta({ response }: { response: PreviewResponse }) {
 
       {response.lead || response.missingFields.length > 0 ? (
         <div className="preview-lead">
-          <p className="meta flush">Datos de cliente que detectaría (sin guardar):</p>
+          <p className="meta flush">{t("preview.meta.leadDetected")}</p>
           {leadText ? <p className="flush">{leadText}</p> : null}
-          {missingText ? <p className="meta flush">Faltarían: {missingText}</p> : null}
+          {missingText ? (
+            <p className="meta flush">
+              {t("preview.meta.missing", { fields: missingText })}
+            </p>
+          ) : null}
         </div>
       ) : null}
 
       {response.handoffReason ? (
-        <p className="meta flush">Motivo de traspaso: {response.handoffReason}</p>
+        <p className="meta flush">
+          {t("preview.meta.handoffReason", { reason: response.handoffReason })}
+        </p>
       ) : null}
     </div>
   );
@@ -125,6 +149,11 @@ export function PreviewTab({
   embedded?: boolean;
   onPreviewSuccess?: () => void;
 } = {}) {
+  const { locale, t } = useI18n();
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
   const [entries, setEntries] = useState<PreviewEntry[]>([]);
   const [history, setHistory] = useState<PreviewHistoryTurn[]>([]);
   const [context, setContext] = useState<PreviewContext | null>(null);
@@ -217,7 +246,7 @@ export function PreviewTab({
         onPreviewSuccess?.();
       }
     } catch (cause) {
-      setError(previewErrorMessage(cause));
+      setError(previewErrorMessage(cause, tRef.current));
     } finally {
       setPending(false);
     }
@@ -259,11 +288,9 @@ export function PreviewTab({
       <div className="row-between">
         <div>
           {embedded ? null : (
-            <h2 className="section-title flush">Probar asistente</h2>
+            <h2 className="section-title flush">{t("preview.title")}</h2>
           )}
-          <p className="meta flush">
-            Simulación local: no se envía por WhatsApp ni se guarda la conversación.
-          </p>
+          <p className="meta flush">{t("preview.subtitle")}</p>
         </div>
         <button
           type="button"
@@ -271,7 +298,7 @@ export function PreviewTab({
           onClick={resetConversation}
           disabled={pending || (entries.length === 0 && error === null)}
         >
-          Nueva conversación
+          {t("preview.newConversation")}
         </button>
       </div>
 
@@ -284,47 +311,45 @@ export function PreviewTab({
               }`}
             >
               {context.configSource === "draft"
-                ? `Probando borrador guardado${
-                    context.configVersion ? ` v${context.configVersion}` : ""
-                  } (no publicado)`
-                : "Usando configuración publicada"}
+                ? context.configVersion
+                  ? t("preview.config.draftVersion", { version: context.configVersion })
+                  : t("preview.config.draft")
+                : t("preview.config.published")}
             </span>
             <span className="meta">
-              Conocimiento: {context.knowledgePublished} publicadas · {context.knowledgeDraft}{" "}
-              borradores
+              {t("preview.config.knowledge", {
+                published: formatNumber(context.knowledgePublished, locale),
+                draft: formatNumber(context.knowledgeDraft, locale),
+              })}
             </span>
           </>
         ) : (
-          <span className="meta">
-            Se probará la configuración borrador guardada o, si no hay, la publicada.
-          </span>
+          <span className="meta">{t("preview.config.unknown")}</span>
         )}
       </div>
-      <p className="meta flush">
-        Para probar cambios sin guardar, guarda primero un borrador en Configuración.
-      </p>
+      <p className="meta flush">{t("preview.config.hint")}</p>
       {context && context.knowledgeDraft > 0 ? (
-        <InlineNotice tone="warning">
-          La prueba incluye borradores de conocimiento; no se usan en producción hasta
-          publicarse.
-        </InlineNotice>
+        <InlineNotice tone="warning">{t("preview.config.draftNotice")}</InlineNotice>
       ) : null}
 
       {entries.length === 0 ? (
         <div className="preview-empty">
-          <p className="muted flush">Escribe una pregunta o prueba uno de estos ejemplos.</p>
+          <p className="muted flush">{t("preview.empty")}</p>
           <div className="row preview-examples">
-            {PREVIEW_EXAMPLES.map((example) => (
-              <button
-                key={example.label}
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => fillExample(example.text)}
-                disabled={pending}
-              >
-                {example.label}
-              </button>
-            ))}
+            {PREVIEW_EXAMPLES.map((example) => {
+              const text = t(example.key);
+              return (
+                <button
+                  key={example.key}
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => fillExample(text)}
+                  disabled={pending}
+                >
+                  {text}
+                </button>
+              );
+            })}
           </div>
         </div>
       ) : (
@@ -332,7 +357,7 @@ export function PreviewTab({
           ref={threadRef}
           className="thread preview-thread"
           role="log"
-          aria-label="Conversación de prueba"
+          aria-label={t("preview.aria.thread")}
           aria-live="polite"
           onScroll={handleThreadScroll}
         >
@@ -345,7 +370,7 @@ export function PreviewTab({
                   data-preview-role="user"
                 >
                   <div className="bubble">{entry.content}</div>
-                  <span className="caption">Tú</span>
+                  <span className="caption">{t("preview.caption.you")}</span>
                 </div>
               );
             }
@@ -357,8 +382,8 @@ export function PreviewTab({
                   data-preview-role="assistant"
                 >
                   <div className="bubble">{entry.content}</div>
-                  <span className="caption">Asistente (simulación)</span>
-                  {entry.response ? <ResponseMeta response={entry.response} /> : null}
+                  <span className="caption">{t("preview.caption.assistant")}</span>
+                  {entry.response ? <ResponseMeta response={entry.response} t={t} /> : null}
                 </div>
               );
             }
@@ -370,12 +395,12 @@ export function PreviewTab({
                 role="status"
               >
                 <div className="preview-skip-box">
-                  <p className="flush">{skipNoticeText(entry.skipReason)}</p>
+                  <p className="flush">{skipNoticeText(entry.skipReason, t)}</p>
                   <Link
                     href="/asistente?tab=configuracion"
                     className="btn btn-secondary mt-8"
                   >
-                    Ir a Configuración
+                    {t("preview.goToSettings")}
                   </Link>
                 </div>
               </div>
@@ -385,7 +410,7 @@ export function PreviewTab({
         </div>
       )}
 
-      {pending ? <LoadingState label="Probando respuesta…" /> : null}
+      {pending ? <LoadingState label={t("preview.loading")} /> : null}
 
       {error ? (
         <ErrorState message={error} onRetry={lastAttempt && !pending ? retry : undefined} />
@@ -393,7 +418,7 @@ export function PreviewTab({
 
       <div className="field preview-composer">
         <label className="label" htmlFor="preview-question">
-          Pregunta de prueba
+          {t("preview.form.label")}
         </label>
         <textarea
           id="preview-question"
@@ -402,7 +427,7 @@ export function PreviewTab({
           rows={2}
           value={composer}
           maxLength={PREVIEW_TEXT_MAX}
-          placeholder="Escribe una pregunta para el asistente…"
+          placeholder={t("preview.form.placeholder")}
           disabled={pending}
           aria-describedby="preview-question-help"
           onChange={(event) => setComposer(event.target.value)}
@@ -419,7 +444,7 @@ export function PreviewTab({
         />
         <div className="row-between">
           <p id="preview-question-help" className="meta flush">
-            Enter envía · Shift+Enter hace un salto de línea
+            {t("preview.form.help")}
           </p>
           <span className="meta">
             {composer.length}/{PREVIEW_TEXT_MAX}
@@ -434,7 +459,7 @@ export function PreviewTab({
           onClick={submit}
           disabled={pending || composer.trim().length === 0}
         >
-          {pending ? "Enviando…" : "Enviar"}
+          {pending ? t("preview.form.sending") : t("preview.form.send")}
         </button>
       </div>
     </div>

@@ -2,6 +2,7 @@
 
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useAppShell, useShellHealth } from "@/components/app-shell-provider";
+import { useI18n } from "@/components/i18n-provider";
 import { ErrorState, LoadingState } from "@/components/ui";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
@@ -27,6 +28,7 @@ function readTryDone(key: string | null): boolean {
 }
 
 export function OnboardingBanner() {
+  const { t } = useI18n();
   const { user } = useAppShell();
   const { health } = useShellHealth();
   const [settings, setSettings] = useState<SettingsResponse | null>(null);
@@ -62,17 +64,20 @@ export function OnboardingBanner() {
 
   if (loading) {
     return (
-      <section className="onboarding-banner" aria-label="Puesta en marcha">
-        <LoadingState label="Cargando puesta en marcha…" />
+      <section className="onboarding-banner" aria-label={t("onboarding.banner.aria")}>
+        <LoadingState label={t("onboarding.banner.loading")} />
       </section>
     );
   }
 
   if (error || !settings) {
     return (
-      <section className="onboarding-banner onboarding-banner-error" aria-label="Puesta en marcha">
+      <section
+        className="onboarding-banner onboarding-banner-error"
+        aria-label={t("onboarding.banner.aria")}
+      >
         <ErrorState
-          message="No se pudo cargar la puesta en marcha."
+          message={t("onboarding.banner.loadError")}
           onRetry={() => {
             setLoading(true);
             setError(false);
@@ -80,52 +85,58 @@ export function OnboardingBanner() {
           }}
         />
         <Link href="/asistente/onboarding" className="btn btn-secondary">
-          Ir a la puesta en marcha
+          {t("onboarding.banner.goTo")}
         </Link>
       </section>
     );
   }
 
-  const fallbackName = user?.tenantName?.trim() || "Mi negocio";
+  const fallbackName = user?.tenantName?.trim() || t("common.businessFallback");
   const config = normalizeLoadedConfig(settings.draft ?? settings.published ?? {}, fallbackName);
   const tryDone = readTryDone(tryStorageKey(user?.tenantId, user?.id));
-  const progress = deriveOnboardingSteps({
-    config,
-    settings,
-    knowledge,
-    health,
-    tryDone,
-  });
+  const progress = deriveOnboardingSteps(
+    {
+      config,
+      settings,
+      knowledge,
+      health,
+      tryDone,
+    },
+    t,
+  );
   const href = progress.nextStepId
     ? `/asistente/onboarding?step=${onboardingStepNumber(progress.nextStepId)}`
     : "/asistente/onboarding";
 
   if (progress.completed === progress.total) {
     return (
-      <section className="onboarding-banner" aria-label="Puesta en marcha">
+      <section className="onboarding-banner" aria-label={t("onboarding.banner.aria")}>
         <div>
-          <p className="flush onboarding-banner-title">Puesta en marcha completada</p>
-          <p className="meta flush">Tu asistente está configurado y publicado.</p>
+          <p className="flush onboarding-banner-title">
+            {t("onboarding.banner.completedTitle")}
+          </p>
+          <p className="meta flush">{t("onboarding.banner.completedDetail")}</p>
         </div>
         <Link href="/asistente/onboarding" className="btn btn-secondary">
-          Revisar
+          {t("onboarding.banner.review")}
         </Link>
       </section>
     );
   }
 
   return (
-    <section className="onboarding-banner" aria-label="Puesta en marcha">
+    <section className="onboarding-banner" aria-label={t("onboarding.banner.aria")}>
       <div>
         <p className="flush onboarding-banner-title">
-          Puesta en marcha · {progress.completed}/{progress.total} pasos
+          {t("onboarding.banner.progress", {
+            completed: progress.completed,
+            total: progress.total,
+          })}
         </p>
-        <p className="meta flush">
-          Te guiamos para dejar tu asistente listo sin editar JSON.
-        </p>
+        <p className="meta flush">{t("onboarding.banner.hint")}</p>
       </div>
       <Link href={href} className="btn btn-primary">
-        Continuar puesta en marcha
+        {t("onboarding.banner.continue")}
       </Link>
     </section>
   );

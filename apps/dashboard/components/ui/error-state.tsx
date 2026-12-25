@@ -1,4 +1,7 @@
+"use client";
+
 import type { ReactNode } from "react";
+import { useI18n } from "@/components/i18n-provider";
 
 interface ErrorStateProps {
   title?: string;
@@ -12,9 +15,11 @@ export function ErrorState({
   title,
   message,
   onRetry,
-  retryLabel = "Reintentar",
+  retryLabel,
   className,
 }: ErrorStateProps) {
+  const { t } = useI18n();
+  const resolvedRetryLabel = retryLabel ?? t("common.retry");
   return (
     <div
       className={`error-box state-error${className ? ` ${className}` : ""}`}
@@ -24,7 +29,7 @@ export function ErrorState({
       <p className={title ? "state-message" : "flush"}>{message}</p>
       {onRetry ? (
         <button type="button" className="btn btn-secondary mt-8" onClick={onRetry}>
-          {retryLabel}
+          {resolvedRetryLabel}
         </button>
       ) : null}
     </div>
