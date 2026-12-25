@@ -1,7 +1,7 @@
 ---
 title: "Tus derechos (ARCO) — Asistente Casa Pelícano"
 description: "Cómo ejercer tus derechos de acceso, rectificación, cancelación y oposición sobre tus datos personales."
-status: draft
+status: approved
 ---
 
 ## Español

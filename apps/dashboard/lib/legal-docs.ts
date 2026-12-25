@@ -65,6 +65,14 @@ export function loadLegalDoc(fileName: string): LegalDoc {
   return parseFrontmatter(readFileSync(fullPath, "utf8"), fileName);
 }
 
+export function tryLoadLegalDoc(fileName: string): LegalDoc | null {
+  try {
+    return loadLegalDoc(fileName);
+  } catch {
+    return null;
+  }
+}
+
 export function splitBilingualBody(body: string): { es?: string; en?: string } {
   const match = /^## English\s*$/m.exec(body);
   if (!match || match.index === undefined) {

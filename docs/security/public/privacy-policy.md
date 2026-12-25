@@ -1,7 +1,7 @@
 ---
 title: "Aviso de privacidad integral — Wasistant"
 description: "Aviso de privacidad integral conforme a la LFPDPPP 2025 para los servicios de mensajería automatizada de Wasistant."
-status: draft
+status: approved
 ---
 
 ## Español

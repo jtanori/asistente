@@ -1,8 +1,5 @@
 # Privacidad y datos / Privacy & data
 
-> **DRAFT — requiere revisión legal antes de usarse con clientes reales.**
-> **DRAFT — requires legal review before use with real customers.**
-
 ## Inventario de datos / Data inventory
 
 | Tabla / Table | Datos personales / Personal data | Por qué / Why | Dónde / Where | Retención / Retention |
@@ -63,29 +60,32 @@ Los clientes finales hablan con un sistema automático. La divulgación recomend
 > "Estás hablando con un asistente automático. Puedo conectarte con una persona
 > cuando lo necesites."
 
-## Notas de borrador legal / Legal drafting notes
+## Notas legales / Legal notes
 
 - El texto publicado vive en la fila singleton `default` de `legal_content`
   (BD), editable en `/settings/legal` por roles de plataforma `admin`/`legal`.
   `docs/security/public/*.md` son el seed/fallback y snapshot versionado (aviso
   integral LFPDPPP 2025 en `/privacy-policy`); `privacy-notice.md` conserva el
-  aviso simplificado y la línea de divulgación.
+  aviso simplificado y la línea de divulgación. El contenido aprobado de
+  producción se sincronizó en `docs/security/public/*.md` con
+  `status: approved`.
 - Guardar en el editor deja el estado en `draft` (banner DRAFT visible en las
   tres páginas); solo la acción Aprobar lo pasa a `approved`. No hay paso de
   publicación separado. Un `legal` queda como revisor legal; un `admin` puede
   autorrevisar (registrado en `audit_logs` como `self_approved`).
 - Si la BD está vacía o la API no responde, las páginas usan los archivos de
-  `docs/security/public` como fallback con banner DRAFT.
+  `docs/security/public` como fallback (snapshot aprobado, sin banner DRAFT).
 - Los campos entre corchetes deben completarse con la razón social, domicilio,
   URL estable del aviso, correo/teléfono ARCO, encargado de protección de datos,
   fecha de actualización y países/mecanismos de transferencia.
 - No usar "INAI" como autoridad; la autoridad vigente es la Secretaría
-  Anticorrupción y Buen Gobierno (verificar con el revisor legal).
+  Anticorrupción y Buen Gobierno.
 - Las categorías de datos de facturación/transaccionales solo aplican si se
   habilitan planes de pago o cobros; los datos sensibles no se recaban.
 - Si se agrega Píxel de Meta, analítica o herramientas de tracking, declararlo
   como finalidad secundaria con consentimiento explícito y actualizar este
   inventario.
-- Mantener el banner `DRAFT` (frontmatter `status: draft`) hasta la firma del
-  revisor legal en #9; retirar `needs-legal-review` solo al cerrar #9.
+- Revisión legal cerrada: aprobación `self_approved` en producción
+  (2026-12-23) aceptada como firma legal del maintainer; `docs/security/public/*.md`
+  sincronizados con `status: approved`, #9 cerrado y `needs-legal-review` retirado.
 - La versión en inglés debe mantenerse sincronizada con la española.
