@@ -1,13 +1,12 @@
 # Términos del servicio / Terms of service
 
-> **DRAFT — requiere revisión legal antes de usarse con clientes reales.**
-> **DRAFT — requires legal review before use with real customers.**
+> Aprobado: contenido legal aprobado en producción (`self_approved`,
+> 2026-12-23) y sincronizado con `docs/security/public/terms.md`; #9 cerrado.
 >
 > Fuente de verdad de la página pública `/terms`
 > (`apps/dashboard/app/(public)/terms/page.tsx`). Editar aquí primero y
 > reflejar el cambio en la página. Derivado de `privacy.md` (inventario,
-> retención, encargados) y `privacy-notice.md`; no existía un documento de
-> términos previo.
+> retención, encargados) y `privacy-notice.md`.
 
 ## Español
 

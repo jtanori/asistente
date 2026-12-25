@@ -321,8 +321,10 @@ Reglas del editor:
   menos un idioma (`es` o `en`); un idioma vacío simplemente no se muestra en la
   página pública.
 - Si la fila no existe o la API no responde, las páginas públicas usan
-  `docs/security/public/*.md` como seed/fallback (con banner DRAFT). Los datos
-  de ejemplo se cargan en el editor si la BD está vacía.
+  `docs/security/public/*.md` y `settings.json` como seed/fallback y respetan el
+  `status` de su frontmatter (snapshot `approved`, sin banner DRAFT ni
+  placeholders pendientes). Los datos de ejemplo se cargan en el editor si la
+  BD está vacía.
 - Cada guardado/aprobación queda en `audit_logs` (`tenant_id = NULL`,
   `legal_content.updated` / `legal_content.approved`).
 

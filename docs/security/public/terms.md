@@ -1,7 +1,7 @@
 ---
 title: "Términos del servicio — Asistente Casa Pelícano"
 description: "Condiciones de uso del asistente automático de Casa Pelícano por WhatsApp."
-status: draft
+status: approved
 ---
 
 ## Español

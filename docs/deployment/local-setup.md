@@ -123,9 +123,12 @@ el mecanismo de secretos de Docker.
 
 Las páginas públicas `/privacy-policy`, `/terms` y `/data-rights` renderizan los
 Markdown de `docs/security/public/` (`privacy-policy.md`, `terms.md`,
-`data-rights.md`). El frontmatter `status: draft` muestra el banner DRAFT;
-`status: approved` lo oculta. En local se leen del repo; se puede fijar
-`LEGAL_DOCS_DIR` para apuntar a otro directorio.
+`data-rights.md`) y resuelven sus placeholders `{{legal.*}}` con
+`docs/security/public/settings.json` como fallback. El frontmatter
+`status: draft` muestra el banner DRAFT; `status: approved` lo oculta. El
+snapshot del repo está en `status: approved` con los settings aprobados
+conforme a la aprobación legal registrada en #9. En local se leen del repo; se
+puede fijar `LEGAL_DOCS_DIR` para apuntar a otro directorio.
 
 ### LLM en local
 

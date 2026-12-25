@@ -1,8 +1,5 @@
 # Aviso de privacidad / Privacy notice
 
-> **DRAFT — requiere revisión legal antes de publicarlo.**
-> **DRAFT — requires legal review before publishing.**
-
 El **aviso de privacidad integral** vigente se publica en `/privacy-policy`
 desde la tabla `legal_content` (editable en `/settings/legal`); los archivos de
 `docs/security/public/` son el seed/fallback versionado. Este documento conserva
@@ -50,4 +47,4 @@ pipeline behaviour and message count stay unchanged):
 > "You're talking to an automated assistant. I can connect you with a person
 > whenever you need."
 
-Operator TODO: legal review of all texts before the pilot (#9).
+Legal review completed: production `self_approved` content (2026-12-23) accepted as maintainer legal sign-off; repo docs synced for #9.

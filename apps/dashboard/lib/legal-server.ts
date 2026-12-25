@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { loadSeedLegalContent } from "./legal-docs";
+import { loadSeedLegalContent, tryLoadLegalDoc } from "./legal-docs";
 import type {
   LegalContent,
   LegalDocSlug,
@@ -38,11 +38,13 @@ export interface PublicLegalDocumentData {
 
 export async function loadPublicLegalDocument(slug: LegalDocSlug): Promise<PublicLegalDocumentData> {
   const remote = await fetchPublicLegal();
-  const content = remote?.content ?? loadSeedLegalContent();
-  const status: LegalStatus = remote?.status ?? "draft";
+  const seedContent = loadSeedLegalContent();
+  const content = remote?.content ?? seedContent;
+  const status: LegalStatus =
+    remote?.status ?? tryLoadLegalDoc(`${slug}.md`)?.status ?? "draft";
   const doc = content.documents[slug];
   const hasBody = Boolean(doc?.es?.trim() || doc?.en?.trim());
-  const effectiveDoc = hasBody ? doc : loadSeedLegalContent().documents[slug];
+  const effectiveDoc = hasBody ? doc : seedContent.documents[slug];
 
   return {
     status,
