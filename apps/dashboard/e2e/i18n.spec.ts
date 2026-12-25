@@ -307,7 +307,7 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
 
   await page.goto("/privacy-policy");
   await expect(page.locator("h1")).toHaveText("Privacy notice");
-  await expect(page.locator(".legal-doc")).toContainText("requires legal review");
+  await expect(page.locator(".legal-doc")).not.toContainText("requires legal review");
   const legalNav = page.getByRole("navigation", { name: "Legal pages" });
   await expect(legalNav.getByRole("link", { name: "Privacy" })).toBeVisible();
   await expect(legalNav.getByRole("link", { name: "Your rights" })).toBeVisible();
