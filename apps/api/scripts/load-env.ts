@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 /**
  * Minimal .env loader for standalone scripts: only DATABASE_URL and friends
  * are needed here, so these scripts must not run full env validation.
- * Falls back to a tiny parser on Node 20 (no process.loadEnvFile there).
+ * Falls back to a tiny parser on runtimes before Node 21.7 (no process.loadEnvFile).
  *
  * Secret-manager injection: any `VAR_FILE=/path` in the environment is read
  * and exposed as `VAR` (same convention as apps/api/src/env.ts), so the

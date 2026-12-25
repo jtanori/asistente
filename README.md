@@ -23,7 +23,7 @@ afterwards and is re-run by a 60s sweeper for anything that crashed mid-flight.
 
 ## Setup (local)
 
-Requirements: Node.js ≥ 20.19, Docker with Compose v2, and pnpm 12.30.1
+Requirements: Node.js 24 LTS (`engines.node` ≥ 24.0.0), Docker with Compose v2, and pnpm 12.30.1
 (`corepack enable` reads `packageManager` from `package.json`).
 
 ```bash

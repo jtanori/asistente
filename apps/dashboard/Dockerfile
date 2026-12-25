@@ -2,7 +2,7 @@
 # Build context is the repo root: docker build -f apps/dashboard/Dockerfile .
 # syntax=docker/dockerfile:1
 
-FROM node:20-alpine AS base
+FROM node:24-alpine AS base
 # Exact pnpm version from package.json "packageManager". Installed globally
 # under /usr/local so the unprivileged `node` user can run it offline (no
 # corepack download at container start).
