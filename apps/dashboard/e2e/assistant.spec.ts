@@ -781,7 +781,7 @@ test("knowledge form confirms before discarding unsaved changes on tab navigatio
   await expect(page.getByLabel("Nombre del negocio")).toBeVisible();
 });
 
-test("browser back preserves the unsaved knowledge draft in sessionStorage", async ({
+test("browser back guard preserves knowledge form on cancel and supports explicit discard", async ({
   page,
 }) => {
   const state = initialState();
@@ -792,14 +792,109 @@ test("browser back preserves the unsaved knowledge draft in sessionStorage", asy
   await expect(page).toHaveURL(/tab=conocimiento/);
   await page.getByLabel("Pregunta").fill("Borrador con historial");
 
+  const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
   await page.goBack();
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/tab=conocimiento/);
+  await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador con historial");
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/tab=conocimiento/);
+  await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador con historial");
+
+  await page.goBack();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Seguir editando" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/tab=conocimiento/);
+  await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador con historial");
+
+  await page.goBack();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Descartar y salir" }).click();
   await expect(page).toHaveURL(/\/asistente$/);
   await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
 
   await page.goForward();
   await expect(page).toHaveURL(/tab=conocimiento/);
-  await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador con historial");
-  await expect(page.getByRole("status")).toContainText("Recuperamos un borrador sin guardar.");
+  await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
+});
+
+test("browser forward history stays available after a knowledge form becomes dirty", async ({
+  page,
+}) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/asistente?tab=conocimiento");
+  await expect(page.getByLabel("Pregunta")).toBeVisible();
+  await page.getByRole("link", { name: "Configuración" }).click();
+  await expect(page).toHaveURL(/tab=configuracion/);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/tab=conocimiento/);
+  await expect(page.getByLabel("Pregunta")).toBeVisible();
+  await page.getByLabel("Pregunta").fill("Borrador con Forward");
+
+  const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
+  await page.goForward();
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/tab=conocimiento/);
+  await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador con Forward");
+
+  await dialog.getByRole("button", { name: "Seguir editando" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/tab=conocimiento/);
+  await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador con Forward");
+
+  await page.goForward();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Descartar y salir" }).click();
+  await expect(page).toHaveURL(/tab=configuracion/);
+  await expect(page.getByLabel("Nombre del negocio")).toBeVisible();
+});
+
+test("browser back guard can save a settings draft before leaving", async ({ page }) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/asistente");
+  await page.getByRole("link", { name: "Configuración" }).click();
+  await expect(page).toHaveURL(/tab=configuracion/);
+  await expect(page.getByLabel("Nombre del negocio")).toBeVisible();
+  await page.getByLabel("Nombre del negocio").fill("Cambio con Back");
+
+  const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
+  await page.goBack();
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/tab=configuracion/);
+  await dialog.getByRole("button", { name: "Guardar borrador y salir" }).click();
+  await expect.poll(() => state.lastDraftPut).toBeTruthy();
+  const draftBody = state.lastDraftPut as { config: Record<string, unknown> };
+  expect(draftBody.config.business).toMatchObject({ name: "Cambio con Back" });
+  await expect(page).toHaveURL(/\/asistente$/);
+  await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
+});
+
+test("browser back and forward navigate normally without unsaved changes", async ({ page }) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/asistente");
+  await page.getByRole("link", { name: "Conocimiento" }).click();
+  await expect(page).toHaveURL(/tab=conocimiento/);
+  await page.getByRole("link", { name: "Configuración" }).click();
+  await expect(page).toHaveURL(/tab=configuracion/);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/tab=conocimiento/);
+  await expect(page.getByRole("dialog", { name: "Cambios sin guardar" })).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/asistente$/);
+  await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(/tab=conocimiento/);
+  await page.goForward();
+  await expect(page).toHaveURL(/tab=configuracion/);
+  await expect(page.getByLabel("Nombre del negocio")).toBeVisible();
 });
 
 test("settings structured editor saves draft, publishes and maps errors", async ({ page }) => {
