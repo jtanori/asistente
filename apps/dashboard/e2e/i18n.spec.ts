@@ -299,9 +299,9 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
 
   await page.goto("/settings/legal");
   await expect(page.getByRole("heading", { name: "Legal content" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Privacy" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Terms" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Your rights" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Privacy", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Terms", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your rights", exact: true })).toBeVisible();
   await expect(page.getByLabel("Full legal entity name")).toBeVisible();
   await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
 
