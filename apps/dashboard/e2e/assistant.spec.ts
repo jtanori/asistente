@@ -42,6 +42,7 @@ interface MockState {
     updatedAt: string;
   }>;
   knowledgeValidationOnce?: Array<{ path: string; message: string }>;
+  knowledgeHiddenIds: string[];
   gaps: Array<{
     normalizedQuestion: string | null;
     sampleQuestion: string | null;
@@ -125,6 +126,7 @@ function initialState(): MockState {
     },
     publishConflictRemaining: 0,
     editConflictRemaining: 0,
+    knowledgeHiddenIds: [],
     knowledgeRequests: [],
   };
 }
@@ -214,7 +216,11 @@ async function mockApi(page: Page, state: MockState): Promise<void> {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ items: state.knowledge }),
+        body: JSON.stringify({
+          items: state.knowledge.filter(
+            (item) => !state.knowledgeHiddenIds.includes(item.id),
+          ),
+        }),
       });
       return;
     }
@@ -253,6 +259,14 @@ async function mockApi(page: Page, state: MockState): Promise<void> {
       const item = state.knowledge.find((entry) => entry.id === id);
       if (!item) {
         await route.fulfill({ status: 404, body: JSON.stringify({ error: "not_found" }) });
+        return;
+      }
+      if (method === "GET") {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ item }),
+        });
         return;
       }
       if (method === "PATCH") {
@@ -699,6 +713,39 @@ test("knowledge edit conflict requires explicit adoption before retrying", async
   expect((requests[1]?.body as { expectedUpdatedAt?: string }).expectedUpdatedAt).toBe(
     EDIT_CONFLICT_TIME,
   );
+});
+
+test("knowledge conflict recovery uses direct id lookup outside the active list", async ({
+  page,
+}) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/asistente?tab=conocimiento");
+
+  const row = page.getByRole("row", { name: /¿A qué hora es el check-in\?/ });
+  await row.getByRole("button", { name: "Editar" }).click();
+  await page.getByLabel("Respuesta aprobada").fill("El check-in es a las 17:00.");
+  state.editConflictRemaining = 1;
+  state.knowledgeHiddenIds = ["kn-1"];
+  await page.getByRole("button", { name: "Guardar" }).click();
+
+  const conflictAlert = page
+    .getByRole("alert")
+    .filter({ hasText: "Otra persona actualizó esta pregunta" });
+  await expect(conflictAlert).toBeVisible();
+  await expect(conflictAlert).toContainText("El check-in es a las 16:00.");
+  await expect(page.getByLabel("Respuesta aprobada")).toHaveValue(
+    "El check-in es a las 17:00.",
+  );
+
+  await conflictAlert
+    .getByRole("button", { name: "Usar revisión actual con mi texto" })
+    .click();
+  await expect(conflictAlert).toHaveCount(0);
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect
+    .poll(() => state.knowledge.find((item) => item.id === "kn-1")?.answer)
+    .toBe("El check-in es a las 17:00.");
 });
 
 test("knowledge validation errors are visible and accessible", async ({ page }) => {
