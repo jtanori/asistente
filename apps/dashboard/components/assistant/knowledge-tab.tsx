@@ -31,10 +31,10 @@ const EMPTY_FORM: FormState = {
   updatedAt: null,
 };
 
-const DAYS_OPTIONS: ReadonlyArray<{ value: string; labelKey: MessageKey }> = [
-  { value: "7", labelKey: "knowledge.days.7" },
-  { value: "30", labelKey: "knowledge.days.30" },
-  { value: "90", labelKey: "knowledge.days.90" },
+const DAYS_OPTIONS: ReadonlyArray<{ value: string; label: MessageKey }> = [
+  { value: "7", label: "knowledge.days.7" },
+  { value: "30", label: "knowledge.days.30" },
+  { value: "90", label: "knowledge.days.90" },
 ];
 
 interface KnowledgeConflict {
@@ -721,7 +721,7 @@ export function KnowledgeTab() {
             >
               {DAYS_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {t(option.labelKey)}
+                  {t(option.label)}
                 </option>
               ))}
             </select>
