@@ -6,10 +6,12 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { api, messageFromBody } from "@/lib/api";
+import { resolveTimeZone } from "@/lib/format";
 import type {
   DashboardHealth,
   MeResponse,
@@ -21,7 +23,8 @@ interface AppShellContextValue {
   user: MeUser | null;
   loading: boolean;
   error: string | null;
-  refresh: () => void;
+  refresh: () => Promise<boolean>;
+  tenantTimezone: string;
 }
 
 interface ShellHealthContextValue {
@@ -41,7 +44,7 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<MeUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
+  const userRequestSeq = useRef(0);
 
   const [health, setHealth] = useState<DashboardHealth | null>(null);
   const [healthLoading, setHealthLoading] = useState(true);
@@ -51,27 +54,28 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
+    const seq = ++userRequestSeq.current;
 
     api<MeResponse>("me", { signal: controller.signal })
       .then((data) => {
-        if (!active) return;
+        if (!active || seq !== userRequestSeq.current) return;
         setUser(data.user);
         setError(null);
       })
       .catch((cause: unknown) => {
-        if (!active) return;
+        if (!active || seq !== userRequestSeq.current) return;
         if (controller.signal.aborted) return;
         setError(messageFromBody(cause, "No se pudo cargar tu cuenta."));
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active && seq === userRequestSeq.current) setLoading(false);
       });
 
     return () => {
       active = false;
       controller.abort();
     };
-  }, [reloadKey]);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -116,9 +120,22 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const refresh = useCallback(() => {
+  const refresh = useCallback(async (): Promise<boolean> => {
+    const seq = ++userRequestSeq.current;
     setLoading(true);
-    setReloadKey((value) => value + 1);
+    try {
+      const data = await api<MeResponse>("me");
+      if (seq !== userRequestSeq.current) return true;
+      setUser(data.user);
+      setError(null);
+      return true;
+    } catch (cause) {
+      if (seq !== userRequestSeq.current) return false;
+      setError(messageFromBody(cause, "No se pudo cargar tu cuenta."));
+      return false;
+    } finally {
+      if (seq === userRequestSeq.current) setLoading(false);
+    }
   }, []);
 
   const refreshHealth = useCallback(() => {
@@ -127,7 +144,13 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AppShellContextValue>(
-    () => ({ user, loading, error, refresh }),
+    () => ({
+      user,
+      loading,
+      error,
+      refresh,
+      tenantTimezone: resolveTimeZone(user?.tenantTimezone),
+    }),
     [user, loading, error, refresh],
   );
 
@@ -156,6 +179,10 @@ export function useAppShell(): AppShellContextValue {
   const context = useContext(AppShellContext);
   if (!context) throw new Error("useAppShell must be used inside AppShellProvider");
   return context;
+}
+
+export function useTenantTimezone(): string {
+  return useAppShell().tenantTimezone;
 }
 
 export function useShellHealth(): ShellHealthContextValue {

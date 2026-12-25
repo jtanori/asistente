@@ -1,5 +1,6 @@
 "use client";
 
+import { useTenantTimezone } from "@/components/app-shell-provider";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui";
 import { formatDateTime, OWNER_DOT_CLASS, OWNER_LABELS } from "@/lib/format";
 import { INBOX_FILTERS } from "@/lib/inbox";
@@ -26,6 +27,7 @@ export function ConversationList({
   selectedId,
   onSelect,
 }: ConversationListProps) {
+  const tenantTimezone = useTenantTimezone();
   return (
     <aside className="inbox-sidebar" aria-label="Conversaciones">
       <div className="sidebar-heading">
@@ -77,7 +79,7 @@ export function ConversationList({
                     <span className="conversation-name">
                       {item.contactName ?? "Sin nombre"}
                     </span>
-                    <span className="meta">{formatDateTime(item.lastMessageAt)}</span>
+                    <span className="meta">{formatDateTime(item.lastMessageAt, tenantTimezone)}</span>
                   </span>
                   <span className="meta conversation-phone">{item.phone}</span>
                   <span className="conversation-preview">

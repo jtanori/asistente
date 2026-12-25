@@ -67,7 +67,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 }
 
 export function SettingsEditor() {
-  const { user } = useAppShell();
+  const { user, refresh: refreshShellUser } = useAppShell();
   const { verifySessionBeforeWrite } = useSessionGuard();
   const [settings, setSettings] = useState<SettingsResponse | null>(null);
   const [config, setConfig] = useState<TenantConfig | null>(null);
@@ -236,7 +236,16 @@ export function SettingsEditor() {
             };
       }
       applyLoadedSettings(nextSettings, { preserveFeedback: true });
-      setNotice(publish ? "Configuración publicada" : "Borrador guardado");
+      if (publish) {
+        const refreshed = await refreshShellUser();
+        setNotice(
+          refreshed
+            ? "Configuración publicada"
+            : "Configuración publicada. No se pudo actualizar la zona horaria mostrada; recarga la página para ver las horas actualizadas.",
+        );
+      } else {
+        setNotice("Borrador guardado");
+      }
       return true;
     } catch (cause) {
       const found = issuesFromBody(cause);
@@ -416,8 +425,8 @@ export function SettingsEditor() {
             }}
           />
           <p id="config-timezone-help" className="meta flush">
-            Por ejemplo America/Hermosillo. El formato de fechas del panel usa por ahora la
-            zona de Hermosillo; el ajuste por zona del negocio está planificado aparte.
+            Por ejemplo America/Hermosillo. La zona publicada controla las fechas y horas del
+            panel; guardar un borrador no cambia las horas mostradas.
           </p>
           <FieldError id="err-business-timezone" message={errorFor("business.timezone")} />
         </div>

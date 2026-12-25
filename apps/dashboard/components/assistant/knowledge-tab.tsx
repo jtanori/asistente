@@ -81,7 +81,7 @@ function statusLabel(status: string): string {
 }
 
 export function KnowledgeTab() {
-  const { user } = useAppShell();
+  const { user, tenantTimezone } = useAppShell();
   const [items, setItems] = useState<KnowledgeItem[] | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
@@ -540,7 +540,7 @@ export function KnowledgeTab() {
             </p>
             <div className="stack">
               <p className="meta flush">
-                Versión actual · {formatDateTime(activeConflict.serverItem.updatedAt)} ·{" "}
+                Versión actual · {formatDateTime(activeConflict.serverItem.updatedAt, tenantTimezone)} ·{" "}
                 {statusLabel(activeConflict.serverItem.status)}
               </p>
               <p className="flush">
@@ -741,7 +741,7 @@ export function KnowledgeTab() {
                       {" · "}
                       {gap.locale === "en" ? "Inglés" : gap.locale === "es" ? "Español" : "—"}
                       {" · "}
-                      {gap.lastSeen ? formatDateTime(gap.lastSeen) : "—"}
+                      {gap.lastSeen ? formatDateTime(gap.lastSeen, tenantTimezone) : "—"}
                     </span>
                   </div>
                   <button

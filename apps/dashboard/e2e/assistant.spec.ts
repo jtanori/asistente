@@ -20,6 +20,7 @@ const OPERATIONAL_HEALTH = {
 interface MockState {
   meStatus: number;
   meTenantId: string;
+  tenantTimezone?: string;
   knowledgeFailLoads: boolean;
   publishDelayMs: number;
   summaryErrorRemaining: number;
@@ -68,6 +69,7 @@ function initialState(): MockState {
   return {
     meStatus: 200,
     meTenantId: "tenant-1",
+    tenantTimezone: "America/Hermosillo",
     knowledgeFailLoads: false,
     publishDelayMs: 0,
     summaryErrorRemaining: 0,
@@ -155,6 +157,9 @@ async function mockApi(page: Page, state: MockState): Promise<void> {
             platformRole: "admin",
             tenantId: state.meTenantId,
             tenantName: "Casa Prueba",
+            ...(state.tenantTimezone !== undefined
+              ? { tenantTimezone: state.tenantTimezone }
+              : {}),
           },
         }),
       });
@@ -473,6 +478,28 @@ test("assistant summary shows real metrics, actions, tabs and handles retry", as
     "page",
   );
   await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
+});
+
+test("assistant times follow the tenant timezone with a safe fallback", async ({ page }) => {
+  const state = initialState();
+  state.tenantTimezone = "UTC";
+  await mockApi(page, state);
+  await page.goto("/asistente");
+
+  const lastEvent = page.locator("p.meta", { hasText: "Último evento:" });
+  await expect(lastEvent).toContainText(/12:00/);
+
+  state.tenantTimezone = "America/Mexico_City";
+  await page.reload();
+  await expect(lastEvent).toContainText(/6:00/);
+
+  state.tenantTimezone = "Zona/Invalida";
+  await page.reload();
+  await expect(lastEvent).toContainText(/5:00/);
+
+  state.tenantTimezone = undefined;
+  await page.reload();
+  await expect(lastEvent).toContainText(/5:00/);
 });
 
 test("knowledge tab manages FAQ CRUD, publishes drafts and prefills from gaps", async ({

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTenantTimezone } from "@/components/app-shell-provider";
 import { EmptyState, ErrorState, InlineNotice, LoadingState } from "@/components/ui";
 import { ApiError, api, messageFromBody } from "@/lib/api";
 import { formatDateTime, INTENT_LABELS, LEAD_STATUS_LABELS } from "@/lib/format";
@@ -30,6 +31,7 @@ export function ClientsView({
   onOpenConversation,
   onLeadUpdated,
 }: ClientsViewProps) {
+  const tenantTimezone = useTenantTimezone();
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [pendingLeadId, setPendingLeadId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -117,7 +119,7 @@ export function ClientsView({
                     </button>
                     <span className="meta">{lead.phone}</span>
                     <span className="meta">
-                      {formatDateTime(lead.createdAt)} · {intent}
+                      {formatDateTime(lead.createdAt, tenantTimezone)} · {intent}
                     </span>
                   </div>
                   <select

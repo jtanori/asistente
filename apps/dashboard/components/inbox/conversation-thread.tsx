@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useTenantTimezone } from "@/components/app-shell-provider";
 import { EmptyState, ErrorState, InlineNotice, LoadingState } from "@/components/ui";
 import { ApiError, api, messageFromBody } from "@/lib/api";
 import { formatTime, OWNER_DOT_CLASS, OWNER_LABELS } from "@/lib/format";
@@ -12,8 +13,8 @@ const SENDER_LABELS: Record<string, string> = {
   staff: "Tú",
 };
 
-function captionFor(message: MessageItem): string {
-  return `${SENDER_LABELS[message.sender] ?? message.sender} · ${formatTime(message.createdAt)}`;
+function captionFor(message: MessageItem, timeZone: string): string {
+  return `${SENDER_LABELS[message.sender] ?? message.sender} · ${formatTime(message.createdAt, timeZone)}`;
 }
 
 interface ConversationThreadProps {
@@ -35,6 +36,7 @@ export function ConversationThread({
   onBack,
   onOpenContext,
 }: ConversationThreadProps) {
+  const tenantTimezone = useTenantTimezone();
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState<"takeover" | "send" | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -201,7 +203,7 @@ export function ConversationThread({
               >
                 <div className="bubble">{message.body}</div>
                 <div className="caption">
-                  {captionFor(message)}
+                  {captionFor(message, tenantTimezone)}
                   {failed ? <span className="text-danger"> · No se entregó</span> : null}
                 </div>
               </article>

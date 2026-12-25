@@ -30,6 +30,7 @@ import {
   createPreviewRateLimiter,
 } from "../services/assistant-preview.ts";
 import { PreviewCapacityError } from "../services/llm-capacity.ts";
+import { resolveTenantTimeZone } from "../services/tenant-timezone.ts";
 import {
   AuditWriteError,
   isContainmentKnowledgeChange,
@@ -131,22 +132,61 @@ export function registerApiRoutes(
 
       api.get("/me", async (request) => {
         const auth = authOf(request);
-        const rows = await db
-          .select({
-            id: users.id,
-            email: users.email,
-            fullName: users.fullName,
-            role: users.role,
-            platformRole: users.platformRole,
-            tenantId: users.tenantId,
-            tenantName: tenants.name,
-          })
-          .from(users)
-          .innerJoin(tenants, eq(users.tenantId, tenants.id))
-          .where(and(eq(users.id, auth.userId), eq(users.tenantId, auth.tenantId)))
-          .limit(1);
+        const publishedConfigQuery = db
+          .select({ config: configVersions.config })
+          .from(configVersions)
+          .where(
+            and(
+              eq(configVersions.tenantId, auth.tenantId),
+              eq(configVersions.status, "published"),
+            ),
+          )
+          .orderBy(desc(configVersions.version))
+          .limit(1)
+          .catch((error: unknown) => {
+            // Timezone enrichment is presentation-only; never fail account and
+            // session bootstrap if the published-config read is unavailable.
+            deps.logger.warn(
+              {
+                tenantId: auth.tenantId,
+                errorName: error instanceof Error ? error.name : "unknown",
+              },
+              "me timezone lookup failed",
+            );
+            return [];
+          });
 
-        return { user: rows[0] ?? null };
+        const [rows, publishedRows] = await Promise.all([
+          db
+            .select({
+              id: users.id,
+              email: users.email,
+              fullName: users.fullName,
+              role: users.role,
+              platformRole: users.platformRole,
+              tenantId: users.tenantId,
+              tenantName: tenants.name,
+              defaultTimezone: tenants.defaultTimezone,
+            })
+            .from(users)
+            .innerJoin(tenants, eq(users.tenantId, tenants.id))
+            .where(and(eq(users.id, auth.userId), eq(users.tenantId, auth.tenantId)))
+            .limit(1),
+          publishedConfigQuery,
+        ]);
+
+        const row = rows[0];
+        if (!row) return { user: null };
+        const { defaultTimezone, ...user } = row;
+        return {
+          user: {
+            ...user,
+            tenantTimezone: resolveTenantTimeZone({
+              publishedConfig: publishedRows[0]?.config,
+              defaultTimezone,
+            }),
+          },
+        };
       });
 
       /* --------------------------------------------------------- dashboard */
