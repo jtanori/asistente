@@ -132,6 +132,30 @@ export function registerApiRoutes(
 
       api.get("/me", async (request) => {
         const auth = authOf(request);
+        const publishedConfigQuery = db
+          .select({ config: configVersions.config })
+          .from(configVersions)
+          .where(
+            and(
+              eq(configVersions.tenantId, auth.tenantId),
+              eq(configVersions.status, "published"),
+            ),
+          )
+          .orderBy(desc(configVersions.version))
+          .limit(1)
+          .catch((error: unknown) => {
+            // Timezone enrichment is presentation-only; never fail account and
+            // session bootstrap if the published-config read is unavailable.
+            deps.logger.warn(
+              {
+                tenantId: auth.tenantId,
+                errorName: error instanceof Error ? error.name : "unknown",
+              },
+              "me timezone lookup failed",
+            );
+            return [];
+          });
+
         const [rows, publishedRows] = await Promise.all([
           db
             .select({
@@ -148,17 +172,7 @@ export function registerApiRoutes(
             .innerJoin(tenants, eq(users.tenantId, tenants.id))
             .where(and(eq(users.id, auth.userId), eq(users.tenantId, auth.tenantId)))
             .limit(1),
-          db
-            .select({ config: configVersions.config })
-            .from(configVersions)
-            .where(
-              and(
-                eq(configVersions.tenantId, auth.tenantId),
-                eq(configVersions.status, "published"),
-              ),
-            )
-            .orderBy(desc(configVersions.version))
-            .limit(1),
+          publishedConfigQuery,
         ]);
 
         const row = rows[0];

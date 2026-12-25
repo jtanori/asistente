@@ -44,7 +44,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("GET /api/me tenant timezone", (
     );
     app = await buildApp({ env, db });
     await app.ready();
-  });
+  }, 30_000);
 
   afterAll(async () => {
     if (app) await app.close();
@@ -120,6 +120,10 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("GET /api/me tenant timezone", (
   });
 
   it("falls back to tenant default when published timezone is invalid", async () => {
+    await db
+      .update(tenants)
+      .set({ defaultTimezone: "America/Tijuana" })
+      .where(eq(tenants.id, tenantId));
     await setPublishedConfig(configWithTimeZone("Zona/Invalida"));
 
     const body = await getMe();
@@ -131,6 +135,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("GET /api/me tenant timezone", (
       .update(tenants)
       .set({ defaultTimezone: "Tambien/Invalida" })
       .where(eq(tenants.id, tenantId));
+    await setPublishedConfig(configWithTimeZone("Zona/Invalida"));
 
     const body = await getMe();
     expect(body.user?.tenantTimezone).toBe("America/Hermosillo");

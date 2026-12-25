@@ -61,3 +61,17 @@
 La propuesta mantiene compatibilidad, aislamiento tenant y fallback seguro;
 cubre todos los puntos de formato del shell sin introducir cambios de esquema.
 **Listo para implementación.**
+
+
+---
+
+## Revisión post-implementación — CodeRabbit round 1 (PR #122)
+
+| ID | Severidad | Finding | Disposición | Evidencia |
+|---|---|---|---|---|
+| CR-72-1 | **Minor** | Los tests de integración de fallback inválido dependían del estado dejado por el test anterior (default `America/Tijuana` y config `Zona/Invalida`). | **Fixed** | Cada test fija `defaultTimezone` y la config publicada que necesita; `beforeAll` con timeout 30s para robustez bajo carga. |
+| CR-72-2 | **Major/Architecture** | `/api/me` unía la query de config publicada con `Promise.all`; si esa lectura fallaba, se caía todo el bootstrap de cuenta/sesión en vez de usar fallback de zona. | **Fixed** | La query de config publicada tiene `.catch` que registra `me timezone lookup failed` (sin PII) y devuelve `[]`; `/me` conserva la cuenta y resuelve `tenantTimezone` con el fallback normal. |
+| CR-72-3 | **Major/Architecture** | Tras publicar, Settings/Onboarding lanzaban el refresh de `/me` sin esperarlo; si fallaba, el shell mantenía la zona anterior sin aviso. | **Fixed** | `AppShellProvider.refresh()` devuelve `Promise<boolean>` con secuencia de petición; Settings y Onboarding lo esperan y, si falla, muestran aviso de que la vista de zona quedó pendiente (recargar página); el publish durable no se repite. |
+| CR-72-4 | **Minor** | El texto de ayuda de zona en Settings/Onboarding seguía diciendo que el panel usaba Hermosillo y que el ajuste estaba planificado. | **Fixed** | Ambos textos ahora indican que la zona publicada controla fechas/horas del panel y que guardar un borrador no cambia las horas mostradas. |
+
+Sin cambios de alcance/API adicionales; CI completa es la autoridad para E2E.

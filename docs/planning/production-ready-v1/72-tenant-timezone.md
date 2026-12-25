@@ -77,7 +77,8 @@ Reglas:
 - `GET /api/me` (`apps/api/src/routes/api.ts`):
   - añadir `defaultTimezone: tenants.defaultTimezone` al select existente;
   - consultar la configuración publicada más reciente del tenant (en paralelo
-    o secuencial) y resolver con el helper;
+    con la cuenta) y resolver con el helper; un fallo aislado de esa lectura
+    degrada al fallback sin tumbar el bootstrap de `/me`;
   - devolver `{ user: row ? { ...row, tenantTimezone } : null }` (sin exponer
     `defaultTimezone` crudo si no se quiere; o mantenerlo interno). Se elimina
     `defaultTimezone` del objeto de respuesta antes de añadirlo como
@@ -111,9 +112,10 @@ Reglas:
   - `context-panel.tsx`, `conversation-list.tsx`, `conversation-thread.tsx`
     (`captionFor` recibe zona), `clients-view.tsx`.
 - Tras publicar configuración en `settings-editor.tsx` u
-  `onboarding-wizard.tsx`, llamar `refresh()` de `AppShellProvider` para
-  recargar `/me` y aplicar la nueva `tenantTimezone` sin recargar la página
-  (el borrador no refresca).
+  `onboarding-wizard.tsx`, esperar `refresh()` de `AppShellProvider`
+  (`Promise<boolean>`) para recargar `/me` y aplicar la nueva `tenantTimezone`
+  sin recargar la página (el borrador no refresca); si el refresh falla, avisar
+  que la zona mostrada quedó pendiente de actualización.
 - No cambiar `legal-format.ts` (páginas públicas/legal fuera de `/me`).
 
 ### Tests E2E

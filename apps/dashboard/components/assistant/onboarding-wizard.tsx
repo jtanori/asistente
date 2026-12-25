@@ -449,7 +449,12 @@ export function OnboardingWizard() {
       setBaseKey(configKey(nextConfig));
       setNotice("Tu asistente está publicado.");
       setPublishedNow(true);
-      refreshShellUser();
+      const refreshed = await refreshShellUser();
+      if (!refreshed) {
+        setNotice(
+          "Tu asistente está publicado. No se pudo actualizar la zona horaria mostrada; recarga la página para ver las horas actualizadas.",
+        );
+      }
       void refreshOnboardingHealth();
     } catch (cause) {
       const foundIssues = issuesFromBody(cause);
@@ -655,8 +660,8 @@ export function OnboardingWizard() {
                   }}
                 />
                 <p id="onboarding-timezone-help" className="meta flush">
-                  Por ejemplo America/Hermosillo. El formato de fechas del panel usa por ahora
-                  la zona de Hermosillo; el ajuste por zona del negocio está planificado aparte.
+                  Por ejemplo America/Hermosillo. La zona publicada controla las fechas y horas
+                  del panel; guardar un borrador no cambia las horas mostradas.
                 </p>
                 <FieldError
                   id="err-onboarding-business-timezone"
