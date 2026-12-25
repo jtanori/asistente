@@ -6,11 +6,21 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
+import {
+  createHistoryToken,
+  ensureHistoryTracking,
+  readHistoryIndex,
+  readHistoryToken,
+} from "@/lib/history-tracking";
+
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 interface GuardEntry {
   dirty: boolean;
@@ -22,6 +32,7 @@ interface PendingAction {
   run: () => void;
   target?: string | undefined;
   saveDraft?: (() => Promise<boolean>) | undefined;
+  onCancel?: (() => void) | undefined;
 }
 
 interface UnsavedChangesContextValue {
@@ -32,7 +43,10 @@ interface UnsavedChangesContextValue {
     saveDraft?: () => Promise<boolean>,
   ) => void;
   unregister: (id: string) => void;
-  confirmDiscard: (action: () => void, options?: { target?: string }) => void;
+  confirmDiscard: (
+    action: () => void,
+    options?: { target?: string; onCancel?: () => void },
+  ) => void;
   hasUnsavedChanges: () => boolean;
 }
 
@@ -40,6 +54,9 @@ const UnsavedChangesContext = createContext<UnsavedChangesContextValue | null>(n
 
 export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   const guardsRef = useRef(new Map<string, GuardEntry>());
+  const blockedTraversalRef = useRef<{ targetIndex: number; target: string } | null>(null);
+  const restoringTraversalRef = useRef(false);
+  const allowedTraversalIndexRef = useRef<number | null>(null);
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [saving, setSaving] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -68,7 +85,10 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const confirmDiscard = useCallback(
-    (action: () => void, options?: { target?: string }) => {
+    (
+      action: () => void,
+      options?: { target?: string; onCancel?: () => void },
+    ) => {
       if (!hasUnsavedChanges()) {
         action();
         return;
@@ -80,6 +100,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
         run: action,
         target: options?.target,
         saveDraft: savable?.saveDraft,
+        onCancel: options?.onCancel,
       });
     },
     [hasUnsavedChanges],
@@ -95,6 +116,93 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [hasUnsavedChanges]);
 
+  useIsomorphicLayoutEffect(() => {
+    if (typeof window === "undefined") return;
+    const { rendered, writeState } = ensureHistoryTracking();
+
+    const openBlockedHistoryDialog = () => {
+      const blocked = blockedTraversalRef.current;
+      if (!blocked) {
+        restoringTraversalRef.current = false;
+        return;
+      }
+      restoringTraversalRef.current = false;
+      confirmDiscard(
+        () => {
+          const target = blockedTraversalRef.current;
+          if (!target) return;
+          allowedTraversalIndexRef.current = target.targetIndex;
+          const delta = target.targetIndex - rendered.index;
+          if (delta !== 0) window.history.go(delta);
+        },
+        {
+          target: blocked.target,
+          onCancel: () => {
+            blockedTraversalRef.current = null;
+            restoringTraversalRef.current = false;
+            allowedTraversalIndexRef.current = null;
+          },
+        },
+      );
+    };
+
+    const onPopState = (event: PopStateEvent) => {
+      const state = event.state;
+      const token = readHistoryToken(state);
+      const nextIndex = readHistoryIndex(state);
+      if (!token || token !== rendered.token || nextIndex === null) {
+        rendered.token = token ?? createHistoryToken();
+        rendered.index = nextIndex ?? 0;
+        writeState();
+        return;
+      }
+
+      const allowedIndex = allowedTraversalIndexRef.current;
+      if (allowedIndex !== null && nextIndex === allowedIndex) {
+        allowedTraversalIndexRef.current = null;
+        blockedTraversalRef.current = null;
+        restoringTraversalRef.current = false;
+        rendered.index = nextIndex;
+        return;
+      }
+
+      const delta = nextIndex - rendered.index;
+      if (delta === 0) {
+        event.stopImmediatePropagation();
+        if (restoringTraversalRef.current && blockedTraversalRef.current) {
+          openBlockedHistoryDialog();
+        }
+        return;
+      }
+
+      if (
+        blockedTraversalRef.current ||
+        restoringTraversalRef.current ||
+        allowedTraversalIndexRef.current !== null
+      ) {
+        event.stopImmediatePropagation();
+        window.history.go(rendered.index - nextIndex);
+        return;
+      }
+
+      if (!hasUnsavedChanges()) {
+        rendered.index = nextIndex;
+        return;
+      }
+
+      event.stopImmediatePropagation();
+      blockedTraversalRef.current = {
+        targetIndex: nextIndex,
+        target: `${window.location.pathname}${window.location.search}${window.location.hash}`,
+      };
+      restoringTraversalRef.current = true;
+      window.history.go(-delta);
+    };
+
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [confirmDiscard, hasUnsavedChanges]);
+
   useEffect(() => {
     if (!pending) return;
     const dialog = dialogRef.current;
@@ -103,7 +211,9 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
 
   function keepEditing() {
     if (saving) return;
+    const onCancel = pending?.onCancel;
     setPending(null);
+    onCancel?.();
   }
 
   function discardAndContinue() {
@@ -134,7 +244,9 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
     }
     if (!saved) {
       // Keep the operator on the page so the form can show why saving failed.
+      const onCancel = pending?.onCancel;
       setPending(null);
+      onCancel?.();
       return;
     }
     const action = pending?.run;
