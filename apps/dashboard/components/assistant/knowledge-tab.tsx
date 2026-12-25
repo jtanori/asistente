@@ -62,9 +62,18 @@ async function fetchKnowledgeConflictSnapshot(
   items: KnowledgeItem[];
   current: KnowledgeItem | null;
 }> {
-  const active = await api<{ items: KnowledgeItem[] }>("knowledge", { signal });
-  let current = active.items.find((item) => item.id === itemId) ?? null;
+  const activePromise = api<{ items: KnowledgeItem[] }>("knowledge", { signal });
+  const directPromise = api<{ item: KnowledgeItem }>(
+    `knowledge/${encodeURIComponent(itemId)}`,
+    { signal },
+  ).catch((error: unknown) => {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  });
+  const [active, direct] = await Promise.all([activePromise, directPromise]);
+  let current = direct?.item ?? null;
   if (!current) {
+    // Compatibility fallback for responses without the direct lookup.
     const archived = await api<{ items: KnowledgeItem[] }>("knowledge?status=archived", {
       signal,
     });

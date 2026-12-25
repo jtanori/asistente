@@ -116,6 +116,21 @@ async function notFound(reply: FastifyReply): Promise<FastifyReply> {
   return reply.code(404).send({ error: "not_found" });
 }
 
+const uuidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function serializeKnowledgeItem(row: typeof knowledgeItems.$inferSelect) {
+  return {
+    id: row.id,
+    locale: row.locale,
+    category: row.category,
+    question: row.question,
+    answer: row.answer,
+    status: row.status,
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
 export function registerApiRoutes(
   app: FastifyInstance,
   deps: AppDeps,
@@ -594,17 +609,22 @@ export function registerApiRoutes(
           .orderBy(asc(knowledgeItems.category), asc(knowledgeItems.question))
           .limit(500);
 
-        return {
-          items: rows.map((row) => ({
-            id: row.id,
-            locale: row.locale,
-            category: row.category,
-            question: row.question,
-            answer: row.answer,
-            status: row.status,
-            updatedAt: row.updatedAt.toISOString(),
-          })),
-        };
+        return { items: rows.map(serializeKnowledgeItem) };
+      });
+
+      api.get("/knowledge/:id", async (request, reply) => {
+        const { tenantId } = authOf(request);
+        const { id } = request.params as { id: string };
+        if (!uuidPattern.test(id)) return notFound(reply);
+
+        const rows = await db
+          .select()
+          .from(knowledgeItems)
+          .where(and(eq(knowledgeItems.id, id), eq(knowledgeItems.tenantId, tenantId)))
+          .limit(1);
+        const row = rows[0];
+        if (!row) return notFound(reply);
+        return { item: serializeKnowledgeItem(row) };
       });
 
       api.post("/knowledge", async (request, reply) => {
