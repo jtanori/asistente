@@ -13,6 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { useI18n } from "@/components/i18n-provider";
+import { Button } from "@/components/ui/button";
 import {
   createHistoryToken,
   ensureHistoryTracking,
@@ -53,7 +54,13 @@ interface UnsavedChangesContextValue {
 
 const UnsavedChangesContext = createContext<UnsavedChangesContextValue | null>(null);
 
-export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
+export function UnsavedChangesProvider({
+  children,
+  appearance = "legacy",
+}: {
+  children: ReactNode;
+  appearance?: "legacy" | "acme";
+}) {
   const { t } = useI18n();
   const guardsRef = useRef(new Map<string, GuardEntry>());
   const blockedTraversalRef = useRef<{ targetIndex: number; target: string } | null>(null);
@@ -267,7 +274,11 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
       {pending ? (
         <dialog
           ref={dialogRef}
-          className="unsaved-dialog"
+          className={
+            appearance === "acme"
+              ? "m-auto w-[min(420px,90vw)] max-w-[90vw] rounded-xl border border-border bg-card p-6 text-card-foreground shadow-lg backdrop:bg-scrim"
+              : "unsaved-dialog"
+          }
           aria-label={t("unsaved.title")}
           onClose={() => {
             if (!saving) setPending(null);
@@ -277,44 +288,93 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
             keepEditing();
           }}
         >
-          <h2 className="section-title">{t("unsaved.title")}</h2>
-          <p className="muted">{t("unsaved.message")}</p>
-          <div className="unsaved-actions">
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={saving}
-              onClick={keepEditing}
-            >
-              {t("unsaved.keepEditing")}
-            </button>
-            {saveDraft ? (
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={saving}
-                onClick={() => {
-                  void saveAndContinue();
-                }}
-              >
-                {saving
-                  ? t("unsaved.saving")
-                  : targetIsProbar
-                    ? t("unsaved.saveDraftAndTest")
-                    : t("unsaved.saveDraft")}
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={saving}
-              onClick={discardAndContinue}
-            >
-              {targetIsProbar
-                ? t("unsaved.discardAndTest")
-                : t("unsaved.discard")}
-            </button>
-          </div>
+          {appearance === "acme" ? (
+            <>
+              <h2 className="text-base font-semibold">{t("unsaved.title")}</h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {t("unsaved.message")}
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={saving}
+                  onClick={keepEditing}
+                >
+                  {t("unsaved.keepEditing")}
+                </Button>
+                {saveDraft ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={saving}
+                    onClick={() => {
+                      void saveAndContinue();
+                    }}
+                  >
+                    {saving
+                      ? t("unsaved.saving")
+                      : targetIsProbar
+                        ? t("unsaved.saveDraftAndTest")
+                        : t("unsaved.saveDraft")}
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={saving}
+                  onClick={discardAndContinue}
+                >
+                  {targetIsProbar
+                    ? t("unsaved.discardAndTest")
+                    : t("unsaved.discard")}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <h2 className="section-title">{t("unsaved.title")}</h2>
+              <p className="muted">{t("unsaved.message")}</p>
+              <div className="unsaved-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={saving}
+                  onClick={keepEditing}
+                >
+                  {t("unsaved.keepEditing")}
+                </button>
+                {saveDraft ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={saving}
+                    onClick={() => {
+                      void saveAndContinue();
+                    }}
+                  >
+                    {saving
+                      ? t("unsaved.saving")
+                      : targetIsProbar
+                        ? t("unsaved.saveDraftAndTest")
+                        : t("unsaved.saveDraft")}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={saving}
+                  onClick={discardAndContinue}
+                >
+                  {targetIsProbar
+                    ? t("unsaved.discardAndTest")
+                    : t("unsaved.discard")}
+                </button>
+              </div>
+            </>
+          )}
         </dialog>
       ) : null}
     </UnsavedChangesContext.Provider>

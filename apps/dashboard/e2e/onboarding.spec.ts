@@ -169,7 +169,8 @@ async function mockApi(page: Page, state: OnboardingMockState): Promise<void> {
         });
       }
       state.settings.published = body.config;
-      state.settings.publishedVersion = (state.settings.publishedVersion ?? 0) + 1;
+      state.settings.publishedVersion =
+        (state.settings.publishedVersion ?? 0) + 1;
       state.settings.draft = null;
       state.settings.draftVersion = null;
       return json(200, { ok: true, version: state.settings.publishedVersion });
@@ -217,8 +218,12 @@ async function mockApi(page: Page, state: OnboardingMockState): Promise<void> {
         context: {
           configSource: "draft",
           configVersion: state.settings.draftVersion ?? 1,
-          knowledgePublished: state.knowledge.filter((item) => item.status === "published").length,
-          knowledgeDraft: state.knowledge.filter((item) => item.status === "draft").length,
+          knowledgePublished: state.knowledge.filter(
+            (item) => item.status === "published",
+          ).length,
+          knowledgeDraft: state.knowledge.filter(
+            (item) => item.status === "draft",
+          ).length,
         },
       });
     }
@@ -236,10 +241,13 @@ test.beforeEach(async ({ page }) => {
 test("new tenant completes guided steps and publishes", async ({ page }) => {
   const state = newTenantState();
   await mockApi(page, state);
-  await page.goto("/asistente/onboarding?step=1");
+  await page.goto("/onboarding?step=1");
 
-  await expect(page.getByRole("heading", { name: "Puesta en marcha" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Puesta en marcha" }),
+  ).toBeVisible();
   await expect(page.getByText("Paso 1 de 7")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tu negocio" })).toBeVisible();
   await page.getByLabel("Nombre del negocio").fill("Casa Nueva");
   await page.getByRole("button", { name: "Siguiente" }).click();
 
@@ -247,37 +255,69 @@ test("new tenant completes guided steps and publishes", async ({ page }) => {
   const firstDraft = state.requests.find(
     (entry) => entry.method === "PUT" && entry.path === "settings/draft",
   );
-  expect((firstDraft?.body as { config: Record<string, unknown> }).config.business).toMatchObject({
+  expect(
+    (firstDraft?.body as { config: Record<string, unknown> }).config.business,
+  ).toMatchObject({
     name: "Casa Nueva",
   });
-  await expect(page.getByText("Paso 2 de 7")).toBeVisible();
 
+  await expect(page.getByText("Paso 2 de 7")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Horarios y reglas" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "Los horarios de servicio, cierres y políticas de reserva estarán disponibles próximamente.",
+    ),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Siguiente" }).click();
+
+  await expect(page.getByText("Paso 3 de 7")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tu menú" })).toBeVisible();
+  await expect(
+    page.getByText(
+      "Agregar platillos es opcional y el catálogo estará disponible próximamente.",
+    ),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Siguiente" }).click();
+
+  await expect(page.getByText("Paso 4 de 7")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Revisa lo que sabe" }),
+  ).toBeVisible();
   await page.getByLabel("Categoría").fill("General");
   await page.getByLabel("Pregunta frecuente").fill("¿A qué hora es el check-in?");
   await page.getByLabel("Respuesta aprobada").fill("El check-in es a las 15:00.");
   await page.getByRole("button", { name: "Agregar pregunta" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Pregunta creada y publicada." })).toBeVisible();
-  await expect(page.getByText("Publicadas: 1 · Borradores: 0")).toBeVisible();
-  await page.getByRole("button", { name: "Siguiente" }).click();
-
-  await expect(page.getByText("Paso 3 de 7")).toBeVisible();
-  await page.getByRole("button", { name: "Siguiente" }).click();
-  await expect(page.getByText("Paso 4 de 7")).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Pregunta creada y publicada." }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Publicadas: 1 · Borradores: 0"),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("list", { name: "Conocimiento guardado" })
+      .getByText("¿A qué hora es el check-in?"),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Siguiente" }).click();
 
   await expect(page.getByText("Paso 5 de 7")).toBeVisible();
   await expect(
-    page.getByRole("status").filter({ hasText: "WhatsApp conectado y activo." }),
+    page.getByRole("heading", { name: "Cómo responderá" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Siguiente" }).click();
 
   await expect(page.getByText("Paso 6 de 7")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pruébalo" })).toBeVisible();
   await page.getByLabel("Pregunta de prueba").fill("Hola");
   await page.getByRole("button", { name: "Enviar" }).click();
+  await expect(page.locator('[data-preview-role="assistant"]')).toContainText(
+    "¡Hola! Soy el asistente de Casa Nueva.",
+  );
   await expect(
-    page.locator('[data-preview-role="assistant"]'),
-  ).toContainText("¡Hola! Soy el asistente de Casa Nueva.");
-  await expect(page.getByText("Ya probaste el asistente en esta sesión.")).toBeVisible();
+    page.getByText("Ya probaste el asistente en esta sesión."),
+  ).toBeVisible();
   const tryStored = await page.evaluate(() =>
     window.sessionStorage.getItem("onboarding.try.tenant-1.user-1"),
   );
@@ -285,22 +325,34 @@ test("new tenant completes guided steps and publishes", async ({ page }) => {
   await page.getByRole("button", { name: "Siguiente" }).click();
 
   await expect(page.getByText("Paso 7 de 7")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Revisa, conecta y publica" }),
+  ).toBeVisible();
+  await expect(page.getByText("Guardamos tu progreso.")).toBeVisible();
   await page.getByRole("button", { name: "Publicar configuración" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Tu asistente está publicado." })).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Tu asistente está publicado." }),
+  ).toBeVisible();
   await expect(
     page.getByRole("status").filter({
       hasText: "Todo listo: tu asistente está configurado y publicado.",
     }),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "Ir a la Bandeja" })).toHaveAttribute("href", "/");
-  await expect(page.getByRole("link", { name: "Probar asistente" })).toHaveAttribute(
+  await expect(page.getByText("Tu asistente está activo.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ir a la Bandeja" })).toHaveAttribute(
     "href",
-    "/asistente?tab=probar",
+    "/",
   );
+  await expect(
+    page.getByRole("link", { name: "Probar asistente" }),
+  ).toHaveAttribute("href", "/asistente?tab=probar");
   const publishRequest = state.requests.find(
     (entry) => entry.method === "POST" && entry.path === "settings/publish",
   );
-  expect((publishRequest?.body as { config: Record<string, unknown> }).config.business).toMatchObject({
+  expect(
+    (publishRequest?.body as { config: Record<string, unknown> }).config
+      .business,
+  ).toMatchObject({
     name: "Casa Nueva",
   });
 });
@@ -311,66 +363,125 @@ test("resumes requested step, opens the first incomplete step and shows all-comp
   const state = seededState();
   await mockApi(page, state);
 
-  await page.goto("/asistente/onboarding?step=4");
+  await page.goto("/onboarding?step=4");
   await expect(page.getByText("Paso 4 de 7")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Qué puede hacer" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Revisa lo que sabe" }),
+  ).toBeVisible();
 
-  await page.goto("/asistente/onboarding");
+  await page.goto("/onboarding");
   await expect(page.getByText("Paso 6 de 7")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Pruébalo" })).toBeVisible();
 
   await page.addInitScript(() => {
     window.sessionStorage.setItem("onboarding.try.tenant-1.user-1", "1");
   });
-  await page.goto("/asistente/onboarding");
+  await page.goto("/onboarding");
   await expect(
     page.getByRole("status").filter({
       hasText: "Todo listo: tu asistente está configurado y publicado.",
     }),
   ).toBeVisible();
+  await expect(page.getByText("Tu asistente está activo.")).toBeVisible();
 });
 
-test("summary banner shows onboarding progress and links to next step", async ({ page }) => {
+test("step navigation saves a dirty draft and resumes it after reload", async ({
+  page,
+}) => {
+  const state = newTenantState();
+  await mockApi(page, state);
+  await page.goto("/onboarding?step=1");
+
+  await page.getByLabel("Nombre del negocio").fill("Casa Guardada");
+  const nav = page.getByRole("navigation", { name: "Pasos de puesta en marcha" });
+  await nav.getByRole("button", { name: /Revisa lo que sabe/ }).click();
+
+  await expect(page.getByText("Paso 4 de 7")).toBeVisible();
+  await expect(
+    state.requests.some(
+      (entry) => entry.method === "PUT" && entry.path === "settings/draft",
+    ),
+  ).toBe(true);
+
+  await page.reload();
+  await expect(page.getByText("Paso 4 de 7")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Revisa lo que sabe" }),
+  ).toBeVisible();
+
+  await nav.getByRole("button", { name: /Tu negocio/ }).click();
+  await expect(page.getByText("Paso 1 de 7")).toBeVisible();
+  await expect(page.getByLabel("Nombre del negocio")).toHaveValue(
+    "Casa Guardada",
+  );
+});
+
+test("summary banner shows onboarding progress and links to next step", async ({
+  page,
+}) => {
   const state = seededState();
   await mockApi(page, state);
   await page.goto("/asistente");
 
   await expect(page.getByText("Puesta en marcha · 6/7 pasos")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Continuar puesta en marcha" })).toHaveAttribute(
-    "href",
-    "/asistente/onboarding?step=6",
-  );
+  await expect(
+    page.getByRole("link", { name: "Continuar puesta en marcha" }),
+  ).toHaveAttribute("href", "/onboarding?step=6");
 });
 
-test("dirty wizard asks to save draft before leaving via shell navigation", async ({ page }) => {
+test("dirty wizard asks to save draft before leaving via focused shell link", async ({
+  page,
+}) => {
   const state = newTenantState();
   await mockApi(page, state);
-  await page.goto("/asistente/onboarding?step=1");
+  await page.goto("/onboarding?step=1");
 
   await page.getByLabel("Nombre del negocio").fill("Casa Sin Guardar");
-  await page.getByRole("link", { name: "Asistente", exact: true }).click();
+  await page.getByRole("link", { name: "Volver a Resumen" }).click();
   const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Guardar borrador y salir" }).click();
-  await expect.poll(() => state.requests.some((entry) => entry.path === "settings/draft")).toBe(true);
+  await expect.poll(() =>
+    state.requests.some((entry) => entry.path === "settings/draft"),
+  ).toBe(true);
   await expect(page).toHaveURL(/\/asistente(?:\?tab=resumen)?$/);
 });
 
-test("connect step shows inactive channel explanation and retries", async ({ page }) => {
-  const state = newTenantState();
-  state.health = INACTIVE_HEALTH;
-  await mockApi(page, state);
-  await page.goto("/asistente/onboarding?step=5");
+test("review step derives saved-incomplete, ready-not-connected and live states from real data", async ({
+  page,
+}) => {
+  const freshState = newTenantState();
+  await mockApi(page, freshState);
+  await page.goto("/onboarding?step=7");
 
-  await expect(page.getByText("El canal de WhatsApp está inactivo.")).toBeVisible();
+  await expect(page.getByText("Guardamos tu progreso.")).toBeVisible();
+  await expect(page.getByText("Tu asistente está activo.")).toHaveCount(0);
   await expect(
-    page.getByText(/La conexión del canal la configura el equipo\/soporte de Wasistant/),
+    page.getByRole("button", { name: "Publicar configuración" }),
+  ).toBeDisabled();
+
+  await page.unroute("**/api/backend/**");
+  const readyState = seededState();
+  readyState.health = INACTIVE_HEALTH;
+  await mockApi(page, readyState);
+  await page.goto("/onboarding?step=7");
+
+  await expect(page.getByText("Tu configuración está lista.")).toBeVisible();
+  await expect(page.getByText("Tu asistente está activo.")).toHaveCount(0);
+  await expect(
+    page.getByText("El canal de WhatsApp está inactivo."),
   ).toBeVisible();
-  state.health = ACTIVE_HEALTH;
+  await expect(
+    page.getByRole("button", { name: /Conectar WhatsApp/ }),
+  ).toHaveCount(0);
+
+  readyState.health = ACTIVE_HEALTH;
   await page.getByRole("button", { name: "Reintentar" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "WhatsApp conectado y activo." }),
   ).toBeVisible();
+  await expect(page.getByText("Tu asistente está activo.")).toBeVisible();
+  await expect(page.getByText("Tu configuración está lista.")).toHaveCount(0);
 });
 
 test("publish 422 errors are shown on the publish step", async ({ page }) => {
@@ -381,10 +492,86 @@ test("publish 422 errors are shown on the publish step", async ({ page }) => {
     { path: "business.name", message: "Publish rule violated" },
   ];
   await mockApi(page, state);
-  await page.goto("/asistente/onboarding?step=7");
+  await page.goto("/onboarding?step=7");
 
   await page.getByRole("button", { name: "Publicar configuración" }).click();
   await expect(
-    page.getByRole("alert").filter({ hasText: "Nombre del negocio: Publish rule violated" }),
+    page
+      .getByRole("alert")
+      .filter({ hasText: "Nombre del negocio: Publish rule violated" }),
   ).toBeVisible();
+});
+
+test("unsupported onboarding sections are visibly disabled without fake controls", async ({
+  page,
+}) => {
+  const state = seededState();
+  await mockApi(page, state);
+
+  await page.goto("/onboarding?step=1");
+  await expect(
+    page.getByText(
+      "La selección de tipo de negocio y paquete estará disponible próximamente.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByLabel("Tipo de negocio")).toHaveCount(0);
+
+  await page.goto("/onboarding?step=2");
+  await expect(
+    page.getByText(
+      "Los horarios de servicio, cierres y políticas de reserva estarán disponibles próximamente.",
+    ),
+  ).toBeVisible();
+  await expect(page.locator('[data-disabled="true"]').first()).toBeVisible();
+
+  await page.goto("/onboarding?step=3");
+  await expect(
+    page.getByText(
+      "Agregar platillos es opcional y el catálogo estará disponible próximamente.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /platillo/i })).toHaveCount(0);
+
+  await page.goto("/onboarding?step=4");
+  await expect(
+    page.getByText(
+      "La revisión lado a lado de traducciones ES/EN y la información estructurada estarán disponibles próximamente.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("list", { name: "Conocimiento guardado" })
+      .getByText("¿A qué hora es el check-in?"),
+  ).toBeVisible();
+
+  await page.goto("/onboarding?step=5");
+  await expect(
+    page.getByText(
+      "Las reglas de seguridad para alergias, quejas, cambios de reserva, grupos grandes y errores estarán disponibles próximamente",
+    ),
+  ).toBeVisible();
+  await expect(page.getByLabel("URL del webhook de traspaso")).toHaveCount(0);
+  await expect(
+    page.getByText(
+      "Avisarme por WhatsApp cuando haya handoffs o clientes nuevos",
+    ),
+  ).toHaveCount(0);
+  await expect(page.getByLabel("Tono")).toBeVisible();
+  await expect(page.getByLabel("Largo máximo de respuesta")).toBeVisible();
+  await expect(
+    page.getByLabel("Activar traspaso a una persona"),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "Los módulos de renta vacacional, tours y restaurante se habilitarán con el paquete de negocio.",
+    ),
+  ).toBeVisible();
+
+  await page.goto("/onboarding?step=6");
+  await expect(
+    page.getByText(
+      "Los escenarios rápidos de horarios, opciones vegetarianas, solicitudes de reserva y alergias estarán disponibles próximamente.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByLabel("Pregunta de prueba")).toBeVisible();
 });

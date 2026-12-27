@@ -36,8 +36,8 @@
 > **CSS/layout isolation update (2026-12-27, issue #160):** the dashboard now
 > uses two top-level route-group root layouts (no `app/layout.tsx`):
 > `app/(acme)/layout.tsx` owns `app/acme.css` → canonical `@ab/ui/theme.css`
-> (currently `/login` and `/cambiar-password`), and
-> `app/(legacy)/layout.tsx` owns legacy `app/globals.css` for the remaining
+> (currently `/login`, `/cambiar-password`, and the focused `/onboarding`
+> flow), and `app/(legacy)/layout.tsx` owns legacy `app/globals.css` for the remaining
 > `(legacy)/(app)` and `(legacy)/(public)` routes. Navigation between root
 > layouts is a full document transition, so route CSS cannot leak across
 > migrated/legacy boundaries. **Legacy removal sequence:** each page issue
@@ -46,6 +46,15 @@
 > the `(legacy)/(app)` and `(legacy)/(public)` groups, remove
 > `app/(legacy)/layout.tsx` and `app/globals.css`, and remove legacy CSS
 > references from README/tests. Until then legacy routes remain unchanged.
+>
+> **Onboarding delivery update (2026-12-27, issue #156):** `/onboarding` is
+> now a focused top-level route under `app/(acme)/onboarding`, outside the
+> operator shell and legacy CSS. It keeps real draft save/resume, FAQ creation,
+> preview, health, publish, session/unsaved guards, and i18n; presents the
+> reconciled seven-step sequence with unsupported sections visibly disabled or
+> omitted; derives live / ready-not-connected / saved-incomplete completion
+> states from published settings and real health; and removes the old
+> `/asistente/onboarding` page without a redirect.
 >
 > **Real-component spike gate update (2026-12-27, issue #140):** **GO**
 > recorded in `docs/design/acme-ui-spike-report.md` against the deployed
@@ -312,17 +321,18 @@ Wasisant CI render was run.
 | Asistente | `/asistente` has `resumen`, `conocimiento`, `configuracion`, and `probar` tabs. Knowledge CRUD/gaps, settings draft/publish, health, and an `assistant/preview` client exist. | Reconcile these capabilities with the new Asistente tabs and restaurant pack; verify the real preview backend contract before adding restaurant scenarios. |
 | Configuration | `TenantConfig` already covers business name/timezone/languages, assistant tone/fallback/reply length, modules, lead fields, handoff/webhooks, notifications, owner-alert template fields, and retention. | Reuse the structured model and advanced JSON escape hatch. Add restaurant pack fields and a settings adapter rather than replacing real behavior with a demo form. |
 | Preview | The current UI calls `assistant/preview`; its examples mention check-in and `PreviewLead` currently models name/service/date/partySize. | Preserve the safe simulator and metadata. Map the restaurant pack's time/date/party-size and scenario metadata to the real backend contract; do not assume the existing four lead fields cover the pack. |
-| Onboarding | `/asistente/onboarding` already has a seven-step model, draft saving/resume, progress derivation, health, preview, and publish flow. It sits under the current `(app)` layout. | Reconcile its current step semantics and shell with the new restaurant sequence and focused target; preserve resume/no-password-autosave and separate setup, publication, connection, and activation. |
+| Onboarding | `/onboarding` is a focused route under the `(acme)` root layout (issue #156), outside the operator shell. It keeps draft save/resume, FAQ creation, preview, health, and publish mechanics. | Reconcile further step fields as their gap issues land (#167 vertical/hours, #169 catalog, #168 paired translations, #171 safety/preview scenarios); preserve resume/no-password-autosave and separate setup, publication, connection, and activation. |
 | WhatsApp/health | `dashboard/health` and health UI are already consumed by the shell/onboarding. Owner-alert template name/language fields and 24-hour error handling exist in the current client/tests. | Do not claim these are absent. Verify the real channel, template approval/send, activation, and concierge flows; never infer a connected state from a mock. |
 | Legal and roles | Public legal pages and protected `/settings/legal` exist; user/platform roles are represented. | Keep legal pages and role-aware account/setup/publish permissions unchanged unless a separate requirement says otherwise. |
 
 ### Important baseline corrections
 
 - The current `/` is **Bandeja**, not a dedicated Inicio page.
-- The current wizard's seven steps are
-  `meet → teach → communicate → capabilities → connect → try → publish`; the
-  new restaurant specification has a different seven-step sequence. This is a
-  reconciliation task, not a blank-slate onboarding implementation.
+- Before #156 the wizard's seven steps were
+  `meet → teach → communicate → capabilities → connect → try → publish`; #156
+  reconciled them to
+  `business → schedule → menu → knowledge → behavior → try → review`, with
+  unsupported sections visibly disabled until their gap issues land.
 - The current settings editor is not merely raw JSON; it already has structured
   fields plus an advanced JSON option.
 - The current preview UI calls `assistant/preview`; the earlier assumption that
@@ -345,7 +355,7 @@ approved. `/app/*` is a target naming option, not a completed migration.
 | `KNOWLEDGE` | `/knowledge` → `/asistente?tab=conocimiento` | Proposed `/app/knowledge`; tabs `preguntas`, `informacion`, `por-ensenar`. | `master-detail`, Tabs, FormField, Input/Textarea/Badge. | Bilingual ES/EN editing, placeholders resolved at answer time, draft/published/missing-translation states, and knowledge-gap prefill. |
 | `ASSISTANT` | `/asistente?tab=configuracion`; other tabs are Resumen/Probar | Proposed `/app/assistant`; local tabs `personalidad`, `reservas`, `atencion-humana`, `si-no-sabe`. Preview is an overlay/view, not another route. | Settings form/save patterns, Card/Switch/Select, Sheet/Popover. | Tone/length/language cards, pack-driven reservation fields, safety rules, draft/published phone preview, and no duplicate Ajustes forms. |
 | `SETTINGS` | `/settings` → `/asistente?tab=configuracion` | Proposed `/app/settings`; local sections `negocio`, `whatsapp`, `avisos`, `integraciones`, `estado`, `cuenta`, `avanzado`. | `settings` anchor nav/cards/`sections?`/SaveBar reference. | Consumer-owned values/dirty/save adapter, real WhatsApp health, integrations, service status, account/legal links, roles, and advanced settings. |
-| `ONBOARDING` | `/asistente/onboarding`, currently under the shared app layout | Focused route; `/app/onboarding` only if the `/app/*` migration is approved. Steps 1–7 are states of one route, normally `?step=1`…`7`. | `OnboardingBlock` progress reference and existing onboarding behavior. | Custom focused shell, restaurant pack copies, service blocks, catalog, knowledge review, simulator, resume, and distinct completion states. |
+| `ONBOARDING` | `/onboarding`, focused route under the `(acme)` root layout (issue #156) | Focused top-level `/onboarding` route; steps 1–7 are states of one route, normally `?step=1`…`7`. | `OnboardingBlock` progress reference; ACME `Card`/`Button`/`Badge`/`Alert`/`FormField` primitives with the canonical `@ab/ui` theme. | Implemented focused shell, existing draft save/resume/FAQ/preview/publish/health, live/ready-not-connected/saved-incomplete completion states, and visibly disabled unsupported steps; future gap issues fill vertical pack, hours, catalog, paired translations, safety rules, and restaurant preview scenarios. |
 
 Legal pages (`/privacy-policy`, `/terms`, `/data-rights`, `/settings/legal`)
 remain separate. The following are overlays or local views, **not** additional
@@ -359,7 +369,7 @@ publish-versus-activate review.
   names as logical labels only.
 - Choose the normal post-login destination. The later Home specification says
   Inicio; the current application lands on Bandeja. Deep links must still win.
-- Choose the focused onboarding target route.
+- Onboarding target is `/onboarding` (implemented in #156, no legacy redirect).
 - Preserve `/login`, `/cambiar-password`, and legal routes during any future
   migration.
 
@@ -716,7 +726,7 @@ No all-screen CI render has been run in this round.
 | Login composition | Prompt 19 and `/login` now use the centered ACME-UI auth composition (issue #153); the old split-teal proposal is retired. | Centered auth implemented |
 | Reservation queues | Keep complete requests in Reservas and separate human-reply needs in Bandeja; resolve the pack JSON's conflicting `attentionQueue` note. | Open |
 | Menu/import/content | Catalog is optional in V1; import is phase 2 only when real. Confirm seed ownership and native ES/EN review. | Open |
-| Onboarding | Reconcile the existing seven steps with the restaurant sequence and preserve resume/publication/activation distinctions. | Open |
+| Onboarding | Reconcile the existing seven steps with the restaurant sequence and preserve resume/publication/activation distinctions. | Implemented in #156: `/onboarding` under `(acme)`, reconciled steps with unsupported sections disabled, real completion states; gap fields remain in #167/#168/#169/#171 |
 | WhatsApp/integrations | Confirm manual/concierge versus self-serve capabilities and the real 24-hour template flow. | Open |
 | ACME upstream scope | Router/registry/sidebar/chrome/settings-layout blockers resolved by `8448a17`; theme contrast resolved (ink `#1E2126`, 15.14:1); remaining asks are local adapters and optional date/combobox/data-table/badge-radius recipes. | Updated at `8448a17` |
 | CI manifest / Stitch expansion | Approve the route/state/viewport list and mocked fixtures, but keep catalog expansion paused until the real-component spike passes; focused Stitch download validation has succeeded. | Gated on spike re-run |
@@ -733,7 +743,7 @@ done; the official theme-contract check passes after darkening ink to
 `docs/design/acme-ui-spike-report.md` against deployed upstream `14931b0`
 (61 items; typecheck/build, parity, and 66/66 browser checks passed). The next
 execution gate is milestone #8 / tracking issue #176: auth gate/final route
-contract (#155), CSS/theme isolation (#160), onboarding (#156), public legal
-pages (#157), then internal route ports in the recorded order. Static
-fixtures/Stitch remain exploratory and manual; do not launch Stitch runs from
-this gate.
+contract (#155), CSS/theme isolation (#160), and onboarding (#156) are done;
+public legal pages (#157) are next, then internal route ports in the recorded
+order. Static fixtures/Stitch remain exploratory and manual; do not launch
+Stitch runs from this gate.

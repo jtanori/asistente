@@ -559,7 +559,7 @@ test("critical routes do not overflow and keep actions usable at 360 and 390 px"
       },
     },
     {
-      path: "/asistente/onboarding",
+      path: "/onboarding",
       ready: async () => {
         await expect(page.getByRole("heading", { name: "Puesta en marcha" })).toBeVisible();
         await expect(page.getByText(/Paso \d de 7/)).toBeVisible();

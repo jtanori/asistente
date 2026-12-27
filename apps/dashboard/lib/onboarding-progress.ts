@@ -1,18 +1,28 @@
-import { validateClient } from "./config-model";
+import { normalizeLoadedConfig, validateClient } from "./config-model";
 import type { TenantConfig } from "./config-model";
 import type { MessageKey, Translator } from "./i18n";
 import type { DashboardHealth, KnowledgeItem, SettingsResponse } from "./types";
 
 export type OnboardingStepId =
-  | "meet"
-  | "teach"
-  | "communicate"
-  | "capabilities"
-  | "connect"
+  | "business"
+  | "schedule"
+  | "menu"
+  | "knowledge"
+  | "behavior"
   | "try"
-  | "publish";
+  | "review";
 
-export type OnboardingStepStatus = "complete" | "pending" | "attention";
+export type OnboardingStepStatus =
+  | "complete"
+  | "pending"
+  | "attention"
+  | "optional"
+  | "unavailable";
+
+export type OnboardingCompletionState =
+  | "live"
+  | "ready_not_connected"
+  | "saved_incomplete";
 
 export interface OnboardingStep {
   id: OnboardingStepId;
@@ -27,6 +37,7 @@ export interface OnboardingProgress {
   completed: number;
   total: 7;
   nextStepId: OnboardingStepId | null;
+  completionState: OnboardingCompletionState;
 }
 
 export const ONBOARDING_STEPS: ReadonlyArray<{
@@ -34,16 +45,24 @@ export const ONBOARDING_STEPS: ReadonlyArray<{
   number: number;
   titleKey: MessageKey;
 }> = [
-  { id: "meet", number: 1, titleKey: "onboarding.steps.meet" },
-  { id: "teach", number: 2, titleKey: "onboarding.steps.teach" },
-  { id: "communicate", number: 3, titleKey: "onboarding.steps.communicate" },
-  { id: "capabilities", number: 4, titleKey: "onboarding.steps.capabilities" },
-  { id: "connect", number: 5, titleKey: "onboarding.steps.connect" },
+  { id: "business", number: 1, titleKey: "onboarding.steps.business" },
+  { id: "schedule", number: 2, titleKey: "onboarding.steps.schedule" },
+  { id: "menu", number: 3, titleKey: "onboarding.steps.menu" },
+  { id: "knowledge", number: 4, titleKey: "onboarding.steps.knowledge" },
+  { id: "behavior", number: 5, titleKey: "onboarding.steps.behavior" },
   { id: "try", number: 6, titleKey: "onboarding.steps.try" },
-  { id: "publish", number: 7, titleKey: "onboarding.steps.publish" },
+  { id: "review", number: 7, titleKey: "onboarding.steps.review" },
 ];
 
-export function onboardingStepIdFromNumber(value: string | null | undefined): OnboardingStepId | null {
+const NON_BLOCKING_STATUSES: ReadonlySet<OnboardingStepStatus> = new Set([
+  "complete",
+  "optional",
+  "unavailable",
+]);
+
+export function onboardingStepIdFromNumber(
+  value: string | null | undefined,
+): OnboardingStepId | null {
   if (!value) return null;
   const parsed = Number(value);
   if (!Number.isInteger(parsed)) return null;
@@ -57,6 +76,28 @@ export function onboardingStepNumber(id: OnboardingStepId): number {
 export function onboardingStepTitle(id: OnboardingStepId, t: Translator): string {
   const key = ONBOARDING_STEPS.find((step) => step.id === id)?.titleKey;
   return key ? t(key) : id;
+}
+
+/**
+ * Completion states are derived only from real persisted settings and
+ * dashboard health:
+ * - live: a published config exists and WhatsApp is active;
+ * - ready_not_connected: a published config exists but WhatsApp is not live;
+ * - saved_incomplete: nothing has been published yet.
+ */
+export function deriveOnboardingCompletionState(input: {
+  settings: SettingsResponse | null;
+  health: DashboardHealth | null;
+}): OnboardingCompletionState {
+  const published = input.settings?.published;
+  if (published === null || published === undefined) return "saved_incomplete";
+
+  const normalized = normalizeLoadedConfig(published, "");
+  const assistantLive =
+    normalized.assistant.enabled && normalized.assistant.autoReplyEnabled;
+
+  if (input.health?.whatsapp.active === true && assistantLive) return "live";
+  return "ready_not_connected";
 }
 
 export function deriveOnboardingSteps(
@@ -76,102 +117,85 @@ export function deriveOnboardingSteps(
   const businessReady = !draftIssues.some((issue) =>
     issue.path.startsWith("business."),
   );
-  const assistantReady = !draftIssues.some((issue) =>
-    issue.path.startsWith("assistant."),
-  );
-  const capabilityDraftIssues = draftIssues.filter(
+  const behaviorDraftIssues = draftIssues.filter(
     (issue) =>
+      issue.path.startsWith("assistant.") ||
       issue.path.startsWith("modules.") ||
       issue.path.startsWith("lead.") ||
-      issue.path.startsWith("handoff.") ||
-      issue.path.startsWith("notifications."),
+      issue.path.startsWith("handoff."),
   );
-  const capabilityPublishIssues = publishIssues.filter(
+  const behaviorPublishIssues = publishIssues.filter(
     (issue) =>
+      issue.path.startsWith("assistant.") ||
       issue.path.startsWith("modules.") ||
       issue.path.startsWith("lead.") ||
-      issue.path.startsWith("handoff.") ||
-      issue.path.startsWith("notifications.") ||
-      issue.path === "assistant.fallback",
+      issue.path.startsWith("handoff."),
   );
 
-  const publishedKnowledge = knowledge.filter((item) => item.status === "published").length;
+  const publishedKnowledge = knowledge.filter(
+    (item) => item.status === "published",
+  ).length;
   const draftKnowledge = knowledge.filter((item) => item.status === "draft").length;
+
+  const completionState = deriveOnboardingCompletionState({ settings, health });
+  const hasSettings = settings !== null;
+  const hasPublished = Boolean(settings?.published);
+  const hasDraft = Boolean(settings?.draft);
 
   const statuses: Record<
     OnboardingStepId,
     { status: OnboardingStepStatus; detail: string }
   > = {
-    meet: businessReady
+    business: businessReady
       ? {
           status: "complete",
-          detail: t("onboarding.detail.meetComplete"),
+          detail: t("onboarding.detail.businessComplete"),
         }
       : {
           status: "pending",
-          detail: t("onboarding.detail.meetPending"),
+          detail: t("onboarding.detail.businessPending"),
         },
-    teach:
+    schedule: {
+      status: "unavailable",
+      detail: t("onboarding.detail.scheduleUnavailable"),
+    },
+    menu: {
+      status: "optional",
+      detail: t("onboarding.detail.menuOptional"),
+    },
+    knowledge:
       publishedKnowledge > 0
         ? {
             status: "complete",
-            detail: t("onboarding.detail.teachPublished", {
+            detail: t("onboarding.detail.knowledgePublished", {
               count: publishedKnowledge,
             }),
           }
         : draftKnowledge > 0
           ? {
               status: "attention",
-              detail: t("onboarding.detail.teachDrafts", {
+              detail: t("onboarding.detail.knowledgeDrafts", {
                 count: draftKnowledge,
               }),
             }
           : {
               status: "pending",
-              detail: t("onboarding.detail.teachPending"),
+              detail: t("onboarding.detail.knowledgePending"),
             },
-    communicate: assistantReady
-      ? {
-          status: "complete",
-          detail: t("onboarding.detail.communicateComplete"),
-        }
-      : {
-          status: "pending",
-          detail: t("onboarding.detail.communicatePending"),
-        },
-    capabilities:
-      capabilityDraftIssues.length > 0
+    behavior:
+      behaviorDraftIssues.length > 0
         ? {
             status: "pending",
-            detail: t("onboarding.detail.capabilitiesReviewModules"),
+            detail: t("onboarding.detail.behaviorPending"),
           }
-        : capabilityPublishIssues.length > 0
+        : behaviorPublishIssues.length > 0
           ? {
               status: "attention",
-              detail: t("onboarding.detail.capabilitiesReviewRules"),
+              detail: t("onboarding.detail.behaviorReview"),
             }
           : {
               status: "complete",
-              detail: t("onboarding.detail.capabilitiesComplete"),
-            },
-    connect: health?.whatsapp.active
-      ? {
-          status: "complete",
-          detail: t("onboarding.detail.connectComplete"),
-        }
-      : !health
-        ? {
-            status: "pending",
-            detail: t("onboarding.detail.connectChecking"),
-          }
-        : health.whatsapp.configured
-          ? {
-              status: "attention",
-              detail: t("onboarding.detail.connectInactive"),
-            }
-          : {
-              status: "attention",
-              detail: t("onboarding.detail.connectMissing"),
+              detail: t("onboarding.detail.behaviorComplete"),
             },
     try: tryDone
       ? {
@@ -182,24 +206,28 @@ export function deriveOnboardingSteps(
           status: "pending",
           detail: t("onboarding.detail.tryPending"),
         },
-    publish:
-      !settings || (settings.published === null && settings.draft === null)
+    review: !hasSettings || (!hasPublished && !hasDraft)
+      ? {
+          status: "pending",
+          detail: t("onboarding.detail.publishPending"),
+        }
+      : !hasPublished
         ? {
-            status: "pending",
-            detail: t("onboarding.detail.publishPending"),
+            status: "attention",
+            detail: t("onboarding.detail.publishDraft"),
           }
-        : settings.draft !== null
+        : completionState === "live"
           ? {
-              status: "attention",
-              detail: t("onboarding.detail.publishDraft"),
-            }
-          : {
               status: "complete",
               detail: t("onboarding.detail.publishComplete", {
-                version: settings.publishedVersion
+                version: settings?.publishedVersion
                   ? ` v${settings.publishedVersion}`
                   : "",
               }),
+            }
+          : {
+              status: "attention",
+              detail: t("onboarding.detail.reviewPublished"),
             },
   };
 
@@ -209,8 +237,15 @@ export function deriveOnboardingSteps(
     title: t(step.titleKey),
     ...statuses[step.id],
   }));
-  const completed = steps.filter((step) => step.status === "complete").length;
-  const nextStepId = steps.find((step) => step.status !== "complete")?.id ?? null;
+  const completed = steps.filter((step) =>
+    NON_BLOCKING_STATUSES.has(step.status),
+  ).length;
+  const nextStepId =
+    !hasPublished && !hasDraft
+      ? "business"
+      : (steps.find(
+          (step) => step.status === "pending" || step.status === "attention",
+        )?.id ?? null);
 
-  return { steps, completed, total: 7, nextStepId };
+  return { steps, completed, total: 7, nextStepId, completionState };
 }

@@ -288,7 +288,7 @@ test("settings publish is blocked after session switch", async ({ page }) => {
 test("onboarding save is blocked after session switch", async ({ page }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/asistente/onboarding?step=1");
+  await page.goto("/onboarding?step=1");
   await expect(page.getByRole("heading", { name: "Puesta en marcha" })).toBeVisible();
   await page.getByLabel("Nombre del negocio").fill("Casa Nueva");
 
@@ -302,7 +302,7 @@ test("onboarding save is blocked after session switch", async ({ page }) => {
 test("onboarding FAQ creation is blocked after session switch", async ({ page }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/asistente/onboarding?step=2");
+  await page.goto("/onboarding?step=4");
   await page.getByLabel("Categoría").fill("General");
   await page.getByLabel("Pregunta frecuente").fill("¿A qué hora es el check-in?");
   await page.getByLabel("Respuesta aprobada").fill("A las 15:00.");
@@ -323,7 +323,7 @@ test("onboarding publish is blocked after session switch", async ({ page }) => {
     draftVersion: 1,
   };
   await mockApi(page, state);
-  await page.goto("/asistente/onboarding?step=7");
+  await page.goto("/onboarding?step=7");
   await expect(page.getByRole("button", { name: "Publicar configuración" })).toBeEnabled();
 
   state.requests.length = 0;

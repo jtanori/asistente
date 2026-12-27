@@ -12,6 +12,8 @@ import {
 } from "react";
 import { useI18n } from "@/components/i18n-provider";
 import { ErrorState } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { useAppShell } from "./app-shell-provider";
 import { api, isSessionChangedError } from "@/lib/api";
 import { clearKnowledgeDraft } from "@/lib/knowledge-draft";
@@ -30,7 +32,13 @@ interface SessionGuardContextValue {
 
 const SessionGuardContext = createContext<SessionGuardContextValue | null>(null);
 
-export function SessionGuardProvider({ children }: { children: ReactNode }) {
+export function SessionGuardProvider({
+  children,
+  appearance = "legacy",
+}: {
+  children: ReactNode;
+  appearance?: "legacy" | "acme";
+}) {
   const { t } = useI18n();
   const { user } = useAppShell();
   const [blockReason, setBlockReason] = useState<"changed" | "unverified" | null>(null);
@@ -141,10 +149,36 @@ export function SessionGuardProvider({ children }: { children: ReactNode }) {
   );
 
   if (blockReason) {
+    const message =
+      blockReason === "changed" ? t("session.changed") : t("session.unverified");
+    if (appearance === "acme") {
+      return (
+        <main
+          id="contenido"
+          tabIndex={-1}
+          className="grid min-h-svh place-items-center bg-background p-4 text-foreground"
+        >
+          <Alert variant="destructive" className="max-w-md">
+            <AlertDescription className="text-sm text-foreground">
+              {message}
+            </AlertDescription>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-2 w-fit"
+              onClick={() => window.location.reload()}
+            >
+              {t("session.reload")}
+            </Button>
+          </Alert>
+        </main>
+      );
+    }
     return (
       <main id="contenido" tabIndex={-1} className="container page app-main">
         <ErrorState
-          message={blockReason === "changed" ? t("session.changed") : t("session.unverified")}
+          message={message}
           onRetry={() => window.location.reload()}
           retryLabel={t("session.reload")}
         />
