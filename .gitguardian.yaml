@@ -1,0 +1,4 @@
+version: 2
+secret:
+  ignored_paths:
+    - 'apps/dashboard/e2e/auth.spec.ts'
