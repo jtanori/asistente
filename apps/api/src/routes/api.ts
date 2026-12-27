@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { InvalidTransitionError } from "@ab/core";
 import { validateDraftConfig, validatePublishConfig } from "@ab/config";
 import {
@@ -144,6 +144,76 @@ export function registerApiRoutes(
       api.addHook("preHandler", authenticate);
 
       /* ---------------------------------------------------------- account */
+
+      api.get("/onboarding/status", async (request) => {
+        const auth = authOf(request);
+        const rows = await db
+          .select({ onboardingCompletedAt: tenants.onboardingCompletedAt })
+          .from(tenants)
+          .where(eq(tenants.id, auth.tenantId))
+          .limit(1);
+        return { complete: Boolean(rows[0]?.onboardingCompletedAt) };
+      });
+
+      api.post("/onboarding/complete", async (request, reply) => {
+        const auth = authOf(request);
+        const result = await db.transaction(async (tx) => {
+          const published = await tx
+            .select({ id: configVersions.id })
+            .from(configVersions)
+            .where(
+              and(
+                eq(configVersions.tenantId, auth.tenantId),
+                eq(configVersions.status, "published"),
+              ),
+            )
+            .limit(1);
+          if (published.length === 0) return { ok: false as const };
+
+          const updated = await tx
+            .update(tenants)
+            .set({ onboardingCompletedAt: new Date() })
+            .where(
+              and(
+                eq(tenants.id, auth.tenantId),
+                isNull(tenants.onboardingCompletedAt),
+              ),
+            )
+            .returning({
+              onboardingCompletedAt: tenants.onboardingCompletedAt,
+            });
+
+          if (updated.length > 0) {
+            await writeAudit(tx, {
+              tenantId: auth.tenantId,
+              actorUserId: auth.userId,
+              action: "onboarding.completed",
+              entityType: "tenant",
+              entityId: auth.tenantId,
+            });
+          }
+
+          const rows =
+            updated.length > 0
+              ? updated
+              : await tx
+                  .select({
+                    onboardingCompletedAt: tenants.onboardingCompletedAt,
+                  })
+                  .from(tenants)
+                  .where(eq(tenants.id, auth.tenantId))
+                  .limit(1);
+          return {
+            ok: true as const,
+            complete: Boolean(rows[0]?.onboardingCompletedAt),
+          };
+        });
+
+        if (!result.ok) {
+          return reply.code(409).send({ error: "onboarding_incomplete" });
+        }
+        return { ok: true, complete: result.complete };
+      });
 
       api.get("/me", async (request) => {
         const auth = authOf(request);

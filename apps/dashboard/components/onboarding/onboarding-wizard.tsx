@@ -5,7 +5,10 @@ import { useAppShell, useShellHealth } from "@/components/app-shell-provider";
 import { PreviewTab } from "@/components/assistant/preview-tab";
 import { useI18n } from "@/components/i18n-provider";
 import { useSessionGuard } from "@/components/session-guard-provider";
-import { useUnsavedChangesGuard } from "@/components/unsaved-changes-provider";
+import {
+  useUnsavedChanges,
+  useUnsavedChangesGuard,
+} from "@/components/unsaved-changes-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -44,6 +47,8 @@ import {
   type TenantConfig,
 } from "@/lib/config-model";
 import type { MessageKey, Translator } from "@/lib/i18n";
+import { clearAllKnowledgeDrafts } from "@/lib/knowledge-draft";
+import { hardNavigate } from "@/lib/navigation";
 import {
   ONBOARDING_STEPS,
   deriveOnboardingSteps,
@@ -753,7 +758,11 @@ function BehaviorStep({
   );
 }
 
-export function OnboardingWizard() {
+export function OnboardingWizard({
+  rootSurface = false,
+}: {
+  rootSurface?: boolean;
+}) {
   const { t } = useI18n();
   const tRef = useRef(t);
   useEffect(() => {
@@ -764,6 +773,7 @@ export function OnboardingWizard() {
   const { user, refresh: refreshShellUser } = useAppShell();
   const { refresh: refreshShellHealth } = useShellHealth();
   const { verifySessionBeforeWrite } = useSessionGuard();
+  const { confirmDiscard } = useUnsavedChanges();
   const requestedStep = onboardingStepIdFromNumber(searchParams.get("step"));
 
   const [settings, setSettings] = useState<SettingsResponse | null>(null);
@@ -785,6 +795,9 @@ export function OnboardingWizard() {
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [completing, setCompleting] = useState(false);
+  const [onboardingComplete, setOnboardingComplete] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [creatingFaq, setCreatingFaq] = useState(false);
   const [faq, setFaq] = useState({
     locale: "es" as ConfigLocale,
@@ -812,8 +825,9 @@ export function OnboardingWizard() {
       api<SettingsResponse>("settings"),
       api<{ items: KnowledgeItem[] }>("knowledge"),
       api<DashboardHealth>("dashboard/health").catch(() => null),
+      api<{ complete?: boolean }>("onboarding/status").catch(() => null),
     ])
-      .then(([settingsData, knowledgeData, healthResponse]) => {
+      .then(([settingsData, knowledgeData, healthResponse, statusResponse]) => {
         if (!active) return;
         const source = settingsData.draft ?? settingsData.published ?? {};
         const nextConfig = normalizeLoadedConfig(
@@ -827,6 +841,7 @@ export function OnboardingWizard() {
         setKnowledge(knowledgeData.items);
         setHealthData(healthResponse);
         setHealthError(healthResponse === null);
+        setOnboardingComplete(statusResponse?.complete === true);
         setLoadError(null);
         const nextStep = deriveOnboardingSteps(
           {
@@ -992,7 +1007,8 @@ export function OnboardingWizard() {
     }
     setIssues([]);
     setError(null);
-    router.replace(`/onboarding?step=${onboardingStepNumber(next)}`, {
+    const basePath = rootSurface && !onboardingComplete ? "/" : "/onboarding";
+    router.replace(`${basePath}?step=${onboardingStepNumber(next)}`, {
       scroll: false,
     });
   }
@@ -1010,10 +1026,14 @@ export function OnboardingWizard() {
   }
 
   async function saveAndExit(): Promise<void> {
-    if (saving || publishing || creatingFaq) return;
+    if (saving || publishing || completing || creatingFaq) return;
     if (dirty) {
       const saved = await saveDraft();
       if (!saved) return;
+    }
+    if (rootSurface) {
+      router.replace("/");
+      return;
     }
     router.push("/asistente?tab=resumen");
   }
@@ -1069,8 +1089,47 @@ export function OnboardingWizard() {
     }
   }
 
+  async function completeOnboarding(): Promise<void> {
+    if (completing) return;
+    setCompleting(true);
+    setIssues([]);
+    setError(null);
+    setNotice(null);
+    try {
+      if (!(await verifySessionBeforeWrite())) return;
+      await api<{ ok?: boolean; complete?: boolean }>("onboarding/complete", {
+        method: "POST",
+      });
+      setOnboardingComplete(true);
+      setNotice(t("onboarding.notice.completed"));
+    } catch (cause) {
+      const foundIssues = issuesFromBody(cause);
+      if (foundIssues.length > 0) setIssues(foundIssues);
+      else setError(messageFromBody(cause, t("onboarding.error.complete")));
+    } finally {
+      setCompleting(false);
+    }
+  }
+
+  async function performLogout(): Promise<void> {
+    clearAllKnowledgeDrafts();
+    setLoggingOut(true);
+    try {
+      await fetch("/api/logout", { method: "POST" });
+    } finally {
+      clearAllKnowledgeDrafts();
+      hardNavigate("/login");
+    }
+  }
+
+  function logout(): void {
+    confirmDiscard(() => {
+      void performLogout();
+    });
+  }
+
   async function publishConfig(): Promise<void> {
-    if (!config || publishing) return;
+    if (!config || publishing || completing) return;
     const payload = buildPayload(config);
     const found = validateClient(payload, t, "publish");
     if (found.length > 0) {
@@ -1109,6 +1168,19 @@ export function OnboardingWizard() {
       setConfig(nextConfig);
       setBaseConfig(nextConfig);
       setBaseKey(configKey(nextConfig));
+      try {
+        await api<{ ok?: boolean; complete?: boolean }>("onboarding/complete", {
+          method: "POST",
+        });
+        setOnboardingComplete(true);
+      } catch (completeCause) {
+        const completeIssues = issuesFromBody(completeCause);
+        if (completeIssues.length > 0) setIssues(completeIssues);
+        else
+          setError(
+            messageFromBody(completeCause, t("onboarding.error.complete")),
+          );
+      }
       setNotice(t("onboarding.notice.published"));
       setPublishedNow(true);
       const refreshed = await refreshShellUser();
@@ -1172,14 +1244,18 @@ export function OnboardingWizard() {
   const allComplete = progress.completed === progress.total;
   const tenantName = user?.tenantName?.trim() || t("common.businessFallback");
   const nextPendingStep = progress.nextStepId;
-  const busy = saving || publishing || creatingFaq;
-  const saveStatusText = busy
-    ? t("onboarding.actions.saving")
-    : dirty
-      ? t("onboarding.header.dirty")
-      : hasDraft || hasPublished
-        ? t("onboarding.header.saved")
-        : t("onboarding.header.unsaved");
+  const busy = saving || publishing || completing || creatingFaq;
+  const saveStatusText = publishing
+    ? t("settings.actions.publishing")
+    : completing
+      ? t("onboarding.complete.completing")
+      : saving || creatingFaq
+        ? t("onboarding.actions.saving")
+            : dirty
+          ? t("onboarding.header.dirty")
+          : hasDraft || hasPublished
+            ? t("onboarding.header.saved")
+            : t("onboarding.header.unsaved");
   const completionState = progress.completionState;
   const rawPublishedAssistant = settings.published?.assistant;
   const publishedAssistant = rawPublishedAssistant as
@@ -1223,12 +1299,26 @@ export function OnboardingWizard() {
             >
               {saveStatusText}
             </span>
-            <Link
-              href="/asistente?tab=resumen"
-              className={buttonVariants({ variant: "ghost", size: "sm" })}
-            >
-              {t("onboarding.backToSummary")}
-            </Link>
+            {rootSurface ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={logout}
+                disabled={loggingOut}
+              >
+                {loggingOut
+                  ? t("header.menu.loggingOut")
+                  : t("header.menu.logout")}
+              </Button>
+            ) : (
+              <Link
+                href="/asistente?tab=resumen"
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
+              >
+                {t("onboarding.backToSummary")}
+              </Link>
+            )}
           </div>
         </div>
       </header>
@@ -1614,29 +1704,46 @@ export function OnboardingWizard() {
                     ) : null}
 
                     <div className="flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        onClick={() => void publishConfig()}
-                        disabled={!canPublish || publishing}
-                      >
-                        {publishing
-                          ? t("settings.actions.publishing")
-                          : t("onboarding.publish.publishButton")}
-                      </Button>
-                      {publishedNow || completionState === "live" ? (
+                      {!onboardingComplete && !canPublish && hasPublished ? (
+                        <Button
+                          type="button"
+                          onClick={() => void completeOnboarding()}
+                          disabled={completing}
+                        >
+                          {completing
+                            ? t("onboarding.complete.completing")
+                            : t("onboarding.complete.button")}
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          onClick={() => void publishConfig()}
+                          disabled={!canPublish || publishing || completing}
+                        >
+                          {publishing
+                            ? t("settings.actions.publishing")
+                            : t("onboarding.publish.publishButton")}
+                        </Button>
+                      )}
+                      {publishedNow ||
+                      completionState === "live" ||
+                      onboardingComplete ? (
                         <>
-                          <Link
+                          {/* Full document navigation re-evaluates the
+                              onboarding gate after publishing/completing. */}
+                          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full document navigation re-evaluates the onboarding gate */}
+                          <a
                             href="/"
                             className={buttonVariants({ variant: "secondary" })}
                           >
                             {t("onboarding.publish.goToInbox")}
-                          </Link>
-                          <Link
+                          </a>
+                          <a
                             href="/asistente?tab=probar"
                             className={buttonVariants({ variant: "secondary" })}
                           >
                             {t("onboarding.publish.testAssistant")}
-                          </Link>
+                          </a>
                         </>
                       ) : null}
                       {completionState === "saved_incomplete" &&

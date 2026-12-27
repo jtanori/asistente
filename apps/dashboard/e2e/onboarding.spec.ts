@@ -93,6 +93,7 @@ interface OnboardingMockState {
     updatedAt: string;
   }>;
   requests: Array<{ method: string; path: string; body?: unknown }>;
+  onboardingComplete: boolean;
   publishValidation?: Array<{ path: string; message: string }>;
   previewReply?: string;
 }
@@ -108,6 +109,7 @@ function newTenantState(): OnboardingMockState {
     },
     knowledge: [],
     requests: [],
+    onboardingComplete: false,
     previewReply: "¡Hola! Soy el asistente de Casa Nueva. ¿En qué puedo ayudarte?",
   };
 }
@@ -116,6 +118,7 @@ function seededState(): OnboardingMockState {
   const state = newTenantState();
   state.settings.published = fullConfig();
   state.settings.publishedVersion = 1;
+  state.onboardingComplete = true;
   state.knowledge = [
     {
       id: "kn-1",
@@ -148,6 +151,17 @@ async function mockApi(page: Page, state: OnboardingMockState): Promise<void> {
     if (path === "me") return json(200, ME);
     if (path === "dashboard/health") return json(200, state.health);
     if (path === "dashboard/summary") return json(200, SUMMARY);
+    if (path === "onboarding/status" && method === "GET") {
+      return json(200, { complete: state.onboardingComplete });
+    }
+    if (path === "onboarding/complete" && method === "POST") {
+      state.requests.push({ method, path });
+      if (state.settings.published === null) {
+        return json(409, { error: "onboarding_incomplete" });
+      }
+      state.onboardingComplete = true;
+      return json(200, { ok: true, complete: true });
+    }
 
     if (path === "settings" && method === "GET") {
       return json(200, state.settings);

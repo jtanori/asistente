@@ -4,6 +4,15 @@ import {
   buildLoginRedirectPath,
   resolvePostLoginDestination,
 } from "./lib/auth-redirect";
+import {
+  ONBOARDING_PASSWORD_CHANGE_PATH,
+  ONBOARDING_ROOT_HEADER_VALUE,
+  ONBOARDING_ROOT_REQUEST_HEADER,
+  ONBOARDING_STATUS_PATH,
+} from "./lib/onboarding-gate";
+
+const API_BASE = process.env.API_BASE_URL ?? "http://localhost:3001";
+const ONBOARDING_STATUS_TIMEOUT_MS = 1500;
 
 /**
  * Rutas accesibles sin sesión. Las páginas legales (/privacy-policy,
@@ -13,7 +22,26 @@ import {
  */
 const PUBLIC_PATHS = new Set(["/login", "/privacy-policy", "/terms", "/data-rights"]);
 
-export function middleware(request: NextRequest) {
+async function isOnboardingLocked(token: string): Promise<boolean> {
+  try {
+    const response = await fetch(`${API_BASE}${ONBOARDING_STATUS_PATH}`, {
+      method: "GET",
+      headers: { authorization: `Bearer ${token}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(ONBOARDING_STATUS_TIMEOUT_MS),
+    });
+    if (!response.ok) return true;
+    const data = (await response.json().catch(() => null)) as
+      | { complete?: unknown }
+      | null;
+    // Fail closed: only an explicit complete:true from the API unlocks the app.
+    return data?.complete !== true;
+  } catch {
+    return true;
+  }
+}
+
+export async function middleware(request: NextRequest) {
   const token = request.cookies.get("ab_token")?.value;
   const { pathname, search, searchParams } = request.nextUrl;
   // Trailing slashes are not part of the canonical route names (/terms/ must
@@ -26,14 +54,48 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL(loginPath, request.url));
   }
 
-  if (token && normalizedPath === "/login") {
+  if (!token) return NextResponse.next();
+
+  if (normalizedPath === "/login") {
     const destination = resolvePostLoginDestination(searchParams.get("next"));
     return NextResponse.redirect(new URL(destination, request.url));
   }
 
-  return NextResponse.next();
+  if (
+    normalizedPath === ONBOARDING_PASSWORD_CHANGE_PATH ||
+    PUBLIC_PATHS.has(normalizedPath)
+  ) {
+    return NextResponse.next();
+  }
+
+  const sanitizedHeaders = new Headers(request.headers);
+  sanitizedHeaders.delete(ONBOARDING_ROOT_REQUEST_HEADER);
+
+  const onboardingLocked = await isOnboardingLocked(token);
+  if (!onboardingLocked) {
+    return normalizedPath === "/onboarding"
+      ? NextResponse.next({ request: { headers: sanitizedHeaders } })
+      : NextResponse.next();
+  }
+
+  if (normalizedPath === "/") {
+    sanitizedHeaders.set(
+      ONBOARDING_ROOT_REQUEST_HEADER,
+      ONBOARDING_ROOT_HEADER_VALUE,
+    );
+    return NextResponse.rewrite(
+      new URL(`/onboarding${search}`, request.url),
+      { request: { headers: sanitizedHeaders } },
+    );
+  }
+
+  // Onboarding is locked: every other auth-gated page redirects to `/`, which
+  // serves onboarding until the gate is passed. Password change and public
+  // legal pages are handled above.
+  return NextResponse.redirect(new URL("/", request.url));
 }
 
 export const config = {
   matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
+  runtime: "nodejs",
 };
