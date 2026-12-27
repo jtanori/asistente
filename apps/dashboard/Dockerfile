@@ -19,6 +19,7 @@ COPY packages/config/package.json packages/config/
 COPY packages/whatsapp/package.json packages/whatsapp/
 COPY packages/ai/package.json packages/ai/
 COPY packages/database/package.json packages/database/
+COPY packages/ui/package.json packages/ui/
 # No BuildKit cache mount here: Railway's builder rejects cache ids without its
 # `s/<service-id>-` prefix, so keep the Dockerfile portable across builders.
 RUN pnpm install --frozen-lockfile --filter @ab/dashboard...
@@ -27,6 +28,7 @@ RUN pnpm install --frozen-lockfile --filter @ab/dashboard...
 FROM deps AS build
 COPY tsconfig.base.json ./
 COPY apps/dashboard apps/dashboard
+COPY packages/ui packages/ui
 COPY docs/security/public docs/security/public
 RUN pnpm --filter @ab/dashboard build
 

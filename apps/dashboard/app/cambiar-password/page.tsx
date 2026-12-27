@@ -2,9 +2,22 @@
 
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import "@/app/auth.css";
+import { AuthShell, PasswordField } from "@/components/auth-shell";
 import { useI18n } from "@/components/i18n-provider";
-import { hardNavigate } from "@/lib/navigation";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { FormField } from "@/components/ui/form-field";
+import { Input } from "@/components/ui/input";
 import { LoadingState } from "@/components/ui";
+import { hardNavigate } from "@/lib/navigation";
+
+interface ChangePasswordErrors {
+  email?: string;
+  currentPassword?: string;
+  newPassword?: string;
+  confirmPassword?: string;
+}
 
 /**
  * Forced first-login password change (B5). After a successful change the page
@@ -20,13 +33,27 @@ function ChangePasswordForm() {
   const [email, setEmail] = useState(searchParams.get("email") ?? "");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [errors, setErrors] = useState<ChangePasswordErrors>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    setPending(true);
+    if (pending) return;
     setError(null);
+    setErrors({});
+
+    if (!email.trim()) {
+      setErrors({ email: t("changePassword.error.emailRequired") });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setErrors({ confirmPassword: t("changePassword.error.mismatch") });
+      return;
+    }
+
+    setPending(true);
 
     try {
       const changed = await fetch("/api/backend/auth/change-password", {
@@ -68,66 +95,67 @@ function ChangePasswordForm() {
   }
 
   return (
-    <main className="login-screen">
-      <div className="login-card">
-        <h1 className="section-title">{t("changePassword.title")}</h1>
-        <p className="meta flush">{t("changePassword.meta")}</p>
+    <AuthShell title={t("changePassword.title")} description={t("changePassword.meta")}>
+      <form onSubmit={submit} className="grid gap-4" data-slot="auth-form">
+        {error ? (
+          <Alert variant="destructive">
+            <AlertTitle>{t("auth.errorTitle")}</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
 
-        <form onSubmit={submit} className="stack">
-          {error ? (
-            <p className="error-box" role="alert">
-              {error}
-            </p>
-          ) : null}
+        <FormField label={t("changePassword.email")} error={errors.email} required>
+          <Input
+            name="email"
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
+          />
+        </FormField>
 
-          <div className="field">
-            <label className="label" htmlFor="email">
-              {t("changePassword.email")}
-            </label>
-            <input
-              id="email"
-              className="input"
-              type="email"
-              autoComplete="username"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </div>
+        <PasswordField
+          label={t("changePassword.current")}
+          name="currentPassword"
+          autoComplete="current-password"
+          value={currentPassword}
+          onChange={setCurrentPassword}
+          error={errors.currentPassword}
+          required
+          showLabel={t("auth.showPassword")}
+          hideLabel={t("auth.hidePassword")}
+        />
 
-          <div className="field">
-            <label className="label" htmlFor="current-password">
-              {t("changePassword.current")}
-            </label>
-            <input
-              id="current-password"
-              className="input"
-              type="password"
-              autoComplete="current-password"
-              value={currentPassword}
-              onChange={(event) => setCurrentPassword(event.target.value)}
-            />
-          </div>
+        <PasswordField
+          label={t("changePassword.new")}
+          name="newPassword"
+          autoComplete="new-password"
+          value={newPassword}
+          onChange={setNewPassword}
+          error={errors.newPassword}
+          required
+          showLabel={t("auth.showPassword")}
+          hideLabel={t("auth.hidePassword")}
+        />
 
-          <div className="field">
-            <label className="label" htmlFor="new-password">
-              {t("changePassword.new")}
-            </label>
-            <input
-              id="new-password"
-              className="input"
-              type="password"
-              autoComplete="new-password"
-              value={newPassword}
-              onChange={(event) => setNewPassword(event.target.value)}
-            />
-          </div>
+        <PasswordField
+          label={t("changePassword.confirm")}
+          name="confirmPassword"
+          autoComplete="new-password"
+          value={confirmPassword}
+          onChange={setConfirmPassword}
+          error={errors.confirmPassword}
+          required
+          showLabel={t("auth.showPassword")}
+          hideLabel={t("auth.hidePassword")}
+        />
 
-          <button type="submit" className="btn btn-primary" disabled={pending}>
-            {pending ? t("changePassword.loading") : t("changePassword.submit")}
-          </button>
-        </form>
-      </div>
-    </main>
+        <Button type="submit" className="w-full" loading={pending}>
+          {t("changePassword.submit")}
+        </Button>
+      </form>
+    </AuthShell>
   );
 }
 
