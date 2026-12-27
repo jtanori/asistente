@@ -8,6 +8,10 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import {
+  buildChangePasswordPath,
+  resolvePostLoginDestination,
+} from "@/lib/auth-redirect";
 import { hardNavigate } from "@/lib/navigation";
 
 export default function LoginPage() {
@@ -47,16 +51,20 @@ export default function LoginPage() {
         mustChangePassword?: boolean;
       } | null;
 
+      const nextDestination = resolvePostLoginDestination(
+        new URLSearchParams(window.location.search).get("next"),
+      );
+
       // The API blocks every /api call until the password changes, so go
       // there directly instead of loading the Panel and bouncing off a 403.
       // Hard navigation: the cookie was set by a Route Handler, which does not
       // invalidate the App Router cache (see lib/navigation.ts).
       if (data?.mustChangePassword) {
-        hardNavigate(`/cambiar-password?email=${encodeURIComponent(email)}`);
+        hardNavigate(buildChangePasswordPath(email, nextDestination));
         return;
       }
 
-      hardNavigate("/");
+      hardNavigate(nextDestination);
     } catch {
       setError(t("login.error.connect"));
       setPending(false);
