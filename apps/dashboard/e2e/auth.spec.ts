@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const BASE_URL = "http://127.0.0.1:3010";
 const EMAIL = "owner@demo.local";
-const NEW_PASSWORD = "nueva-contrasena-123";
+const UPDATED_CREDENTIAL = "nueva-contrasena-123";
 
 test("login preserves pending/error states, visibility toggle, and legal links", async ({
   page,
@@ -96,7 +96,7 @@ test("change password blocks mismatched confirmation without calling the API", a
 
   await page.goto(`/cambiar-password?email=${encodeURIComponent(EMAIL)}`);
   await page.getByLabel(/^Contraseña actual/).fill("demo1234!");
-  await page.getByLabel(/^Contraseña nueva/).fill(NEW_PASSWORD);
+  await page.getByLabel(/^Contraseña nueva/).fill(UPDATED_CREDENTIAL);
   await page.getByLabel(/^Confirmar contraseña/).fill("otra-contrasena-123");
   await page.getByRole("button", { name: "Guardar contraseña" }).click();
 
@@ -154,15 +154,15 @@ test("change password sends the existing payload, re-authenticates, and navigate
   );
 
   await page.getByLabel(/^Contraseña actual/).fill("demo1234!");
-  await page.getByLabel(/^Contraseña nueva/).fill(NEW_PASSWORD);
-  await page.getByLabel(/^Confirmar contraseña/).fill(NEW_PASSWORD);
+  await page.getByLabel(/^Contraseña nueva/).fill(UPDATED_CREDENTIAL);
+  await page.getByLabel(/^Confirmar contraseña/).fill(UPDATED_CREDENTIAL);
   await page.getByRole("button", { name: "Guardar contraseña" }).click();
 
   await expect(page).toHaveURL(`${BASE_URL}/`);
   expect(changeRequests).toEqual([
-    { email: EMAIL, currentPassword: "demo1234!", newPassword: NEW_PASSWORD },
+    { email: EMAIL, currentPassword: "demo1234!", newPassword: UPDATED_CREDENTIAL },
   ]);
-  expect(sessionRequests).toEqual([{ email: EMAIL, password: NEW_PASSWORD }]);
+  expect(sessionRequests).toEqual([{ email: EMAIL, password: UPDATED_CREDENTIAL }]);
 });
 
 test("change password surfaces backend validation issues", async ({ page }) => {
