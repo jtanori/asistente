@@ -33,6 +33,20 @@
 > unbacked remember-me control. This is a scoped auth migration, not a full plan
 > resync; `8448a17` remains the theme-contract baseline until the next resync.
 >
+> **CSS/layout isolation update (2026-12-27, issue #160):** the dashboard now
+> uses two top-level route-group root layouts (no `app/layout.tsx`):
+> `app/(acme)/layout.tsx` owns `app/acme.css` → canonical `@ab/ui/theme.css`
+> (currently `/login` and `/cambiar-password`), and
+> `app/(legacy)/layout.tsx` owns legacy `app/globals.css` for the remaining
+> `(legacy)/(app)` and `(legacy)/(public)` routes. Navigation between root
+> layouts is a full document transition, so route CSS cannot leak across
+> migrated/legacy boundaries. **Legacy removal sequence:** each page issue
+> moves its route into `(acme)` and removes its legacy page; after operator
+> pages (#156/#158/#161–#166) and public legal pages (#157) migrate, delete
+> the `(legacy)/(app)` and `(legacy)/(public)` groups, remove
+> `app/(legacy)/layout.tsx` and `app/globals.css`, and remove legacy CSS
+> references from README/tests. Until then legacy routes remain unchanged.
+>
 > **Real-component spike gate update (2026-12-27, issue #140):** **GO**
 > recorded in `docs/design/acme-ui-spike-report.md` against the deployed
 > registry at upstream `14931b0` (61 items) and canonical `@ab/ui/theme.css`.

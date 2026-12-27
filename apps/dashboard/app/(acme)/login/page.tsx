@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import "@/app/auth.css";
 import { AuthShell, PasswordField } from "@/components/auth-shell";
 import { useI18n } from "@/components/i18n-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";

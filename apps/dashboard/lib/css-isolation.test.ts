@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
@@ -20,4 +20,53 @@ test("auth theme root variables do not collide with legacy dashboard tokens", ()
   const legacyNames = variableNames(legacyCss);
   const themeNames = variableNames(themeCss);
   expect([...legacyNames].filter((name) => themeNames.has(name))).toEqual([]);
+});
+
+function appFile(relativePath: string): string {
+  return readFileSync(
+    fileURLToPath(new URL(`../app/${relativePath}`, import.meta.url)),
+    "utf8",
+  );
+}
+
+test("route-group root layouts isolate legacy globals from ACME theme", () => {
+  expect(existsSync(fileURLToPath(new URL("../app/layout.tsx", import.meta.url)))).toBe(
+    false,
+  );
+
+  const acmeLayout = appFile("(acme)/layout.tsx");
+  expect(acmeLayout).toContain('import "../acme.css"');
+  expect(acmeLayout).not.toContain("globals.css");
+
+  const legacyLayout = appFile("(legacy)/layout.tsx");
+  expect(legacyLayout).toContain('import "../globals.css"');
+  expect(legacyLayout).not.toContain("acme.css");
+
+  const acmeCss = appFile("acme.css");
+  expect(acmeCss).toContain('@import "@ab/ui/theme.css"');
+  expect(acmeCss).not.toContain("--legacy-");
+
+  for (const page of ["(acme)/login/page.tsx", "(acme)/cambiar-password/page.tsx"]) {
+    const source = appFile(page);
+    expect(source, page).not.toContain("globals.css");
+    expect(source, page).not.toContain("acme.css");
+  }
+});
+
+test("legacy route groups remain under the legacy root layout during migration", () => {
+  for (const route of [
+    "(legacy)/(app)/layout.tsx",
+    "(legacy)/(app)/page.tsx",
+    "(legacy)/(public)/layout.tsx",
+    "(legacy)/(public)/privacy-policy/page.tsx",
+  ]) {
+    expect(existsSync(fileURLToPath(new URL(`../app/${route}`, import.meta.url))), route).toBe(
+      true,
+    );
+  }
+  expect(
+    existsSync(
+      fileURLToPath(new URL("../app/(legacy)/(app)/asistente/onboarding/page.tsx", import.meta.url)),
+    ),
+  ).toBe(true);
 });
