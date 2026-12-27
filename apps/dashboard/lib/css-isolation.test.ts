@@ -51,6 +51,9 @@ test("route-group root layouts isolate legacy globals from ACME theme", () => {
     "(acme)/cambiar-password/page.tsx",
     "(acme)/onboarding/page.tsx",
     "(acme)/onboarding/layout.tsx",
+    "(acme)/(public)/privacy-policy/page.tsx",
+    "(acme)/(public)/terms/page.tsx",
+    "(acme)/(public)/data-rights/page.tsx",
   ]) {
     const source = appFile(page);
     expect(source, page).not.toContain("globals.css");
@@ -59,28 +62,30 @@ test("route-group root layouts isolate legacy globals from ACME theme", () => {
 });
 
 test("legacy route groups remain under the legacy root layout during migration", () => {
+  for (const route of ["(legacy)/(app)/layout.tsx", "(legacy)/(app)/page.tsx"]) {
+    expect(existsSync(fileURLToPath(new URL(`../app/${route}`, import.meta.url))), route).toBe(
+      true,
+    );
+  }
   for (const route of [
-    "(legacy)/(app)/layout.tsx",
-    "(legacy)/(app)/page.tsx",
     "(legacy)/(public)/layout.tsx",
     "(legacy)/(public)/privacy-policy/page.tsx",
+    "(legacy)/(public)/terms/page.tsx",
+    "(legacy)/(public)/data-rights/page.tsx",
+    "(legacy)/(app)/asistente/onboarding/page.tsx",
+  ]) {
+    expect(existsSync(fileURLToPath(new URL(`../app/${route}`, import.meta.url))), route).toBe(
+      false,
+    );
+  }
+  for (const route of [
+    "(acme)/onboarding/page.tsx",
+    "(acme)/(public)/privacy-policy/page.tsx",
+    "(acme)/(public)/terms/page.tsx",
+    "(acme)/(public)/data-rights/page.tsx",
   ]) {
     expect(existsSync(fileURLToPath(new URL(`../app/${route}`, import.meta.url))), route).toBe(
       true,
     );
   }
-  expect(
-    existsSync(
-      fileURLToPath(
-        new URL("../app/(legacy)/(app)/asistente/onboarding/page.tsx", import.meta.url),
-      ),
-    ),
-  ).toBe(false);
-  expect(
-    existsSync(
-      fileURLToPath(
-        new URL("../app/(acme)/onboarding/page.tsx", import.meta.url),
-      ),
-    ),
-  ).toBe(true);
 });

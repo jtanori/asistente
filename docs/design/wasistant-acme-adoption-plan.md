@@ -38,14 +38,14 @@
 > `app/(acme)/layout.tsx` owns `app/acme.css` → canonical `@ab/ui/theme.css`
 > (currently `/login`, `/cambiar-password`, and the focused `/onboarding`
 > flow), and `app/(legacy)/layout.tsx` owns legacy `app/globals.css` for the remaining
-> `(legacy)/(app)` and `(legacy)/(public)` routes. Navigation between root
+> `(legacy)/(app)` routes. Navigation between root
 > layouts is a full document transition, so route CSS cannot leak across
 > migrated/legacy boundaries. **Legacy removal sequence:** each page issue
 > moves its route into `(acme)` and removes its legacy page; after operator
-> pages (#156/#158/#161–#166) and public legal pages (#157) migrate, delete
-> the `(legacy)/(app)` and `(legacy)/(public)` groups, remove
-> `app/(legacy)/layout.tsx` and `app/globals.css`, and remove legacy CSS
-> references from README/tests. Until then legacy routes remain unchanged.
+> pages (#156/#158/#161–#166) and public legal pages (#157, done) migrate,
+> delete the `(legacy)/(app)` group, remove `app/(legacy)/layout.tsx` and
+> `app/globals.css`, and remove legacy CSS references from README/tests. Until
+> then legacy app routes remain unchanged.
 >
 > **Onboarding delivery update (2026-12-27, issue #156):** `/onboarding` is
 > now a focused top-level route under `app/(acme)/onboarding`, outside the
@@ -55,6 +55,21 @@
 > omitted; derives live / ready-not-connected / saved-incomplete completion
 > states from published settings and real health; and removes the old
 > `/asistente/onboarding` page without a redirect.
+>
+> **Public legal delivery update (2026-12-27, issue #157):**
+> `/privacy-policy`, `/terms`, and `/data-rights` now live under
+> `app/(acme)/(public)` and render with the ACME `public-pages` block
+> (`components/public-pages-block.tsx`, installed unedited from the deployed
+> registry target `/r/public-pages.json` and the canonical `@ab/ui/theme.css`).
+> They keep the public `/api/public/legal` fetch with timeout, seed/snapshot
+> fallback, approved-snapshot no-DRAFT behavior, and Next page metadata; DRAFT
+> state renders as an ACME `Alert`; ES/EN sections expose `lang` attributes;
+> `/data-rights` is informational ARCO contact/instructions with no fake form;
+> and the legacy `(legacy)/(public)` layout/pages and styling are removed.
+> Known upstream friction recorded in `docs/design/acme-ui-spike-report.md`
+> finding 7: `PublicPageLayout` hardcodes the Spanish
+> `aria-label="Páginas públicas"` and meta prefixes; the block is used without
+> local source edits.
 >
 > **Real-component spike gate update (2026-12-27, issue #140):** **GO**
 > recorded in `docs/design/acme-ui-spike-report.md` against the deployed
@@ -357,9 +372,10 @@ approved. `/app/*` is a target naming option, not a completed migration.
 | `SETTINGS` | `/settings` → `/asistente?tab=configuracion` | Proposed `/app/settings`; local sections `negocio`, `whatsapp`, `avisos`, `integraciones`, `estado`, `cuenta`, `avanzado`. | `settings` anchor nav/cards/`sections?`/SaveBar reference. | Consumer-owned values/dirty/save adapter, real WhatsApp health, integrations, service status, account/legal links, roles, and advanced settings. |
 | `ONBOARDING` | `/onboarding`, focused route under the `(acme)` root layout (issue #156) | Focused top-level `/onboarding` route; steps 1–7 are states of one route, normally `?step=1`…`7`. | `OnboardingBlock` progress reference; ACME `Card`/`Button`/`Badge`/`Alert`/`FormField` primitives with the canonical `@ab/ui` theme. | Implemented focused shell, existing draft save/resume/FAQ/preview/publish/health, live/ready-not-connected/saved-incomplete completion states, and visibly disabled unsupported steps; future gap issues fill vertical pack, hours, catalog, paired translations, safety rules, and restaurant preview scenarios. |
 
-Legal pages (`/privacy-policy`, `/terms`, `/data-rights`, `/settings/legal`)
-remain separate. The following are overlays or local views, **not** additional
-route groups: Probar asistente, publish review, assistant status popover,
+Legal pages (`/privacy-policy`, `/terms`, `/data-rights`) are public ACME
+routes under `(acme)/(public)` (issue #157); `/settings/legal` remains a
+protected editor page until #166. The following are overlays or local views,
+**not** additional route groups: Probar asistente, publish review, assistant status popover,
 simulator, reservation/context details, mobile context sheets, and
 publish-versus-activate review.
 
@@ -724,6 +740,7 @@ No all-screen CI render has been run in this round.
 | Real-component spike | Isolated fixture/branch with pinned ACME items from Railway endpoint and canonical theme; record go/no-go and friction. | **GO** recorded in `docs/design/acme-ui-spike-report.md` (#140) against deployed upstream `14931b0` (61 items); 66/66 browser checks, parity/build pass; follow-up friction recorded |
 | Routes/default landing | Choose `/app/*` plus legacy redirects or retained URLs; choose Inicio versus Bandeja as the normal post-login destination. | Open |
 | Login composition | Prompt 19 and `/login` now use the centered ACME-UI auth composition (issue #153); the old split-teal proposal is retired. | Centered auth implemented |
+| Public legal pages | `/privacy-policy`, `/terms`, `/data-rights` render unauthenticated through ACME `PublicPageLayout`/`PublicDocumentPage` under `(acme)/(public)`, preserving legal fetch/fallback/DRAFT/ES-EN behavior with informational ARCO contact and no fake form. | Implemented in #157; upstream hardcoded Spanish nav aria-label/meta prefixes recorded as known friction without local edits |
 | Reservation queues | Keep complete requests in Reservas and separate human-reply needs in Bandeja; resolve the pack JSON's conflicting `attentionQueue` note. | Open |
 | Menu/import/content | Catalog is optional in V1; import is phase 2 only when real. Confirm seed ownership and native ES/EN review. | Open |
 | Onboarding | Reconcile the existing seven steps with the restaurant sequence and preserve resume/publication/activation distinctions. | Implemented in #156: `/onboarding` under `(acme)`, reconciled steps with unsupported sections disabled, real completion states; gap fields remain in #167/#168/#169/#171 |
@@ -743,7 +760,7 @@ done; the official theme-contract check passes after darkening ink to
 `docs/design/acme-ui-spike-report.md` against deployed upstream `14931b0`
 (61 items; typecheck/build, parity, and 66/66 browser checks passed). The next
 execution gate is milestone #8 / tracking issue #176: auth gate/final route
-contract (#155), CSS/theme isolation (#160), and onboarding (#156) are done;
-public legal pages (#157) are next, then internal route ports in the recorded
+contract (#155), CSS/theme isolation (#160), onboarding (#156), and public
+legal pages (#157) are done; internal route ports are next in the recorded
 order. Static fixtures/Stitch remain exploratory and manual; do not launch
 Stitch runs from this gate.

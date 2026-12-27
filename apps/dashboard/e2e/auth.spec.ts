@@ -192,17 +192,24 @@ test("change password surfaces backend validation issues", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Guardar contraseña" })).toBeEnabled();
 });
 
-test("auth stylesheet does not override legacy page tokens on legal navigation", async ({
-  page,
-}) => {
+test("legal navigation from login keeps ACME theme tokens", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("link", { name: "Privacidad" }).click();
   await expect(page).toHaveURL(`${BASE_URL}/privacy-policy`);
   await expect(page.locator("h1")).toHaveText("Aviso de privacidad");
 
-  const legacyLinkColor = await page
-    .locator(".legal-nav a")
+  const tokens = await page.evaluate(() => {
+    const root = getComputedStyle(document.documentElement);
+    return {
+      acmeCanvas: root.getPropertyValue("--ws-canvas").trim(),
+      legacyAccent: root.getPropertyValue("--legacy-accent").trim(),
+    };
+  });
+  expect(tokens.acmeCanvas).toBe("#f7f8f4");
+  expect(tokens.legacyAccent).toBe("");
+  const legalLinkColor = await page
+    .locator('[data-slot="public-pages"] nav a')
     .first()
     .evaluate((element) => getComputedStyle(element).color);
-  expect(legacyLinkColor).toBe("rgb(200, 16, 62)");
+  expect(legalLinkColor).toBe("rgb(98, 102, 111)");
 });

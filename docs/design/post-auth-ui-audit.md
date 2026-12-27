@@ -35,7 +35,7 @@ shell post-auth.
 | `/leads` | Lista de clientes/leads y cambio de estado | `GET /api/backend/leads`; `PATCH /api/backend/leads/:id` | `Lead[]`, `payload` dinámico | tabla + select de estado |
 | `/knowledge` | Alta/edición/archivo de preguntas FAQ | `GET/POST /api/backend/knowledge`; `PATCH/DELETE /api/backend/knowledge/:id` | `KnowledgeItem[]` (locale, categoría, pregunta, respuesta, estado) | formulario + tabla |
 | `/settings` | Flags del asistente/módulos, JSON de configuración, guardar borrador/publicar | `GET /api/backend/settings`; `PUT /api/backend/settings/draft`; `POST /api/backend/settings/publish` | `SettingsResponse`, `SettingsConfig` | checkbox list + textarea JSON |
-| `/privacy-policy`, `/terms`, `/data-rights` | Páginas legales públicas | Markdown `docs/security/public/*.md` | sin sesión | layout `(public)` |
+| `/privacy-policy`, `/terms`, `/data-rights` | Páginas legales públicas | Markdown `docs/security/public/*.md` | sin sesión | layout `(acme)/(public)` con ACME `public-pages` (#157) |
 | `/api/*` (route handlers) | Proxy autenticado a API + sesión/logout/health | API Fastify `https://api...` | cookie `ab_token` | middleware |
 
 Infraestructura de UI: `globals.css` único, tokens de color/espaciado,

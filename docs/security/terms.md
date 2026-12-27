@@ -4,7 +4,7 @@
 > 2026-12-23) y sincronizado con `docs/security/public/terms.md`; #9 cerrado.
 >
 > Fuente de verdad de la página pública `/terms`
-> (`apps/dashboard/app/(public)/terms/page.tsx`). Editar aquí primero y
+> (`apps/dashboard/app/(acme)/(public)/terms/page.tsx`). Editar aquí primero y
 > reflejar el cambio en la página. Derivado de `privacy.md` (inventario,
 > retención, encargados) y `privacy-notice.md`.
 
