@@ -60,10 +60,12 @@ pnpm dlx shadcn@4.24.1 add \
 pnpm dlx shadcn@4.24.1 add @acme/navbar @acme/footer --yes
 pnpm typecheck
 pnpm build
-# Token parity scan of installed components and Wasistant wrappers
+
+# From the repository root (substitute the disposable fixture path)
 node packages/ui/scripts/check-token-parity.mjs --components <fixture>/src/components
 node packages/ui/scripts/check-token-parity.mjs --components <fixture>/src/wrappers
-# Browser checks against vite preview
+
+# Back in the disposable fixture, browser checks against vite preview
 node spike-check.mjs
 ```
 
