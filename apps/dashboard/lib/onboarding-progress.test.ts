@@ -209,6 +209,29 @@ describe("deriveOnboardingSteps", () => {
     expect(progress.completed).toBe(6);
   });
 
+  it("keeps unpublished drafts visible in review progress even when live", () => {
+    const config = defaultConfig("Casa Prueba");
+    const draft = structuredClone(config);
+    draft.assistant.tone = "formal";
+    const progress = deriveOnboardingSteps(
+      {
+        config: draft,
+        settings: settingsWith({ published: config, draft }),
+        knowledge: KNOWLEDGE_PUBLISHED,
+        health: HEALTH_ACTIVE,
+        tryDone: true,
+      },
+      t,
+    );
+
+    expect(progress.steps.find((step) => step.id === "review")?.status).toBe(
+      "attention",
+    );
+    expect(progress.nextStepId).toBe("review");
+    expect(progress.completionState).toBe("live");
+    expect(progress.completed).toBe(6);
+  });
+
   it("flags saved drafts without publication and draft-only knowledge", () => {
     const config = defaultConfig("Casa Prueba");
     const progress = deriveOnboardingSteps(

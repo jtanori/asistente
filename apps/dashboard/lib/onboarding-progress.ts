@@ -211,7 +211,7 @@ export function deriveOnboardingSteps(
           status: "pending",
           detail: t("onboarding.detail.publishPending"),
         }
-      : !hasPublished
+      : hasDraft
         ? {
             status: "attention",
             detail: t("onboarding.detail.publishDraft"),

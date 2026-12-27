@@ -20,7 +20,15 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { ApiError, api, issuesFromBody, messageFromBody } from "@/lib/api";
 import {
   CONFIG_LOCALES,
@@ -160,11 +168,18 @@ function SectionCard({
   children,
 }: {
   title: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
+  const titleId = useId();
   return (
-    <section className="grid min-w-0 gap-4 rounded-xl border border-border bg-background/60 p-4">
-      <p className="text-sm font-semibold text-foreground">{title}</p>
+    <section
+      role="group"
+      aria-labelledby={titleId}
+      className="grid min-w-0 gap-4 rounded-xl border border-border bg-background/60 p-4"
+    >
+      <p id={titleId} className="text-sm font-semibold text-foreground">
+        {title}
+      </p>
       {children}
     </section>
   );
@@ -183,6 +198,7 @@ function BusinessStep({
   saving: boolean;
   t: Translator;
 }) {
+  const languagesLabelId = useId();
   return (
     <>
       <SectionCard title={t("settings.section.business")}>
@@ -222,8 +238,15 @@ function BusinessStep({
           />
         </FormField>
 
-        <div className="grid min-w-0 gap-2">
-          <p className="text-sm font-medium leading-none">
+        <div
+          role="group"
+          aria-labelledby={languagesLabelId}
+          className="grid min-w-0 gap-2"
+        >
+          <p
+            id={languagesLabelId}
+            className="text-sm font-medium leading-none"
+          >
             {t("settings.business.languages")}
           </p>
           <div className="flex flex-wrap gap-x-6 gap-y-2">
@@ -1419,7 +1442,9 @@ export function OnboardingWizard() {
                           ? readyDisabled
                             ? t("onboarding.completion.readyDisabledTitle")
                             : t("onboarding.completion.readyTitle")
-                          : t("onboarding.completion.incompleteTitle")}
+                          : hasDraft
+                            ? t("onboarding.completion.incompleteTitle")
+                            : t("onboarding.completion.unsavedTitle")}
                     </AlertTitle>
                     <AlertDescription className="text-foreground">
                       {completionState === "live"
@@ -1428,7 +1453,9 @@ export function OnboardingWizard() {
                           ? readyDisabled
                             ? t("onboarding.completion.readyDisabledBody")
                             : t("onboarding.completion.readyBody")
-                          : t("onboarding.completion.incompleteBody")}
+                          : hasDraft
+                            ? t("onboarding.completion.incompleteBody")
+                            : t("onboarding.completion.unsavedBody")}
                     </AlertDescription>
                   </Alert>
 

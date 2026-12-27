@@ -584,6 +584,8 @@
   "onboarding.completion.readyDisabledBody": "The assistant or automatic replies are disabled. Enable them in How it will reply so it can start responding.",
   "onboarding.completion.incompleteTitle": "We saved your progress.",
   "onboarding.completion.incompleteBody": "You can continue where you left off.",
+  "onboarding.completion.unsavedTitle": "You haven't saved your progress yet.",
+  "onboarding.completion.unsavedBody": "Complete the first step and save a draft to continue later.",
   "onboarding.completion.resume": "Continue setup",
   "onboarding.actions.back": "Back",
   "onboarding.actions.saveAndExit": "Save and exit",

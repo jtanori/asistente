@@ -584,6 +584,8 @@
   "onboarding.completion.readyDisabledBody": "El asistente o las respuestas automáticas están desactivados. Actívalos en Cómo responderá para que empiece a responder.",
   "onboarding.completion.incompleteTitle": "Guardamos tu progreso.",
   "onboarding.completion.incompleteBody": "Puedes continuar desde donde lo dejaste.",
+  "onboarding.completion.unsavedTitle": "Aún no has guardado tu progreso.",
+  "onboarding.completion.unsavedBody": "Completa el primer paso y guarda un borrador para continuar después.",
   "onboarding.completion.resume": "Continuar configuración",
   "onboarding.actions.back": "Atrás",
   "onboarding.actions.saveAndExit": "Guardar y salir",

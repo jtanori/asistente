@@ -454,7 +454,10 @@ test("review step derives saved-incomplete, ready-not-connected and live states 
   await mockApi(page, freshState);
   await page.goto("/onboarding?step=7");
 
-  await expect(page.getByText("Guardamos tu progreso.")).toBeVisible();
+  await expect(
+    page.getByText("Aún no has guardado tu progreso."),
+  ).toBeVisible();
+  await expect(page.getByText("Guardamos tu progreso.")).toHaveCount(0);
   await expect(page.getByText("Tu asistente está activo.")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Publicar configuración" }),
