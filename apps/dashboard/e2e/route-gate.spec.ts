@@ -43,7 +43,7 @@ test("login follows a safe internal next destination", async ({ page }) => {
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
 
   await expect(page).toHaveURL(`${BASE_URL}/privacy-policy?from=login`);
-  await expect(page.getByRole("heading", { name: "Aviso de privacidad" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Aviso de privacidad" })).toBeVisible();
 });
 
 test("login rejects external next destinations", async ({ page }) => {
@@ -156,7 +156,7 @@ test("settings/legal denies non-platform roles", async ({ page }) => {
 
   await page.goto("/settings/legal");
   await expect(page.getByRole("heading", { name: "Contenido legal" })).toBeVisible();
-  await expect(page.getByRole("alert")).toContainText(
-    "Tu cuenta no tiene permiso para editar el contenido legal.",
-  );
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Tu cuenta no tiene permiso" }),
+  ).toContainText("Tu cuenta no tiene permiso para editar el contenido legal.");
 });
