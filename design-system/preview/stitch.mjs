@@ -6,7 +6,7 @@
  * workflow. It never runs during static-fixture preparation.
  */
 import { createHash } from "node:crypto";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import manifest from "./manifest.mjs";
@@ -112,9 +112,28 @@ function stitchErrorDetails(error) {
   return { message: lines.join("\n"), clarification: { question, suggestions } };
 }
 
+export function redactSensitiveText(value, apiKey) {
+  let text = String(value ?? "");
+  if (apiKey) text = text.split(apiKey).join("[redacted-api-key]");
+  text = text.replace(/https?:\/\/[^\s"'<>)]+/gi, "[redacted-url]");
+  text = text.replace(/\bBearer\s+\S+/gi, "Bearer [redacted]");
+  return text;
+}
+
+export async function writeJsonAtomic(filePath, data) {
+  await mkdir(path.dirname(filePath), { recursive: true });
+  const tempPath = `${filePath}.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`;
+  try {
+    await writeFile(tempPath, `${JSON.stringify(data, null, 2)}\n`, "utf8");
+    await rename(tempPath, filePath);
+  } catch (error) {
+    await unlink(tempPath).catch(() => {});
+    throw error;
+  }
+}
+
 async function writeArtifact(artifact) {
-  await mkdir(outputRoot, { recursive: true });
-  await writeFile(manifestPath, `${JSON.stringify(artifact, null, 2)}\n`, "utf8");
+  await writeJsonAtomic(manifestPath, artifact);
 }
 
 const STITCH_DOWNLOAD_HOSTS = new Set([
@@ -362,6 +381,7 @@ export async function downloadStitchAsset({
   label,
   apiKey,
   fetchImpl = fetch,
+  urlFallback,
 }) {
   const file = normalizeFileRef(ref);
   if (!file) fail(`${label}: Stitch did not provide a file reference`);
@@ -373,7 +393,7 @@ export async function downloadStitchAsset({
       const bytes = await writeDownloaded(destination, buffer);
       return { bytes, source: "inline:fileContentBase64", mime: file.mimeType || null };
     } catch (error) {
-      attempts.push(`inline (${error.message})`);
+      attempts.push(`inline (${redactSensitiveText(error.message, apiKey)})`);
     }
   }
 
@@ -403,7 +423,7 @@ export async function downloadStitchAsset({
       }
       throw new Error(`download_file returned no usable ${kind} content`);
     } catch (error) {
-      attempts.push(`download_file (${error.message})`);
+      attempts.push(`download_file (${redactSensitiveText(error.message, apiKey)})`);
     }
   }
 
@@ -418,7 +438,26 @@ export async function downloadStitchAsset({
         mime: file.mimeType || null,
       };
     } catch (error) {
-      attempts.push(`downloadUrl (${error.message})`);
+      attempts.push(`downloadUrl (${redactSensitiveText(error.message, apiKey)})`);
+    }
+  }
+
+  if (typeof urlFallback === "function") {
+    try {
+      const fallbackUrl = await urlFallback();
+      if (fallbackUrl) {
+        const fetched = await downloadFromUrl(fallbackUrl, label, apiKey, fetchImpl);
+        const bytes = await writeDownloaded(destination, fetched.buffer);
+        return {
+          bytes,
+          source: "urlAccessor",
+          resourceName: file.name || null,
+          mime: file.mimeType || null,
+        };
+      }
+      attempts.push("urlAccessor (no download URL returned)");
+    } catch (error) {
+      attempts.push(`urlAccessor (${redactSensitiveText(error.message, apiKey)})`);
     }
   }
 
@@ -553,6 +592,7 @@ async function main() {
             destination: job.destination,
             label: job.label,
             apiKey,
+            urlFallback: job.urlFallback,
           });
           if (job.kind === "html") {
             entry.htmlBytes = downloaded.bytes;
@@ -562,12 +602,13 @@ async function main() {
             entry.imageSource = downloaded.source;
           }
         } catch (error) {
+          const message = redactSensitiveText(error.message, apiKey);
           if (job.kind === "html") {
-            htmlError = error;
-            entry.htmlError = error.message;
+            htmlError = new Error(message);
+            entry.htmlError = message;
           } else {
-            imageError = error;
-            entry.imageError = error.message;
+            imageError = new Error(message);
+            entry.imageError = message;
           }
         }
       }
@@ -589,10 +630,10 @@ async function main() {
   } catch (error) {
     const details = stitchErrorDetails(error);
     artifact.status = "failed";
-    artifact.error = details.message;
+    artifact.error = redactSensitiveText(details.message, apiKey);
     if (details.clarification) artifact.clarification = details.clarification;
     await writeArtifact(artifact).catch(() => {});
-    throw error;
+    throw new Error(artifact.error);
   } finally {
     if (client) await client.close().catch(() => {});
   }
@@ -603,7 +644,9 @@ export { defaultPlan, loadPromptSources, parsePromptSelection, stitchErrorDetail
 const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isDirectRun) {
   main().catch((error) => {
-    console.error(error.stack ?? error.message);
+    const apiKey = process.env.STITCH_API_KEY?.trim();
+    const output = error.stack ?? error.message;
+    console.error(redactSensitiveText(output, apiKey));
     process.exitCode = 1;
   });
 }

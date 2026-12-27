@@ -1,13 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
   downloadStitchAsset,
   normalizeFileRef,
   parseDownloadFileResult,
+  redactSensitiveText,
   resolveScreenAssets,
+  writeJsonAtomic,
 } from "./stitch.mjs";
 
 function tempDir() {
@@ -138,6 +140,83 @@ test("downloadStitchAsset downloads resource name via download_file", async () =
     assert.equal(result.resourceName, "projects/p/files/h");
     assert.deepEqual(calls, [{ name: "download_file", args: { name: "projects/p/files/h" } }]);
     assert.equal(readFileSync(dest, "utf8"), "<!doctype html><html>file</html>");
+  } finally {
+    fixture.cleanup();
+  }
+});
+
+test("downloadStitchAsset uses the URL accessor fallback for name-only refs", async () => {
+  const fixture = tempDir();
+  const client = {
+    callTool: async () => {
+      throw new Error("service unavailable");
+    },
+  };
+  const fetchImpl = async (url) => ({
+    ok: true,
+    url,
+    headers: new Headers({ "content-type": "text/html" }),
+    arrayBuffer: async () => Buffer.from("<p>assessor</p>"),
+  });
+  try {
+    const dest = path.join(fixture.dir, "accessor.html");
+    const result = await downloadStitchAsset({
+      client,
+      ref: { name: "projects/p/files/h" },
+      kind: "html",
+      destination: dest,
+      label: "accessor",
+      apiKey: "test-key",
+      fetchImpl,
+      urlFallback: async () => "https://example.test/fresh.html",
+    });
+    assert.equal(result.source, "urlAccessor");
+    assert.equal(readFileSync(dest, "utf8"), "<p>assessor</p>");
+  } finally {
+    fixture.cleanup();
+  }
+});
+
+test("download errors redact API keys and signed URLs", async () => {
+  const fixture = tempDir();
+  const client = {
+    callTool: async () => {
+      throw new Error("POST failed https://stitch.googleapis.com/v1/secret?token=abc with key super-secret-key");
+    },
+  };
+  try {
+    await assert.rejects(
+      () =>
+        downloadStitchAsset({
+          client,
+          ref: { name: "projects/p/files/h" },
+          kind: "html",
+          destination: path.join(fixture.dir, "redacted.html"),
+          label: "redacted",
+          apiKey: "super-secret-key",
+        }),
+      (error) => {
+        assert.ok(!error.message.includes("super-secret-key"));
+        assert.ok(!error.message.includes("https://stitch.googleapis.com"));
+        assert.ok(error.message.includes("[redacted-url]"));
+        assert.ok(error.message.includes("[redacted-api-key]"));
+        return true;
+      }
+    );
+    assert.equal(redactSensitiveText("Bearer abc https://x.test/a?b=1 key", "key"), "Bearer [redacted] [redacted-url] [redacted-api-key]");
+  } finally {
+    fixture.cleanup();
+  }
+});
+
+test("writeJsonAtomic replaces manifest atomically without leftover temp files", async () => {
+  const fixture = tempDir();
+  try {
+    const target = path.join(fixture.dir, "manifest.json");
+    await writeJsonAtomic(target, { status: "generated", screenId: "s1" });
+    await writeJsonAtomic(target, { status: "downloaded", screenId: "s1" });
+    assert.deepEqual(JSON.parse(readFileSync(target, "utf8")), { status: "downloaded", screenId: "s1" });
+    assert.deepEqual(readdirSync(fixture.dir), ["manifest.json"]);
   } finally {
     fixture.cleanup();
   }
