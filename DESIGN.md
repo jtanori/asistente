@@ -85,27 +85,39 @@ recipes are:
   focus ring, keyboard support, and readable validation. Checkbox uses ACME-UI's
   current `rounded-xs` (`--radius-xs: 0.25rem`, 4 px), not arbitrary
   `rounded-[4px]`.
-- **Tabs:** accessible pill/segmented navigation with a clear active state.
+- **Tabs / ToggleGroup:** use `Tabs` when content panels change; use
+  `ToggleGroup type="single"` for segmented filters or single choices with no
+  tabpanel, and `type="multiple"` only for real multi-select choices.
+- **Alert / Progress / Slider / ScrollArea:** alerts carry inline form-level or
+  page status with severity-appropriate roles (not field errors or ephemeral
+  toasts); progress needs an accessible name and real numeric context; sliders
+  show their current value in text and label every thumb; scroll areas need an
+  explicit height and keyboard-reachable viewport.
 - **Sheet / Dialog / AlertDialog / Popover:** use the ACME surface and z-index
   model; focus is trapped in modal surfaces and Escape closes them.
 - **DataState / Skeleton / Empty / ErrorState:** resolve data in the order
   **pending → error → empty → success**. Errors include retry; skeletons match
   the real content geometry.
 - **Sidebar / Page primitives:** explicit scroll regions, stable active states,
-  accessible labels, and responsive off-canvas behavior.
+  accessible labels, and responsive off-canvas behavior, including the mobile
+  drawer's closed/`inert` start, Escape/backdrop close, and background scroll
+  lock.
 - **Kbd:** omitted from Wasistant V1. ACME-UI's current `Kbd` contract uses
   `text-xs` and `font-mono`; do not reintroduce shortcut hints without
   reconciling that with the product's no-monospace and no-global-⌘K rules.
 
-ACME-UI was re-checked at `e9ef033` (superseding `ed57e14` and the earlier
-`8ec509d` note). The latest update adds `navbar`, `header`, and `footer`
-chrome blocks; they require consumer adaptation and do not replace Wasistant's
-shell. Current `settings.sections?`, auth slots, `input-group`, and other
-primitives require the consumer adapters described in the component recipes;
-they do not change the restaurant-first plan, ten logical route groups, or
-page/view boundaries. `settings` still has fixed dirty/save values, and
-`AuthBlock` still lacks change-password behavior, so neither block is a
-finished Wasistant page.
+ACME-UI was re-checked at `51db31a` (superseding `e9ef033`, `ed57e14`, and the
+earlier `8ec509d` note). The update adds `toggle`, `toggle-group`, `slider`,
+`progress`, `alert`, and `scroll-area` primitives and updates the `auth`
+(`formError?` alert), `crud` (`ToggleGroup` filter), `dashboard` (KPI goal and
+activity scroll area), `settings` (`ToggleGroup`/`Slider`/`Progress`), and
+`sidebar` (separate mobile drawer state) blocks/primitives. These require the
+consumer adapters described in the component recipes; they do not change the
+restaurant-first plan, ten logical route groups, or page/view boundaries.
+`settings` still has fixed dirty/save values, and `AuthBlock` still lacks
+change-password behavior, so neither block is a finished Wasistant page. The
+earlier `navbar`, `header`, and `footer` chrome blocks remain public/adapted
+references rather than replacements for Wasistant's shell.
 The full route/view review, third-party integration contract, and gated CI plan
 are in `docs/design/wasistant-acme-adoption-plan.md`.
 
