@@ -33,6 +33,19 @@
 > unbacked remember-me control. This is a scoped auth migration, not a full plan
 > resync; `8448a17` remains the theme-contract baseline until the next resync.
 >
+> **Real-component spike gate update (2026-12-27, issue #140):** **GO**
+> recorded in `docs/design/acme-ui-spike-report.md` against the deployed
+> registry at upstream `14931b0` (61 items) and canonical `@ab/ui/theme.css`.
+> Isolated Vite fixture: typecheck/build passed; token parity passed (87 tokens,
+> 52 mappings, 10 keyframes, 28 contrast pairs); 66/66 Playwright checks passed
+> for shell/sidebar, auth login/change-password, settings-layout,
+> public-pages, dialog/sheet/alert-dialog/popover, tabs, input-group, and
+> responsive/no-leakage checks. Non-blocking follow-ups: `header`/`navbar`/
+> `footer` CLI route-group target installation friction, `public-pages`
+> Spanish labels pending upstream localization, soft Badge pill radius override,
+> and consumer auth/shell wrappers. The next execution sequence is tracked in
+> milestone #8 / issue #176 (#155 → #160 → #156 → #157 → internal route ports).
+>
 > **Strategy revision (2026-12-27):** this document is the single canonical
 > strategy text for ACME-UI adoption. The supporting design docs are short
 > pointers here, not independent strategy sources. The next gates are the
@@ -684,7 +697,7 @@ No all-screen CI render has been run in this round.
 | Brand/style | Warm Hospitality Operations (evolved from Warm Operational SaaS): warm `#F7F8F4` canvas, teal primary/AI, brand-only terracotta, compact radii; explicitly reconcile the older crimson/two-section documents. | Direction recorded (#142) |
 | Authoritative chain and terminology | Pinned ACME + `packages/ui/src/theme.css` + wrappers are production authority; `design-system/` and previews are exploration. | Recorded; implementation via #139/#140 |
 | Token parity | Canonical `@ab/ui` theme + parity gate implemented; covers all 116 upstream required tokens at `8448a17`; ink `#1E2126` gives background/foreground 15.14:1 and official checker passes. Never call `design-system/tokens.css` synced. | Implemented |
-| Real-component spike | Isolated fixture/branch with pinned ACME items from Railway endpoint (58 items) and canonical theme; record go/no-go and friction. | Initial spike run; re-run/report update against `8448a17` pending (add `SettingsLayout`, controlled sidebar, theme checker) |
+| Real-component spike | Isolated fixture/branch with pinned ACME items from Railway endpoint and canonical theme; record go/no-go and friction. | **GO** recorded in `docs/design/acme-ui-spike-report.md` (#140) against deployed upstream `14931b0` (61 items); 66/66 browser checks, parity/build pass; follow-up friction recorded |
 | Routes/default landing | Choose `/app/*` plus legacy redirects or retained URLs; choose Inicio versus Bandeja as the normal post-login destination. | Open |
 | Login composition | Prompt 19 and `/login` now use the centered ACME-UI auth composition (issue #153); the old split-teal proposal is retired. | Centered auth implemented |
 | Reservation queues | Keep complete requests in Reservas and separate human-reply needs in Bandeja; resolve the pack JSON's conflicting `attentionQueue` note. | Open |
@@ -700,14 +713,13 @@ This document is the canonical strategy and full review to take to the ACME
 maintainers. It records what can be reused, what must be adapted, and which
 standard-library changes would reduce third-party integration work.
 
-The canonical theme/parity gate (#139) and initial real-component spike are
-done; the official theme-contract check now passes after darkening ink to
-`#1E2126` (15.14:1). The next gate is to re-run/update the isolated spike
-against the Railway `8448a17` registry (58 items, no proxy, router-neutral
-shell, controlled sidebar, `SettingsLayout`, configurable chrome, official
-theme checker) and record final go/no-go. Only after that should the
-implementation/CI plan expand and the approved screens be rendered in CI.
-Static fixtures/Stitch remain exploratory, and the Stitch manual workflow
-remains manually dispatched; the focused prompt-0 run validated the hardened
-download path. Continue re-checking the Railway endpoint against the pinned
-`8448a17` build as ACME publishes updates.
+The canonical theme/parity gate (#139) and real-component spike (#140) are
+done; the official theme-contract check passes after darkening ink to
+`#1E2126` (15.14:1), and the updated spike recorded **GO** in
+`docs/design/acme-ui-spike-report.md` against deployed upstream `14931b0`
+(61 items; typecheck/build, parity, and 66/66 browser checks passed). The next
+execution gate is milestone #8 / tracking issue #176: auth gate/final route
+contract (#155), CSS/theme isolation (#160), onboarding (#156), public legal
+pages (#157), then internal route ports in the recorded order. Static
+fixtures/Stitch remain exploratory and manual; do not launch Stitch runs from
+this gate.
