@@ -27,12 +27,12 @@ test("login preserves pending/error states, visibility toggle, and legal links",
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: "Iniciar sesión" })).toBeVisible();
   await expect(page.getByLabel("Correo")).toHaveValue(EMAIL);
-  await expect(page.getByLabel("Contraseña", { exact: true })).toHaveValue("demo1234!");
+  await expect(page.getByLabel(/^Contraseña\b/)).toHaveValue("demo1234!");
   await expect(page.getByRole("link", { name: "Privacidad" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Términos" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Tus derechos" })).toBeVisible();
 
-  const passwordInput = page.getByLabel("Contraseña", { exact: true });
+  const passwordInput = page.getByLabel(/^Contraseña\b/);
   const showPassword = page.getByRole("button", { name: "Mostrar contraseña" });
   await showPassword.click();
   await expect(passwordInput).toHaveAttribute("type", "text");
@@ -79,7 +79,7 @@ test("login sends mustChangePassword users to the email-prefilled password page"
     `${BASE_URL}/cambiar-password?email=${encodeURIComponent(EMAIL)}`,
   );
   await expect(page.getByRole("heading", { name: "Cambiar contraseña" })).toBeVisible();
-  await expect(page.getByLabel("Correo", { exact: true })).toHaveValue(EMAIL);
+  await expect(page.getByLabel(/^Correo\b/)).toHaveValue(EMAIL);
 });
 
 test("change password blocks mismatched confirmation without calling the API", async ({
@@ -95,9 +95,9 @@ test("change password blocks mismatched confirmation without calling the API", a
   });
 
   await page.goto(`/cambiar-password?email=${encodeURIComponent(EMAIL)}`);
-  await page.getByLabel("Contraseña actual", { exact: true }).fill("demo1234!");
-  await page.getByLabel("Contraseña nueva", { exact: true }).fill(NEW_PASSWORD);
-  await page.getByLabel("Confirmar contraseña", { exact: true }).fill("otra-contrasena-123");
+  await page.getByLabel(/^Contraseña actual/).fill("demo1234!");
+  await page.getByLabel(/^Contraseña nueva/).fill(NEW_PASSWORD);
+  await page.getByLabel(/^Confirmar contraseña/).fill("otra-contrasena-123");
   await page.getByRole("button", { name: "Guardar contraseña" }).click();
 
   await expect(
@@ -147,15 +147,15 @@ test("change password sends the existing payload, re-authenticates, and navigate
   );
 
   await page.goto(`/cambiar-password?email=${encodeURIComponent(EMAIL)}`);
-  const passwordVisibility = page
-    .getByRole("button", { name: "Mostrar contraseña" })
-    .first();
-  await passwordVisibility.click();
-  await expect(passwordVisibility).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Mostrar contraseña" }).first().click();
+  await expect(page.getByRole("button", { name: "Ocultar contraseña" }).first()).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 
-  await page.getByLabel("Contraseña actual", { exact: true }).fill("demo1234!");
-  await page.getByLabel("Contraseña nueva", { exact: true }).fill(NEW_PASSWORD);
-  await page.getByLabel("Confirmar contraseña", { exact: true }).fill(NEW_PASSWORD);
+  await page.getByLabel(/^Contraseña actual/).fill("demo1234!");
+  await page.getByLabel(/^Contraseña nueva/).fill(NEW_PASSWORD);
+  await page.getByLabel(/^Confirmar contraseña/).fill(NEW_PASSWORD);
   await page.getByRole("button", { name: "Guardar contraseña" }).click();
 
   await expect(page).toHaveURL(`${BASE_URL}/`);
@@ -181,9 +181,9 @@ test("change password surfaces backend validation issues", async ({ page }) => {
   );
 
   await page.goto(`/cambiar-password?email=${encodeURIComponent(EMAIL)}`);
-  await page.getByLabel("Contraseña actual", { exact: true }).fill("demo1234!");
-  await page.getByLabel("Contraseña nueva", { exact: true }).fill("short");
-  await page.getByLabel("Confirmar contraseña", { exact: true }).fill("short");
+  await page.getByLabel(/^Contraseña actual/).fill("demo1234!");
+  await page.getByLabel(/^Contraseña nueva/).fill("short");
+  await page.getByLabel(/^Confirmar contraseña/).fill("short");
   await page.getByRole("button", { name: "Guardar contraseña" }).click();
 
   await expect(page.getByRole("alert")).toContainText(
