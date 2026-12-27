@@ -43,7 +43,7 @@ function tempFixture(themeCss, manifest = {}, componentFiles = {}) {
 test("canonical theme passes the pinned ACME contract", () => {
   const result = checkTheme();
   assert.deepEqual(result.errors, []);
-  assert.equal(result.summary.pinnedCommit, "51db31a");
+  assert.equal(result.summary.pinnedCommit, "0bb0a17");
 });
 
 test("canonical theme uses approved Warm Hospitality palette and compact radii", () => {

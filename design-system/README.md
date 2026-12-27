@@ -124,31 +124,23 @@ adaptation rules are recorded in
 [`components.md`](./components.md) and in
 `../docs/design/wasistant-page-inventory-and-acme-specs.md`.
 
-## ACME-UI inventory sync — `51db31a`
+## ACME-UI inventory sync — `0bb0a17`
 
 This records the upstream inventory check; it is not a claim that
-`tokens.css` is a synced or parity-verified theme.
+`tokens.css` is a synced or parity-verified theme (the canonical `@ab/ui`
+theme is the parity-verified source).
 
-Re-fetched `jtanori/acme-ui` `origin/main` at `51db31a`; this supersedes
-`e9ef033`, `ed57e14`, and earlier `8ec509d` notes. The update adds `toggle`,
-`toggle-group`, `slider`, `progress`, `alert`, and `scroll-area` primitives
-(registry now 57 items) and updates the `auth` (`formError?` alert), `crud`
-(`ToggleGroup` status filter and URL-state batching), `dashboard` (optional KPI
-goal with `Progress`, activity feed in `ScrollArea`), `settings`
-(`ToggleGroup` appearance picker, density `Slider`, billing storage `Progress`),
-and `sidebar` (separate mobile drawer state, closed/`inert` start, Escape/backdrop
-close, ref-counted scroll lock) blocks/primitives. The `navbar`, `header`, and
-`footer` blocks remain public/authenticated chrome references with consumer
-adaptations, not finished Wasistant pages.
-
-The ten logical route groups and page/view boundaries are unchanged, but
-current `settings.sections?`, auth slots, and new primitives require the
-consumer adapters described in `components.md`. `settings` still has fixed
-dirty/save values (now including `density`), and `AuthBlock` still lacks a
-change-password flow; neither is a finished Wasistant screen. The ACME docs
-build at this revision passed with 57 registry items and 88 static pages, and
-type/registry/contrast checks plus style audits passed; no Wasistant CI render
-was run.
+Re-fetched `jtanori/acme-ui` `origin/main` at `0bb0a17`; this supersedes
+`51db31a`, `e9ef033`, `ed57e14`, and earlier `8ec509d` notes. The stable
+Railway registry (`https://acme-ui-docs-production.up.railway.app/r/`) matches
+all 57 locally built registry items. Registry dependencies are now namespaced
+(`@acme/*`), `shell`/`crud` are router-neutral, `SidebarProvider` supports
+controlled state, and `header`/`navbar`/`footer` are configurable/honest.
+`settings` still has fixed `SettingsValues`/dirty/save and demo storage values;
+`dashboard` remains generic; `master-detail`, `three-column`, `empty-first`,
+and `badge` soft pill variants are unchanged. The ten logical route groups and
+page/view boundaries remain unchanged; consumer adapters in `components.md`
+still apply. No Wasistant CI render was run.
 
 The earlier token rules remain in force: `--radius-xs: 0.25rem` (4 px),
 `rounded-xs` for Checkbox, `Kbd` at `text-xs`, and the strict

@@ -5,7 +5,7 @@ Canonical Wasistant light theme for ACME-UI-derived components, following the
 primary/AI, restrained terracotta brand accent, compact radii).
 
 - `src/theme.css` — the single production consumer theme entrypoint.
-- `acme-contract.json` — pinned ACME-UI contract snapshot (`51db31a`) with
+- `acme-contract.json` — pinned ACME-UI contract snapshot (`0bb0a17`) with
   required tokens/mappings, optional/excluded tokens, light-only policy, and
   required contrast pairs.
 - `scripts/check-token-parity.mjs` — parity, contrast, and raw-color gate.

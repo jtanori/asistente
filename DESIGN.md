@@ -116,18 +116,14 @@ recipes are:
   `text-xs` and `font-mono`; do not reintroduce shortcut hints without
   reconciling that with the product's no-monospace and no-global-⌘K rules.
 
-ACME-UI was re-checked at `51db31a` (superseding `e9ef033`, `ed57e14`, and the
-earlier `8ec509d` note). The update adds `toggle`, `toggle-group`, `slider`,
-`progress`, `alert`, and `scroll-area` primitives and updates the `auth`
-(`formError?` alert), `crud` (`ToggleGroup` filter), `dashboard` (KPI goal and
-activity scroll area), `settings` (`ToggleGroup`/`Slider`/`Progress`), and
-`sidebar` (separate mobile drawer state) blocks/primitives. These require the
-consumer adapters described in the component recipes; they do not change the
-restaurant-first plan, ten logical route groups, or page/view boundaries.
-`settings` still has fixed dirty/save values, and `AuthBlock` still lacks
-change-password behavior, so neither block is a finished Wasistant page. The
-earlier `navbar`, `header`, and `footer` chrome blocks remain public/adapted
-references rather than replacements for Wasistant's shell.
+ACME-UI was re-checked at `0bb0a17` (superseding `51db31a`, `e9ef033`,
+`ed57e14`, and the earlier `8ec509d` note); the stable Railway registry at
+`https://acme-ui-docs-production.up.railway.app/r/` matches its 57 local
+registry items. `shell`/`crud` are router-neutral, `SidebarProvider` supports
+controlled state, registry dependencies are namespaced, and `header`/`navbar`/
+`footer` are configurable and honest. `settings` still has fixed dirty/save
+values, `dashboard` remains generic, and `AuthBlock` still lacks
+change-password behavior, so those blocks are not finished Wasistant pages.
 The full route/view review, third-party integration contract, and gated CI plan
 are in `docs/design/wasistant-acme-adoption-plan.md`.
 

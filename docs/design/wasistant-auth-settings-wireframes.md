@@ -13,10 +13,10 @@
 > approve a full route migration. The rendered checks below are smoke checks of
 > ACME's demos at `ed57e14`, not tests of a Wasistant implementation.
 >
-> The source review was subsequently re-checked at `51db31a` (superseding
-> `e9ef033`). Its new primitives and `auth` `formError?` alert, `settings`
-> `ToggleGroup`/`Slider`/`Progress` controls, and `sidebar` mobile drawer fixes
-> do not change this auth/settings assessment; `AuthBlock` still lacks a
+> The source review was subsequently re-checked at `0bb0a17` (superseding
+> `51db31a` and `e9ef033`). Router-neutral shell/crud, controlled sidebar,
+> configurable chrome, and the auth contract's `InputGroup`/change-password
+> note do not change this auth/settings assessment; `AuthBlock` still lacks a
 > change-password flow and `settings` still has fixed dirty/save values. The
 > rendered checks above remain historical `ed57e14` checks.
 >

@@ -19,23 +19,20 @@
    and mock data consistent. Use desktop frames at 1440 px and mobile frames at
    375 px where requested.
 
-> ACME-UI synchronization re-checked against `51db31a` (superseding `e9ef033`
-> and `ed57e14`): the restaurant-first Warm Hospitality Operations plan (evolved
-> from Warm Operational SaaS), ten logical route groups, and page/view
-> boundaries remain unchanged. The update adds
-> `toggle`, `toggle-group`, `slider`, `progress`, `alert`, and `scroll-area`
-> primitives, plus `auth` `formError?`, `crud` `ToggleGroup` filtering,
-> `dashboard` KPI goals/activity scroll area, `settings`
-> `ToggleGroup`/`Slider`/`Progress`, and safer mobile `sidebar` drawer state.
-> Current `settings.sections?`, auth slots, and new primitives require the
-> consumer adapters described in `design-system/components.md`; `settings`
-> still has fixed dirty/save values and `AuthBlock` still has no
-> change-password flow. The `navbar`, `header`, and `footer` blocks are chrome
-> references, not replacements for Wasistant's operational shell. Prompt 0 and
-> the final polish prompt carry the canonical radius/token rules. Prompt 19's
-> split teal Login and Prompt 20's centered Change password remain the product
-> requirements; ACME's centered `AuthBlock` is not a silent substitute for
-> either flow.
+> ACME-UI synchronization re-checked against `0bb0a17` (superseding `51db31a`,
+> `e9ef033`, and `ed57e14`); the stable Railway registry
+> (`https://acme-ui-docs-production.up.railway.app/r/`) matches all 57 items of
+> the local `0bb0a17` build. The restaurant-first Warm Hospitality Operations
+> plan (evolved from Warm Operational SaaS), ten logical route groups, and
+> page/view boundaries remain unchanged. `shell`/`crud` are now router-neutral,
+> `SidebarProvider` supports controlled state, registry dependencies are
+> namespaced, and `header`/`navbar`/`footer` are configurable and honest.
+> `settings` still has fixed dirty/save values, `dashboard` remains generic,
+> and `AuthBlock` still has no change-password flow; consumer adapters remain
+> as described in `design-system/components.md`. Prompt 0 and the final polish
+> prompt carry the canonical radius/token rules. Prompt 19's split teal Login
+> and Prompt 20's centered Change password remain the product requirements;
+> ACME's centered `AuthBlock` is not a silent substitute for either flow.
 
 ---
 

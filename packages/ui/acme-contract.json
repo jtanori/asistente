@@ -1,9 +1,9 @@
 {
   "source": {
     "repo": "https://github.com/jtanori/acme-ui",
-    "commit": "51db31acff2d444a91b375f3bcd2bfe61ab08853",
-    "shortCommit": "51db31a",
-    "contractRevision": "51db31a",
+    "commit": "0bb0a176daf18cee2f49fed78d4c797a4f36c1ac",
+    "shortCommit": "0bb0a17",
+    "contractRevision": "0bb0a17",
     "inspectedAt": "2026-12-27"
   },
   "lightOnly": {
@@ -226,7 +226,7 @@
     { "foreground": "--warning-soft-foreground", "background": "--warning-soft", "min": 4.5 }
   ],
   "documentedExclusions": {
-    "requiredForInstalledSet": "ACME 51db31a semantic colors/mappings plus Wasistant-specific ai/human/warning soft pairs and brand-only terracotta tokens used by composed surfaces (decorative terracotta is non-text); radii, z-index tiers, shadows, motion, fonts, animations, and sidebar tokens required by the shell wrapper.",
+    "requiredForInstalledSet": "ACME 0bb0a17 semantic colors/mappings plus Wasistant-specific ai/human/warning soft pairs and brand-only terracotta tokens used by composed surfaces (decorative terracotta is non-text); radii, z-index tiers, shadows, motion, fonts, animations, and sidebar tokens required by the shell wrapper.",
     "optional": "Chart tokens, landing gradients, and block-specific layout variable --tc-resources-width.",
     "excluded": "Monospace font (Kbd omitted), the .dark theme contract, and upstream raw palette primitives (neutral/blue/red/amber/green/info/indigo/violet-*) replaced by Wasistant --ws-* primitives."
   }
