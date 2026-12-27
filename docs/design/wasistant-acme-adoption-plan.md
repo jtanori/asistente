@@ -1,7 +1,10 @@
 # Wasistant × ACME-UI — full adoption review and plan
 
-> **Planning/discussion draft.** Re-checked against ACME-UI `51db31a`
-> (`origin/main`, superseding the previously reviewed `e9ef033` and `ed57e14`),
+> **Planning/discussion draft.** Re-checked against ACME-UI `8448a17`
+> (`origin/main`, superseding `0bb0a17`, `51db31a`, `e9ef033`, and `ed57e14`),
+> whose deployed registry at
+> `https://acme-ui-docs-production.up.railway.app/r/` matches all 58 locally
+> built registry JSON items at `8448a17`. Also checked against
 > `jtanori/rust-admin` `c364e43`, the six supplied product specifications, and
 > the current `apps/dashboard` checkout.
 >
@@ -84,15 +87,13 @@ no verified parity gate, and contains exploratory recipes and fixtures.
 `design-system/preview/`, and Stitch output are exploration/reference artifacts
 — never the source of truth or acceptance proof.
 
-**Canonical theme decision:** the production theme will live in a new shared
-`@ab/ui` workspace package at `packages/ui/`, with
-`packages/ui/src/theme.css` as its single entrypoint. Installed ACME registry
-components and Wasistant wrappers will live in that package in later
-implementation work. `design-system/tokens.css` is **not** promoted: it is a
-manual light-theme subset based on ACME-UI `51db31a`, not a synced theme, and
-has not passed token parity. Once the canonical theme exists,
-`design-system/tokens.css` is removed or reduced to a non-authoritative pointer;
-there must not be two parallel production themes. The legacy
+**Canonical theme decision:** the production theme lives in the shared `@ab/ui`
+workspace package at `packages/ui/`, with `packages/ui/src/theme.css` as its
+single entrypoint (#139/#143). Installed ACME registry components and Wasistant
+wrappers will live in that package in later implementation work.
+`design-system/tokens.css` is **not** promoted; it has been reduced to a
+deprecated pointer, and its former manual subset is not a synced theme. There
+must not be two parallel production themes. The legacy
 `apps/dashboard/app/globals.css` remains the current crimson implementation
 baseline until a separately approved migration, not a design-system source.
 
@@ -115,14 +116,89 @@ Other sources of truth are explicitly demoted:
 | `design-system/` | Design specification and exploration harness only: tokens spec, recipes, and static fixtures. Not an installed package, not a verified theme, and not acceptance proof. |
 | `apps/dashboard` | Implementation baseline to preserve where real: session/auth, inbox, knowledge, settings draft/publish, health, preview client, onboarding, and legal pages. `apps/dashboard/app/globals.css` is legacy crimson styling, not a design-system source. |
 | Older design-review documents | They contain conflicting Warm Precision/crimson and two-section proposals. Those alternatives are recorded as open decisions, not silently merged into this restaurant-first plan. |
-| ACME-UI `51db31a` | Pinned `origin/main` reference; new `toggle`, `toggle-group`, `slider`, `progress`, `alert`, and `scroll-area` primitives plus `auth`/`crud`/`dashboard`/`settings`/`sidebar` updates inspected read-only. Contracts/token coverage still requires the parity gate below. |
+| ACME-UI `8448a17` / Railway registry | Pinned `origin/main` reference and stable deployed endpoint `https://acme-ui-docs-production.up.railway.app`; 58-item registry matches the local `8448a17` build exactly. Adds `settings-layout`, consumer token contract/checker, and Vite/React consumer fixture on top of the `0bb0a17` namespacing/router-neutral/controlled-sidebar/chrome fixes. Base token files unchanged; our parity gate passes latest components; official theme checker passes with ink `#1E2126` on `#F7F8F4` (15.14:1). |
 | `jtanori/rust-admin` `c364e43` | Tooling recipe for npm-hosted Rust/browser provisioning in restricted sandboxes; browser recipe inspected and its npm Chromium approach was verified separately. |
 
 The earlier two-screen ACME demo smoke check covered only Login and Ajustes at
 `ed57e14`. It was not a Wasistant implementation test and did not run the
 all-screen CI manifest proposed below.
 
-### Upstream re-check — `51db31a`
+### Upstream re-check — `8448a17` (current)
+
+`origin/main` advanced from `0bb0a17` to `8448a17` through three commits; the
+Railway endpoint serves all 58 items of the local `8448a17` registry build
+(58/58 JSON items compared equal). Changes since `0bb0a17`:
+
+- **Consumer token contract + checker (`1e80d56`, #152/#169):** publishes
+  `packages/tokens/theme-contract.json` (116 required tokens/mappings,
+  optional tokens, contrast pairs), `scripts/check-theme.mjs`, and
+  `packages/registry/themes/example-brand.css`; ACME's verify now checks the
+  contract. Our `@ab/ui` theme contains **all 116 required tokens**. The
+  official `check-theme.mjs --light-only` requires
+  `--background`/`--foreground` >= 15:1; after darkening ink from `#22252B` to
+  `#1E2126` on canvas `#F7F8F4`, the pair is 15.14:1 and the official checker
+  passes. Our parity manifest now enforces the same 15:1 threshold.
+- **`SettingsLayout` extracted (`8448a17`, #150/#170):** new registry
+  primitive `settings-layout` (item count 57 → 58); `SettingsBlock` now
+  composes it. Consumers can render `SettingsLayout` directly with custom
+  `sections`, controlled `dirty`/`saving`/`onSave`/`onDiscard`, labels, and
+  optional danger sections — resolving the earlier custom settings
+  layout/save-bar ask. Wasistant still maps its own `TenantConfig`/draft-publish
+  state into it.
+- **Consumer installation fixture (`25e9f8d`, #153/#167):** ACME's
+  `pnpm test:consumer` now builds a Vite/React fixture, installs registry
+  items, checks no `next/*` imports, required theme tokens, typecheck, and
+  build. This partly addresses the optional upstream tooling ask.
+- **Unchanged:** `settings` fixed `SettingsValues`/demo storage (though
+  `SettingsLayout` is now the custom path), `dashboard`, `master-detail`,
+  `three-column`, `empty-first`, `badge` soft `rounded-full`, shell
+  `SiteHeader` search/`Kbd`/56 px; base tokens/components otherwise unchanged.
+- **Verification:** Railway 58/58 JSON match; registry build at `8448a17`
+  produced 58 items; our `@ab/ui` parity scan against latest components passed
+  (87 tokens, 52 mappings, 10 keyframes, 28 contrast pairs, 0 errors); official
+  `check-theme.mjs --light-only` passes with ink `#1E2126` on `#F7F8F4`
+  (15.14:1).
+
+### Previous upstream re-check — `0bb0a17`
+
+`origin/main` advanced from `51db31a` to `0bb0a17` through six commits. The
+stable Railway registry endpoint serves the same 57 registry items as the local
+`0bb0a17` build (all 57 JSON items compared equal). Relevant changes:
+
+- **Dependency namespacing (`0bb0a17`, #164/#166):** every transitive
+  `registryDependencies` entry is now namespaced as `@acme/*`. Direct
+  `shadcn` installs from the Railway endpoint resolve dependencies from ACME;
+  the local proxy workaround from the #140 spike is no longer needed.
+- **Router-neutral shell/crud (#147/#162):** `shell` uses consumer-supplied
+  `linkComponent`/`activePath`/`pathname` with no `next/*` imports; its layout
+  installs as a framework-neutral component (`shell-layout.tsx`). `crud`
+  exports pure `CrudPage`; the URL/Next adapter and seeded demo moved to docs
+  block demos.
+- **Controlled sidebar state (#148/#161):** `SidebarProvider` and
+  `ShellLayout` accept controlled `open`/`onOpenChange` and
+  `mobileOpen`/`onMobileOpenChange`; without callbacks controlled state is
+  read-only.
+- **Honest, configurable chrome (#149/#159):** `header` accepts `className`,
+  optional `notifications`, real `userMenuItems`, and renders controls only
+  when handlers exist; `navbar` accepts `brandHref`; `footer` newsletter only
+  renders with `onSubscribe` and exposes pending/done/error states.
+- **Auth contract clarity (#151/#158):** stale password-visibility/InputGroup
+  follow-up note fixed; change-password flow explicitly documented as a
+  consumer composition.
+- **Stable deployment (#163/#165):** Railway-hosted registry URL available for
+  consumer pulls (`https://acme-ui-docs-production.up.railway.app/r/`).
+- **Unchanged:** `settings` still uses fixed `SettingsValues`/dirty/save
+  (including demo density/storage); `dashboard`, `master-detail`,
+  `three-column`, `empty-first`, and `badge` (soft variants still
+  `rounded-full`) are unchanged; no token/theme files changed; registry count
+  remains 57 and no new primitives/blocks were added.
+- **Verification:** local registry build at `0bb0a17` produced 57 items; all 57
+  Railway JSON items matched exactly; direct `shadcn` dry-runs for
+  `@acme/auth`, `@acme/button`, and `@acme/shell` succeeded without the proxy;
+  our `@ab/ui` parity gate passed scanning the latest components (87 tokens,
+  52 mappings, 10 keyframes, 28 contrast pairs, 0 errors).
+
+### Previous upstream re-check — `51db31a`
 
 `origin/main` advanced from `e9ef033` to `51db31a` through PRs #140, #144, and
 #145 (five non-merge commits). The registry grew from 51 to 57 items with six
@@ -167,9 +243,13 @@ Wasisant CI render was run.
 
 ### Pinning and resync procedure
 
-- Pin the upstream ACME revision (`51db31a`) and record the upstream
+- Pin the upstream ACME revision (`8448a17`) and record the upstream
   contract/docs revision used by the parity manifest; do not rely on a moving
   `main`.
+- For the stable endpoint, build the pinned registry locally and compare all
+  `/r/*.json` items against
+  `https://acme-ui-docs-production.up.railway.app/r/`; update the pin and docs
+  when ACME publishes changes.
 - Record any upstream contract version or breaking-change metadata available
   from ACME; if none is published for a change, record the commit and the
   affected contract files.
@@ -245,18 +325,18 @@ publish-versus-activate review.
 
 ## 5. ACME block and component reuse matrix
 
-| ACME item | What is useful now | Limitation found at `51db31a` | Recommended handling |
+| ACME item | What is useful now | Limitation found at `8448a17` | Recommended handling |
 | --- | --- | --- | --- |
-| `shell` | SidebarProvider/SidebarInset scroll structure, data-driven nav groups, header actions/breadcrumbs, and the sidebar primitive's separate mobile drawer state with closed/`inert` start, Escape/backdrop close, and scroll lock. | Demo sidebar/header content is Acme-specific; global search/`Kbd` conflicts with Wasistant V1. `app-sidebar.tsx` and `site-header.tsx` still import `next/navigation`. | Use sidebar primitives (including the corrected mobile drawer behavior) and a custom Wasistant shell. Ask upstream to separate framework/router adapters from core blocks. |
-| `navbar` (new) | Public marketing navigation with data-driven links, `NavigationMenu` on desktop, CTA slots, and a mobile `Sheet`; no direct Next/router import in the block entry. | It is explicitly not the authenticated app header. The brand link is fixed to `#inicio`, and default links/CTAs are demo hashes; consumers must supply real destinations and avoid a second banner landmark. | Reuse `NavigationMenu`/`Sheet` primitives or adapt only for a real public marketing page. Do not use it as the Wasistant operational sidebar. |
-| `header` (new) | Authenticated-app breadcrumb, sidebar-trigger, account-menu, and notification primitives; no direct Next/router import in the block entry. | It is 56 px rather than Wasistant's 64 px, defaults to search/`Kbd` and a notification count of 2, and contains hardcoded notification/account actions. Search remains focusable when `onOpenSearch` is omitted. | Do not install it as the Wasistant top bar. Build the custom 64 px status/test/publish/account header; ask upstream for configurable slots or omit unsupported controls. |
-| `footer` (new) | Public link columns, social-link fallbacks, legal text, and accessible form primitives; no direct Next/router import in the block entry. | It is a marketing footer, not an authenticated app footer. Its newsletter sets `done` even when `onSubscribe` is absent, and default social/legal content is demo-specific. | Use only for a real public footer with consumer-owned subscription/status behavior; otherwise omit it. Do not use it as a substitute for Wasistant's account/legal shell. |
+| `shell` | Router-neutral `ShellLayout` (`linkComponent`/`activePath`/`pathname`), data-driven sidebar/header, controlled sidebar props, and closed/`inert` mobile drawer behavior. | Still Acme demo nav content, 56 px `SiteHeader` that always renders search/`Kbd`, and no Wasistant status/publish/account actions. | Use shell primitives or a thin Wasistant wrapper; no upstream router adapter needed. Build the custom 64 px header without search/`Kbd`. |
+| `navbar` | Public marketing navigation with data-driven links, configurable `brandHref`, CTA slots, and mobile `Sheet`. | Still a public marketing block, not the authenticated app header; default links/CTAs are demo values, and the brand keeps the `banner` landmark. | Reuse only for a real public marketing page; consumer supplies destinations and avoids a second banner landmark. Do not use as the operational sidebar. |
+| `header` | Authenticated header primitives with configurable `className`, optional/real `notifications`, `userMenuItems`, breadcrumbs, and handler-gated controls. | Default height remains 56 px; passing `onOpenSearch` renders search/`Kbd`; it is not a finished Wasistant status/test/publish header. | Adapt with `className` for 64 px or compose primitives; omit search/notifications for Wasistant V1 and keep no dead controls. |
+| `footer` | Public footer with consumer-controlled links/social/legal content and optional newsletter that renders only with `onSubscribe` (pending/done/error; no fake success). | Still a marketing footer, not an authenticated app footer; default content is demo-specific. | Use only for a real public footer with real subscription callbacks; otherwise omit. |
 | `dashboard` | Page/Card/Badge/DataState/Skeleton patterns, optional KPI `goal?` with `Progress` plus visible numeric pair, and fixed-height `ScrollArea` for activity. | Generic KPI, chart, activity, and invoice model still does not represent restaurant shift control; goals and trend data must come from real metrics and must not be invented. | Do not use as Inicio. Build fixed Wasistant slots and use only defined metrics; reuse `Progress`/`ScrollArea` primitives where the real content supports them. |
-| `crud` | Named `CrudPage` filter/status/page callbacks, `ToggleGroup` segmented status filter, table states, pagination, bulk actions, and AlertDialog patterns. | Users-specific demo. The module/default `UsersPage` still imports Next `useRouter`/`useSearchParams`, despite the contract's framework-neutral adapter rule. | Use patterns, not the demo page; prefer `ToggleGroup` for non-tab panel filters. Ask upstream to move URL wiring to a consumer/example module; Wasistant owns its route adapter and mobile cards. |
+| `crud` | Pure `CrudPage` filter/status/page callbacks, `ToggleGroup` segmented status filter, table states, pagination, bulk actions, and AlertDialog patterns; URL/Next demo lives in docs. | Seeded demo/users-specific content; no Next imports in block but consumer still owns URL routing and mobile cards. | Use patterns, not the demo; wire URL state in a Wasistant consumer adapter and prefer `ToggleGroup` for non-tab filters. |
 | `master-detail` | Controlled selection, `renderItem`/`renderDetail`, list header/count/action slots, empty states. | Selection URL and mobile detail behavior belong to the consumer; default stacked mobile layout is not enough for the product workflows. | Strongest structural starter for Reservas and Conocimiento; add consumer URL and mobile sheet adapters. |
 | `three-column` | Composition of master-detail plus a resources rail and configurable desktop width. | Resources are hidden below `xl`; it is not a chat thread/composer or complete mobile inbox. | Layout reference only; build the actual Bandeja grid and mobile behavior. |
-| `settings` | Anchor navigation/scrollspy, cards, replacement `sections`, sticky SaveBar, optional confirmed danger zone, plus `ToggleGroup`/`Slider`/`Progress` form patterns. | `sections?` replaces content, but dirty tracking and `onSave` still watch only fixed `SettingsValues` (now including `density`); the storage `Progress` is hardcoded demo data. Default content is not Ajustes. | Use as a content reference with a consumer values/dirty/save adapter, or ask upstream for controlled arbitrary values and save slots. Do not copy demo density/storage values unless they are real. |
-| `auth` | Login/register form primitives, field errors, pending button, brand/provider/legal slots, and `formError?` destructive `Alert` for server/form-level errors. | Still a centered card with only login/register modes; no change-password mode or current/new/confirmation model. Older contract note about password visibility is stale now that `input-group` exists. | Use as candidate source for both auth flows, with custom compositions and application auth behavior. Do not add OAuth/registration to Wasistant. |
+| `settings` / `settings-layout` | `SettingsLayout` provides reusable anchor nav/scrollspy/cards/sticky SaveBar with consumer-controlled `sections`, `dirty`, `saving`, `onSave`, `onDiscard`, labels, and danger sections; `SettingsBlock` composes it for the default demo. | `SettingsBlock` still uses fixed `SettingsValues`/demo storage; `SettingsLayout` owns no values/persistence/routing. | Use `SettingsLayout` directly for Wasistant Ajustes with a consumer `TenantConfig`/draft-publish state adapter; do not copy demo density/storage values. |
+| `auth` | Login/register form primitives, field errors, pending button, brand/provider/legal slots, and `formError?` destructive `Alert`; contract now documents `InputGroup` composition and change-password as consumer work. | Still a centered card with only login/register modes; no change-password mode or current/new/confirmation fields. | Use as candidate source for both auth flows, with custom Wasistant compositions and application auth behavior. Do not add OAuth/registration to Wasistant. |
 | `empty-first` | DataState and contextual Empty/ErrorState composition. | Its setup/checklist content is a demo, not a product archetype. | Reuse primitives for new-account, configured-empty, no-results, and error states. |
 
 ### Primitive inventory and deliberate omissions
@@ -264,9 +344,9 @@ publish-versus-activate review.
 Useful current primitives include Button, Card, Badge, Avatar, Input,
 Textarea, Label, FormField, InputGroup, Select, Checkbox, Switch, Tabs, Table,
 Sidebar, Page, Sheet, Dialog, AlertDialog, Popover, DropdownMenu, Tooltip,
-DataState, Skeleton, Empty, ErrorState, and Sonner. Newer additions include
-`accordion`, `alert`, `collapsible`, `command`, `form` (React Hook Form
-binding), `input-group`, `navigation-menu`, `pagination`, `progress`,
+DataState, Skeleton, Empty, ErrorState, SettingsLayout, and Sonner. Newer
+additions include `accordion`, `alert`, `collapsible`, `command`, `form` (React
+Hook Form binding), `input-group`, `navigation-menu`, `pagination`, `progress`,
 `radio-group`, `scroll-area`, `slider`, `toggle`, and `toggle-group`.
 
 Use them only where they serve the product:
@@ -308,13 +388,18 @@ default blue/Inter theme and demo content are not the Wasistant brand.
 
 ### Token bridge status and parity gate
 
-`design-system/tokens.css` is a **manual light-theme subset** based on
-ACME-UI `51db31a`, not a verified bridge. Known tokens consumed by real ACME
-components that are missing from it include `--scrim` and `--color-scrim`,
-`--primary-soft-foreground`, `--destructive-soft-foreground`,
-`--info-soft-foreground`, `--success-soft-foreground`, and their corresponding
-`@theme inline` mappings. Installing ACME `Badge` soft variants or
-`Dialog`/`Sheet` today would reference undefined tokens.
+`design-system/tokens.css` is a deprecated pointer; the canonical theme lives
+at `packages/ui/src/theme.css` (`@ab/ui`) and already adds the previously
+missing scrim/soft-foreground tokens and mappings. ACME base token files are
+unchanged, and our parity gate passes against the latest component set.
+Upstream now publishes `theme-contract.json` + `check-theme.mjs` (`8448a17`);
+our theme covers all 116 required tokens/mappings. The approved Warm
+Hospitality ink was darkened from `#22252B` to `#1E2126`, giving
+`--background`/`--foreground` 15.14:1 with `#F7F8F4`; official
+`check-theme.mjs --light-only` passes and our parity manifest enforces 15:1.
+The historical manual subset that
+omitted `--scrim`/`--color-scrim` and soft-foreground pairs is recorded only as
+the reason the gate exists.
 
 Before relying on any installed ACME component, the canonical theme in
 `packages/ui/src/theme.css` must pass a parity gate:
@@ -349,8 +434,8 @@ tenant packs, WhatsApp connection, or restaurant rules.
 
 | Concern | Standard-library handling requested | Wasistant fallback if upstream does not change |
 | --- | --- | --- |
-| Framework/router coupling | Core blocks have no Next/router imports; router adapters live in a separate consumer/example package. | Use primitives or a custom shell/route adapter; do not copy the demo entry points. |
-| Controlled state | Blocks accept `value`/`onValueChange`, `items`/`onItemsChange`, and explicit callbacks rather than owning product state. | Wasistant route/form/state adapters own all state. |
+| Framework/router coupling | Core blocks have no Next/router imports; router adapters live in a separate consumer/example package. Resolved for `shell`/`crud` at `0bb0a17`. | Use primitives or a custom shell/route adapter; do not copy the demo entry points. |
+| Controlled state | Blocks accept `value`/`onValueChange`, `items`/`onItemsChange`, and explicit callbacks rather than owning product state. `SidebarProvider` controlled state landed at `0bb0a17`. | Wasistant route/form/state adapters own all state. |
 | Arbitrary settings sections | Settings supports consumer values, dirty state, save/discard slots, and section renderers. | Consumer settings adapter maps the real config model and draft/publish operations. |
 | Domain content and layout | Blocks expose slots/render props and ship no required Acme-specific content. | Wasistant compositions own restaurant content and fixed page slots. |
 | URL state | Blocks emit filter/selection/page/tab changes; the consumer reflects them in the URL. | Next route adapter owns `useSearchParams`/router behavior. |
@@ -417,32 +502,37 @@ registered consumer widgets rather than a generic page builder.
 
 ## 7. Prioritized questions for the ACME maintainers
 
-### A. Generic upstream blockers — worth asking ACME
+### A. Generic upstream blockers — resolved or not blocking
 
-1. Will core `shell` and `crud` blocks be framework-neutral, with Next/router
-   adapters moved to separate examples or a separate adapter package?
-2. Will `SidebarProvider` support controlled `open`/`onOpenChange` state for
-   consumers that need to own sidebar state?
-3. Will block contracts consistently require consumer-owned data, URL state,
-   and API behavior, with demo content confined to docs?
-4. Can the auth contract be updated to acknowledge `input-group` and document
-   composition rather than still calling it a future follow-up? `formError?`
-   is a useful addition, but the stale note remains.
-5. Will ACME add consumer-installation tests, accessibility tests, and a docs
-   screenshot workflow that works in restricted sandboxes with npm-hosted
-   Chromium?
+No previous P0 blocker remains open at `8448a17`:
+
+- **Resolved:** `shell`/`crud` router-neutral; controlled `SidebarProvider`
+  state; auth contract `InputGroup`/change-password clarification; `header`
+  configurable/optional controls; `navbar` brand navigation; `footer`
+  subscription honesty; namespaced transitive registry dependencies;
+  `SettingsLayout` with consumer-controlled sections/dirty/save bar.
+- **Remaining upstream tooling ask:** docs screenshot workflow that works in
+  restricted sandboxes with npm-hosted Chromium (consumer Vite/React fixture
+  and a11y/bundle audits now exist upstream).
+- **Resolved theme-contract contrast:** upstream `check-theme.mjs` requires
+  background/foreground >= 15:1; ink darkened to `#1E2126` on `#F7F8F4`
+  yields 15.14:1 and official checker passes.
 
 ### B. Local adapter/wrapper — default path, no upstream dependency
 
 These are Wasistant adaptation problems; compose them locally from primitives
 or write thin consumer wrappers rather than blocking adoption:
 
-- arbitrary settings values/dirty/save model;
-- configurable 64 px header without search, notifications, or dead account
-  controls;
-- navbar/footer brand, navigation, and subscription/status behavior;
+- Wasistant `TenantConfig`/draft-publish values mapped into `SettingsLayout`
+  (layout/state/save bar are now upstream-controlled; domain mapping remains
+  local);
+- Wasistant 64 px shell header without search/notifications/`Kbd` or dead
+  account controls (adapt `shell`/`header` with consumer wrapper);
 - integration capability/status/action boundary;
-- restaurant, inbox, and workflow compositions.
+- restaurant, inbox, and workflow compositions;
+- badge soft-variant radius override until/unless ACME exposes a non-pill
+  option (current `rounded-full` soft variants conflict with Wasistant's 8 px
+  badge rule).
 
 ### C. Optional upstream nice-to-have — only if another consumer needs it
 
@@ -450,7 +540,9 @@ or write thin consumer wrappers rather than blocking adoption:
   Input);
 - **combobox primitive or official recipe**, depending on upstream scope;
 - **advanced data-table as a composition recipe** built from `Table`, toolbar
-  filters, and pagination — not a monolithic primitive.
+  filters, and pagination — not a monolithic primitive;
+- **badge soft/pill radius variant/slot**, only if another consumer needs
+  non-pill soft badges instead of a consumer `className` override.
 
 Related upstream work already tracks token-contract/tooling and chrome audit
 questions: https://github.com/jtanori/acme-ui/issues/32,
@@ -470,18 +562,26 @@ These are future phases, not work authorized by this document.
 1. **Reconcile and approve:** brand/style, route/default-landing strategy,
    Login direction, reservation badge rule, onboarding model, integration
    capabilities, and the upstream request list.
-2. **Pin and define one theme:** create `@ab/ui` with
-   `packages/ui/src/theme.css`, map the required token surface, add the automated
-   token-parity check, and document required/optional exclusions and the
-   light-only `.dark` contract.
+2. **Pin and define one theme:** maintain `@ab/ui` at
+   `packages/ui/src/theme.css`, cover the upstream `theme-contract.json`
+   required token/mapping surface, keep the automated token-parity check, and
+   keep the 15:1 background/foreground threshold passing (inked `#1E2126` on
+   `#F7F8F4`). Document required/optional exclusions and the light-only `.dark`
+   contract.
 3. **Real-component vertical slice gate:** in an isolated fixture app or
-   disposable branch, install pinned ACME registry items (theme base/utils,
-   `Button`, `Card`, `Badge`, `Dialog`/`Sheet`, one shell wrapper, one
-   settings/auth wrapper), use the canonical theme, and validate build,
-   token resolution, contrast, keyboard/focus/ARIA, responsive behavior, and
-   token leakage. Record a go/no-go report and adaptation friction. Do not edit
-   ACME source, migrate routes, replace `apps/dashboard/app/globals.css`, or
-   scale fixture/Stitch work until this passes.
+   disposable branch, install pinned ACME registry items from the pinned local
+   `8448a17` registry build (or from the Railway endpoint
+   `https://acme-ui-docs-production.up.railway.app/r/` and verify every
+   installed artifact against that pinned build before accepting the report):
+   theme base/utils, `Button`, `Card`, `Badge`, `Dialog`/`Sheet`, one shell
+   wrapper, one settings/auth wrapper including `SettingsLayout`; use the
+   canonical theme, and validate build, token resolution, contrast,
+   keyboard/focus/ARIA, responsive behavior, and token leakage. Re-test
+   controlled `SidebarProvider`, router-neutral `shell`, and controlled
+   `SettingsLayout`; record a go/no-go report and adaptation friction. Do not
+   edit ACME source, migrate routes, replace
+   `apps/dashboard/app/globals.css`, or scale fixture/Stitch work until this
+   passes.
 4. **Foundation:** shell adapter, route/state adapters, API adapters, and shared
    data states. Keep ACME source unmodified.
 5. **Auth and restaurant foundation:** Login/Change password, vertical pack
@@ -570,16 +670,16 @@ No all-screen CI render has been run in this round.
 | --- | --- | --- |
 | Brand/style | Warm Hospitality Operations (evolved from Warm Operational SaaS): warm `#F7F8F4` canvas, teal primary/AI, brand-only terracotta, compact radii; explicitly reconcile the older crimson/two-section documents. | Direction recorded (#142) |
 | Authoritative chain and terminology | Pinned ACME + `packages/ui/src/theme.css` + wrappers are production authority; `design-system/` and previews are exploration. | Recorded; implementation via #139/#140 |
-| Token parity | Add missing tokens/mappings and parity gate in `@ab/ui`; never call `design-system/tokens.css` synced. | Open; gated on #139 |
-| Real-component spike | Isolated fixture/branch with pinned ACME items and canonical theme; record go/no-go and friction. | Gated on #139 and #140 |
+| Token parity | Canonical `@ab/ui` theme + parity gate implemented; covers all 116 upstream required tokens at `8448a17`; ink `#1E2126` gives background/foreground 15.14:1 and official checker passes. Never call `design-system/tokens.css` synced. | Implemented |
+| Real-component spike | Isolated fixture/branch with pinned ACME items from Railway endpoint (58 items) and canonical theme; record go/no-go and friction. | Initial spike run; re-run/report update against `8448a17` pending (add `SettingsLayout`, controlled sidebar, theme checker) |
 | Routes/default landing | Choose `/app/*` plus legacy redirects or retained URLs; choose Inicio versus Bandeja as the normal post-login destination. | Open |
 | Login composition | Prompt 19's split teal remains the Stitch source proposal; the user explicitly selected a centered card for the CI-only static fixture. Any broader product-direction change still needs approval. | CI fixture choice recorded |
 | Reservation queues | Keep complete requests in Reservas and separate human-reply needs in Bandeja; resolve the pack JSON's conflicting `attentionQueue` note. | Open |
 | Menu/import/content | Catalog is optional in V1; import is phase 2 only when real. Confirm seed ownership and native ES/EN review. | Open |
 | Onboarding | Reconcile the existing seven steps with the restaurant sequence and preserve resume/publication/activation distinctions. | Open |
 | WhatsApp/integrations | Confirm manual/concierge versus self-serve capabilities and the real 24-hour template flow. | Open |
-| ACME upstream scope | Generic upstream blockers (router coupling, controlled sidebar state, contract accuracy) vs local wrappers by default vs optional nice-to-have extensions. | Ready for maintainer discussion |
-| CI manifest / Stitch expansion | Approve the route/state/viewport list and mocked fixtures, but keep expansion paused until the real-component spike passes. | Gated on spike |
+| ACME upstream scope | Router/registry/sidebar/chrome/settings-layout blockers resolved by `8448a17`; theme contrast resolved (ink `#1E2126`, 15.14:1); remaining asks are local adapters and optional date/combobox/data-table/badge-radius recipes. | Updated at `8448a17` |
+| CI manifest / Stitch expansion | Approve the route/state/viewport list and mocked fixtures, but keep catalog expansion paused until the real-component spike passes; focused Stitch download validation has succeeded. | Gated on spike re-run |
 
 ## 11. Planning deliverable and next gate
 
@@ -587,9 +687,14 @@ This document is the canonical strategy and full review to take to the ACME
 maintainers. It records what can be reused, what must be adapted, and which
 standard-library changes would reduce third-party integration work.
 
-The next authorized gates are the canonical theme with token parity (#139) and
-the isolated real-component spike (#140). Only after the spike passes should
-the implementation/CI plan expand and the approved screens be rendered in CI.
-The current preparation adds only CI-only fixture/workflow files; no
-application routes, ACME source, or integration code have been changed. Both
-new workflows remain manually dispatched and unlaunched.
+The canonical theme/parity gate (#139) and initial real-component spike are
+done; the official theme-contract check now passes after darkening ink to
+`#1E2126` (15.14:1). The next gate is to re-run/update the isolated spike
+against the Railway `8448a17` registry (58 items, no proxy, router-neutral
+shell, controlled sidebar, `SettingsLayout`, configurable chrome, official
+theme checker) and record final go/no-go. Only after that should the
+implementation/CI plan expand and the approved screens be rendered in CI.
+Static fixtures/Stitch remain exploratory, and the Stitch manual workflow
+remains manually dispatched; the focused prompt-0 run validated the hardened
+download path. Continue re-checking the Railway endpoint against the pinned
+`8448a17` build as ACME publishes updates.

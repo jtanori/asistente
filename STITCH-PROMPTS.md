@@ -19,23 +19,24 @@
    and mock data consistent. Use desktop frames at 1440 px and mobile frames at
    375 px where requested.
 
-> ACME-UI synchronization re-checked against `51db31a` (superseding `e9ef033`
-> and `ed57e14`): the restaurant-first Warm Hospitality Operations plan (evolved
-> from Warm Operational SaaS), ten logical route groups, and page/view
-> boundaries remain unchanged. The update adds
-> `toggle`, `toggle-group`, `slider`, `progress`, `alert`, and `scroll-area`
-> primitives, plus `auth` `formError?`, `crud` `ToggleGroup` filtering,
-> `dashboard` KPI goals/activity scroll area, `settings`
-> `ToggleGroup`/`Slider`/`Progress`, and safer mobile `sidebar` drawer state.
-> Current `settings.sections?`, auth slots, and new primitives require the
-> consumer adapters described in `design-system/components.md`; `settings`
-> still has fixed dirty/save values and `AuthBlock` still has no
-> change-password flow. The `navbar`, `header`, and `footer` blocks are chrome
-> references, not replacements for Wasistant's operational shell. Prompt 0 and
-> the final polish prompt carry the canonical radius/token rules. Prompt 19's
-> split teal Login and Prompt 20's centered Change password remain the product
-> requirements; ACME's centered `AuthBlock` is not a silent substitute for
-> either flow.
+> ACME-UI synchronization re-checked against `8448a17` (superseding
+> `0bb0a17`, `51db31a`, `e9ef033`, and `ed57e14`); the stable Railway registry
+> (`https://acme-ui-docs-production.up.railway.app/r/`) matches all 58 items of
+> the local `8448a17` build. The restaurant-first Warm Hospitality Operations
+> plan (evolved from Warm Operational SaaS), ten logical route groups, and
+> page/view boundaries remain unchanged. `shell`/`crud` are router-neutral,
+> `SidebarProvider` supports controlled state, registry dependencies are
+> namespaced, `header`/`navbar`/`footer` are configurable/honest, and
+> `SettingsLayout` provides controlled custom settings layout/save bar.
+> Upstream theme contract/checker is covered: all 116 required tokens present;
+> ink `#1E2126` on `#F7F8F4` gives 15.14:1 and official `check-theme
+> --light-only` passes.
+> `settings` default values, `dashboard`, and `AuthBlock` change-password remain
+> limited; consumer adapters remain as described in
+> `design-system/components.md`. Prompt 0 and the final polish prompt carry the
+> canonical radius/token rules. Prompt 19's split teal Login and Prompt 20's
+> centered Change password remain the product requirements; ACME's centered
+> `AuthBlock` is not a silent substitute for either flow.
 
 ---
 
@@ -66,7 +67,7 @@ with a teal sparkle `✦`.
   auth/brand highlights or secondary brand actions; soft pair `#F8EBE6` /
   `#8A3D2E`. `#B85C4A` is decorative-only, never normal text. Never use
   terracotta for warning, error, AI, or operational status.
-- Text: `#22252B`; muted text `#62666F`.
+- Text: `#1E2126`; muted text `#62666F`.
 - Attention: amber `#D97706` with soft background `#FEF3C7` and dark amber text
   `#3F2D0B`.
 - Human: indigo `#4F46E5` with soft background `#EEF2FF`.

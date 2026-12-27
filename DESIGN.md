@@ -49,7 +49,7 @@ Use **Warm Hospitality Operations** (evolved from Warm Operational SaaS):
 | Primary / AI | `#0F766E` | Primary buttons, selected states, AI marker |
 | Primary hover | `#115E59` | Primary button hover |
 | AI soft background | `#E6F4F1` | AI bubbles and AI metadata |
-| Text | `#22252B` | Primary text |
+| Text | `#1E2126` | Primary text (`#22252B`→ darkened for ACME 15:1 canvas contrast) |
 | Muted text | `#62666F` | Secondary text |
 | Border | `#ECEAE4` | Cards and structural borders |
 | Attention | `#D97706` / `#FEF3C7` | Human-attention and warning states |
@@ -116,20 +116,20 @@ recipes are:
   `text-xs` and `font-mono`; do not reintroduce shortcut hints without
   reconciling that with the product's no-monospace and no-global-⌘K rules.
 
-ACME-UI was re-checked at `51db31a` (superseding `e9ef033`, `ed57e14`, and the
-earlier `8ec509d` note). The update adds `toggle`, `toggle-group`, `slider`,
-`progress`, `alert`, and `scroll-area` primitives and updates the `auth`
-(`formError?` alert), `crud` (`ToggleGroup` filter), `dashboard` (KPI goal and
-activity scroll area), `settings` (`ToggleGroup`/`Slider`/`Progress`), and
-`sidebar` (separate mobile drawer state) blocks/primitives. These require the
-consumer adapters described in the component recipes; they do not change the
-restaurant-first plan, ten logical route groups, or page/view boundaries.
-`settings` still has fixed dirty/save values, and `AuthBlock` still lacks
-change-password behavior, so neither block is a finished Wasistant page. The
-earlier `navbar`, `header`, and `footer` chrome blocks remain public/adapted
-references rather than replacements for Wasistant's shell.
-The full route/view review, third-party integration contract, and gated CI plan
-are in `docs/design/wasistant-acme-adoption-plan.md`.
+ACME-UI was re-checked at `8448a17` (superseding `0bb0a17`, `51db31a`,
+`e9ef033`, `ed57e14`, and the earlier `8ec509d` note); the stable Railway
+registry at `https://acme-ui-docs-production.up.railway.app/r/` matches its 58
+local registry items. `shell`/`crud` are router-neutral, `SidebarProvider`
+supports controlled state, registry dependencies are namespaced,
+`header`/`navbar`/`footer` are configurable/honest, and `SettingsLayout`
+provides a controlled layout/save bar for custom settings. Upstream also
+publishes a consumer theme contract/checker; our theme covers all 116 required
+tokens, ink darkened to `#1E2126` gives `--background`/`--foreground` 15.14:1,
+and official `check-theme --light-only` passes. `SettingsBlock` default values,
+`dashboard`, and `AuthBlock`
+change-password remain limited, so those blocks are not finished Wasistant
+pages. The full route/view review, third-party integration contract, and gated
+CI plan are in `docs/design/wasistant-acme-adoption-plan.md`.
 
 Do not copy ACME-UI's demo content. Use its component language, not its Acme,
 Panel, Usuarios, Documentos, project, or generic chart examples.

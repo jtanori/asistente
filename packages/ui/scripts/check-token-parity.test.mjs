@@ -43,12 +43,13 @@ function tempFixture(themeCss, manifest = {}, componentFiles = {}) {
 test("canonical theme passes the pinned ACME contract", () => {
   const result = checkTheme();
   assert.deepEqual(result.errors, []);
-  assert.equal(result.summary.pinnedCommit, "51db31a");
+  assert.equal(result.summary.pinnedCommit, "8448a17");
 });
 
 test("canonical theme uses approved Warm Hospitality palette and compact radii", () => {
   const parsed = parseTheme(readFileSync(path.join(packageRoot, "src/theme.css"), "utf8"));
   assert.equal(parsed.declarations.get("--ws-canvas"), "#f7f8f4");
+  assert.equal(parsed.declarations.get("--ws-ink"), "#1e2126");
   assert.equal(parsed.declarations.get("--ws-brand-terracotta-decorative"), "#b85c4a");
   assert.equal(parsed.declarations.get("--brand-terracotta"), "var(--ws-brand-terracotta)");
   assert.equal(parsed.themeInline.get("--radius-xs"), "0.25rem");

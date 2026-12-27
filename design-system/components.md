@@ -169,13 +169,13 @@ día” and useful next actions.
 
 | Block | Use it for | Do not use it as |
 | --- | --- | --- |
-| `shell` | Scroll structure, sidebar/header primitives, and the sidebar's corrected mobile drawer state | A finished Wasistant shell; its demo nav/search and Next-navigation wiring must be replaced |
+| `shell` | Router-neutral scroll structure, sidebar/header primitives, controlled sidebar state, and corrected mobile drawer | A finished Wasistant shell; its demo nav and `SiteHeader` search/`Kbd`/56 px chrome still need a Wasistant wrapper |
 | `dashboard` | KPI/card/data-state patterns, optional goal `Progress`, and activity `ScrollArea` | The restaurant Inicio; replace chart/activity and trend badges, and use only real metrics/goals |
 | `master-detail` | Reservas and Conocimiento list/detail | A finished mobile workflow without consumer URL/sheet adaptation |
 | `three-column` | Bandeja layout reference | A finished chat inbox; custom thread, composer, and context are required |
-| `settings` | Anchor nav, replacement `sections`, forms, SaveBar, danger-zone, `ToggleGroup`/`Slider`/`Progress` patterns | The complete Ajustes page; fixed dirty/save values and demo content (including hardcoded storage figures) require a Wasistant adapter |
+| `settings` / `settings-layout` | `SettingsLayout` anchor nav, consumer sections, sticky SaveBar, danger-zone, `ToggleGroup`/`Slider`/`Progress` patterns | The complete Ajustes page; `SettingsBlock` default values/demo storage require a Wasistant `TenantConfig` adapter |
 | `auth` | Candidate source for Login and Change password, including `formError?`; onboarding progress reference | A finished split-screen Login, three-password-field flow, or complete onboarding; custom behavior is required |
-| `crud` | General filter/table/state patterns, including `ToggleGroup` status filtering | A ready-made Menú or Reservas page; it is users-specific and its default entry still imports Next navigation |
+| `crud` | General filter/table/state patterns, including `ToggleGroup` status filtering | A ready-made Menú or Reservas page; it is users-specific and its URL/seed demo lives in docs |
 | `empty-first` | Empty/DataState primitives | Wasistant content; its project-specific example is irrelevant |
 
 ## 10. Content and accessibility rules
@@ -192,59 +192,30 @@ día” and useful next actions.
 - Preserve focus visibility, keyboard operation, accessible names, semantic
   headings, and reduced-motion behavior in every generated screen.
 
-## 11. ACME-UI inventory sync — `51db31a`
+## 11. ACME-UI inventory sync — `8448a17`
 
 This is an upstream inventory check, not installed-component proof or a token
 parity claim.
 
-Re-fetched `jtanori/acme-ui` `origin/main` at `51db31a`; this supersedes
-`e9ef033`, `ed57e14`, and earlier `8ec509d` synchronization notes. The route
-inventory is unchanged, but auth/settings APIs, available primitives, and
-chrome blocks have advanced:
+Re-fetched `jtanori/acme-ui` `origin/main` at `8448a17`; this supersedes
+`0bb0a17`, `51db31a`, `e9ef033`, `ed57e14`, and earlier `8ec509d` notes. The
+stable Railway registry matches all 58 locally built registry items. Route
+inventory is unchanged; the incremental changes are:
 
-- New primitives at `51db31a`: `toggle`, `toggle-group`, `slider`, `progress`,
-  `alert`, and `scroll-area`. Use them for real controls/states as described in
-  the recipes above; their existence does not add product features or fake
-  data.
-- `settings.sections?` replaces the default section content model, and the
-  appearance/general controls now use `ToggleGroup`, density `Slider`, and a
-  `Progress` storage demo. Its dirty tracking and `onSave` still watch only
-  fixed `SettingsValues`; Wasistant's seven Ajustes sections require a
-  consumer-owned state/save adapter, and demo density/storage values must not
-  be copied unless real.
-- `AuthBlock` supports login/register, field errors, `formError?` (destructive
-  `Alert`, announced once), pending state, brand, providers,
-  remember-me/forgot-password, and legal slots. It is still a centered card
-  and has no change-password mode or three-password-field model. Use
-  `blocks/auth` as the candidate source for both auth flows, with custom
-  Wasistant composition and behavior.
-- `input-group` provides composite fields and accessible password adornments.
-  `AuthBlock` does not use it automatically; compose it only if a visibility
-  toggle is wanted. `form` is an optional React Hook Form binding;
-  `form-field` remains the presentational label/error wrapper. The auth
-  contract's note that visibility is only a future follow-up is stale.
-- `accordion`, `collapsible`, `command`, `navigation-menu`, `pagination`, and
-  `radio-group` are available. Do not introduce global search, `Kbd`, or extra
-  navigation merely because these primitives exist.
-- `crud` now uses `ToggleGroup type="single"` for its status filter and batches
-  URL updates; its default `UsersPage` entry still imports Next navigation and
-  remains users-specific. `dashboard` adds optional KPI goals with `Progress`
-  and a fixed-height activity `ScrollArea`, but remains a generic model, not
-  restaurant Inicio. `sidebar` now has separate desktop/mobile open state,
-  starts the mobile drawer closed with `inert`, closes on Escape/backdrop/
-  desktop resize, and uses a ref-counted scroll lock.
-- `navbar`, `header`, and `footer` remain registry blocks from `e9ef033` with
-  no direct Next/router import in their block entries, but `header` still
-  includes search/`Kbd`, notifications, and demo account actions, while
-  `navbar`/`footer` target public marketing pages. Use their primitives or
-  adapt them only with real consumer content; do not copy them into Wasistant's
-  operational shell.
-- The earlier token updates remain in force: `--radius-xs: 0.25rem` (4 px)
-  and `rounded-xs` for Checkbox; `Kbd` uses `text-xs`; and the strict
-  token-leakage/arbitrary-class guardrail requires semantic tokens and
-  canonical utilities.
-- Wasistant intentionally uses its compact Warm Hospitality Operations radius
-  scale: 8 px controls (`--radius-lg`), 12 px cards (`--radius-xl`), 8 px badges
-  (`--radius-md`), and 4 px Checkbox (`--radius-xs`). If upstream parity is later
-  preferred over the attached product direction, change the theme and every
-  reference together.
+- `settings-layout` is a new primitive with consumer-controlled `sections`,
+  `dirty`, `saving`, `onSave`, `onDiscard`, and danger sections; `SettingsBlock`
+  composes it for its fixed demo model. Use `SettingsLayout` directly for
+  custom Ajustes.
+- Upstream publishes `theme-contract.json` + `check-theme.mjs` and an example
+  brand; our canonical theme covers all 116 required tokens/mappings, ink
+  `#1E2126` on `#F7F8F4` gives 15.14:1, and official checker passes.
+- Registry dependencies are namespaced (`@acme/*`); `shell`/`crud` are
+  router-neutral; `SidebarProvider` supports controlled `open`/`mobileOpen`;
+  `header`/`navbar`/`footer` are configurable/honest; auth contract documents
+  `InputGroup`/change-password composition.
+- Still open/unchanged: `SettingsBlock` default values/demo storage,
+  `dashboard` generic model, `master-detail`/`three-column`/`empty-first`,
+  `badge` soft `rounded-full`, shell `SiteHeader` search/`Kbd`/56 px.
+- Base token files are unchanged; our `@ab/ui` parity gate passes latest
+  components. Wasistant keeps compact Warm Hospitality Operations radii
+  (8 px controls, 12 px cards, 8 px badges, 4 px Checkbox).

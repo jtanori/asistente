@@ -66,7 +66,7 @@ ACME-UI's three-layer model is preserved:
 | --- | --- | --- |
 | Canvas | `#F7F8F4` | Application background |
 | Surface | `#FFFFFF` | Cards, sidebar, popovers, sheets |
-| Ink | `#22252B` | Primary text |
+| Ink | `#1E2126` | Primary text (`#22252B` darkened for ACME 15:1 canvas contrast) |
 | Muted text | `#62666F` | Secondary text; selected to remain AA-readable on the light surfaces |
 | Border | `#ECEAE4` | Card and structural borders |
 | Primary / AI | `#0F766E` | Primary actions, selected states, AI marker |
@@ -124,31 +124,26 @@ adaptation rules are recorded in
 [`components.md`](./components.md) and in
 `../docs/design/wasistant-page-inventory-and-acme-specs.md`.
 
-## ACME-UI inventory sync — `51db31a`
+## ACME-UI inventory sync — `8448a17`
 
 This records the upstream inventory check; it is not a claim that
-`tokens.css` is a synced or parity-verified theme.
+`tokens.css` is a synced or parity-verified theme (the canonical `@ab/ui`
+theme is the parity-verified source).
 
-Re-fetched `jtanori/acme-ui` `origin/main` at `51db31a`; this supersedes
-`e9ef033`, `ed57e14`, and earlier `8ec509d` notes. The update adds `toggle`,
-`toggle-group`, `slider`, `progress`, `alert`, and `scroll-area` primitives
-(registry now 57 items) and updates the `auth` (`formError?` alert), `crud`
-(`ToggleGroup` status filter and URL-state batching), `dashboard` (optional KPI
-goal with `Progress`, activity feed in `ScrollArea`), `settings`
-(`ToggleGroup` appearance picker, density `Slider`, billing storage `Progress`),
-and `sidebar` (separate mobile drawer state, closed/`inert` start, Escape/backdrop
-close, ref-counted scroll lock) blocks/primitives. The `navbar`, `header`, and
-`footer` blocks remain public/authenticated chrome references with consumer
-adaptations, not finished Wasistant pages.
-
-The ten logical route groups and page/view boundaries are unchanged, but
-current `settings.sections?`, auth slots, and new primitives require the
-consumer adapters described in `components.md`. `settings` still has fixed
-dirty/save values (now including `density`), and `AuthBlock` still lacks a
-change-password flow; neither is a finished Wasistant screen. The ACME docs
-build at this revision passed with 57 registry items and 88 static pages, and
-type/registry/contrast checks plus style audits passed; no Wasistant CI render
-was run.
+Re-fetched `jtanori/acme-ui` `origin/main` at `8448a17`; this supersedes
+`0bb0a17`, `51db31a`, `e9ef033`, `ed57e14`, and earlier `8ec509d` notes. The
+stable Railway registry (`https://acme-ui-docs-production.up.railway.app/r/`)
+matches all 58 locally built registry items. `SettingsLayout` is new with
+consumer-controlled sections/dirty/save bar; upstream publishes
+`theme-contract.json`/`check-theme.mjs` (our theme covers all 116 required
+tokens; ink `#1E2126` on `#F7F8F4` gives 15.14:1 and official checker passes).
+Registry dependencies are namespaced,
+`shell`/`crud` are router-neutral, `SidebarProvider` supports controlled state,
+and `header`/`navbar`/`footer` are configurable/honest. `SettingsBlock`
+default values/demo storage, `dashboard`, `master-detail`, `three-column`,
+`empty-first`, and `badge` soft pill variants remain limited/unchanged.
+Consumer adapters in `components.md` still apply. No Wasistant CI render was
+run.
 
 The earlier token rules remain in force: `--radius-xs: 0.25rem` (4 px),
 `rounded-xs` for Checkbox, `Kbd` at `text-xs`, and the strict
