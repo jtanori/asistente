@@ -173,7 +173,7 @@ día” and useful next actions.
 | `dashboard` | KPI/card/data-state patterns, optional goal `Progress`, and activity `ScrollArea` | The restaurant Inicio; replace chart/activity and trend badges, and use only real metrics/goals |
 | `master-detail` | Reservas and Conocimiento list/detail | A finished mobile workflow without consumer URL/sheet adaptation |
 | `three-column` | Bandeja layout reference | A finished chat inbox; custom thread, composer, and context are required |
-| `settings` | Anchor nav, replacement `sections`, forms, SaveBar, danger-zone, `ToggleGroup`/`Slider`/`Progress` patterns | The complete Ajustes page; fixed dirty/save values and demo content (including hardcoded storage figures) require a Wasistant adapter |
+| `settings` / `settings-layout` | `SettingsLayout` anchor nav, consumer sections, sticky SaveBar, danger-zone, `ToggleGroup`/`Slider`/`Progress` patterns | The complete Ajustes page; `SettingsBlock` default values/demo storage require a Wasistant `TenantConfig` adapter |
 | `auth` | Candidate source for Login and Change password, including `formError?`; onboarding progress reference | A finished split-screen Login, three-password-field flow, or complete onboarding; custom behavior is required |
 | `crud` | General filter/table/state patterns, including `ToggleGroup` status filtering | A ready-made Menú or Reservas page; it is users-specific and its URL/seed demo lives in docs |
 | `empty-first` | Empty/DataState primitives | Wasistant content; its project-specific example is irrelevant |
@@ -192,33 +192,30 @@ día” and useful next actions.
 - Preserve focus visibility, keyboard operation, accessible names, semantic
   headings, and reduced-motion behavior in every generated screen.
 
-## 11. ACME-UI inventory sync — `0bb0a17`
+## 11. ACME-UI inventory sync — `8448a17`
 
 This is an upstream inventory check, not installed-component proof or a token
 parity claim.
 
-Re-fetched `jtanori/acme-ui` `origin/main` at `0bb0a17`; this supersedes
-`51db31a`, `e9ef033`, `ed57e14`, and earlier `8ec509d` notes. The stable
-Railway registry matches all 57 locally built registry items. Route inventory
-is unchanged; the incremental changes are:
+Re-fetched `jtanori/acme-ui` `origin/main` at `8448a17`; this supersedes
+`0bb0a17`, `51db31a`, `e9ef033`, `ed57e14`, and earlier `8ec509d` notes. The
+stable Railway registry matches all 58 locally built registry items. Route
+inventory is unchanged; the incremental changes are:
 
-- Registry transitive dependencies are namespaced as `@acme/*`; direct
-  `shadcn` installs from the Railway endpoint work without a proxy.
-- `shell`/`crud` are router-neutral: `shell` uses consumer `linkComponent`/
-  `activePath`/`pathname` and installs `shell-layout.tsx`; `crud` exports pure
-  `CrudPage` and moved its seeded/URL demo to docs.
-- `SidebarProvider`/`ShellLayout` accept controlled `open`/`mobileOpen` props.
-- `header` accepts `className`, optional/real `notifications`, and
-  `userMenuItems`; `navbar` accepts `brandHref`; `footer` newsletter only
-  renders with `onSubscribe` and exposes pending/done/error states.
-- Auth contract fixed its stale `InputGroup` note and documents change-password
-  as consumer composition.
-- Still open/unchanged: `settings` fixed dirty/save values and demo storage;
-  `dashboard` generic KPI/chart model; `master-detail`/`three-column`/
-  `empty-first` unchanged; `badge` soft variants still `rounded-full`; `shell`
-  `SiteHeader` still renders search/`Kbd` at 56 px.
-- Token files are unchanged; our canonical `@ab/ui` theme parity gate passes
-  against the latest components. Wasistant keeps compact Warm Hospitality
-  Operations radii (8 px controls, 12 px cards, 8 px badges, 4 px Checkbox).
-  If upstream parity is later preferred, change the theme and every reference
-  together.
+- `settings-layout` is a new primitive with consumer-controlled `sections`,
+  `dirty`, `saving`, `onSave`, `onDiscard`, and danger sections; `SettingsBlock`
+  composes it for its fixed demo model. Use `SettingsLayout` directly for
+  custom Ajustes.
+- Upstream publishes `theme-contract.json` + `check-theme.mjs` and an example
+  brand; our canonical theme covers all 116 required tokens/mappings, ink
+  `#1E2126` on `#F7F8F4` gives 15.14:1, and official checker passes.
+- Registry dependencies are namespaced (`@acme/*`); `shell`/`crud` are
+  router-neutral; `SidebarProvider` supports controlled `open`/`mobileOpen`;
+  `header`/`navbar`/`footer` are configurable/honest; auth contract documents
+  `InputGroup`/change-password composition.
+- Still open/unchanged: `SettingsBlock` default values/demo storage,
+  `dashboard` generic model, `master-detail`/`three-column`/`empty-first`,
+  `badge` soft `rounded-full`, shell `SiteHeader` search/`Kbd`/56 px.
+- Base token files are unchanged; our `@ab/ui` parity gate passes latest
+  components. Wasistant keeps compact Warm Hospitality Operations radii
+  (8 px controls, 12 px cards, 8 px badges, 4 px Checkbox).

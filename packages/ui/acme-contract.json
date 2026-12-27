@@ -1,9 +1,9 @@
 {
   "source": {
     "repo": "https://github.com/jtanori/acme-ui",
-    "commit": "0bb0a176daf18cee2f49fed78d4c797a4f36c1ac",
-    "shortCommit": "0bb0a17",
-    "contractRevision": "0bb0a17",
+    "commit": "8448a1793f5678217133741199e945a6dcc75897",
+    "shortCommit": "8448a17",
+    "contractRevision": "8448a17",
     "inspectedAt": "2026-12-27"
   },
   "lightOnly": {
@@ -196,7 +196,7 @@
     "--color-brand-terracotta-decorative"
   ],
   "requiredContrastPairs": [
-    { "foreground": "--foreground", "background": "--background", "min": 4.5 },
+    { "foreground": "--foreground", "background": "--background", "min": 15 },
     { "foreground": "--muted-foreground", "background": "--background", "min": 4.5 },
     { "foreground": "--brand-terracotta-foreground", "background": "--brand-terracotta", "min": 4.5 },
     { "foreground": "--brand-terracotta-foreground", "background": "--brand-terracotta-hover", "min": 4.5 },
@@ -226,7 +226,7 @@
     { "foreground": "--warning-soft-foreground", "background": "--warning-soft", "min": 4.5 }
   ],
   "documentedExclusions": {
-    "requiredForInstalledSet": "ACME 0bb0a17 semantic colors/mappings plus Wasistant-specific ai/human/warning soft pairs and brand-only terracotta tokens used by composed surfaces (decorative terracotta is non-text); radii, z-index tiers, shadows, motion, fonts, animations, and sidebar tokens required by the shell wrapper.",
+    "requiredForInstalledSet": "ACME 8448a17 semantic colors/mappings plus Wasistant-specific ai/human/warning soft pairs and brand-only terracotta tokens used by composed surfaces (decorative terracotta is non-text); radii, z-index tiers, shadows, motion, fonts, animations, and sidebar tokens required by the shell wrapper.",
     "optional": "Chart tokens, landing gradients, and block-specific layout variable --tc-resources-width.",
     "excluded": "Monospace font (Kbd omitted), the .dark theme contract, and upstream raw palette primitives (neutral/blue/red/amber/green/info/indigo/violet-*) replaced by Wasistant --ws-* primitives."
   }

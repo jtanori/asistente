@@ -1,11 +1,13 @@
 # @ab/ui — Wasistant consumer theme
 
 Canonical Wasistant light theme for ACME-UI-derived components, following the
-**Warm Hospitality Operations** direction (warm `#F7F8F4` canvas, teal
-primary/AI, restrained terracotta brand accent, compact radii).
+**Warm Hospitality Operations** direction (warm `#F7F8F4` canvas, ink
+`#1E2126`, teal primary/AI, restrained terracotta brand accent, compact radii).
+It covers all 116 required tokens in ACME's `8448a17` theme contract and passes
+official `check-theme.mjs --light-only` (background/foreground 15.14:1).
 
 - `src/theme.css` — the single production consumer theme entrypoint.
-- `acme-contract.json` — pinned ACME-UI contract snapshot (`0bb0a17`) with
+- `acme-contract.json` — pinned ACME-UI contract snapshot (`8448a17`) with
   required tokens/mappings, optional/excluded tokens, light-only policy, and
   required contrast pairs.
 - `scripts/check-token-parity.mjs` — parity, contrast, and raw-color gate.

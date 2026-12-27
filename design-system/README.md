@@ -66,7 +66,7 @@ ACME-UI's three-layer model is preserved:
 | --- | --- | --- |
 | Canvas | `#F7F8F4` | Application background |
 | Surface | `#FFFFFF` | Cards, sidebar, popovers, sheets |
-| Ink | `#22252B` | Primary text |
+| Ink | `#1E2126` | Primary text (`#22252B` darkened for ACME 15:1 canvas contrast) |
 | Muted text | `#62666F` | Secondary text; selected to remain AA-readable on the light surfaces |
 | Border | `#ECEAE4` | Card and structural borders |
 | Primary / AI | `#0F766E` | Primary actions, selected states, AI marker |
@@ -124,23 +124,26 @@ adaptation rules are recorded in
 [`components.md`](./components.md) and in
 `../docs/design/wasistant-page-inventory-and-acme-specs.md`.
 
-## ACME-UI inventory sync — `0bb0a17`
+## ACME-UI inventory sync — `8448a17`
 
 This records the upstream inventory check; it is not a claim that
 `tokens.css` is a synced or parity-verified theme (the canonical `@ab/ui`
 theme is the parity-verified source).
 
-Re-fetched `jtanori/acme-ui` `origin/main` at `0bb0a17`; this supersedes
-`51db31a`, `e9ef033`, `ed57e14`, and earlier `8ec509d` notes. The stable
-Railway registry (`https://acme-ui-docs-production.up.railway.app/r/`) matches
-all 57 locally built registry items. Registry dependencies are now namespaced
-(`@acme/*`), `shell`/`crud` are router-neutral, `SidebarProvider` supports
-controlled state, and `header`/`navbar`/`footer` are configurable/honest.
-`settings` still has fixed `SettingsValues`/dirty/save and demo storage values;
-`dashboard` remains generic; `master-detail`, `three-column`, `empty-first`,
-and `badge` soft pill variants are unchanged. The ten logical route groups and
-page/view boundaries remain unchanged; consumer adapters in `components.md`
-still apply. No Wasistant CI render was run.
+Re-fetched `jtanori/acme-ui` `origin/main` at `8448a17`; this supersedes
+`0bb0a17`, `51db31a`, `e9ef033`, `ed57e14`, and earlier `8ec509d` notes. The
+stable Railway registry (`https://acme-ui-docs-production.up.railway.app/r/`)
+matches all 58 locally built registry items. `SettingsLayout` is new with
+consumer-controlled sections/dirty/save bar; upstream publishes
+`theme-contract.json`/`check-theme.mjs` (our theme covers all 116 required
+tokens; ink `#1E2126` on `#F7F8F4` gives 15.14:1 and official checker passes).
+Registry dependencies are namespaced,
+`shell`/`crud` are router-neutral, `SidebarProvider` supports controlled state,
+and `header`/`navbar`/`footer` are configurable/honest. `SettingsBlock`
+default values/demo storage, `dashboard`, `master-detail`, `three-column`,
+`empty-first`, and `badge` soft pill variants remain limited/unchanged.
+Consumer adapters in `components.md` still apply. No Wasistant CI render was
+run.
 
 The earlier token rules remain in force: `--radius-xs: 0.25rem` (4 px),
 `rounded-xs` for Checkbox, `Kbd` at `text-xs`, and the strict
