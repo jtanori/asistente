@@ -216,6 +216,14 @@ test("completing onboarding lifts the gate and serves the app at /", async ({
     page.getByRole("status").filter({ hasText: "Puesta en marcha completada." }),
   ).toBeVisible();
 
+  const nav = page.getByRole("navigation", { name: "Pasos de puesta en marcha" });
+  await nav.getByRole("button", { name: /Pruébalo/ }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/onboarding?step=6`);
+  await expect(page.getByText("Paso 6 de 7")).toBeVisible();
+  await nav
+    .getByRole("button", { name: /Revisa, conecta y publica/ })
+    .click();
+  await expect(page).toHaveURL(`${BASE_URL}/onboarding?step=7`);
   await page.getByRole("link", { name: "Ir a la Bandeja" }).click();
   await expect(page).toHaveURL(`${BASE_URL}/`);
   await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();

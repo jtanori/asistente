@@ -1007,7 +1007,7 @@ export function OnboardingWizard({
     }
     setIssues([]);
     setError(null);
-    const basePath = rootSurface ? "/" : "/onboarding";
+    const basePath = rootSurface && !onboardingComplete ? "/" : "/onboarding";
     router.replace(`${basePath}?step=${onboardingStepNumber(next)}`, {
       scroll: false,
     });
