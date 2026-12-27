@@ -44,17 +44,17 @@ test("login preserves pending/error states, visibility toggle, and legal links",
   const submit = page.getByRole("button", { name: "Iniciar sesión" });
   await submit.click();
   await expect(submit).toHaveAttribute("aria-busy", "true");
-  await expect(page.getByRole("alert")).toContainText(
+  await expect(page.getByRole("alert").filter({ hasText: "No pudimos continuar" })).toContainText(
     "No coincide el correo o la contraseña.",
   );
 
   await submit.click();
-  await expect(page.getByRole("alert")).toContainText(
+  await expect(page.getByRole("alert").filter({ hasText: "No pudimos continuar" })).toContainText(
     "Demasiados intentos. Espera un minuto e inténtalo de nuevo.",
   );
 
   await submit.click();
-  await expect(page.getByRole("alert")).toContainText(
+  await expect(page.getByRole("alert").filter({ hasText: "No pudimos continuar" })).toContainText(
     "No se pudo conectar con el servidor.",
   );
 });
@@ -186,7 +186,7 @@ test("change password surfaces backend validation issues", async ({ page }) => {
   await page.getByLabel(/^Confirmar contraseña/).fill("short");
   await page.getByRole("button", { name: "Guardar contraseña" }).click();
 
-  await expect(page.getByRole("alert")).toContainText(
+  await expect(page.getByRole("alert").filter({ hasText: "No pudimos continuar" })).toContainText(
     "la contraseña debe tener al menos 10 caracteres",
   );
   await expect(page.getByRole("button", { name: "Guardar contraseña" })).toBeEnabled();
