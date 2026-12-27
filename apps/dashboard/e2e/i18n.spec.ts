@@ -291,7 +291,7 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
   await expect(page.getByRole("heading", { name: "Test assistant" })).toBeVisible();
   await expect(page.getByLabel("Test question")).toBeVisible();
 
-  await page.goto("/asistente/onboarding?step=1");
+  await page.goto("/onboarding?step=1");
   await expect(page.getByRole("heading", { name: "Setup" })).toBeVisible();
   await expect(page.getByText("Step 1 of 7")).toBeVisible();
   await expect(page.getByLabel("Business name")).toBeVisible();

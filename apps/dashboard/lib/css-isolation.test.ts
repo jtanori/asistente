@@ -46,7 +46,12 @@ test("route-group root layouts isolate legacy globals from ACME theme", () => {
   expect(acmeCss).toContain('@import "@ab/ui/theme.css"');
   expect(acmeCss).not.toContain("--legacy-");
 
-  for (const page of ["(acme)/login/page.tsx", "(acme)/cambiar-password/page.tsx"]) {
+  for (const page of [
+    "(acme)/login/page.tsx",
+    "(acme)/cambiar-password/page.tsx",
+    "(acme)/onboarding/page.tsx",
+    "(acme)/onboarding/layout.tsx",
+  ]) {
     const source = appFile(page);
     expect(source, page).not.toContain("globals.css");
     expect(source, page).not.toContain("acme.css");
@@ -66,7 +71,16 @@ test("legacy route groups remain under the legacy root layout during migration",
   }
   expect(
     existsSync(
-      fileURLToPath(new URL("../app/(legacy)/(app)/asistente/onboarding/page.tsx", import.meta.url)),
+      fileURLToPath(
+        new URL("../app/(legacy)/(app)/asistente/onboarding/page.tsx", import.meta.url),
+      ),
+    ),
+  ).toBe(false);
+  expect(
+    existsSync(
+      fileURLToPath(
+        new URL("../app/(acme)/onboarding/page.tsx", import.meta.url),
+      ),
     ),
   ).toBe(true);
 });

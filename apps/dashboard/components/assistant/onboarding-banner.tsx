@@ -84,7 +84,7 @@ export function OnboardingBanner() {
             setReloadKey((value) => value + 1);
           }}
         />
-        <Link href="/asistente/onboarding" className="btn btn-secondary">
+        <Link href="/onboarding" className="btn btn-secondary">
           {t("onboarding.banner.goTo")}
         </Link>
       </section>
@@ -105,8 +105,8 @@ export function OnboardingBanner() {
     t,
   );
   const href = progress.nextStepId
-    ? `/asistente/onboarding?step=${onboardingStepNumber(progress.nextStepId)}`
-    : "/asistente/onboarding";
+    ? `/onboarding?step=${onboardingStepNumber(progress.nextStepId)}`
+    : "/onboarding";
 
   if (progress.completed === progress.total) {
     return (
@@ -117,7 +117,7 @@ export function OnboardingBanner() {
           </p>
           <p className="meta flush">{t("onboarding.banner.completedDetail")}</p>
         </div>
-        <Link href="/asistente/onboarding" className="btn btn-secondary">
+        <Link href="/onboarding" className="btn btn-secondary">
           {t("onboarding.banner.review")}
         </Link>
       </section>

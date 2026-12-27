@@ -4,6 +4,11 @@ import { GuardedLink as Link } from "@/components/guarded-link";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n-provider";
 import { ErrorState, InlineNotice, LoadingState } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
 import { ApiError, api } from "@/lib/api";
 import { formatNumber, intentLabel } from "@/lib/format";
 import {
@@ -55,10 +60,13 @@ function skipNoticeText(reason: PreviewSkipReason | undefined, t: Translator): s
 function ResponseMeta({
   response,
   t,
+  variant = "legacy",
 }: {
   response: PreviewResponse;
   t: Translator;
+  variant?: "legacy" | "acme";
 }) {
+  const acme = variant === "acme";
   const leadText = response.lead
     ? [
         response.lead.name
@@ -81,40 +89,61 @@ function ResponseMeta({
     .map((field) => previewLeadFieldLabel(field, t))
     .join(", ");
 
+  const badge = (content: string) =>
+    acme ? <Badge>{content}</Badge> : <span className="badge">{content}</span>;
+
   return (
-    <div className="preview-meta">
-      <div className="row preview-badges">
-        {response.language ? (
-          <span className="badge">{languageLabel(response.language, t)}</span>
-        ) : null}
-        {response.intent ? (
-          <span className="badge">{intentLabel(response.intent, t)}</span>
-        ) : null}
-        {response.answerType ? (
-          <span className="badge">{answerTypeLabel(response.answerType, t)}</span>
-        ) : null}
-        <span className="badge">
-          {response.wouldHandoff
+    <div className={acme ? "mt-2 flex w-full max-w-full flex-col gap-2" : "preview-meta"}>
+      <div
+        className={
+          acme
+            ? "flex flex-wrap justify-end gap-1"
+            : "row preview-badges"
+        }
+      >
+        {response.language ? badge(languageLabel(response.language, t)) : null}
+        {response.intent ? badge(intentLabel(response.intent, t)) : null}
+        {response.answerType
+          ? badge(answerTypeLabel(response.answerType, t))
+          : null}
+        {badge(
+          response.wouldHandoff
             ? t("preview.meta.handoffYes")
-            : t("preview.meta.handoffNo")}
-        </span>
-        {response.tier === 0 ? (
-          <span className="badge">{t("preview.meta.quickReply")}</span>
-        ) : null}
+            : t("preview.meta.handoffNo"),
+        )}
+        {response.tier === 0 ? badge(t("preview.meta.quickReply")) : null}
       </div>
 
       {response.sources.length > 0 ? (
-        <div className="preview-sources">
-          <p className="meta flush">{t("preview.meta.sources")}</p>
-          <ul>
+        <div className={acme ? "text-xs" : "preview-sources"}>
+          <p className={acme ? "text-muted-foreground" : "meta flush"}>
+            {t("preview.meta.sources")}
+          </p>
+          <ul
+            className={
+              acme
+                ? "mt-1 flex list-disc flex-col gap-1 pl-4"
+                : undefined
+            }
+          >
             {response.sources.map((source) => (
-              <li key={source.id}>
+              <li key={source.id} className={acme ? "break-words" : undefined}>
                 <span>{source.question}</span>{" "}
-                <span className={`badge badge-${source.status}`}>
-                  {source.status === "draft"
-                    ? t("knowledge.status.draft")
-                    : t("knowledge.status.published")}
-                </span>
+                {acme ? (
+                  <Badge
+                    variant={source.status === "draft" ? "warning" : "success"}
+                  >
+                    {source.status === "draft"
+                      ? t("knowledge.status.draft")
+                      : t("knowledge.status.published")}
+                  </Badge>
+                ) : (
+                  <span className={`badge badge-${source.status}`}>
+                    {source.status === "draft"
+                      ? t("knowledge.status.draft")
+                      : t("knowledge.status.published")}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
@@ -122,11 +151,19 @@ function ResponseMeta({
       ) : null}
 
       {response.lead || response.missingFields.length > 0 ? (
-        <div className="preview-lead">
-          <p className="meta flush">{t("preview.meta.leadDetected")}</p>
-          {leadText ? <p className="flush">{leadText}</p> : null}
+        <div
+          className={
+            acme
+              ? "flex flex-col gap-1 border-t border-border pt-2 text-xs"
+              : "preview-lead"
+          }
+        >
+          <p className={acme ? "text-muted-foreground" : "meta flush"}>
+            {t("preview.meta.leadDetected")}
+          </p>
+          {leadText ? <p>{leadText}</p> : null}
           {missingText ? (
-            <p className="meta flush">
+            <p className={acme ? "text-muted-foreground" : "meta flush"}>
               {t("preview.meta.missing", { fields: missingText })}
             </p>
           ) : null}
@@ -134,7 +171,7 @@ function ResponseMeta({
       ) : null}
 
       {response.handoffReason ? (
-        <p className="meta flush">
+        <p className={acme ? "text-xs text-muted-foreground" : "meta flush"}>
           {t("preview.meta.handoffReason", { reason: response.handoffReason })}
         </p>
       ) : null}
@@ -145,9 +182,11 @@ function ResponseMeta({
 export function PreviewTab({
   embedded = false,
   onPreviewSuccess,
+  variant = "legacy",
 }: {
   embedded?: boolean;
   onPreviewSuccess?: () => void;
+  variant?: "legacy" | "acme";
 } = {}) {
   const { locale, t } = useI18n();
   const tRef = useRef(t);
@@ -281,6 +320,255 @@ export function PreviewTab({
     setComposer(text);
     setError(null);
     textareaRef.current?.focus();
+  }
+
+  if (variant === "acme") {
+    return (
+      <div className="grid min-w-0 gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            {embedded ? null : (
+              <h2 className="text-base font-semibold">{t("preview.title")}</h2>
+            )}
+            <p className="text-xs text-muted-foreground">
+              {t("preview.subtitle")}
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={resetConversation}
+            disabled={pending || (entries.length === 0 && error === null)}
+          >
+            {t("preview.newConversation")}
+          </Button>
+        </div>
+
+        <div
+          className="flex flex-wrap items-center gap-2"
+          aria-live="polite"
+        >
+          {context ? (
+            <>
+              <Badge
+                variant={
+                  context.configSource === "draft" ? "warning" : "success"
+                }
+              >
+                {context.configSource === "draft"
+                  ? context.configVersion
+                    ? t("preview.config.draftVersion", {
+                        version: context.configVersion,
+                      })
+                    : t("preview.config.draft")
+                  : t("preview.config.published")}
+              </Badge>
+              <span className="text-xs text-muted-foreground">
+                {t("preview.config.knowledge", {
+                  published: formatNumber(context.knowledgePublished, locale),
+                  draft: formatNumber(context.knowledgeDraft, locale),
+                })}
+              </span>
+            </>
+          ) : (
+            <span className="text-xs text-muted-foreground">
+              {t("preview.config.unknown")}
+            </span>
+          )}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {t("preview.config.hint")}
+        </p>
+        {context && context.knowledgeDraft > 0 ? (
+          <Alert variant="warning">
+            <AlertDescription className="text-sm text-foreground">
+              {t("preview.config.draftNotice")}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {entries.length === 0 ? (
+          <div className="flex flex-col gap-3 rounded-xl border border-dashed border-border bg-muted/40 p-4">
+            <p className="text-sm text-muted-foreground">{t("preview.empty")}</p>
+            <div className="flex flex-wrap gap-2">
+              {PREVIEW_EXAMPLES.map((example) => {
+                const text = t(example.key);
+                return (
+                  <Button
+                    key={example.key}
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => fillExample(text)}
+                    disabled={pending}
+                  >
+                    {text}
+                  </Button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <div
+            ref={threadRef}
+            className="flex max-h-[520px] flex-col gap-3 overflow-y-auto py-2"
+            role="log"
+            aria-label={t("preview.aria.thread")}
+            aria-live="polite"
+            onScroll={handleThreadScroll}
+          >
+            {entries.map((entry) => {
+              if (entry.role === "user") {
+                return (
+                  <div
+                    key={entry.id}
+                    className="flex max-w-[92%] flex-col items-end gap-1 self-end"
+                    data-preview-role="user"
+                  >
+                    <div className="break-words rounded-xl rounded-br-sm bg-primary px-3 py-2 text-sm text-primary-foreground">
+                      {entry.content}
+                    </div>
+                    <span className="text-xs text-muted-foreground">
+                      {t("preview.caption.you")}
+                    </span>
+                  </div>
+                );
+              }
+              if (entry.role === "assistant") {
+                return (
+                  <div
+                    key={entry.id}
+                    className="flex w-full max-w-[92%] flex-col items-start gap-1 self-start"
+                    data-preview-role="assistant"
+                  >
+                    <div className="flex w-full min-w-0 flex-col gap-1 rounded-xl rounded-bl-sm border border-border bg-card px-3 py-2 text-sm text-card-foreground shadow-sm">
+                      <div className="break-words">{entry.content}</div>
+                      <span className="text-xs text-muted-foreground">
+                        {t("preview.caption.assistant")}
+                      </span>
+                      {entry.response ? (
+                        <ResponseMeta
+                          response={entry.response}
+                          t={t}
+                          variant="acme"
+                        />
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              }
+              return (
+                <div
+                  key={entry.id}
+                  className="flex w-full flex-col gap-1"
+                  data-preview-role="notice"
+                >
+                  <Alert variant="warning">
+                    <AlertDescription className="text-sm text-foreground">
+                      {skipNoticeText(entry.skipReason, t)}
+                    </AlertDescription>
+                    <Link
+                      href="/asistente?tab=configuracion"
+                      className={buttonVariants({
+                        variant: "secondary",
+                        size: "sm",
+                        className: "mt-2 w-fit",
+                      })}
+                    >
+                      {t("preview.goToSettings")}
+                    </Link>
+                  </Alert>
+                </div>
+              );
+            })}
+            <div ref={threadEndRef} aria-hidden="true" />
+          </div>
+        )}
+
+        {pending ? (
+          <div
+            role="status"
+            aria-busy="true"
+            className="flex items-center gap-2 text-sm text-muted-foreground"
+          >
+            <Spinner aria-hidden="true" className="size-4" />
+            <span>{t("preview.loading")}</span>
+          </div>
+        ) : null}
+
+        {error ? (
+          <Alert variant="destructive">
+            <AlertDescription className="text-sm text-foreground">
+              {error}
+            </AlertDescription>
+            {lastAttempt && !pending ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-2 w-fit"
+                onClick={retry}
+              >
+                {t("common.retry")}
+              </Button>
+            ) : null}
+          </Alert>
+        ) : null}
+
+        <div className="grid gap-1.5">
+          <label
+            className="text-sm font-medium leading-none"
+            htmlFor="preview-question"
+          >
+            {t("preview.form.label")}
+          </label>
+          <Textarea
+            id="preview-question"
+            ref={textareaRef}
+            className="min-h-[72px]"
+            rows={2}
+            value={composer}
+            maxLength={PREVIEW_TEXT_MAX}
+            placeholder={t("preview.form.placeholder")}
+            disabled={pending}
+            aria-describedby="preview-question-help"
+            onChange={(event) => setComposer(event.target.value)}
+            onKeyDown={(event) => {
+              if (
+                event.key === "Enter" &&
+                !event.shiftKey &&
+                !event.nativeEvent.isComposing
+              ) {
+                event.preventDefault();
+                submit();
+              }
+            }}
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p
+              id="preview-question-help"
+              className="text-xs text-muted-foreground"
+            >
+              {t("preview.form.help")}
+            </p>
+            <span className="text-xs text-muted-foreground">
+              {composer.length}/{PREVIEW_TEXT_MAX}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            onClick={submit}
+            disabled={pending || composer.trim().length === 0}
+          >
+            {pending ? t("preview.form.sending") : t("preview.form.send")}
+          </Button>
+        </div>
+      </div>
+    );
   }
 
   return (

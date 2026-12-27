@@ -53,6 +53,40 @@ test("auth root layout loads ACME theme without legacy globals", async ({ page }
   expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
 });
 
+test("onboarding root layout loads ACME theme without legacy globals", async ({
+  page,
+}) => {
+  await page.context().addCookies([
+    { name: "ab_token", value: "e2e-session", url: BASE_URL },
+  ]);
+  await page.route("**/api/backend/**", (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    let body: unknown = { ok: true };
+    if (pathname.endsWith("/me")) body = ME;
+    else if (pathname.endsWith("/dashboard/health")) body = HEALTH;
+    else if (pathname.endsWith("/settings")) {
+      body = {
+        published: null,
+        publishedVersion: null,
+        draft: null,
+        draftVersion: null,
+      };
+    } else if (pathname.endsWith("/knowledge")) body = { items: [] };
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(body),
+    });
+  });
+
+  await page.goto("/onboarding?step=1");
+  await expect(page.getByRole("heading", { name: "Puesta en marcha" })).toBeVisible();
+  const tokens = await routeTokens(page);
+  expect(tokens.acmeCanvas).toBe("#f7f8f4");
+  expect(tokens.legacyAccent).toBe("");
+  expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
+});
+
 test("legal routes load legacy globals without ACME theme", async ({ page }) => {
   await page.goto("/privacy-policy");
   const tokens = await routeTokens(page);

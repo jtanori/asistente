@@ -13,9 +13,9 @@ Next.js 15 companion app for the business owner (Spanish UI, phone-friendly).
   reload prompt instead of writing under a different session. The headers are a
   consistency precondition, not authorization (the Bearer token remains the
   source of truth).
-- Screens: `/login`, `/cambiar-password`, `/` (Panel), `/conversations`,
-  `/leads`, `/knowledge`, `/settings`.
-- Styling: two isolated root layouts. `app/(acme)/layout.tsx` loads `app/acme.css` (canonical `@ab/ui/theme.css`) for ACME routes such as `/login` and `/cambiar-password`. `app/(legacy)/layout.tsx` loads legacy `app/globals.css` for remaining routes under `(legacy)/(app)` and `(legacy)/(public)`. Navigation between root layouts is a full document transition; remove the legacy layout/globals once all routes migrate (#160).
+- Screens: `/login`, `/cambiar-password`, `/onboarding`, `/` (Panel),
+  `/conversations`, `/leads`, `/knowledge`, `/settings`.
+- Styling: two isolated root layouts. `app/(acme)/layout.tsx` loads `app/acme.css` (canonical `@ab/ui/theme.css`) for ACME routes such as `/login`, `/cambiar-password`, and the focused `/onboarding` flow. `app/(legacy)/layout.tsx` loads legacy `app/globals.css` for remaining routes under `(legacy)/(app)` and `(legacy)/(public)`. Navigation between root layouts is a full document transition; remove the legacy layout/globals once all routes migrate (#160).
 - Polling: conversation thread polls every 5s and pauses while the tab is hidden.
 
 Scripts: `pnpm dev:dashboard`, `pnpm --filter @ab/dashboard build`.
