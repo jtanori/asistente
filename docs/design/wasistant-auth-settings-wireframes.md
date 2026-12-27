@@ -9,9 +9,12 @@
 > approve a full route migration. The rendered checks below are smoke checks of
 > ACME's demos at `ed57e14`, not tests of a Wasistant implementation.
 >
-> The source review was subsequently re-checked at `e9ef033`. Its new
-> `navbar`, `header`, and `footer` blocks do not change this auth/settings
-> assessment; the rendered checks above remain historical `ed57e14` checks.
+> The source review was subsequently re-checked at `51db31a` (superseding
+> `e9ef033`). Its new primitives and `auth` `formError?` alert, `settings`
+> `ToggleGroup`/`Slider`/`Progress` controls, and `sidebar` mobile drawer fixes
+> do not change this auth/settings assessment; `AuthBlock` still lacks a
+> change-password flow and `settings` still has fixed dirty/save values. The
+> rendered checks above remain historical `ed57e14` checks.
 >
 > **CI fixture decision (2026-12-25):** the user explicitly selected a centered
 > Login for the CI-only static fixture. Prompt 19's split-teal source proposal
@@ -22,10 +25,11 @@
 
 ### `blocks/auth` — candidate for both Login and Change password
 
-`AuthBlock` now supports login/register modes, field errors, pending state,
-consumer brand content, optional OAuth providers, remember-me, forgot-password,
-and legal slots. It still renders a **centered `max-w-sm` card**, not Wasistant's
-split teal Login with the restaurant chat mockup.
+`AuthBlock` now supports login/register modes, field errors, a form-level
+`formError?` destructive `Alert`, pending state, consumer brand content,
+optional OAuth providers, remember-me, forgot-password, and legal slots. It
+still renders a **centered `max-w-sm` card**, not Wasistant's split teal Login
+with the restaurant chat mockup.
 
 - **Login:** useful form/card primitives, but not a drop-in visual match. The
   product target in Prompt 19 remains a split teal brand panel with
@@ -57,10 +61,12 @@ replace the default section model. It also provides anchor navigation with
 active state/scrollspy, cards, an optional danger zone, and a sticky SaveBar.
 
 However, its dirty tracking and `onSave` still watch only the fixed
-`SettingsValues` (`name`, `description`, and the other ACME profile/billing
-fields). Consumer-owned Wasistant forms therefore need an explicit state/save
-adapter. Passing `sections` alone does not make a custom Ajustes form dirty or
-save its values.
+`SettingsValues` (`name`, `description`, the other ACME profile/billing fields,
+and the newer `density` value). Consumer-owned Wasistant forms therefore need
+an explicit state/save adapter. Passing `sections` alone does not make a custom
+Ajustes form dirty or save its values, and the newer appearance `ToggleGroup`,
+density `Slider`, and storage `Progress` are still part of the static ACME demo
+model rather than Wasistant's real settings.
 
 The ACME default demo contains Perfil, Cuenta, Notificaciones, Apariencia,
 Facturación, and optionally Zona de peligro. Wasistant instead needs local

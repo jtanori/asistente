@@ -1,7 +1,7 @@
 # Wasistant × ACME-UI — full adoption review and plan
 
-> **Planning/discussion draft.** Re-checked against ACME-UI `e9ef033`
-> (`origin/main`, superseding the previously reviewed `ed57e14`),
+> **Planning/discussion draft.** Re-checked against ACME-UI `51db31a`
+> (`origin/main`, superseding the previously reviewed `e9ef033` and `ed57e14`),
 > `jtanori/rust-admin` `c364e43`, the six supplied product specifications, and
 > the current `apps/dashboard` checkout.
 >
@@ -56,33 +56,53 @@ restaurant, WhatsApp, reservation, or onboarding semantics.
 | Six files in `/tmp/arena-coding-uploads` | Detailed restaurant pack, Home, onboarding, navigation, and settings requirements. Early tour-company examples are treated as legacy mock content, not the V1 restaurant content. |
 | `apps/dashboard` | Implementation baseline to preserve where real: session/auth, inbox, knowledge, settings draft/publish, health, preview client, onboarding, and legal pages. It is not the target design by itself. |
 | Older design-review documents | They contain conflicting Warm Precision/crimson and two-section proposals. Those alternatives are recorded as open decisions, not silently merged into this restaurant-first plan. |
-| ACME-UI `e9ef033` | Re-fetched `origin/main`; new `navbar`, `header`, and `footer` blocks, contracts, registry/docs, and token-spacing fixes inspected read-only. |
+| ACME-UI `51db31a` | Re-fetched `origin/main`; new `toggle`, `toggle-group`, `slider`, `progress`, `alert`, and `scroll-area` primitives plus `auth`/`crud`/`dashboard`/`settings`/`sidebar` updates inspected read-only. |
 | `jtanori/rust-admin` `c364e43` | Tooling recipe for npm-hosted Rust/browser provisioning in restricted sandboxes; browser recipe inspected and its npm Chromium approach was verified separately. |
 
 The earlier two-screen ACME demo smoke check covered only Login and Ajustes at
 `ed57e14`. It was not a Wasistant implementation test and did not run the
 all-screen CI manifest proposed below.
 
-### Upstream re-check — `e9ef033`
+### Upstream re-check — `51db31a`
 
-`origin/main` advanced from `ed57e14` to `e9ef033` with four commits. The
-substantive product-relevant addition is the `navbar`, authenticated-app
-`header`, and public `footer` registry blocks, with contracts, registry entries,
-demos, and docs. The other commits adjust token-spacing audits and docs demo
-loading. No files in the previously reviewed `auth`, `settings`, `shell`,
-`crud`, `master-detail`, `three-column`, `dashboard`, or `empty-first` blocks
-changed, so their limitations remain in force.
+`origin/main` advanced from `e9ef033` to `51db31a` through PRs #140, #144, and
+#145 (five non-merge commits). The registry grew from 51 to 57 items with six
+new primitives: `toggle`, `toggle-group`, `slider`, `progress`, `alert`, and
+`scroll-area`. The existing block and primitive updates are:
 
-The three new block entry files contain no direct Next/router imports, which is
-a useful framework-neutral direction. They are not drop-in Wasistant chrome:
-`navbar` is a public marketing navigation block; `header` is a 56 px authenticated
-header with search/`Kbd`, notifications, and hardcoded demo actions; and
-`footer` is a public marketing footer whose newsletter can report success without
-a real subscription callback.
+- `auth`: adds `formError?`, rendered once above the form as a destructive
+  `Alert` (`role="alert"`) for server/rate-limit/form-level errors. It still has
+  only login/register modes, remains a centered card, and has no
+  current/new/confirmation password flow. Its contract also still carries the
+  stale note about a password-visibility follow-up even though `input-group`
+  exists.
+- `crud`: replaces the segmented status `Tabs` with `ToggleGroup type="single"`
+  because the filter has no tabpanel (so it exposes radio semantics and roving
+  tabindex instead), and batches URL state updates. The default `UsersPage`
+  entry point still imports `next/navigation` and remains users-specific.
+- `dashboard`: adds optional `kpis[].goal?` (`Progress` plus a visible
+  `current de target` label) and places the activity feed in a fixed-height
+  `ScrollArea`. Its KPI/chart/activity/invoice model is still generic, so
+  Wasistant must supply real metrics and goals and must not invent trend data.
+- `settings`: moves the appearance picker to `ToggleGroup type="single"`, adds
+  a `density` field (0–100, default 50) with `Slider`, and shows a billing
+  `Progress` with hardcoded demo storage numbers. `sections?` still replaces
+  only presentation; dirty tracking and `onSave` still watch the fixed
+  `SettingsValues`, so Wasistant still needs a consumer-owned values/dirty/save
+  adapter.
+- `sidebar`: separates desktop `open` from `mobileOpen`/`setMobileOpen`; the
+  mobile drawer starts closed, is `inert` while closed, closes on Escape,
+  backdrop click, or resize to desktop, and uses a ref-counted body scroll
+  lock. Only desktop state persists in the cookie. The demo shell files still
+  import `next/navigation`.
 
-An isolated ACME docs build at `e9ef033` passed, generating 51 registry items
-and 82 static pages. ACME's `check:all` (types, registry validation, and
-contrast) and `check:styles` (18/18 checks) also passed. These are ACME-only
+`navbar`, `header`, `footer`, `shell`, `master-detail`, `three-column`, and
+`empty-first` are unchanged from `e9ef033`; their previously recorded
+limitations remain in force.
+
+An isolated ACME docs build at `51db31a` passed, generating 57 registry items
+and 88 static pages. ACME's `check:all` (types, registry validation at 57 items,
+and contrast) and `check:styles` (18/18 checks) also passed. These are ACME-only
 source/build checks; no new block demo was treated as a Wasistant screen and no
 Wasistant CI render was run.
 
@@ -149,18 +169,18 @@ publish-versus-activate review.
 
 ## 5. ACME block and component reuse matrix
 
-| ACME item | What is useful now | Limitation found at `e9ef033` | Recommended handling |
+| ACME item | What is useful now | Limitation found at `51db31a` | Recommended handling |
 | --- | --- | --- | --- |
-| `shell` | SidebarProvider/SidebarInset scroll structure, data-driven nav groups, header actions/breadcrumbs. | Demo sidebar/header content is Acme-specific; global search/`Kbd` conflicts with Wasistant V1. `app-sidebar.tsx` and `site-header.tsx` import `next/navigation`. | Use sidebar primitives and a custom Wasistant shell. Ask upstream to separate framework/router adapters from core blocks. |
+| `shell` | SidebarProvider/SidebarInset scroll structure, data-driven nav groups, header actions/breadcrumbs, and the sidebar primitive's separate mobile drawer state with closed/`inert` start, Escape/backdrop close, and scroll lock. | Demo sidebar/header content is Acme-specific; global search/`Kbd` conflicts with Wasistant V1. `app-sidebar.tsx` and `site-header.tsx` still import `next/navigation`. | Use sidebar primitives (including the corrected mobile drawer behavior) and a custom Wasistant shell. Ask upstream to separate framework/router adapters from core blocks. |
 | `navbar` (new) | Public marketing navigation with data-driven links, `NavigationMenu` on desktop, CTA slots, and a mobile `Sheet`; no direct Next/router import in the block entry. | It is explicitly not the authenticated app header. The brand link is fixed to `#inicio`, and default links/CTAs are demo hashes; consumers must supply real destinations and avoid a second banner landmark. | Reuse `NavigationMenu`/`Sheet` primitives or adapt only for a real public marketing page. Do not use it as the Wasistant operational sidebar. |
 | `header` (new) | Authenticated-app breadcrumb, sidebar-trigger, account-menu, and notification primitives; no direct Next/router import in the block entry. | It is 56 px rather than Wasistant's 64 px, defaults to search/`Kbd` and a notification count of 2, and contains hardcoded notification/account actions. Search remains focusable when `onOpenSearch` is omitted. | Do not install it as the Wasistant top bar. Build the custom 64 px status/test/publish/account header; ask upstream for configurable slots or omit unsupported controls. |
 | `footer` (new) | Public link columns, social-link fallbacks, legal text, and accessible form primitives; no direct Next/router import in the block entry. | It is a marketing footer, not an authenticated app footer. Its newsletter sets `done` even when `onSubscribe` is absent, and default social/legal content is demo-specific. | Use only for a real public footer with consumer-owned subscription/status behavior; otherwise omit it. Do not use it as a substitute for Wasistant's account/legal shell. |
-| `dashboard` | Page/Card/Badge/DataState/Skeleton patterns. | Generic KPI, chart, activity, and invoice model does not represent restaurant shift control; trend data must not be invented. | Do not use as Inicio. Build fixed Wasistant slots and use only defined metrics. |
-| `crud` | Named `CrudPage` filter/status/page callbacks, table states, pagination, bulk actions, and AlertDialog patterns. | Users-specific demo. The module/default `UsersPage` imports Next `useRouter`/`useSearchParams`, despite the contract's framework-neutral adapter rule. | Use patterns, not the demo page. Ask upstream to move URL wiring to a consumer/example module; Wasistant owns its route adapter and mobile cards. |
+| `dashboard` | Page/Card/Badge/DataState/Skeleton patterns, optional KPI `goal?` with `Progress` plus visible numeric pair, and fixed-height `ScrollArea` for activity. | Generic KPI, chart, activity, and invoice model still does not represent restaurant shift control; goals and trend data must come from real metrics and must not be invented. | Do not use as Inicio. Build fixed Wasistant slots and use only defined metrics; reuse `Progress`/`ScrollArea` primitives where the real content supports them. |
+| `crud` | Named `CrudPage` filter/status/page callbacks, `ToggleGroup` segmented status filter, table states, pagination, bulk actions, and AlertDialog patterns. | Users-specific demo. The module/default `UsersPage` still imports Next `useRouter`/`useSearchParams`, despite the contract's framework-neutral adapter rule. | Use patterns, not the demo page; prefer `ToggleGroup` for non-tab panel filters. Ask upstream to move URL wiring to a consumer/example module; Wasistant owns its route adapter and mobile cards. |
 | `master-detail` | Controlled selection, `renderItem`/`renderDetail`, list header/count/action slots, empty states. | Selection URL and mobile detail behavior belong to the consumer; default stacked mobile layout is not enough for the product workflows. | Strongest structural starter for Reservas and Conocimiento; add consumer URL and mobile sheet adapters. |
 | `three-column` | Composition of master-detail plus a resources rail and configurable desktop width. | Resources are hidden below `xl`; it is not a chat thread/composer or complete mobile inbox. | Layout reference only; build the actual Bandeja grid and mobile behavior. |
-| `settings` | Anchor navigation/scrollspy, cards, replacement `sections`, sticky SaveBar, optional confirmed danger zone. | `sections?` replaces content, but dirty tracking and `onSave` still watch only fixed `SettingsValues`. Default content is not Ajustes. | Use as a content reference with a consumer values/dirty/save adapter, or ask upstream for controlled arbitrary values and save slots. |
-| `auth` | Login/register form primitives, field errors, pending button, brand/provider/legal slots. | Still a centered card; no change-password mode or current/new/confirmation model. Older contract note about password visibility is stale now that `input-group` exists. | Use as candidate source for both auth flows, with custom compositions and application auth behavior. Do not add OAuth/registration to Wasistant. |
+| `settings` | Anchor navigation/scrollspy, cards, replacement `sections`, sticky SaveBar, optional confirmed danger zone, plus `ToggleGroup`/`Slider`/`Progress` form patterns. | `sections?` replaces content, but dirty tracking and `onSave` still watch only fixed `SettingsValues` (now including `density`); the storage `Progress` is hardcoded demo data. Default content is not Ajustes. | Use as a content reference with a consumer values/dirty/save adapter, or ask upstream for controlled arbitrary values and save slots. Do not copy demo density/storage values unless they are real. |
+| `auth` | Login/register form primitives, field errors, pending button, brand/provider/legal slots, and `formError?` destructive `Alert` for server/form-level errors. | Still a centered card with only login/register modes; no change-password mode or current/new/confirmation model. Older contract note about password visibility is stale now that `input-group` exists. | Use as candidate source for both auth flows, with custom compositions and application auth behavior. Do not add OAuth/registration to Wasistant. |
 | `empty-first` | DataState and contextual Empty/ErrorState composition. | Its setup/checklist content is a demo, not a product archetype. | Reuse primitives for new-account, configured-empty, no-results, and error states. |
 
 ### Primitive inventory and deliberate omissions
@@ -169,8 +189,9 @@ Useful current primitives include Button, Card, Badge, Avatar, Input,
 Textarea, Label, FormField, InputGroup, Select, Checkbox, Switch, Tabs, Table,
 Sidebar, Page, Sheet, Dialog, AlertDialog, Popover, DropdownMenu, Tooltip,
 DataState, Skeleton, Empty, ErrorState, and Sonner. Newer additions include
-`accordion`, `collapsible`, `command`, `form` (React Hook Form binding),
-`input-group`, `navigation-menu`, `pagination`, and `radio-group`.
+`accordion`, `alert`, `collapsible`, `command`, `form` (React Hook Form
+binding), `input-group`, `navigation-menu`, `pagination`, `progress`,
+`radio-group`, `scroll-area`, `slider`, `toggle`, and `toggle-group`.
 
 Use them only where they serve the product:
 
@@ -181,12 +202,28 @@ Use them only where they serve the product:
 - `accordion`/`collapsible`: advanced settings or optional sections, not a
   reason to hide required safety information.
 - `radio-group`: visible single-choice groups such as tone or appearance.
+- `alert`: inline info/success/warning/destructive notices. Use for
+  form-level server errors or page status, not field errors (use `FormField`)
+  or brief confirmations (use Sonner); warning/destructive announce as alerts,
+  so keep at most one urgent alert visible at a time.
+- `progress`: real determinate/indeterminate progress with an accessible name
+  and visible numeric context where applicable; never invent a percentage or
+  use it to replace real metric values.
+- `slider`: bounded numeric controls such as response length; show the current
+  value in text, give every thumb an accessible name, and keep `step`
+  consistent with the displayed precision.
+- `toggle`/`toggle-group`: pressed-state actions and segmented filters or
+  choices where there is no tabpanel. `ToggleGroup type="single"` exposes
+  radio semantics; use `Tabs` when content panels actually change.
+- `scroll-area`: fixed-height keyboard-reachable scroll regions for feeds,
+  lists, or thread panes; it does not supply the chat composer or replace the
+  page's explicit scroll structure.
 - `command`/`navigation-menu`: do **not** introduce global ⌘K search or extra
   top-level navigation merely because they exist; Wasistant V1 excludes them.
-- Not present in the reviewed registry are a dedicated slider/range control,
-  calendar/date-picker, combobox, advanced data-table, and scroll-area. If a
-  screen needs one, specify a consumer composition or ask upstream separately;
-  do not invent an ACME component or add a fake control.
+- Not present in the reviewed registry are a calendar/date-picker, combobox,
+  and advanced data-table. If a screen needs one, specify a consumer
+  composition or ask upstream separately; do not invent an ACME component or
+  add a fake control.
 
 Wasistant retains semantic radii: 16 px cards (`rounded-xl`/`--radius-xl`), 10
 px controls (`rounded-lg`), 8 px badges (`rounded-md`), and 4 px Checkbox
@@ -276,11 +313,13 @@ registered consumer widgets rather than a generic page builder.
 1. Will core `shell` and `crud` blocks be framework-neutral, with Next/router
    adapters moved to separate examples or a separate adapter package?
 2. Will `settings` support controlled arbitrary values/sections and explicit
-   dirty/save/discard slots, rather than only fixed `SettingsValues`?
+   dirty/save/discard slots, rather than only fixed `SettingsValues` (now
+   including `density`)?
 3. Will block contracts consistently require consumer-owned data, URL state,
    and API behavior, with demo content confined to docs?
 4. Can the auth contract be updated to acknowledge `input-group` and document
-   composition rather than calling it a future follow-up?
+   composition rather than still calling it a future follow-up? `formError?`
+   is a useful addition, but the stale note remains.
 5. For the new `header` block, can consumers omit search, notifications, and
    account actions and configure the height without rendering dead controls?
 6. For the new `navbar` and `footer` blocks, will brand navigation and
@@ -291,9 +330,9 @@ registered consumer widgets rather than a generic page builder.
 
 7. Does ACME want generic integration capability/status/action slots, or should
    consumers own that boundary entirely?
-8. Are a range control, date/time picker, combobox, advanced data-table, or
-   scroll-area genuinely needed by other consumers? Wasistant can compose these
-   itself if not.
+8. Are a date/time picker, combobox, or advanced data-table genuinely needed
+   by other consumers? `slider` and `scroll-area` now exist; Wasistant can
+   compose any remaining control itself if not.
 9. Will ACME add consumer-installation tests, accessibility tests, and a docs
    screenshot workflow that works in restricted sandboxes with npm-hosted
    Chromium?

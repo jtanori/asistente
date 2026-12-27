@@ -180,30 +180,47 @@ Global onboarding requirements for every step spec:
 Source: `jtanori/acme-ui`, `packages/registry/blocks` and the corresponding
 contracts/docs. These are archetypes/demos, not Wasistant-specific pages.
 
-### Revision check — `e9ef033` (supersedes `ed57e14` and `8ec509d`)
+### Revision check — `51db31a` (supersedes `e9ef033`, `ed57e14`, and `8ec509d`)
 
-Re-fetched `jtanori/acme-ui` `origin/main` at `e9ef033`; the earlier
-`67e15c9` → `8ec509d` → `ed57e14` comparison is historical. The current revision
-adds APIs and chrome blocks that change the adaptation guidance:
+Re-fetched `jtanori/acme-ui` `origin/main` at `51db31a`; the earlier
+`67e15c9` → `8ec509d` → `ed57e14` → `e9ef033` comparison is historical. The
+current revision adds APIs, primitives, and block updates that refine the
+adaptation guidance:
 
-- `settings` accepts consumer `sections`, replacing its default section model.
-  Its dirty tracking and `onSave` still use only the fixed `SettingsValues`, so
-  Wasistant needs an explicit values/dirty/save adapter for its seven local
-  Ajustes sections.
+- `settings` accepts consumer `sections`, replacing its default section model,
+  and now uses `ToggleGroup` for appearance, `Slider` for density, and
+  `Progress` for a billing storage demo. Its dirty tracking and `onSave` still
+  use only the fixed `SettingsValues` (now including `density`), so Wasistant
+  needs an explicit values/dirty/save adapter for its seven local Ajustes
+  sections; the storage figures are demo data.
 - `auth` adds consumer brand, provider, remember-me/forgot-password, and legal
-  slots, but remains a centered login/register card. It has no change-password
-  mode or current/new/confirmation fields; use its primitives in a custom auth
-  adapter for both Login and Change password.
-- `input-group` now supports composite fields and accessible password
-  adornments. The older auth documentation note that a visibility toggle is
-  still only a follow-up is stale; compose it only when needed.
-- New primitives include `accordion`, `collapsible`, `command`, `form`
-  (React Hook Form binding), `input-group`, `navigation-menu`, `pagination`,
-  and `radio-group`. Their availability does not add Wasistant navigation or
-  features automatically; the existing no-global-search/no-`Kbd` rule remains.
-- The shell now has more data-driven navigation/header APIs, but its demo
-  sidebar/search content is still not Wasistant's shell.
-- The new `navbar`, `header`, and `footer` blocks have no direct Next/router
+  slots plus `formError?` (destructive `Alert` for form/server errors), but
+  remains a centered login/register card. It has no change-password mode or
+  current/new/confirmation fields; use its primitives in a custom auth adapter
+  for both Login and Change password.
+- `crud` replaces its status `Tabs` with `ToggleGroup type="single"` (radio
+  semantics, roving tabindex) and batches URL updates; its default `UsersPage`
+  entry still imports Next navigation and remains users-specific. `dashboard`
+  adds optional KPI `goal?` (`Progress` plus visible numeric pair) and a
+  fixed-height activity `ScrollArea`, but its KPI/chart/invoice model is still
+  generic. `sidebar` separates desktop `open` from mobile `mobileOpen`, starts
+  the drawer closed with `inert`, closes it on Escape/backdrop/desktop resize,
+  and uses a ref-counted body scroll lock.
+- `input-group` supports composite fields and accessible password adornments.
+  The older auth documentation note that a visibility toggle is still a future
+  follow-up is stale; compose it only when needed.
+- New primitives at `51db31a` include `alert`, `progress`, `scroll-area`,
+  `slider`, `toggle`, and `toggle-group`; earlier additions include
+  `accordion`, `collapsible`, `command`, `form` (React Hook Form binding),
+  `input-group`, `navigation-menu`, `pagination`, and `radio-group`. Their
+  availability does not add Wasistant navigation or features automatically; the
+  existing no-global-search/no-`Kbd` rule remains. Calendar/date-picker,
+  combobox, and advanced data-table are still absent.
+- The shell still has data-driven navigation/header APIs, and its sidebar
+  primitive now has the corrected mobile drawer behavior, but its demo
+  sidebar/search content and Next-navigation wiring are still not Wasistant's
+  shell.
+- The `navbar`, `header`, and `footer` blocks have no direct Next/router
   import in their block entry files. `navbar` is public marketing navigation;
   `header` is a 56 px authenticated header with search/`Kbd`, notifications,
   and hardcoded demo actions; `footer` is a public marketing footer whose
@@ -233,16 +250,16 @@ arbitrary CSS classes or accidentally adopt ACME's default 14 px card radius.
 
 | ACME-UI block | Assessment | Reuse for Wasistant | Required adaptation / reason not to copy as-is |
 | --- | --- | --- | --- |
-| [`shell`](https://github.com/jtanori/acme-ui/blob/main/packages/registry/blocks/shell/layout.tsx) | **Partial starter for this product** | `ShellLayout` scroll structure and the sidebar/header primitives. | `app-sidebar.tsx` and `site-header.tsx` use Next navigation and Acme/demo search content. Wasistant needs different nav, status, test, and publish actions, a consumer router adapter, and a 64 px top bar. |
+| [`shell`](https://github.com/jtanori/acme-ui/blob/main/packages/registry/blocks/shell/layout.tsx) | **Partial starter for this product** | `ShellLayout` scroll structure, sidebar/header primitives, and the sidebar's corrected mobile drawer state. | `app-sidebar.tsx` and `site-header.tsx` still use Next navigation and Acme/demo search content. Wasistant needs different nav, status, test, and publish actions, a consumer router adapter, and a 64 px top bar. |
 | [`navbar`](https://github.com/jtanori/acme-ui/blob/main/packages/registry/blocks/navbar/page.tsx) | **New; public marketing reference only** | Data-driven links, `NavigationMenu`, CTA slots, and mobile `Sheet` behavior. | It is not the authenticated app header; brand href and demo destinations need consumer control. Do not use it as Wasistant's operational sidebar. |
 | [`header`](https://github.com/jtanori/acme-ui/blob/main/packages/registry/blocks/header/page.tsx) | **New; adapt or omit** | Breadcrumb, sidebar-trigger, account-menu, and notification primitives. | It is 56 px, includes search/`Kbd`, a default notification count, and hardcoded demo actions. Wasistant needs its custom 64 px status/test/publish/account header instead. |
 | [`footer`](https://github.com/jtanori/acme-ui/blob/main/packages/registry/blocks/footer/page.tsx) | **New; public marketing reference only** | Link columns, social fallbacks, legal text, and accessible form primitives. | Its newsletter can report success without a real callback, and demo content is not Wasistant's. Use only with consumer-owned behavior; omit for the authenticated app shell. |
-| [`dashboard`](https://github.com/jtanori/acme-ui/blob/main/packages/registry/blocks/dashboard/page.tsx) | **Partial starter only** | `PageContainer`, `Card`, `Badge`, `DataState`, and `Skeleton` patterns. | Its KPI + chart + recent activity model and delta badges do not match the operational Inicio slots. Replace the chart/feed and do not invent trend data. |
+| [`dashboard`](https://github.com/jtanori/acme-ui/blob/main/packages/registry/blocks/dashboard/page.tsx) | **Partial starter only** | `PageContainer`, `Card`, `Badge`, `DataState`, `Skeleton`, optional KPI goal `Progress`, and activity `ScrollArea` patterns. | Its KPI + chart + recent activity model and delta badges still do not match the operational Inicio slots. Replace the chart/feed, use only real metrics/goals, and do not invent trend data. |
 | [`master-detail`](https://github.com/jtanori/acme-ui/blob/main/packages/registry/blocks/master-detail/page.tsx) | **Best structural starter** | Reservas/Solicitudes list + detail and Conocimiento list + editor. | Add consumer-owned URL selection, custom item/detail renderers, and mobile detail route/sheet behavior. Its default stacked mobile layout is not enough for the inbox/lead workflows. |
 | [`three-column`](https://github.com/jtanori/acme-ui/blob/main/packages/registry/blocks/three-column/page.tsx) | **Reference, not a finished Bandeja** | The idea of composing list/detail/resources. | It wraps a generic master-detail and hides resources below `xl`; Bandeja needs a real chat thread, takeover/composer states, and a context sheet. Prefer a custom inbox grid using the current dashboard components as behavioral reference. |
-| [`settings`](https://github.com/jtanori/acme-ui/blob/main/packages/registry/blocks/settings/page.tsx) | **Useful content starter; adapter required** | Anchor nav, cards, replacement `sections`, sticky SaveBar, and confirmed danger zone patterns. | Default dirty tracking and `onSave` use fixed ACME values. Wasistant needs a consumer-owned values/dirty/save adapter for Negocio, WhatsApp, Avisos, Integraciones, Estado del servicio, Cuenta, and Avanzado, plus role-aware forms and real health/legal states. |
-| [`auth`](https://github.com/jtanori/acme-ui/blob/main/packages/registry/blocks/auth/page.tsx) | **Useful auth primitives; incomplete product flow** | `blocks/auth` as the candidate source for Login and Change password; `OnboardingBlock` for accessible step/progress/nav reference. | `AuthBlock` is still a centered login/register card and has no current/new/confirmation password model. Keep Prompt 19's custom split teal Login, adapt Change password with pending/error/success states, and do not autosave passwords or restart onboarding. |
-| [`crud`](https://github.com/jtanori/acme-ui/blob/main/packages/registry/blocks/crud/page.tsx) | **Patterns only** | Filter toolbar, table states, bulk actions, and confirmation patterns for a future generalized catalog/work queue. | It is a users-specific demo whose default entry imports Next navigation. Use callback adapters, not the demo entry; menu and reservation screens need custom fields/cards and mobile card layouts. |
+| [`settings`](https://github.com/jtanori/acme-ui/blob/main/packages/registry/blocks/settings/page.tsx) | **Useful content starter; adapter required** | Anchor nav, cards, replacement `sections`, sticky SaveBar, confirmed danger zone, and `ToggleGroup`/`Slider`/`Progress` form patterns. | Default dirty tracking and `onSave` use fixed ACME values (including `density`); the storage `Progress` is hardcoded demo data. Wasistant needs a consumer-owned values/dirty/save adapter for Negocio, WhatsApp, Avisos, Integraciones, Estado del servicio, Cuenta, and Avanzado, plus role-aware forms and real health/legal states. |
+| [`auth`](https://github.com/jtanori/acme-ui/blob/main/packages/registry/blocks/auth/page.tsx) | **Useful auth primitives; incomplete product flow** | `blocks/auth` as the candidate source for Login and Change password, including `formError?` destructive `Alert`; `OnboardingBlock` for accessible step/progress/nav reference. | `AuthBlock` is still a centered login/register card and has no current/new/confirmation password model. Keep Prompt 19's custom split teal Login, adapt Change password with pending/error/success states, and do not autosave passwords or restart onboarding. |
+| [`crud`](https://github.com/jtanori/acme-ui/blob/main/packages/registry/blocks/crud/page.tsx) | **Patterns only** | Filter toolbar with `ToggleGroup` status filtering, table states, bulk actions, and confirmation patterns for a future generalized catalog/work queue. | It is a users-specific demo whose default entry still imports Next navigation. Use callback adapters, not the demo entry; menu and reservation screens need custom fields/cards and mobile card layouts. |
 | [`empty-first`](https://github.com/jtanori/acme-ui/blob/main/packages/registry/blocks/empty-first/page.tsx) | **Useful primitives, wrong content** | `Empty`, `DataState`, and CTA composition. | Its project-specific content is not relevant. Use the primitives for new-account, no-activity, no-results, and error states. |
 
 ### Recommended composition
@@ -268,14 +285,14 @@ composition, not a rewrite of the ACME primitives.
 
 | Page ID | ACME-UI pieces to use | Wasistant-specific composition to spec |
 | --- | --- | --- |
-| `AUTH-LOGIN`, `AUTH-PASSWORD` | `blocks/auth` candidate source; `Card`, `FormField`, `Input`/`InputGroup`, `Button` | Custom split-screen login and real three-field password-change form, with validation/pending/error/success states, no password autosave, and no onboarding restart. |
-| `HOME` | `PageContainer`, `PageHeader`, `Card`, `Badge`, `DataState`, `Skeleton` | Fixed alert/workspace/metrics/knowledge/secondary slots and vertical row/metric formatters; not the generic dashboard chart. |
-| `INBOX` | `MasterDetailBlock` and `three-column` as structural references; `Sheet`, `Button`, `Badge`, `Textarea` | `ConversationList`, `ConversationThread`, `ContextPanel`, takeover/composer states, URL selection, polling adapter, and mobile context sheet. |
-| `LEADS` | `MasterDetailBlock`; `crud` filter/state patterns; `Card`, `Table`, `Select` | Vertical work queue, reservation detail, complete/incomplete separation, optional board, and mobile cards/sheet. |
+| `AUTH-LOGIN`, `AUTH-PASSWORD` | `blocks/auth` candidate source; `Card`, `FormField`, `Input`/`InputGroup`, `Button`, `Alert` for form-level server errors | Custom split-screen login and real three-field password-change form, with validation/pending/error/success states, no password autosave, and no onboarding restart. |
+| `HOME` | `PageContainer`, `PageHeader`, `Card`, `Badge`, `DataState`, `Skeleton`, `Progress`/`ScrollArea` where real | Fixed alert/workspace/metrics/knowledge/secondary slots and vertical row/metric formatters; not the generic dashboard chart; use only real goals/metrics. |
+| `INBOX` | `MasterDetailBlock` and `three-column` as structural references; `Sheet`, `Button`, `Badge`, `Textarea`, `ScrollArea` | `ConversationList`, `ConversationThread`, `ContextPanel`, takeover/composer states, URL selection, polling adapter, and mobile context sheet. |
+| `LEADS` | `MasterDetailBlock`; `crud` filter/state patterns; `Card`, `Table`, `Select`, `ToggleGroup` | Vertical work queue, reservation detail, complete/incomplete separation, optional board, and mobile cards/sheet. |
 | `CATALOG` | `crud` patterns; `FormField`, `Input`, `Textarea`, `Select`, `Switch`, `AlertDialog` | Pack-driven category/dish fields, allergen review, availability/expiry, editor, and catalog empty/skipped states. |
 | `KNOWLEDGE` | `MasterDetailBlock`, `Tabs`, `FormField`, `Input`, `Textarea`, `Badge` | Questions/Information/Por enseñar views, ES/EN editor, translation status, test/prefill, and draft/publish actions. |
-| `ASSISTANT` | `settings` form/save patterns; `Card`, `Switch`, `Select`; a consumer range control (the reviewed ACME registry has no slider) | Tone/length/language cards, reservation capture, safety rules, fallback, draft/published preview, and phone mockup. |
-| `SETTINGS` | `settings` anchor-nav/replacement-`sections`/SaveBar/danger patterns; `Card`, `FormField`, `Popover` | Consumer-owned values/dirty/save adapter, real Negocio/WhatsApp/Avisos/Integraciones/Estado del servicio/Cuenta/Avanzado sections, role-aware forms, WhatsApp health, and account/legal links. |
+| `ASSISTANT` | `settings` form/save patterns; `Card`, `Switch`, `Select`, `Slider`, `ToggleGroup` | Tone/length/language cards, reservation capture, safety rules, fallback, draft/published preview, and phone mockup. |
+| `SETTINGS` | `settings` anchor-nav/replacement-`sections`/SaveBar/danger patterns; `Card`, `FormField`, `Popover`, `ToggleGroup`, `Slider`, `Progress` | Consumer-owned values/dirty/save adapter, real Negocio/WhatsApp/Avisos/Integraciones/Estado del servicio/Cuenta/Avanzado sections, role-aware forms, WhatsApp health, and account/legal links. |
 | `ONBOARDING` | `OnboardingBlock` progress reference; `Card`, `Button`, `Sheet`; a custom accessible progress indicator using the same pattern | Focused seven-step shell, autosave/resume, editable pack copies, live preview, simulator, readiness checks, and explicit milestones. |
 
 Keep ACME component source byte-identical where possible. Put the Wasistant

@@ -4,7 +4,7 @@
  * ACME-UI supplies the semantic-token architecture, component contracts, and
  * state model. This file supplies the Wasistant brand remap for a Tailwind v4
  * consumer. Raw color values belong only in this theme file; components should
- * consume the semantic tokens below. Synced with ACME-UI main at e9ef033;
+ * consume the semantic tokens below. Synced with ACME-UI main at 51db31a;
  * the token rules are unchanged since ed57e14, and radius-xs comes from a806161.
  *
  * Product scope: light only. ACME-UI's dark theme is intentionally not included

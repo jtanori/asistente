@@ -12,16 +12,22 @@
    and mock data consistent. Use desktop frames at 1440 px and mobile frames at
    375 px where requested.
 
-> ACME-UI synchronization re-checked against `e9ef033` (superseding `ed57e14`):
-> the restaurant-first Warm Operational SaaS plan, ten logical route groups, and
-> page/view boundaries remain unchanged. Current `settings.sections?`, auth
-> slots, and new primitives require the consumer adapters described in
-> `design-system/components.md`. The new `navbar`, `header`, and `footer` blocks
-> are chrome references, not replacements for Wasistant's operational shell.
-> Prompt 0 and the final polish prompt carry the canonical radius/token rules.
-> Prompt 19's split teal Login and Prompt 20's centered Change password remain
-> the product requirements; ACME's centered `AuthBlock` is not a silent
-> substitute for either flow.
+> ACME-UI synchronization re-checked against `51db31a` (superseding `e9ef033`
+> and `ed57e14`): the restaurant-first Warm Operational SaaS plan, ten logical
+> route groups, and page/view boundaries remain unchanged. The update adds
+> `toggle`, `toggle-group`, `slider`, `progress`, `alert`, and `scroll-area`
+> primitives, plus `auth` `formError?`, `crud` `ToggleGroup` filtering,
+> `dashboard` KPI goals/activity scroll area, `settings`
+> `ToggleGroup`/`Slider`/`Progress`, and safer mobile `sidebar` drawer state.
+> Current `settings.sections?`, auth slots, and new primitives require the
+> consumer adapters described in `design-system/components.md`; `settings`
+> still has fixed dirty/save values and `AuthBlock` still has no
+> change-password flow. The `navbar`, `header`, and `footer` blocks are chrome
+> references, not replacements for Wasistant's operational shell. Prompt 0 and
+> the final polish prompt carry the canonical radius/token rules. Prompt 19's
+> split teal Login and Prompt 20's centered Change password remain the product
+> requirements; ACME's centered `AuthBlock` is not a silent substitute for
+> either flow.
 
 ---
 
@@ -62,10 +68,14 @@ with a teal sparkle `✦`.
 
 Use ACME-UI's component language: Button variants and loading states; Card
 header/body/action slots; Badge status variants; FormField with accessible
-labels/errors; Input/Textarea/Select/Checkbox/Switch; accessible Tabs; Sheet,
-Dialog, AlertDialog, and Popover with focus management; DataState, Skeleton,
-Empty, and ErrorState with the order **pending → error → empty → success**;
-Sidebar and Page primitives with explicit scroll regions. Checkbox must use the
+labels/errors; Input/Textarea/Select/Checkbox/Switch; Alert for inline
+form-level/page notices; Progress for real progress; Slider for bounded values
+with the current value shown in text; accessible Tabs and ToggleGroup (filters
+or single choices without a tabpanel); Sheet, Dialog, AlertDialog, and Popover
+with focus management; DataState, Skeleton, Empty, and ErrorState with the
+order **pending → error → empty → success**; Sidebar and Page primitives with
+explicit scroll regions, and ScrollArea only for fixed-height feeds/lists.
+Checkbox must use the
 current canonical `rounded-xs` utility. Do not add `Kbd` or keyboard-shortcut
 hints: ACME-UI's current `Kbd` uses `font-mono` and `text-xs`, which conflicts
 with this product's no-monospace direction. Do not copy ACME's demo content or

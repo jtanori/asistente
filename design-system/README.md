@@ -91,14 +91,16 @@ white foreground. Re-run the ACME contrast check if any token is changed.
 The component recipes are in [`components.md`](./components.md). The main ACME
 UI pieces used by this product are:
 
-- **Actions:** Button, Badge, Avatar, Tooltip, Spinner.
+- **Actions:** Button, Badge, Avatar, Tooltip, Spinner, Toggle, ToggleGroup.
 - **Surfaces:** Card, Popover, Dialog, AlertDialog, DropdownMenu, Sheet, Tabs,
-  Table, Separator.
+  Table, Separator, ScrollArea.
 - **Forms:** Input, Textarea, Label, FormField, InputGroup (optional composite
-  fields), form (optional React Hook Form binding), Select, Checkbox, Switch.
+  fields), form (optional React Hook Form binding), Select, Checkbox, Switch,
+  Slider.
 - **Navigation:** Page primitives, Breadcrumb, Sidebar.
-- **States:** Empty, ErrorState, DataState, Skeleton.
-- **Feedback:** Sonner for transient success/error feedback.
+- **States:** Empty, ErrorState, DataState, Skeleton, Progress.
+- **Feedback:** Alert for inline status/errors, Sonner for transient
+  success/error feedback.
 
 ACME-UI also supplies `shell`, `dashboard`, `master-detail`, `three-column`,
 `settings`, `auth`, `crud`, `empty-first`, and the newer `navbar`, `header`, and
@@ -107,18 +109,28 @@ adaptation rules are recorded in
 [`components.md`](./components.md) and in
 `../docs/design/wasistant-page-inventory-and-acme-specs.md`.
 
-## ACME-UI sync — `e9ef033`
+## ACME-UI sync — `51db31a`
 
-Re-fetched `jtanori/acme-ui` `origin/main` at `e9ef033`; this supersedes the
-`ed57e14` and earlier `8ec509d` notes. The update adds `navbar`, `header`, and
-`footer` blocks. They are public/authenticated chrome references with consumer
-adaptations, not finished Wasistant pages. The ten logical route groups and
-page/view boundaries are unchanged, but current `settings.sections?`, auth
-slots, and new primitives require the consumer adapters described in
-`components.md`. `settings` still has fixed dirty/save values, and `AuthBlock`
-still lacks a change-password flow; neither is a finished Wasistant screen.
-The ACME docs build, type/registry/contrast checks, and style audits passed at
-this revision; no Wasistant CI render was run.
+Re-fetched `jtanori/acme-ui` `origin/main` at `51db31a`; this supersedes
+`e9ef033`, `ed57e14`, and earlier `8ec509d` notes. The update adds `toggle`,
+`toggle-group`, `slider`, `progress`, `alert`, and `scroll-area` primitives
+(registry now 57 items) and updates the `auth` (`formError?` alert), `crud`
+(`ToggleGroup` status filter and URL-state batching), `dashboard` (optional KPI
+goal with `Progress`, activity feed in `ScrollArea`), `settings`
+(`ToggleGroup` appearance picker, density `Slider`, billing storage `Progress`),
+and `sidebar` (separate mobile drawer state, closed/`inert` start, Escape/backdrop
+close, ref-counted scroll lock) blocks/primitives. The `navbar`, `header`, and
+`footer` blocks remain public/authenticated chrome references with consumer
+adaptations, not finished Wasistant pages.
+
+The ten logical route groups and page/view boundaries are unchanged, but
+current `settings.sections?`, auth slots, and new primitives require the
+consumer adapters described in `components.md`. `settings` still has fixed
+dirty/save values (now including `density`), and `AuthBlock` still lacks a
+change-password flow; neither is a finished Wasistant screen. The ACME docs
+build at this revision passed with 57 registry items and 88 static pages, and
+type/registry/contrast checks plus style audits passed; no Wasistant CI render
+was run.
 
 The earlier token rules remain in force: `--radius-xs: 0.25rem` (4 px),
 `rounded-xs` for Checkbox, `Kbd` at `text-xs`, and the strict
