@@ -4,10 +4,9 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Auth routes share the root layout with the legacy dashboard stylesheet.
- * Scope these explicit theme-token overrides to the auth shell so the legacy
- * unlayered element rules cannot leak crimson links/focus or system fonts into
- * the ACME-UI auth page, without restyling authenticated screens.
+ * ACME root layout owns the canonical theme for migrated routes; legacy
+ * globals.css lives in a separate root layout and is never loaded here.
+ * Keep explicit auth-shell token defaults for the centered auth wrapper.
  */
 .auth-shell {
   font-family: var(--ws-font-sans);
