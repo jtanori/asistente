@@ -98,11 +98,75 @@ async function writeArtifact(artifact) {
   await writeFile(manifestPath, `${JSON.stringify(artifact, null, 2)}\n`, "utf8");
 }
 
-async function downloadAsset(url, destination, label) {
+const STITCH_DOWNLOAD_HOSTS = new Set([
+  "stitch.googleapis.com",
+  "staging-stitch.sandbox.googleapis.com",
+]);
+
+function isStitchDownloadUrl(value) {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:"
+      && STITCH_DOWNLOAD_HOSTS.has(parsed.hostname)
+      && parsed.pathname.startsWith("/v1/")
+      && parsed.pathname.endsWith(":download");
+  } catch {
+    return false;
+  }
+}
+
+function isGoogleSignInUrl(value, baseUrl) {
+  try {
+    return new URL(value, baseUrl).hostname === "accounts.google.com";
+  } catch {
+    return false;
+  }
+}
+
+async function downloadAsset(url, destination, label, apiKey) {
   if (!url || typeof url !== "string") fail(`${label}: Stitch returned an empty download URL`);
-  const response = await fetch(url, { redirect: "follow" });
+  const stitchDownload = isStitchDownloadUrl(url);
+  if (stitchDownload && !apiKey) fail(`${label}: STITCH_API_KEY is required for this download URL`);
+
+  let response;
+  try {
+    response = await fetch(url, {
+      // Never forward the API key to a redirect target on another host.
+      redirect: stitchDownload ? "manual" : "follow",
+      headers: stitchDownload ? { "X-Goog-Api-Key": apiKey } : undefined,
+    });
+  } catch {
+    fail(`${label}: download request failed`);
+  }
+  // A manual redirect exposes its destination in Location even though the
+  // response itself is not ok. Check both that destination and a followed
+  // response URL before reporting a generic HTTP status error.
+  const redirectLocation = response.headers.get("location");
+  if ((redirectLocation && isGoogleSignInUrl(redirectLocation, url))
+    || (response.url && isGoogleSignInUrl(response.url, url))) {
+    fail(`${label}: download requires Google sign-in`);
+  }
   if (!response.ok) fail(`${label}: download failed with HTTP ${response.status}`);
-  const bytes = Buffer.from(await response.arrayBuffer());
+
+  let bytes;
+  if (stitchDownload) {
+    // Stitch DownloadFile returns JSON: HTML is UTF-8 dataString, while
+    // images carry base64 dataString plus imageMetadata.
+    let payload;
+    try {
+      payload = await response.json();
+    } catch {
+      fail(`${label}: Stitch download returned invalid JSON`);
+    }
+    if (typeof payload?.dataString !== "string") {
+      fail(`${label}: Stitch download response has no dataString`);
+    }
+    bytes = payload.imageMetadata
+      ? Buffer.from(payload.dataString, "base64")
+      : Buffer.from(payload.dataString, "utf8");
+  } else {
+    bytes = Buffer.from(await response.arrayBuffer());
+  }
   if (bytes.length === 0) fail(`${label}: download was empty`);
   await mkdir(path.dirname(destination), { recursive: true });
   await writeFile(destination, bytes);
@@ -179,8 +243,8 @@ async function main() {
       const imagePath = path.join(outputRoot, "screenshots", `${base}.png`);
       const htmlUrl = await screen.getHtml();
       const imageUrl = await screen.getImage();
-      const html = await downloadAsset(htmlUrl, htmlPath, `prompt ${item.prompt} HTML`);
-      const image = await downloadAsset(imageUrl, imagePath, `prompt ${item.prompt} image`);
+      const html = await downloadAsset(htmlUrl, htmlPath, `prompt ${item.prompt} HTML`, apiKey);
+      const image = await downloadAsset(imageUrl, imagePath, `prompt ${item.prompt} image`, apiKey);
       artifact.screens.push({
         prompt: item.prompt,
         device: item.device,
@@ -209,7 +273,7 @@ async function main() {
   }
 }
 
-export { defaultPlan, loadPromptSources, parsePromptSelection };
+export { defaultPlan, downloadAsset, loadPromptSources, parsePromptSelection };
 
 const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isDirectRun) {
