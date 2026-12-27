@@ -3,11 +3,15 @@
  * Token-parity gate for the canonical Wasistant consumer theme (@ab/ui).
  *
  * It verifies the pinned ACME contract manifest against packages/ui/src/theme.css:
- * - required semantic tokens are declared outside the .dark block (light-only);
- * - required @theme inline mappings exist and point at declared tokens;
+ * - baseline declarations are read only from top-level :root and @theme blocks;
+ * - required semantic tokens are declared outside any .dark block (light-only),
+ *   resolve through their var() chains, and are not hidden in conditional scopes;
+ * - every required @theme inline mapping exists across all such blocks and maps
+ *   exactly to var(target);
  * - required keyframes exist;
  * - required foreground/background pairs meet WCAG contrast thresholds;
- * - installed/wrapped component files do not use raw colors outside the theme.
+ * - installed/wrapped component files do not use raw colors, undefined tokens,
+ *   or missing theme mappings outside the canonical theme.
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
@@ -21,55 +25,94 @@ const defaults = {
   componentRoots: [path.join(packageRoot, "src")],
 };
 
+const DARK_CLASS = /\.dark(?![a-zA-Z0-9_-])/;
+const RAW_TAILWIND_PALETTE =
+  /\b(?:bg|text|border|ring|fill|stroke|outline|from|via|to|divide|shadow)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black)(?:-\d{2,3})?(?:\/\d+)?\b/;
+const COLOR_UTILITY =
+  /\b(?:bg|text|border|ring-offset|ring|fill|stroke|outline|from|via|to|divide|accent|caret|decoration|placeholder|shadow)-([a-z][a-z0-9-]*)(?:\/[0-9]+)?\b/g;
+const IGNORED_UTILITY_SUFFIXES = new Set([
+  "xs", "sm", "md", "lg", "xl", "2xl", "3xl", "base", "left", "center",
+  "right", "justify", "start", "end", "balance", "pretty", "wrap", "nowrap",
+  "clip", "ellipsis", "transparent", "current", "inherit", "none", "solid",
+  "dashed", "dotted", "double", "hidden", "collapse", "separate", "inset",
+  "offset", "auto", "full", "screen", "min", "max", "fit", "b", "t", "l",
+  "r", "x", "y", "e", "s", "w", "h", "radius",
+]);
+const RUNTIME_TOKEN_PREFIXES = ["radix-"];
+
 export function stripComments(css) {
   return css.replace(/\/\*[\s\S]*?\*\//g, "");
 }
 
-/** Remove balanced blocks whose selector contains `.dark`. */
+/** Remove balanced blocks whose selector contains `.dark`, including compound selectors. */
 export function removeDarkBlocks(css) {
   let output = "";
   let index = 0;
-  const darkRegex = /(^|[\s,}])\.dark\b[^{}]*\{/g;
+  let segmentStart = 0;
   while (index < css.length) {
-    darkRegex.lastIndex = index;
-    const match = darkRegex.exec(css);
-    if (!match) {
-      output += css.slice(index);
-      break;
+    if (css[index] !== "{") {
+      index += 1;
+      continue;
     }
-    const braceStart = css.indexOf("{", match.index + match[0].length - 1);
-    output += css.slice(index, match.index + (match[1] ? match[1].length : 0));
+    const prelude = css.slice(segmentStart, index);
     let depth = 0;
-    let cursor = braceStart;
+    let cursor = index;
     for (; cursor < css.length; cursor += 1) {
       if (css[cursor] === "{") depth += 1;
       else if (css[cursor] === "}") {
         depth -= 1;
-        if (depth === 0) {
-          cursor += 1;
-          break;
-        }
+        if (depth === 0) break;
       }
     }
-    index = cursor;
+    const body = css.slice(index + 1, cursor);
+    if (!DARK_CLASS.test(prelude)) {
+      output += prelude + "{" + removeDarkBlocks(body) + "}";
+    }
+    index = cursor + 1;
+    segmentStart = index;
   }
+  output += css.slice(segmentStart);
   return output;
 }
 
-export function findBalancedBlock(css, markerRegex) {
-  const match = markerRegex.exec(css);
-  if (!match) return null;
-  const start = css.indexOf("{", match.index);
-  if (start === -1) return null;
-  let depth = 0;
-  for (let i = start; i < css.length; i += 1) {
-    if (css[i] === "{") depth += 1;
-    else if (css[i] === "}") {
-      depth -= 1;
-      if (depth === 0) return css.slice(start + 1, i);
+function collectTopLevelBlocks(css) {
+  const blocks = [];
+  let index = 0;
+  let segmentStart = 0;
+  while (index < css.length) {
+    if (css[index] !== "{") {
+      index += 1;
+      continue;
     }
+    const rawPrelude = css.slice(segmentStart, index);
+    const lastSemicolon = rawPrelude.lastIndexOf(";");
+    const prelude = (lastSemicolon === -1 ? rawPrelude : rawPrelude.slice(lastSemicolon + 1)).trim();
+    let depth = 0;
+    let cursor = index;
+    for (; cursor < css.length; cursor += 1) {
+      if (css[cursor] === "{") depth += 1;
+      else if (css[cursor] === "}") {
+        depth -= 1;
+        if (depth === 0) break;
+      }
+    }
+    blocks.push({ prelude, body: css.slice(index + 1, cursor) });
+    index = cursor + 1;
+    segmentStart = index;
   }
-  return null;
+  return blocks;
+}
+
+/** Keep only declarations at the top level of a block body; nested rules are ignored. */
+function directDeclarationsText(body) {
+  let direct = "";
+  let depth = 0;
+  for (const char of body) {
+    if (char === "{") depth += 1;
+    else if (char === "}") depth -= 1;
+    else if (depth === 0) direct += char;
+  }
+  return direct;
 }
 
 export function parseDeclarations(css) {
@@ -82,14 +125,33 @@ export function parseDeclarations(css) {
   return declarations;
 }
 
+function isRootPrelude(prelude) {
+  return prelude.split(",").some((selector) => selector.trim() === ":root");
+}
+
 export function parseTheme(themeCss) {
   const withoutComments = stripComments(themeCss);
-  const hasDarkBlock = /(^|[\s,}])\.dark\b[^{}]*\{/.test(withoutComments);
   const nonDarkCss = removeDarkBlocks(withoutComments);
+  const hasDarkBlock = nonDarkCss !== withoutComments;
   const allDeclarations = parseDeclarations(withoutComments);
-  const declarations = parseDeclarations(nonDarkCss);
-  const themeInlineBlock = findBalancedBlock(nonDarkCss, /@theme\s+inline\s*\{/);
-  const themeInline = parseDeclarations(themeInlineBlock ?? "");
+  const declarations = new Map();
+  const themeInline = new Map();
+
+  for (const block of collectTopLevelBlocks(nonDarkCss)) {
+    const prelude = block.prelude;
+    if (isRootPrelude(prelude)) {
+      for (const [name, value] of parseDeclarations(directDeclarationsText(block.body))) {
+        declarations.set(name, value);
+      }
+    } else if (/^@theme(?:\s+inline)?$/.test(prelude)) {
+      const direct = parseDeclarations(directDeclarationsText(block.body));
+      for (const [name, value] of direct) declarations.set(name, value);
+      if (/^@theme\s+inline$/.test(prelude)) {
+        for (const [name, value] of direct) themeInline.set(name, value);
+      }
+    }
+  }
+
   const keyframes = new Set(
     [...nonDarkCss.matchAll(/@keyframes\s+([a-z0-9-]+)/gi)].map((match) => match[1])
   );
@@ -112,6 +174,7 @@ export function resolveValue(name, declarations, seen = new Set()) {
   const resolved = raw.replace(/var\((--[a-z0-9-]+)\)/gi, (_, ref) =>
     resolveValue(ref, declarations, new Set(seen))
   );
+  if (/var\(/i.test(resolved)) throw new Error(`unresolved var() in ${name}: ${resolved}`);
   return resolved;
 }
 
@@ -143,38 +206,120 @@ export function contrastRatio(foreground, background) {
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
-function walkFiles(directory, files = []) {
+function walkFiles(directory, files, scanErrors) {
   let entries;
   try {
     entries = readdirSync(directory);
-  } catch {
-    return files;
+  } catch (error) {
+    scanErrors.push(
+      `cannot scan component directory ${directory}: ${error.code ?? error.message}`
+    );
+    return;
   }
   for (const entry of entries) {
     const full = path.join(directory, entry);
-    if (statSync(full).isDirectory()) walkFiles(full, files);
+    let stats;
+    try {
+      stats = statSync(full);
+    } catch (error) {
+      scanErrors.push(`cannot stat ${full}: ${error.code ?? error.message}`);
+      continue;
+    }
+    if (stats.isDirectory()) walkFiles(full, files, scanErrors);
     else if (/\.(?:css|js|jsx|ts|tsx|mjs|cjs)$/.test(entry)) files.push(full);
   }
-  return files;
 }
 
-export function scanRawColors(roots, themePaths) {
+function normalizeColorSuffix(suffix) {
+  return suffix.replace(/^[trblxyse]-/, "");
+}
+
+export function scanComponents(roots, themePaths, parsed) {
   const ignoredThemes = new Set(
     (Array.isArray(themePaths) ? themePaths : [themePaths]).map((value) => path.resolve(value))
   );
   const errors = [];
-  const files = roots.flatMap((root) => walkFiles(root));
+  const files = [];
+  for (const root of roots) walkFiles(root, files, errors);
+  const seen = new Set();
+  const push = (message) => {
+    if (!seen.has(message)) {
+      seen.add(message);
+      errors.push(message);
+    }
+  };
+
   for (const file of files) {
+    const relative = path.relative(process.cwd(), file);
     if (ignoredThemes.has(path.resolve(file))) continue;
     const text = stripComments(readFileSync(file, "utf8"));
     const lines = text.split("\n");
     lines.forEach((line, index) => {
+      if (
+        /#[0-9a-f]{3,8}\b/i.test(line) ||
+        /\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\(/i.test(line) ||
+        RAW_TAILWIND_PALETTE.test(line)
+      ) {
+        push(`raw color outside theme: ${relative}:${index + 1}`);
+      }
+
+      const referenced = new Set();
+      for (const match of line.matchAll(/\bvar\(\s*--([a-z0-9-]+)/g)) referenced.add(match[1]);
+      for (const match of line.matchAll(/\(--([a-z0-9-]+)\)/g)) referenced.add(match[1]);
+      for (const token of referenced) {
+        if (RUNTIME_TOKEN_PREFIXES.some((prefix) => token.startsWith(prefix))) continue;
+        const name = `--${token}`;
+        if (!parsed.declarations.has(name)) {
+          push(`component references undefined token ${name}: ${relative}:${index + 1}`);
+        }
+      }
+
+      for (const match of line.matchAll(COLOR_UTILITY)) {
+        const utility = match[0];
+        let suffix = match[1];
+        if (suffix.startsWith("[") || suffix.startsWith("(") || /^\d/.test(suffix)) continue;
+        if (/^(?:opacity|gradient|clip|origin|repeat|size|position|blend)-/.test(suffix)) continue;
+        if (suffix.startsWith("offset-")) suffix = suffix.slice("offset-".length);
+        suffix = normalizeColorSuffix(suffix);
+        if (/^\d/.test(suffix) || /^offset-\d+$/.test(suffix)) continue;
+        if (IGNORED_UTILITY_SUFFIXES.has(suffix)) continue;
+        const mapping = `--color-${suffix}`;
+        if (!parsed.themeInline.has(mapping)) {
+          push(
+            `component consumes color utility ${utility} without @theme inline mapping ${mapping}: ${relative}:${index + 1}`
+          );
+          continue;
+        }
+        const value = parsed.themeInline.get(mapping).trim();
+        const targetMatch = /^var\((--[a-z0-9-]+)\)$/.exec(value);
+        if (!targetMatch) {
+          push(`mapping ${mapping} must be exactly var(--token): ${relative}:${index + 1}`);
+        } else if (!parsed.declarations.has(targetMatch[1])) {
+          push(
+            `component consumes ${utility} but ${mapping} targets undefined token ${targetMatch[1]}: ${relative}:${index + 1}`
+          );
+        }
+      }
+    });
+  }
+  return errors;
+}
+
+export function scanRawColors(roots, themePaths) {
+  const errors = [];
+  const ignoredThemes = new Set(
+    (Array.isArray(themePaths) ? themePaths : [themePaths]).map((value) => path.resolve(value))
+  );
+  const files = [];
+  for (const root of roots) walkFiles(root, files, errors);
+  for (const file of files) {
+    if (ignoredThemes.has(path.resolve(file))) continue;
+    const text = stripComments(readFileSync(file, "utf8"));
+    text.split("\n").forEach((line, index) => {
       const hasRawColor =
         /#[0-9a-f]{3,8}\b/i.test(line) ||
         /\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\(/i.test(line) ||
-        /\b(?:bg|text|border|ring|fill|stroke|outline|from|via|to|divide|shadow)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black)(?:-\d{2,3})?(?:\/\d+)?\b/.test(
-          line
-        );
+        RAW_TAILWIND_PALETTE.test(line);
       if (hasRawColor) {
         errors.push(`raw color outside theme: ${path.relative(process.cwd(), file)}:${index + 1}`);
       }
@@ -198,11 +343,19 @@ export function checkTheme(options = {}) {
   for (const token of manifest.requiredTokens ?? []) {
     const name = `--${token}`;
     if (!parsed.declarations.has(name)) {
-      if (parsed.allDeclarations.has(name)) {
+      if (parsed.allDeclarations.has(name) && parsed.hasDarkBlock) {
         errors.push(`required token ${name} is declared only inside a dark block`);
+      } else if (parsed.allDeclarations.has(name)) {
+        errors.push(`required token ${name} is not in baseline :root/@theme scope`);
       } else {
         errors.push(`missing required token ${name}`);
       }
+      continue;
+    }
+    try {
+      resolveValue(name, parsed.declarations);
+    } catch (error) {
+      errors.push(`required token ${name} cannot resolve: ${error.message}`);
     }
   }
 
@@ -211,8 +364,8 @@ export function checkTheme(options = {}) {
       errors.push(`missing required @theme inline mapping ${mapping}`);
       continue;
     }
-    const value = parsed.themeInline.get(mapping);
-    if (!new RegExp(`var\\(${target.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\)`).test(value)) {
+    const value = parsed.themeInline.get(mapping).trim();
+    if (value !== `var(${target})`) {
       errors.push(`${mapping} must map to var(${target}), found ${value}`);
     }
     if (!parsed.declarations.has(target)) {
@@ -240,7 +393,7 @@ export function checkTheme(options = {}) {
     }
   }
 
-  errors.push(...scanRawColors(componentRoots, [themePath, defaults.themePath]));
+  errors.push(...scanComponents(componentRoots, [themePath, defaults.themePath], parsed));
 
   return {
     errors,
@@ -275,7 +428,9 @@ const invokedDirectly =
 if (invokedDirectly) {
   const result = checkTheme(parseArgs(process.argv.slice(2)));
   if (result.errors.length > 0) {
-    console.error(`[token-parity] ${result.errors.length} failure(s) against ACME ${result.summary.pinnedCommit}:`);
+    console.error(
+      `[token-parity] ${result.errors.length} failure(s) against ACME ${result.summary.pinnedCommit}:`
+    );
     for (const error of result.errors) console.error(`  ✗ ${error}`);
     process.exitCode = 1;
   } else {

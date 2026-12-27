@@ -50,8 +50,8 @@ before generating more screens.
 
 ACME-UI's three-layer model is preserved:
 
-1. **Primitives:** raw brand values are allowed only in the consumer theme (in
-   this exploration folder, `tokens.css`; in production, `packages/ui/src/theme.css`).
+1. **Primitives:** raw brand values are allowed only in the canonical consumer
+   theme at `../packages/ui/src/theme.css`.
 2. **Semantic tokens:** `background`, `foreground`, `card`, `primary`,
    `muted`, `accent`, `warning`, `info`, `success`, `border`, `sidebar-*`, and
    the Wasistant-specific soft-surface pairs.

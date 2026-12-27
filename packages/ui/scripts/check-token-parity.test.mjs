@@ -72,6 +72,91 @@ test("presence of a .dark block fails the light-only contract", () => {
   }
 });
 
+test("compound .dark selectors fail the light-only contract and are excluded from baseline", () => {
+  const fixture = tempFixture(
+    `:root { --primary: #0f766e; } html.dark { --primary: #fff; --scrim: #000; }`,
+    {
+      lightOnly: { included: false },
+      requiredTokens: ["primary", "scrim"],
+      requiredThemeMappings: { "--color-primary": "--primary" },
+      requiredContrastPairs: [{ foreground: "--primary", background: "--background", min: 1 }],
+    }
+  );
+  try {
+    const result = checkTheme(fixture.options);
+    assert.ok(result.errors.some((error) => error.includes("must remain light-only")));
+    assert.ok(result.errors.some((error) => error.includes("required token --scrim is declared only inside a dark block")));
+  } finally {
+    fixture.cleanup();
+  }
+});
+
+test("conditional declarations do not satisfy baseline tokens", () => {
+  const fixture = tempFixture(
+    `:root { --background: #fff; --foreground: #111; } @media (prefers-color-scheme: dark) { :root { --primary: #000; } }`,
+    {
+      requiredTokens: ["background", "foreground", "primary"],
+      requiredThemeMappings: { "--color-primary": "--primary" },
+    }
+  );
+  try {
+    const result = checkTheme(fixture.options);
+    assert.ok(result.errors.some((error) => error.includes("required token --primary is not in baseline")));
+  } finally {
+    fixture.cleanup();
+  }
+});
+
+test("all @theme inline blocks are merged and mappings must be exact var(target)", () => {
+  const fixture = tempFixture(
+    `:root { --primary: #0f766e; } @theme inline { --color-primary: var(--primary); } @theme inline { --color-muted: var(--primary) / 50%; }`,
+    {
+      requiredTokens: ["primary"],
+      requiredThemeMappings: { "--color-primary": "--primary", "--color-muted": "--muted" },
+    }
+  );
+  try {
+    const result = checkTheme(fixture.options);
+    assert.ok(result.errors.some((error) => error.includes("--color-muted must map to var(--muted)")));
+  } finally {
+    fixture.cleanup();
+  }
+});
+
+test("component token references must resolve to the theme and mappings", () => {
+  const fixture = tempFixture(`:root { --primary: #0f766e; } @theme inline { --color-primary: var(--primary); }`, {}, {
+    "components/Good.tsx": `const ok = "bg-primary text-primary";\n`,
+  });
+  try {
+    assert.deepEqual(checkTheme(fixture.options).errors, []);
+  } finally {
+    fixture.cleanup();
+  }
+  const bad = tempFixture(`:root { --primary: #0f766e; } @theme inline { --color-primary: var(--primary); }`, {}, {
+    "components/Bad.tsx": `const bad = "bg-missing text-primary";\nconst raw = "color: var(--unknown-token)";\n`,
+  });
+  try {
+    const result = checkTheme(bad.options);
+    assert.ok(result.errors.some((error) => error.includes("without @theme inline mapping --color-missing")));
+    assert.ok(result.errors.some((error) => error.includes("undefined token --unknown-token")));
+  } finally {
+    bad.cleanup();
+  }
+});
+
+test("a missing component scan directory fails loudly", () => {
+  const fixture = tempFixture(`:root { --primary: #0f766e; }`);
+  try {
+    const result = checkTheme({
+      ...fixture.options,
+      componentRoots: [path.join(fixture.dir, "does-not-exist")],
+    });
+    assert.ok(result.errors.some((error) => error.includes("cannot scan component directory")));
+  } finally {
+    fixture.cleanup();
+  }
+});
+
 test("missing @theme inline mapping fails", () => {
   const fixture = tempFixture(`:root { --primary: #0f766e; }`, {
     requiredTokens: ["primary"],
