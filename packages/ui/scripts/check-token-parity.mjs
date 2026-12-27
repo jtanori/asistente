@@ -166,16 +166,60 @@ export function parseTheme(themeCss) {
   };
 }
 
+function resolveVariables(input, declarations, seen) {
+  let output = "";
+  let index = 0;
+  while (index < input.length) {
+    const start = input.toLowerCase().indexOf("var(", index);
+    if (start === -1) {
+      output += input.slice(index);
+      break;
+    }
+    output += input.slice(index, start);
+    let depth = 0;
+    let cursor = start + 3;
+    for (; cursor < input.length; cursor += 1) {
+      if (input[cursor] === "(") depth += 1;
+      else if (input[cursor] === ")") {
+        depth -= 1;
+        if (depth === 0) break;
+      }
+    }
+    if (cursor >= input.length) throw new Error(`unterminated var() in ${input}`);
+    const inner = input.slice(start + 4, cursor);
+    let comma = -1;
+    let innerDepth = 0;
+    for (let i = 0; i < inner.length; i += 1) {
+      if (inner[i] === "(") innerDepth += 1;
+      else if (inner[i] === ")") innerDepth -= 1;
+      else if (inner[i] === "," && innerDepth === 0) {
+        comma = i;
+        break;
+      }
+    }
+    const ref = inner.slice(0, comma === -1 ? inner.length : comma).trim();
+    const fallback = comma === -1 ? null : inner.slice(comma + 1).trim();
+    if (!/^--[a-z0-9-]+$/i.test(ref)) {
+      output += `var(${inner})`;
+    } else if (declarations.has(ref)) {
+      output += resolveValue(ref, declarations, new Set(seen));
+    } else if (fallback !== null) {
+      output += resolveVariables(fallback, declarations, seen);
+    } else {
+      throw new Error(`undefined token ${ref}`);
+    }
+    index = cursor + 1;
+  }
+  if (/var\(/i.test(output)) throw new Error(`unresolved var() in value: ${output}`);
+  return output;
+}
+
 export function resolveValue(name, declarations, seen = new Set()) {
   if (seen.has(name)) throw new Error(`circular token reference at ${name}`);
   if (!declarations.has(name)) throw new Error(`undefined token ${name}`);
-  seen.add(name);
-  const raw = declarations.get(name);
-  const resolved = raw.replace(/var\((--[a-z0-9-]+)\)/gi, (_, ref) =>
-    resolveValue(ref, declarations, new Set(seen))
-  );
-  if (/var\(/i.test(resolved)) throw new Error(`unresolved var() in ${name}: ${resolved}`);
-  return resolved;
+  const nextSeen = new Set(seen);
+  nextSeen.add(name);
+  return resolveVariables(declarations.get(name), declarations, nextSeen);
 }
 
 function parseHex(value) {

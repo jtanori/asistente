@@ -208,6 +208,10 @@ test("contrast failure is detected and var chains resolve", () => {
     const parsed = parseTheme(`:root { --a: #fff; --b: var(--a); }`);
     assert.equal(resolveValue("--b", parsed.declarations), "#fff");
     assert.ok(contrastRatio("#ffffff", "#000000") > 20);
+    const fallback = parseTheme(`:root { --a: var(--missing, #000); --b: var(--a); --c: var(--c); }`);
+    assert.equal(resolveValue("--b", fallback.declarations), "#000");
+    assert.throws(() => resolveValue("--missing", fallback.declarations), /undefined token --missing/);
+    assert.throws(() => resolveValue("--c", fallback.declarations), /circular token reference at --c/);
   } finally {
     fixture.cleanup();
   }
