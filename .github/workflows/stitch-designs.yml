@@ -15,7 +15,7 @@ on:
         default: "0-20"
         type: string
       device_type:
-        description: "Blank uses primary desktop/mobile screens from the manifest; otherwise DESKTOP, MOBILE, TABLET, or AGNOSTIC"
+        description: "Blank plans desktop-only (1440 px) for now; otherwise DESKTOP, MOBILE, TABLET, or AGNOSTIC for an explicit later pass"
         required: false
         default: ""
         type: string

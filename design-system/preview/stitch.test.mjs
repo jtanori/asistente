@@ -4,6 +4,8 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
+  DEFAULT_STITCH_DEVICE,
+  defaultPlan,
   downloadStitchAsset,
   normalizeFileRef,
   parseDownloadFileResult,
@@ -256,4 +258,23 @@ test("downloadStitchAsset falls back to signed URL when download_file fails", as
   } finally {
     fixture.cleanup();
   }
+});
+
+test("defaultPlan schedules desktop-only screens for the current phase", () => {
+  assert.equal(DEFAULT_STITCH_DEVICE, "DESKTOP");
+  assert.deepEqual(defaultPlan([0, 1, 11], "DESKTOP", true), [
+    { prompt: 0, device: "DESKTOP" },
+    { prompt: 1, device: "DESKTOP" },
+    { prompt: 11, device: "DESKTOP" },
+  ]);
+  assert.deepEqual(defaultPlan([3], "DESKTOP", true), [
+    { prompt: 3, device: "DESKTOP" },
+  ]);
+});
+
+test("defaultPlan honors an explicit future device override", () => {
+  assert.deepEqual(defaultPlan([1, 11], "MOBILE", false), [
+    { prompt: 1, device: "MOBILE" },
+    { prompt: 11, device: "MOBILE" },
+  ]);
 });

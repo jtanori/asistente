@@ -74,19 +74,15 @@ async function loadPromptSources() {
   return sources;
 }
 
+export const DEFAULT_STITCH_DEVICE = "DESKTOP";
+
 function defaultPlan(promptNumbers, deviceType, useManifestDevices) {
-  if (!useManifestDevices || (deviceType !== "DESKTOP" && deviceType !== "MOBILE")) {
+  if (!useManifestDevices) {
     return promptNumbers.map((prompt) => ({ prompt, device: deviceType }));
   }
-  const plan = [];
-  for (const prompt of promptNumbers) {
-    const devices = [...new Set(manifest.screens
-      .filter((screen) => screen.stitch && screen.prompts.includes(prompt))
-      .map((screen) => screen.device))];
-    // A prompt with no primary fixture still gets one explicit request.
-    for (const device of devices.length > 0 ? devices : [deviceType]) plan.push({ prompt, device });
-  }
-  return plan;
+  // Current phase is desktop-only: blank/manifest planning never schedules
+  // MOBILE fixtures unless the operator explicitly sets STITCH_DEVICE_TYPE.
+  return promptNumbers.map((prompt) => ({ prompt, device: DEFAULT_STITCH_DEVICE }));
 }
 
 function safeFilename(value) {

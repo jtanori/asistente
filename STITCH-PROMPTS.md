@@ -16,8 +16,34 @@
 3. Each prompt describes one page or one clearly bounded view. All screens are
    static design mocks unless the prompt says otherwise; do not wire real APIs.
 4. Keep the restaurant mock tenant, Spanish UI copy, colors, typography, sidebar,
-   and mock data consistent. Use desktop frames at 1440 px and mobile frames at
-   375 px where requested.
+   and mock data consistent. Use **desktop frames at 1440 px only** for the
+   current sequence. Do not request or generate 375 px mobile frames yet.
+
+## Current scope: desktop-only (mobile deferred)
+
+The current Stitch sequence replaces the existing Wasistant UI with the actual
+ACME-UI-based product screens. For now it is **Web / desktop at 1440 px only**:
+mixing `1440 px and 375 px` in one prompt makes Stitch choose one frame/device
+and produces screens that do not match the production composition.
+
+Mobile generation is deferred until a later explicit pass. Per Stitch's official
+[Device Types documentation](https://stitch.google.com/docs/learn/device-types):
+
+- Stitch projects choose a primary design surface at creation (**App** vs
+  **Web**) and keep generating screens for that mode. App mode favors vertical
+  scrolling, bottom navigation, and stacked content; Web mode favors top
+  navigation and multi-column grids.
+- To generate mobile later, **translate instead of resizing**: create a separate
+  project in the intended target mode (or follow the docs' same-project
+  Preview > Device Type flow with manual frame resizing), attach the existing
+  desktop screenshot as a reference image, and write a translation prompt that
+  explicitly changes navigation, content priority, and grid density for the
+  smaller surface.
+- The Stitch SDK generation call also accepts `deviceType`
+  (`DESKTOP`, `MOBILE`, `TABLET`, `AGNOSTIC`); the CI runner intentionally
+  defaults its manifest plan to desktop-only for this phase. Static design
+  previews may still capture mobile fixtures, but mobile Stitch generation must
+  wait for explicit approval.
 
 > ACME-UI synchronization re-checked against `8448a17` (superseding
 > `0bb0a17`, `51db31a`, `e9ef033`, and `ed57e14`); the stable Railway registry
@@ -31,12 +57,21 @@
 > Upstream theme contract/checker is covered: all 116 required tokens present;
 > ink `#1E2126` on `#F7F8F4` gives 15.14:1 and official `check-theme
 > --light-only` passes.
-> `settings` default values, `dashboard`, and `AuthBlock` change-password remain
-> limited; consumer adapters remain as described in
-> `design-system/components.md`. Prompt 0 and the final polish prompt carry the
-> canonical radius/token rules. Prompt 19's split teal Login and Prompt 20's
-> centered Change password remain the product requirements; ACME's centered
-> `AuthBlock` is not a silent substitute for either flow.
+> `settings` default values and `dashboard` remain limited; consumer adapters
+> remain as described in `design-system/components.md`. Prompt 0 and the final
+> polish prompt carry the canonical radius/token rules.
+>
+> **Auth/Stitch update (2026-12-27):** the user approved a desktop-only Stitch
+> sequence that designs the replacement UI with the actual ACME-UI components.
+> Prompt 19 (Login) and Prompt 20 (Change password) now use the centered
+> Wasistant auth composition built on ACME-UI auth primitives; the old
+> split-teal Login concept is retired. The deployed ACME registry has advanced
+> from the `8448a17` theme/plan pin to include the expanded `auth` block
+> (`61cfcde`, deployed from `5cbec58`): login, register, recovery,
+> reset-password, verification, and change-password modes with password
+> visibility controls. Wasistant composes its own wrappers to preserve the
+> existing email-bearing change-password flow and avoid unbacked remember-me
+> behavior; a full ACME plan resync remains follow-up work.
 
 ---
 
@@ -130,12 +165,10 @@ Menú, and Conocimiento. Follow ACME-UI's current token-leakage guardrail in
 implementation: use semantic theme tokens and canonical Tailwind utilities,
 not hardcoded hex utilities or arbitrary radius/type/dimension classes.
 
-### Mobile shell
+### Desktop-only generation
 
-At 375 px, use a compact app bar, a full navigation drawer, and bottom tabs:
-`Inicio · Bandeja · Reservas · Menú · Más`. `Más` contains Conocimiento,
-Asistente, Ajustes, Probar asistente, and the account menu. Conversation details
-use a back button; context and lead details open as a bottom sheet.
+Do not generate a mobile shell in this pass. Mobile generation
+is deferred to a later mobile-design pass.
 
 ### Badge rules
 
@@ -171,10 +204,10 @@ hours saved, revenue recovered, or response-time metrics.
 
 ### Output for this prompt
 
-Generate the semantic design system, the desktop shell at 1440 px, and the mobile
-shell at 375 px. Put a neutral content placeholder in the main area; do not
-create all pages yet. Annotate Button, Card, Badge, FormField, Tabs, Sheet,
-DataState, Sidebar, and PageHeader. The next prompt creates Inicio.
+Generate the semantic design system and the desktop shell at 1440 px only. Put a
+neutral content placeholder in the main area; do not create all pages or mobile
+frames yet. Annotate Button, Card, Badge, FormField, Tabs, Sheet, DataState,
+Sidebar, and PageHeader. The next prompt creates Inicio.
 
 ---
 
@@ -203,10 +236,8 @@ so omit the alert.
    and a secondary **Menú por revisar** card with `2 platillos por revisar` and
    `Revisar menú`.
 
-Create the desktop 1440 px version and a mobile 375 px version. Mobile order:
-alert if present, human attention, pending reservations (2–3 rows), 2×2 metrics,
-Por enseñar, then secondary cards. Bottom nav remains Inicio · Bandeja · Reservas
-· Menú · Más. Static mock only; do not confirm a reservation from Inicio.
+Create only the desktop 1440 px version. Static mock only; do not confirm a
+reservation from Inicio or generate a mobile frame.
 
 ---
 
@@ -251,23 +282,25 @@ Static mock, Spanish UI. Preserve the exact Prompt 0 shell and colors.
 
 ---
 
-## PROMPT 3 — Bandeja mobile
+## PROMPT 3 — Bandeja desktop states
 
-In the same Wasistant project, create only the **375 px mobile Bandeja thread**
-for Ana López. Use the same conversation content as Prompt 2.
+In the same Wasistant project, create the **desktop 1440 px Bandeja human-handoff
+state** for Sophia Miller. Keep the exact same three-column shell as Prompt 2
+(320 px conversation list, flexible chat thread, 300 px context panel); do not
+generate a mobile frame.
 
-Use a full-screen chat layout with a contextual top bar: back arrow, `Bandeja`,
-Ana's avatar/name, `Por confirmar` badge, and an info `Detalles` button. Show the
-same customer and AI bubbles, including `Aún no está confirmada`.
+- In the list, Sophia Miller is selected with the amber `Necesita atención` badge.
+- In the thread, show an English allergy question and the assistant's clear
+  escalation reply: the assistant does not guess whether a dish is safe and says
+  a person will confirm.
+- Replace the AI-only composer with a staff takeover state: a clear banner that
+  the conversation needs a person, an enabled message input, and `Enviar` plus a
+  secondary `Devolver al asistente` action where appropriate.
+- In the context panel, show the customer's language, the allergy topic, and
+  the captured reservation details if present, without claiming a table is
+  confirmed.
 
-Add a sticky bottom action area with `✦ El asistente IA está atendiendo la
-conversación`, a full-width teal `Tomar conversación` button, and a disabled
-message input with `Enviar`. `Detalles` opens a bottom sheet containing the
-captured reservation fields and activity. Do not show the desktop three columns
-or force horizontal scrolling.
-
-Static mock only. Keep the composer thumb-friendly and do not cover it with the
-bottom navigation.
+Static mock only; preserve the desktop shell and do not show mobile bottom tabs.
 
 ---
 
@@ -296,8 +329,8 @@ Right detail for Ana:
 - Staff actions: `Confirmar`, `Proponer otra hora`, `Sin lugar`.
 - A note that confirmation happens here, not from Inicio.
 
-Create desktop 1440 px and mobile 375 px versions. On mobile, use list → detail
-or a bottom sheet; keep incomplete requests separate and quieter. Static mock.
+Create only the desktop 1440 px version. Keep incomplete requests separate and
+quieter. Static mock; do not generate a mobile frame.
 
 ---
 
@@ -321,13 +354,13 @@ Cards show customer, requested date/time, party size, and area when supplied.
 Use a minimal Monday/Trello-like drag-and-drop visual style, but this is a static
 mock. Clicking a card opens the detail from Prompt 4; do not put a direct
 `Confirmar` action on Inicio or make the board a second conversation inbox.
-Also specify the mobile stacked/list fallback.
+Keep this view desktop-only at 1440 px.
 
 ---
 
 ## PROMPT 6 — Menú / Catalog
 
-In the same Wasistant project, create **MENÚ / CATALOG** at 1440 px and 375 px.
+In the same Wasistant project, create **MENÚ / CATALOG** at 1440 px only.
 Use the stable logical route `/app/catalog` for the later implementation.
 
 Desktop composition:
@@ -351,7 +384,7 @@ loading/error/empty states in the spec. Static mock only.
 
 ## PROMPT 7 — Conocimiento + bilingual editor
 
-In the same Wasistant project, create **CONOCIMIENTO** at 1440 px and 375 px.
+In the same Wasistant project, create **CONOCIMIENTO** at 1440 px only.
 Use a master-detail layout with local tabs `Preguntas | Información y políticas |
 Por enseñar`; Preguntas is selected for this prompt.
 
@@ -404,15 +437,15 @@ Información y políticas:
 - Opening hours belong here; timezone remains in Ajustes. Do not duplicate those
   forms.
 
-Create desktop and mobile compositions with the same warm cards and clear
-status badges. Static mock only.
+Create the desktop 1440 px composition with the same warm cards and clear status
+badges. Static mock only; do not generate a mobile frame.
 
 ---
 
 ## PROMPT 9 — Asistente configuration + live preview
 
-In the same Wasistant project, create **ASISTENTE CONFIGURATION** at 1440 px and
-375 px. Use an internal subnav, center form, and right live phone preview.
+In the same Wasistant project, create **ASISTENTE CONFIGURATION** at 1440 px
+only. Use an internal subnav, center form, and right live phone preview.
 
 Internal subnav: `Personalidad`, `Reservas`, `Atención humana`, `Si no sabe`.
 Personalidad is selected for this screen. Group the older `Qué hace` and `Datos
@@ -446,9 +479,9 @@ activates the live assistant. Static mock only.
 
 ## PROMPT 10 — Probar asistente simulator
 
-In the same Wasistant project, create **PROBAR ASISTENTE** as a right slide-over
-sheet around 480 px over a dimmed Bandeja background, plus a full-screen mobile
-version. This is not a real WhatsApp conversation.
+In the same Wasistant project, create **PROBAR ASISTENTE** at desktop 1440 px as
+a right slide-over sheet around 480 px over a dimmed Bandeja background. This is
+not a real WhatsApp conversation; do not generate a mobile frame.
 
 Header: `Probar asistente`, `Borrador | Publicado` selector with Borrador selected,
 and `Reiniciar`.
@@ -474,8 +507,8 @@ Static mock with accessible sheet focus/close behavior.
 ## PROMPT 11 — Onboarding step 1: Tu negocio
 
 In the same Wasistant design system, create **ONBOARDING STEP 1 — TU NEGOCIO** as
-a focused full-screen experience **without the operational sidebar**, at 1440 px
-and 375 px.
+a focused desktop full-screen experience **without the operational sidebar**, at
+1440 px only.
 
 Header: `✦ Wasistant`, `Casa Pelícano`, `Paso 1 de 7 · Tu negocio`, progress bar,
 autosave indicator `Guardado automáticamente ✓`, and `Salir y continuar después`.
@@ -491,17 +524,17 @@ Left form:
   default language.
 
 Right: the same live phone preview showing the Casa Pelícano assistant greeting.
-Bottom actions: `Atrás` disabled, `Continuar` teal, autosave note. Mobile uses one
-section at a time, sticky `Atrás / Continuar`, and a collapsible preview drawer.
-Selecting a vertical creates editable draft copies; it does not publish anything.
+Bottom actions: `Atrás` disabled, `Continuar` teal, autosave note. Selecting a
+vertical creates editable draft copies; it does not publish anything. Do not
+generate a mobile frame.
 
 ---
 
 ## PROMPT 12 — Onboarding step 2: Horarios y reglas
 
 In the same focused onboarding project, create **STEP 2 — HORARIOS Y REGLAS** at
-1440 px and 375 px. Keep the header, progress, autosave, exit, and live preview
-from Prompt 11; update the step to `Paso 2 de 7`.
+1440 px only. Keep the header, progress, autosave, exit, and live preview from
+Prompt 11; update the step to `Paso 2 de 7`.
 
 Form:
 
@@ -527,7 +560,7 @@ Bottom actions preserve entered data; `Continuar` saves a draft, not publication
 ## PROMPT 13 — Onboarding step 3: Tu menú
 
 In the same focused onboarding project, create **STEP 3 — TU MENÚ** at 1440 px
-and 375 px. Update the progress to `Paso 3 de 7` and retain the shell/preview.
+only. Update the progress to `Paso 3 de 7` and retain the shell/preview.
 
 Form:
 
@@ -549,7 +582,7 @@ answers that depend on missing data remain drafts or go to a person. Include
 ## PROMPT 14 — Onboarding step 4: Revisa lo que sabe
 
 In the same focused onboarding project, create **STEP 4 — REVISA LO QUE SABE** at
-1440 px and 375 px. Update progress to `Paso 4 de 7`.
+1440 px only. Update progress to `Paso 4 de 7`.
 
 Show two groups:
 
@@ -573,7 +606,7 @@ Retain the live preview and bottom navigation.
 ## PROMPT 15 — Onboarding step 5: Cómo responderá
 
 In the same focused onboarding project, create **STEP 5 — CÓMO RESPONDERÁ** at
-1440 px and 375 px. Update progress to `Paso 5 de 7`.
+1440 px only. Update progress to `Paso 5 de 7`.
 
 Form sections:
 
@@ -600,7 +633,7 @@ actions save drafts and preserve data.
 ## PROMPT 16 — Onboarding step 6: Pruébalo
 
 In the same focused onboarding project, create **STEP 6 — PRUÉBALO** at 1440 px
-and 375 px. Update progress to `Paso 6 de 7`.
+only. Update progress to `Paso 6 de 7`.
 
 Embed the safe simulator using the **draft configuration**. No real WhatsApp
 messages are sent. Offer one-click scenarios:
@@ -617,15 +650,15 @@ recibida, no confirmada`; the allergy scenario must escalate to a person.
 
 A bad answer links directly to `Editar horarios`, `Editar conocimiento`, or
 `Revisar comportamiento`. Require only the lightweight reservation smoke test,
-not the platform's entire safety QA suite. Keep the focused header, preview/drawer
-behavior on mobile, autosave, and bottom actions.
+not the platform's entire safety QA suite. Keep the focused desktop header, live preview,
+autosave, and bottom actions. Do not generate a mobile frame.
 
 ---
 
 ## PROMPT 17 — Onboarding step 7: Revisa, conecta y publica
 
 In the same focused onboarding project, create **STEP 7 — REVISA, CONECTA Y
-PUBLICA** at 1440 px and 375 px. Update progress to `Paso 7 de 7`.
+PUBLICA** at 1440 px only. Update progress to `Paso 7 de 7`.
 
 Review summary with edit links for business information/timezone, confirmed
 hours, reservation policy, ready versus draft FAQs, menu items, reservation
@@ -656,7 +689,7 @@ the same success message. Static mock only.
 
 ## PROMPT 18 — Ajustes
 
-In the same Wasistant project, create **AJUSTES** at 1440 px and 375 px using the
+In the same Wasistant project, create **AJUSTES** at 1440 px only using the
 standard application shell. This page has a second settings nav; those sections
 are local views, not additional sidebar children.
 
@@ -684,44 +717,55 @@ account menu. Static mock only.
 
 ## PROMPT 19 — Login
 
-In the same Wasistant project and design system, create **LOGIN** at 1440 px and
-375 px, outside the operational sidebar.
+In the same Wasistant project and design system, create **LOGIN** at 1440 px only,
+outside the operational sidebar. Use the centered ACME-UI `AuthBlock` login page
+that the product actually renders; do not create a split-screen brand panel or a
+mobile frame.
 
-Use a split screen:
+- Warm canvas with a centered `max-w-sm` white Card (12 px theme radius) and the
+  `✦ Wasistant` brand lockup above it.
+- Card title `Iniciar sesión`, short description, Email field, Contraseña field
+  with accessible password visibility action, and a full-width teal `Entrar`
+  button with pending/loading state.
+- A form-level destructive Alert for credential, rate-limit, or connection
+  errors; field errors use accessible form-field wiring.
+- Privacy, Terms, and Data-rights links below the card as legal text.
 
-- Left teal brand panel with `✦ Wasistant`, headline `Tu asistente de WhatsApp
-  para tu restaurante, en español e inglés.`, and a small restaurant chat mockup
-  using the shared phone-preview visual language.
-- Right white login form: `Iniciar sesión`, Email, Contraseña, teal `Entrar`.
-- Include accessible labels, pending state, and error messaging.
-
-Do not include a forgot-password link unless a real destination is specified;
-otherwise omit it. Do not add registration or OAuth buttons that are not part of
-the current flow. Keep the warm canvas and teal brand tokens consistent.
+Do not include a forgot-password link, registration link, or OAuth buttons that
+are not part of the current flow. Do not show the operational sidebar or invent
+demo credentials beyond the real prefilled mock. Keep semantic theme tokens and
+ACME-UI component radii/utilities consistent.
 
 ---
 
 ## PROMPT 20 — Change password
 
-In the same Wasistant project, create **CAMBIAR CONTRASEÑA** at 1440 px and 375
-px, outside the operational sidebar. This is a separate auth event, not an
-onboarding step.
+In the same Wasistant project, create **CAMBIAR CONTRASEÑA** at 1440 px only,
+outside the operational sidebar. This is a separate auth event, not an onboarding
+step, and uses the same centered ACME-UI auth page composition as Login. Do not
+generate a mobile frame.
 
-Use a focused centered card with the Wasistant mark and a clear title `Cambia tu
-contraseña`. Fields: current password, new password, confirm new password, with
-accessible labels, validation, pending state, and error/success messages. Primary
-button `Guardar contraseña`; secondary action returns to the appropriate app or
-login destination.
+- Warm canvas with a centered `max-w-sm` white Card and the `✦ Wasistant` brand
+  lockup above it.
+- Title `Cambia tu contraseña` with short description.
+- Email field (prefilled from the current session/query when available),
+  Contraseña actual, Contraseña nueva, and Confirmar contraseña. All password
+  fields use accessible labels and password visibility controls.
+- Client-side validation for confirmation mismatch and minimum requirements,
+  pending/loading submit state, and a form-level destructive Alert for errors.
+- Primary button `Guardar contraseña`. Do not show a secondary destination link
+  unless a safe destination exists in the real flow.
 
 Never autosave password fields. A later password reset must not restart
-onboarding. Static mock only.
+onboarding. Keep semantic theme tokens, compact ACME radii, and accessible focus
+consistent with Login. Static mock only.
 
 ---
 
 ## PROMPT 21 — Shared overlays: publish review + status popover
 
 In the same Wasistant project, create the two shared overlays used across the
-app, at desktop and mobile sizes:
+app, at desktop 1440 px only:
 
 1. **Publish review drawer:** title `Cambios sin publicar`, a concise list of
    saved changes, configuration source/version, and one explicit
@@ -732,8 +776,8 @@ app, at desktop and mobile sizes:
    health. Never display a fake connected state.
 
 Use ACME-UI Sheet/Popover behavior: focus management, Escape/close behavior,
-readable scrim, and mobile full-screen/sheet adaptation. These are reusable
-overlays, not new routes.
+and readable scrim at desktop size. These are reusable overlays, not new routes;
+do not generate mobile frames.
 
 ---
 
