@@ -8,9 +8,11 @@
 > a tab, an onboarding step, and an overlay are not the same thing: only the
 > first group should become separate routes.
 >
-> For the full cross-product ACME adoption review, limitations, third-party
-> integration contract, maintainer questions, and gated CI plan, see
-> [`wasistant-acme-adoption-plan.md`](./wasistant-acme-adoption-plan.md).
+> For the canonical ACME adoption strategy, authoritative chain, limits,
+> third-party integration contract, maintainer questions, token-parity gate,
+> real-component spike gate, and gated CI plan, see
+> [`wasistant-acme-adoption-plan.md`](./wasistant-acme-adoption-plan.md). This
+> document is supporting page inventory only.
 
 ## 1. Recommendation
 
@@ -388,17 +390,18 @@ interactive page is considered complete:
 
 ## 10. Stitch handoff artifacts
 
-The reviewed direction has now been converted into reusable Stitch artifacts:
+The reviewed direction has been converted into exploratory Stitch artifacts:
 
-- [`DESIGN.md`](../../DESIGN.md) — master design-system and shared-shell brief.
+- [`DESIGN.md`](../../DESIGN.md) — exploration master brief for the shared shell.
 - [`STITCH-PROMPTS.md`](../../STITCH-PROMPTS.md) — sequential prompts for the shell,
   pages, onboarding steps, auth screens, and shared overlays.
-- [`design-system/README.md`](../../design-system/README.md) — ACME-UI-derived
-  design-system overview and integration rules.
-- [`design-system/tokens.css`](../../design-system/tokens.css) — light Wasistant
-  semantic theme.
+- [`design-system/README.md`](../../design-system/README.md) — exploration
+  specification and integration notes.
+- [`design-system/tokens.css`](../../design-system/tokens.css) — exploration-only
+  manual light-theme subset; token parity is pending and canonical production
+  theme is `packages/ui/src/theme.css`.
 - [`design-system/components.md`](../../design-system/components.md) — component
   recipes and ACME block adaptation map.
 
-These are design artifacts only; they do not implement the proposed routes or
-API changes.
+These are exploration/reference artifacts only; they do not implement routes,
+APIs, or a verified production design system, and they are not acceptance proof.
