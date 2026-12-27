@@ -15,7 +15,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(here, "../..");
 const outputRoot = path.resolve(process.env.STITCH_OUTPUT_DIR ?? path.join(repositoryRoot, "artifacts/stitch"));
 const manifestPath = path.join(outputRoot, "manifest.json");
-const sdkVersion = "0.3.5";
+const sdkVersion = "0.4.0";
 
 function fail(message) {
   throw new Error(`[stitch] ${message}`);
@@ -91,6 +91,25 @@ function defaultPlan(promptNumbers, deviceType, useManifestDevices) {
 
 function safeFilename(value) {
   return String(value).replace(/[^a-zA-Z0-9_-]/g, "_");
+}
+
+function stitchErrorDetails(error) {
+  if (error?.code !== "CLARIFICATION_REQUIRED") {
+    return { message: error?.message ?? String(error) };
+  }
+  const question = typeof error.clarification?.question === "string"
+    ? error.clarification.question
+    : error?.message || "Unknown clarification question";
+  const suggestions = Array.isArray(error.clarification?.suggestions)
+    ? error.clarification.suggestions
+      .filter((item) => typeof item === "string")
+      .map((item) => item.trim())
+      .filter(Boolean)
+    : [];
+  const lines = [error?.message || "Stitch asked a clarification question instead of generating a screen"];
+  if (suggestions.length > 0) lines.push(`Suggested replies: ${suggestions.join(" | ")}`);
+  lines.push("No retry was attempted.");
+  return { message: lines.join("\n"), clarification: { question, suggestions } };
 }
 
 async function writeArtifact(artifact) {
@@ -235,14 +254,23 @@ async function main() {
 
     for (const item of plan) {
       const source = promptSources.get(item.prompt);
-      const screen = await project.generate(source.text, item.device, modelId);
+      const generation = await project.generate(source.text, {
+        deviceType: item.device,
+        modelId,
+      });
+      // SDK 0.4.0 returns a Generation container. Keep the existing
+      // one-screen-per-plan-item contract by selecting its first screen.
+      const screen = generation?.first;
+      if (!screen) fail(`prompt ${item.prompt}: generation returned no screen`);
       const screenId = screen.id || screen.screenId;
       if (!screenId) fail(`prompt ${item.prompt}: generated screen has no ID`);
       const base = `prompt-${String(item.prompt).padStart(2, "0")}-${item.device.toLowerCase()}-${safeFilename(screenId)}`;
       const htmlPath = path.join(outputRoot, "html", `${base}.html`);
       const imagePath = path.join(outputRoot, "screenshots", `${base}.png`);
-      const htmlUrl = await screen.getHtml();
-      const imageUrl = await screen.getImage();
+      // Use URL accessors, not the SDK's unauthenticated content readers.
+      // downloadAsset below remains responsible for Stitch credentials.
+      const htmlUrl = await screen.getHtmlUrl();
+      const imageUrl = await screen.getImageUrl();
       const html = await downloadAsset(htmlUrl, htmlPath, `prompt ${item.prompt} HTML`, apiKey);
       const image = await downloadAsset(imageUrl, imagePath, `prompt ${item.prompt} image`, apiKey);
       artifact.screens.push({
@@ -264,8 +292,10 @@ async function main() {
     await writeArtifact(artifact);
     console.log(`Stitch run complete for project ${artifact.projectId}; manifest: ${path.relative(repositoryRoot, manifestPath)}`);
   } catch (error) {
+    const details = stitchErrorDetails(error);
     artifact.status = "failed";
-    artifact.error = error.message;
+    artifact.error = details.message;
+    if (details.clarification) artifact.clarification = details.clarification;
     await writeArtifact(artifact).catch(() => {});
     throw error;
   } finally {
@@ -273,7 +303,7 @@ async function main() {
   }
 }
 
-export { defaultPlan, downloadAsset, loadPromptSources, parsePromptSelection };
+export { defaultPlan, downloadAsset, loadPromptSources, parsePromptSelection, stitchErrorDetails };
 
 const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isDirectRun) {

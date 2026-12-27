@@ -53,7 +53,7 @@ screenshot, or unexpected horizontal overflow. No Next.js server is started.
 
 The `.github/workflows/stitch-designs.yml` workflow is manually dispatched and
 has no push or pull-request trigger. It uses the pinned official
-`@google/stitch-sdk@0.3.5` package and these environment inputs:
+`@google/stitch-sdk@0.4.0` package and these environment inputs:
 
 | Variable | Meaning |
 | --- | --- |
@@ -71,14 +71,19 @@ generation. The manifest also records
 prompt source hashes, screen IDs, local HTML/screenshot paths, and status. API
 keys and signed download URLs are not written to the artifact.
 
-The runner calls `project.generate()`, `screen.getHtml()`, and
-`screen.getImage()`. For Stitch `:download` URLs it sends `X-Goog-Api-Key`,
-does not follow redirects, rejects Google sign-in redirects before reporting
-HTTP errors, and unwraps the JSON `dataString` payload (including base64 images).
-Other download URLs are fetched without credentials. Download URLs and API keys
-are not written to the artifact manifest. It does not call any Stitch endpoint
-during preparation. A missing API key fails before dependency installation or
-network activity in the workflow.
+The runner calls `project.generate()` and selects the first screen from the
+SDK 0.4.0 `Generation` result, preserving the one-screen-per-plan-item contract.
+It obtains download URLs with `screen.getHtmlUrl()` and `screen.getImageUrl()`
+instead of the SDK's unauthenticated content readers. For Stitch `:download`
+URLs it sends `X-Goog-Api-Key`, does not follow redirects, rejects Google
+sign-in redirects before reporting HTTP errors, and unwraps the JSON
+`dataString` payload (including base64 images). Other download URLs are fetched
+without credentials. Download URLs and API keys are not written to the artifact
+manifest. If Stitch returns a clarification question instead of screens, the
+run fails without retrying; the manifest records the question and suggested
+replies for operator review. It does not call any Stitch endpoint during
+preparation. A missing API key fails before dependency installation or network
+activity in the workflow.
 
 ## Required launch order
 
