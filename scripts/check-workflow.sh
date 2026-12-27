@@ -115,6 +115,7 @@ gate_commands=(
   "pnpm lint"
   "pnpm i18n:check"
   "pnpm --filter @ab/ui check:parity"
+  "pnpm design:test"
   "pnpm test"
   "pnpm --filter @ab/dashboard build"
   "./scripts/check-dashboard-routes.sh"

@@ -20,7 +20,7 @@ on:
         default: ""
         type: string
       model_id:
-        description: "Optional Stitch model: GEMINI_3_PRO, GEMINI_3_FLASH, or GEMINI_3_1_PRO"
+        description: "Optional Stitch model: GEMINI_3_PRO, GEMINI_3_FLASH, GEMINI_3_1_PRO, GEMINI_3_8_FLASH, or GEMINI_3_5_FLASH_LITE"
         required: false
         default: ""
         type: string

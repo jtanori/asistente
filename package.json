@@ -12,6 +12,7 @@
     "design:fixtures": "node design-system/preview/render.mjs",
     "design:screenshots": "node design-system/preview/screenshot.mjs",
     "design:stitch": "node design-system/preview/stitch.mjs",
+    "design:test": "node --test design-system/preview/stitch.test.mjs",
     "dev:legacy": "next dev",
     "build": "next build",
     "start": "next start",

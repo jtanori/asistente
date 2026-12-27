@@ -68,7 +68,7 @@ has no push or pull-request trigger. It uses the pinned official
 | `STITCH_PROJECT_ID` / `STITCH_PROJECT_ID_INPUT` | Optional existing project ID. A `projects/` prefix is accepted. The workflow input (or repository variable `STITCH_PROJECT_ID`) is passed through `STITCH_PROJECT_ID_INPUT`; an explicit environment variable is also honored. |
 | `STITCH_PROMPTS` | Comma-separated numbers or ranges; default `0-20`. Use `18,19,20` for a focused settings/auth run. |
 | `STITCH_DEVICE_TYPE` | Blank uses primary desktop/mobile screens from the manifest; or explicitly `DESKTOP`, `MOBILE`, `TABLET`, `AGNOSTIC`. |
-| `STITCH_MODEL_ID` | Optional `GEMINI_3_PRO`, `GEMINI_3_FLASH`, or `GEMINI_3_1_PRO`. |
+| `STITCH_MODEL_ID` | Optional `GEMINI_3_PRO`, `GEMINI_3_FLASH`, `GEMINI_3_1_PRO`, `GEMINI_3_8_FLASH`, or `GEMINI_3_5_FLASH_LITE`. |
 
 The default `0-20` selection is intended to build a new project sequentially.
 When continuing an existing project, use a focused selection such as `18,19,20`
@@ -80,17 +80,22 @@ keys and signed download URLs are not written to the artifact.
 
 The runner calls `project.generate()` and selects the first screen from the
 SDK 0.4.0 `Generation` result, preserving the one-screen-per-plan-item contract.
-It obtains download URLs with `screen.getHtmlUrl()` and `screen.getImageUrl()`
-instead of the SDK's unauthenticated content readers. For Stitch `:download`
-URLs it sends `X-Goog-Api-Key`, does not follow redirects, rejects Google
-sign-in redirects before reporting HTTP errors, and unwraps the JSON
+Before downloading assets it records the prompt, device, `screenId`, and
+`generated` status in the artifact manifest, so a failed transfer does not lose
+a paid generation. Asset download order is inline `fileContentBase64`, then the
+resource-name `download_file` MCP path (when the response includes a resource
+name), then signed `downloadUrl` fallback via `screen.getHtmlUrl()` /
+`screen.getImageUrl()`. Missing refs are recovered with `get_screen`. For Stitch
+`:download` URLs it sends `X-Goog-Api-Key`, does not follow redirects, rejects
+Google sign-in redirects before reporting HTTP errors, and unwraps the JSON
 `dataString` payload (including base64 images). Other download URLs are fetched
-without credentials. Download URLs and API keys are not written to the artifact
-manifest. If Stitch returns a clarification question instead of screens, the
-run fails without retrying; the manifest records the question and suggested
-replies for operator review. It does not call any Stitch endpoint during
-preparation. A missing API key fails before dependency installation or network
-activity in the workflow.
+without credentials. Download URLs and API keys are not written to the
+manifest; failures record per-asset error details and a `download_failed`
+status. If Stitch returns a clarification question instead of screens, the run
+fails without retrying; the manifest records the question and suggested replies
+for operator review. It does not call any Stitch endpoint during preparation. A
+missing API key fails before dependency installation or network activity in the
+workflow.
 
 ## Required launch order
 

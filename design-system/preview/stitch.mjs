@@ -122,6 +122,13 @@ const STITCH_DOWNLOAD_HOSTS = new Set([
   "staging-stitch.sandbox.googleapis.com",
 ]);
 
+function getKey(obj, camel, snake) {
+  if (!obj || typeof obj !== "object") return undefined;
+  if (obj[camel] !== undefined) return obj[camel];
+  if (snake && obj[snake] !== undefined) return obj[snake];
+  return undefined;
+}
+
 function isStitchDownloadUrl(value) {
   try {
     const parsed = new URL(value);
@@ -142,14 +149,129 @@ function isGoogleSignInUrl(value, baseUrl) {
   }
 }
 
-async function downloadAsset(url, destination, label, apiKey) {
-  if (!url || typeof url !== "string") fail(`${label}: Stitch returned an empty download URL`);
+export function normalizeFileRef(ref) {
+  if (!ref) return null;
+  if (typeof ref === "string") {
+    return /^https?:\/\//i.test(ref) ? { downloadUrl: ref } : { name: ref };
+  }
+  if (typeof ref !== "object") return null;
+  return {
+    downloadUrl: getKey(ref, "downloadUrl", "download_url") || null,
+    fileContentBase64: getKey(ref, "fileContentBase64", "file_content_base64") || null,
+    name: ref.name || null,
+    mimeType: getKey(ref, "mimeType", "mime_type") || null,
+  };
+}
+
+function hasRefContent(ref) {
+  const file = normalizeFileRef(ref);
+  return Boolean(file && (file.name || file.downloadUrl || file.fileContentBase64));
+}
+
+function looksLikeHtml(text) {
+  return typeof text === "string" && /<[a-z!]/i.test(text);
+}
+
+function looksBase64(text) {
+  if (typeof text !== "string") return false;
+  const trimmed = text.trim();
+  if (trimmed.length < 64) return false;
+  if (trimmed.includes("<") || trimmed.includes(" ")) return false;
+  return /^[A-Za-z0-9+/=\r\n]+$/.test(trimmed);
+}
+
+function decodeBase64Payload(text) {
+  const raw = String(text || "").trim();
+  const comma = raw.startsWith("data:") ? raw.indexOf(",") : -1;
+  const payload = comma >= 0 ? raw.slice(comma + 1) : raw;
+  return Buffer.from(payload, "base64");
+}
+
+export function parseDownloadFileResult(res, kind) {
+  if (res === null || res === undefined) return null;
+  if (res instanceof Uint8Array) return { buffer: Buffer.from(res) };
+  if (typeof res === "string") {
+    const trimmed = res.trim();
+    if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+      try {
+        return parseDownloadFileResult(JSON.parse(trimmed), kind);
+      } catch {
+        /* fall through */
+      }
+    }
+    if (kind === "html" && looksLikeHtml(trimmed)) return { buffer: Buffer.from(trimmed, "utf8") };
+    if (trimmed.startsWith("data:") || looksBase64(trimmed)) {
+      try {
+        return { buffer: decodeBase64Payload(trimmed) };
+      } catch {
+        /* fall through */
+      }
+    }
+    return { buffer: Buffer.from(trimmed, "utf8") };
+  }
+  if (typeof res !== "object") return null;
+  if (Array.isArray(res.content)) {
+    const texts = res.content
+      .filter((c) => c && c.type === "text" && typeof c.text === "string")
+      .map((c) => c.text)
+      .join("");
+    if (texts) return parseDownloadFileResult(texts, kind);
+  }
+  const obj = res.file && typeof res.file === "object" ? res.file : res;
+  const metaMime = (obj.imageMetadata && (obj.imageMetadata.mimeType || obj.imageMetadata.mime_type))
+    || getKey(obj, "mimeType", "mime_type")
+    || null;
+  if (typeof obj.dataString === "string") {
+    const isImage = kind === "image" || Boolean(obj.imageMetadata) || Boolean(metaMime?.startsWith?.("image/"));
+    return {
+      buffer: isImage ? decodeBase64Payload(obj.dataString) : Buffer.from(obj.dataString, "utf8"),
+      mime: metaMime,
+    };
+  }
+  const b64Candidates = [
+    getKey(obj, "fileContentBase64", "file_content_base64"),
+    obj.imageBase64,
+    obj.contentBase64,
+    obj.content_base64,
+    obj.base64,
+    typeof obj.image === "string" ? obj.image : null,
+  ];
+  for (const candidate of b64Candidates) {
+    if (typeof candidate === "string" && candidate.trim()) {
+      return { buffer: decodeBase64Payload(candidate), mime: metaMime };
+    }
+  }
+  const url = getKey(obj, "downloadUrl", "download_url") || obj.url || null;
+  if (url) return { url };
+  const content = obj.html !== undefined
+    ? obj.html
+    : obj.content !== undefined
+      ? obj.content
+      : obj.text !== undefined
+        ? obj.text
+        : obj.data !== undefined
+          ? obj.data
+          : obj.code;
+  if (typeof content === "string") {
+    if (kind === "html" && looksLikeHtml(content)) {
+      return { buffer: Buffer.from(content, "utf8"), mime: metaMime };
+    }
+    if (content.startsWith("data:") || looksBase64(content)) {
+      return { buffer: decodeBase64Payload(content), mime: metaMime };
+    }
+    return { buffer: Buffer.from(content, "utf8"), mime: metaMime };
+  }
+  return null;
+}
+
+async function downloadFromUrl(url, label, apiKey, fetchImpl = fetch) {
+  if (!url || typeof url !== "string") fail(`${label}: empty download URL`);
   const stitchDownload = isStitchDownloadUrl(url);
   if (stitchDownload && !apiKey) fail(`${label}: STITCH_API_KEY is required for this download URL`);
 
   let response;
   try {
-    response = await fetch(url, {
+    response = await fetchImpl(url, {
       // Never forward the API key to a redirect target on another host.
       redirect: stitchDownload ? "manual" : "follow",
       headers: stitchDownload ? { "X-Goog-Api-Key": apiKey } : undefined,
@@ -157,10 +279,7 @@ async function downloadAsset(url, destination, label, apiKey) {
   } catch {
     fail(`${label}: download request failed`);
   }
-  // A manual redirect exposes its destination in Location even though the
-  // response itself is not ok. Check both that destination and a followed
-  // response URL before reporting a generic HTTP status error.
-  const redirectLocation = response.headers.get("location");
+  const redirectLocation = response.headers?.get?.("location");
   if ((redirectLocation && isGoogleSignInUrl(redirectLocation, url))
     || (response.url && isGoogleSignInUrl(response.url, url))) {
     fail(`${label}: download requires Google sign-in`);
@@ -187,9 +306,126 @@ async function downloadAsset(url, destination, label, apiKey) {
     bytes = Buffer.from(await response.arrayBuffer());
   }
   if (bytes.length === 0) fail(`${label}: download was empty`);
+  return { bytes: bytes.length, buffer: bytes, contentType: response.headers?.get?.("content-type") ?? "unknown" };
+}
+
+export async function downloadAsset(url, destination, label, apiKey, fetchImpl = fetch) {
+  const downloaded = await downloadFromUrl(url, label, apiKey, fetchImpl);
   await mkdir(path.dirname(destination), { recursive: true });
-  await writeFile(destination, bytes);
-  return { bytes: bytes.length, contentType: response.headers.get("content-type") ?? "unknown" };
+  await writeFile(destination, downloaded.buffer);
+  return { bytes: downloaded.bytes, contentType: downloaded.contentType };
+}
+
+async function writeDownloaded(destination, buffer) {
+  if (!buffer || buffer.length === 0) fail("download was empty");
+  await mkdir(path.dirname(destination), { recursive: true });
+  await writeFile(destination, buffer);
+  return buffer.length;
+}
+
+/**
+ * Resolve screenshot/htmlCode refs from the screen payload, asking get_screen
+ * when the generation response did not include complete references.
+ */
+export async function resolveScreenAssets(client, screen, projectId, screenId) {
+  let raw = screen?.data && typeof screen.data === "object" ? screen.data : {};
+  let screenshotRef = raw.screenshot ?? null;
+  let htmlRef = raw.htmlCode ?? raw.html_code ?? null;
+  if (client?.callTool && (!hasRefContent(screenshotRef) || !hasRefContent(htmlRef))) {
+    try {
+      const got = await client.callTool("get_screen", {
+        projectId,
+        screenId,
+        name: `projects/${projectId}/screens/${screenId}`,
+      });
+      if (got && typeof got === "object") {
+        raw = { ...raw, ...got };
+        htmlRef = got.htmlCode ?? got.html_code ?? htmlRef ?? raw.htmlCode ?? raw.html_code;
+        screenshotRef = got.screenshot ?? screenshotRef ?? raw.screenshot;
+      }
+    } catch {
+      // Fall through: the SDK URL accessors may still provide fresh URLs.
+    }
+  }
+  return { screenshotRef, htmlRef };
+}
+
+/**
+ * Download one Stitch screen asset. Order: inline base64/resource-name via
+ * download_file MCP tool -> signed downloadUrl fallback. Does not log secrets.
+ */
+export async function downloadStitchAsset({
+  client,
+  ref,
+  kind,
+  destination,
+  label,
+  apiKey,
+  fetchImpl = fetch,
+}) {
+  const file = normalizeFileRef(ref);
+  if (!file) fail(`${label}: Stitch did not provide a file reference`);
+
+  const attempts = [];
+  if (file.fileContentBase64) {
+    try {
+      const buffer = decodeBase64Payload(file.fileContentBase64);
+      const bytes = await writeDownloaded(destination, buffer);
+      return { bytes, source: "inline:fileContentBase64", mime: file.mimeType || null };
+    } catch (error) {
+      attempts.push(`inline (${error.message})`);
+    }
+  }
+
+  if (file.name && typeof client?.callTool === "function") {
+    try {
+      const raw = await client.callTool("download_file", { name: file.name });
+      const parsed = parseDownloadFileResult(raw, kind);
+      if (!parsed) throw new Error(`download_file returned no ${kind} content`);
+      if (parsed.buffer) {
+        const bytes = await writeDownloaded(destination, parsed.buffer);
+        return {
+          bytes,
+          source: "download_file",
+          resourceName: file.name,
+          mime: parsed.mime || file.mimeType || null,
+        };
+      }
+      if (parsed.url) {
+        const fetched = await downloadFromUrl(parsed.url, label, apiKey, fetchImpl);
+        const bytes = await writeDownloaded(destination, fetched.buffer);
+        return {
+          bytes,
+          source: "download_file:url",
+          resourceName: file.name,
+          mime: file.mimeType || null,
+        };
+      }
+      throw new Error(`download_file returned no usable ${kind} content`);
+    } catch (error) {
+      attempts.push(`download_file (${error.message})`);
+    }
+  }
+
+  if (file.downloadUrl) {
+    try {
+      const fetched = await downloadFromUrl(file.downloadUrl, label, apiKey, fetchImpl);
+      const bytes = await writeDownloaded(destination, fetched.buffer);
+      return {
+        bytes,
+        source: "downloadUrl",
+        resourceName: file.name || null,
+        mime: file.mimeType || null,
+      };
+    } catch (error) {
+      attempts.push(`downloadUrl (${error.message})`);
+    }
+  }
+
+  if (attempts.length > 0) {
+    fail(`${label}: Stitch download failed via ${attempts.join(" and ")}`);
+  }
+  fail(`${label}: Stitch file reference has no resource name, inline content, or download URL`);
 }
 
 async function main() {
@@ -205,7 +441,9 @@ async function main() {
   const requestedDevice = parseDeviceType(deviceSetting);
   const useManifestDevices = !deviceSetting;
   const modelId = process.env.STITCH_MODEL_ID?.trim() || undefined;
-  if (modelId && !["GEMINI_3_PRO", "GEMINI_3_FLASH", "GEMINI_3_1_PRO"].includes(modelId)) fail(`invalid STITCH_MODEL_ID: ${modelId}`);
+  if (modelId && !["GEMINI_3_PRO", "GEMINI_3_FLASH", "GEMINI_3_1_PRO", "GEMINI_3_8_FLASH", "GEMINI_3_5_FLASH_LITE"].includes(modelId)) {
+    fail(`invalid STITCH_MODEL_ID: ${modelId}`);
+  }
 
   const promptSources = await loadPromptSources();
   const missing = promptNumbers.filter((number) => !promptSources.has(number));
@@ -244,7 +482,7 @@ async function main() {
     if (suppliedProjectId) {
       project = sdk.project(suppliedProjectId);
     } else {
-      project = await sdk.createProject("Wasistant — restaurant-first Warm Operational SaaS");
+      project = await sdk.createProject("Wasistant — restaurant-first Warm Hospitality Operations");
       artifact.projectId = project.id || project.projectId;
       if (!artifact.projectId) fail("created project did not return a project ID");
       artifact.projectIdSource = "created";
@@ -264,27 +502,84 @@ async function main() {
       if (!screen) fail(`prompt ${item.prompt}: generation returned no screen`);
       const screenId = screen.id || screen.screenId;
       if (!screenId) fail(`prompt ${item.prompt}: generated screen has no ID`);
+      const projectId = screen.projectId || generation?.raw?.projectId || project.id || artifact.projectId;
       const base = `prompt-${String(item.prompt).padStart(2, "0")}-${item.device.toLowerCase()}-${safeFilename(screenId)}`;
       const htmlPath = path.join(outputRoot, "html", `${base}.html`);
       const imagePath = path.join(outputRoot, "screenshots", `${base}.png`);
-      // Use URL accessors, not the SDK's unauthenticated content readers.
-      // downloadAsset below remains responsible for Stitch credentials.
-      const htmlUrl = await screen.getHtmlUrl();
-      const imageUrl = await screen.getImageUrl();
-      const html = await downloadAsset(htmlUrl, htmlPath, `prompt ${item.prompt} HTML`, apiKey);
-      const image = await downloadAsset(imageUrl, imagePath, `prompt ${item.prompt} image`, apiKey);
-      artifact.screens.push({
+      const entry = {
         prompt: item.prompt,
         device: item.device,
         screenId,
-        html: path.relative(outputRoot, htmlPath),
-        screenshot: path.relative(outputRoot, imagePath),
-        htmlBytes: html.bytes,
-        imageBytes: image.bytes,
         promptSource: source.source,
         promptSha256: source.sha256,
-        status: "downloaded",
-      });
+        html: path.relative(outputRoot, htmlPath),
+        screenshot: path.relative(outputRoot, imagePath),
+        status: "generated",
+      };
+      // Persist the screen id/status before downloading so a paid generation is
+      // recoverable if an asset transfer fails.
+      artifact.screens.push(entry);
+      await writeArtifact(artifact);
+
+      const refs = await resolveScreenAssets(client, screen, projectId, screenId);
+      const assetJobs = [
+        {
+          kind: "html",
+          destination: htmlPath,
+          ref: refs.htmlRef,
+          urlFallback: () => screen.getHtmlUrl(),
+          label: `prompt ${item.prompt} HTML`,
+        },
+        {
+          kind: "image",
+          destination: imagePath,
+          ref: refs.screenshotRef,
+          urlFallback: () => screen.getImageUrl(),
+          label: `prompt ${item.prompt} image`,
+        },
+      ];
+      let htmlError = null;
+      let imageError = null;
+      for (const job of assetJobs) {
+        try {
+          let ref = job.ref;
+          if (!hasRefContent(ref)) {
+            ref = { downloadUrl: await job.urlFallback() };
+          }
+          const downloaded = await downloadStitchAsset({
+            client,
+            ref,
+            kind: job.kind,
+            destination: job.destination,
+            label: job.label,
+            apiKey,
+          });
+          if (job.kind === "html") {
+            entry.htmlBytes = downloaded.bytes;
+            entry.htmlSource = downloaded.source;
+          } else {
+            entry.imageBytes = downloaded.bytes;
+            entry.imageSource = downloaded.source;
+          }
+        } catch (error) {
+          if (job.kind === "html") {
+            htmlError = error;
+            entry.htmlError = error.message;
+          } else {
+            imageError = error;
+            entry.imageError = error.message;
+          }
+        }
+      }
+      if (htmlError || imageError) {
+        entry.status = "download_failed";
+        await writeArtifact(artifact);
+        fail(
+          `${entry.status} for prompt ${item.prompt} (${item.device}) screen ${screenId}: ` +
+            [htmlError?.message, imageError?.message].filter(Boolean).join("; ")
+        );
+      }
+      entry.status = "downloaded";
       await writeArtifact(artifact);
       console.log(`Downloaded Stitch prompt ${item.prompt} (${item.device}) as ${screenId}`);
     }
@@ -303,7 +598,7 @@ async function main() {
   }
 }
 
-export { defaultPlan, downloadAsset, loadPromptSources, parsePromptSelection, stitchErrorDetails };
+export { defaultPlan, loadPromptSources, parsePromptSelection, stitchErrorDetails };
 
 const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isDirectRun) {
