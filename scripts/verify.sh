@@ -65,6 +65,9 @@ pnpm i18n:check
 step "design token parity (@ab/ui)"
 pnpm --filter @ab/ui check:parity
 
+step "design preview script tests"
+pnpm design:test
+
 step "workflow checks (DoD, templates, shell syntax)"
 ./scripts/check-workflow.sh
 
