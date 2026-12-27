@@ -115,6 +115,14 @@ function isStitchDownloadUrl(value) {
   }
 }
 
+function isGoogleSignInUrl(value, baseUrl) {
+  try {
+    return new URL(value, baseUrl).hostname === "accounts.google.com";
+  } catch {
+    return false;
+  }
+}
+
 async function downloadAsset(url, destination, label, apiKey) {
   if (!url || typeof url !== "string") fail(`${label}: Stitch returned an empty download URL`);
   const stitchDownload = isStitchDownloadUrl(url);
@@ -130,10 +138,15 @@ async function downloadAsset(url, destination, label, apiKey) {
   } catch {
     fail(`${label}: download request failed`);
   }
-  if (!response.ok) fail(`${label}: download failed with HTTP ${response.status}`);
-  if (response.url && new URL(response.url).hostname === "accounts.google.com") {
+  // A manual redirect exposes its destination in Location even though the
+  // response itself is not ok. Check both that destination and a followed
+  // response URL before reporting a generic HTTP status error.
+  const redirectLocation = response.headers.get("location");
+  if ((redirectLocation && isGoogleSignInUrl(redirectLocation, url))
+    || (response.url && isGoogleSignInUrl(response.url, url))) {
     fail(`${label}: download requires Google sign-in`);
   }
+  if (!response.ok) fail(`${label}: download failed with HTTP ${response.status}`);
 
   let bytes;
   if (stitchDownload) {
