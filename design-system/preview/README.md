@@ -72,7 +72,10 @@ prompt source hashes, screen IDs, local HTML/screenshot paths, and status. API
 keys and signed download URLs are not written to the artifact.
 
 The runner calls `project.generate()`, `screen.getHtml()`, and
-`screen.getImage()`, then downloads the returned URLs. It does not call any
+`screen.getImage()`. For Stitch `:download` URLs it sends `X-Goog-Api-Key`,
+does not follow redirects, and unwraps the JSON `dataString` payload (including
+base64 images). Other download URLs are fetched without credentials. Download
+URLs and API keys are not written to the artifact manifest. It does not call any
 Stitch endpoint during preparation. A missing API key fails before dependency
 installation or network activity in the workflow.
 
