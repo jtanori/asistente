@@ -87,16 +87,17 @@ test("onboarding root layout loads ACME theme without legacy globals", async ({
   expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
 });
 
-test("legal routes load legacy globals without ACME theme", async ({ page }) => {
+test("legal routes load ACME theme without legacy globals", async ({ page }) => {
   await page.goto("/privacy-policy");
   const tokens = await routeTokens(page);
-  expect(tokens.acmeCanvas).toBe("");
-  expect(tokens.legacyAccent).toBe("#c8103e");
+  expect(tokens.acmeCanvas).toBe("#f7f8f4");
+  expect(tokens.legacyAccent).toBe("");
+  expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
   const linkColor = await page
-    .locator(".legal-nav a")
+    .locator('[data-slot="public-pages"] nav a')
     .first()
     .evaluate((element) => getComputedStyle(element).color);
-  expect(linkColor).toBe("rgb(200, 16, 62)");
+  expect(linkColor).toBe("rgb(98, 102, 111)");
 });
 
 test("legacy app to change-password navigation swaps to ACME layout cleanly", async ({
