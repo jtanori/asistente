@@ -458,6 +458,8 @@ importers:
         specifier: ^4.1.12
         version: 4.1.12(@types/node@22.20.8)(vite@7.3.8(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16))
 
+  packages/ui: {}
+
   packages/whatsapp:
     devDependencies:
       '@types/node':

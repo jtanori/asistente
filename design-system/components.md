@@ -7,7 +7,8 @@
 
 These recipes translate ACME-UI's component contracts into instructions for
 Stitch. Component names refer to the ACME-UI registry; the visual values come
-from `tokens.css` and `../DESIGN.md`.
+from `../DESIGN.md` and the canonical `../packages/ui/src/theme.css` (`tokens.css`
+here is a deprecated pointer).
 
 ## 1. Buttons and actions
 

@@ -1,0 +1,259 @@
+/*
+ * Wasistant canonical consumer theme for ACME-UI-derived components.
+ *
+ * This is the single production theme entrypoint for @ab/ui. It is a
+ * light-only Wasistant palette remap based on ACME-UI 51db31a; raw color
+ * values belong only in this file. Do not copy values into component files or
+ * docs. Token parity is enforced by packages/ui/scripts/check-token-parity.mjs.
+ *
+ * Light-only contract: ACME-UI's `.dark` theme is intentionally not shipped.
+ * Required light-theme tokens must resolve from the non-dark declarations
+ * below; components must not depend on dark-only declarations.
+ */
+@import "tailwindcss";
+
+:root {
+  /* Layer 1 — Wasistant brand primitives */
+  --ws-canvas: #fafaf7;
+  --ws-surface: #ffffff;
+  --ws-ink: #22252b;
+  --ws-muted: #62666f;
+  --ws-border: #eceae4;
+  --ws-secondary: #f1f5f3;
+  --ws-muted-surface: #f4f4f1;
+
+  --ws-primary: #0f766e;
+  --ws-primary-hover: #115e59;
+  --ws-on-primary: #ffffff;
+  --ws-ai-soft: #e6f4f1;
+
+  --ws-attention: #d97706;
+  --ws-attention-soft: #fef3c7;
+  --ws-attention-ink: #3f2d0b;
+  --ws-human: #4f46e5;
+  --ws-human-soft: #eef2ff;
+  --ws-on-human: #ffffff;
+  --ws-success: #15803d;
+  --ws-success-soft-foreground: #136f36;
+  --ws-on-success: #ffffff;
+  --ws-danger: #b42318;
+  --ws-on-danger: #ffffff;
+
+  /* Layer 2 — ACME-compatible semantic tokens */
+  --background: var(--ws-canvas);
+  --foreground: var(--ws-ink);
+  --card: var(--ws-surface);
+  --card-foreground: var(--ws-ink);
+  --popover: var(--ws-surface);
+  --popover-foreground: var(--ws-ink);
+  --primary: var(--ws-primary);
+  --primary-foreground: var(--ws-on-primary);
+  --primary-hover: var(--ws-primary-hover);
+  --primary-soft-foreground: var(--ws-primary-hover);
+  --secondary: var(--ws-secondary);
+  --secondary-foreground: var(--ws-ink);
+  --muted: var(--ws-muted-surface);
+  --muted-foreground: var(--ws-muted);
+  --accent: var(--ws-ai-soft);
+  --accent-foreground: var(--ws-primary);
+  --destructive: var(--ws-danger);
+  --destructive-foreground: var(--ws-on-danger);
+  --destructive-soft-foreground: var(--ws-danger);
+  --success: var(--ws-success);
+  --success-foreground: var(--ws-on-success);
+  --success-soft-foreground: var(--ws-success-soft-foreground);
+  /* Warning solid uses ink for readable contrast on amber; soft surfaces use
+     the dedicated dark-amber ink. */
+  --warning: var(--ws-attention);
+  --warning-foreground: var(--ws-ink);
+  --warning-soft-foreground: var(--ws-attention-ink);
+  --info: var(--ws-human);
+  --info-foreground: var(--ws-on-human);
+  --info-soft-foreground: var(--ws-human);
+  --border: var(--ws-border);
+  --input: var(--ws-border);
+  --ring: var(--ws-primary);
+  --hover: var(--ws-ai-soft);
+  --scrim: rgba(34, 37, 43, 0.6);
+
+  /* Shell tokens */
+  --sidebar: var(--ws-surface);
+  --sidebar-foreground: var(--ws-ink);
+  --sidebar-primary: var(--ws-primary);
+  --sidebar-primary-foreground: var(--ws-on-primary);
+  --sidebar-accent: var(--ws-ai-soft);
+  --sidebar-accent-foreground: var(--ws-primary);
+  --sidebar-border: var(--ws-border);
+  --sidebar-ring: var(--ws-primary);
+  --sidebar-width: 15.5rem; /* 248px */
+  --sidebar-width-icon: 4.75rem; /* 76px */
+
+  /* Additional semantic surface pairs for Wasistant-specific compositions. */
+  --ai-soft: var(--ws-ai-soft);
+  --ai-soft-foreground: var(--ws-primary);
+  --human-soft: var(--ws-human-soft);
+  --human-soft-foreground: var(--ws-human);
+  --warning-soft: var(--ws-attention-soft);
+  --warning-soft-foreground: var(--ws-attention-ink);
+
+  /* Layout and elevation primitives */
+  --radius: 0.625rem;
+  --ws-font-sans: "Plus Jakarta Sans", Inter, ui-sans-serif, system-ui, sans-serif;
+  --ws-topbar-height: 64px;
+  --ws-content-max: 1280px;
+  --ws-page-padding: 24px;
+  --ws-shadow-sm: 0 1px 2px rgba(34, 37, 43, 0.04), 0 1px 3px rgba(34, 37, 43, 0.03);
+  --ws-shadow-md: 0 4px 12px rgba(34, 37, 43, 0.07), 0 2px 4px rgba(34, 37, 43, 0.04);
+  --ws-shadow-lg: 0 16px 32px rgba(34, 37, 43, 0.12), 0 4px 8px rgba(34, 37, 43, 0.06);
+
+  /* Shared motion tokens */
+  --duration-fast: 100ms;
+  --duration-base: 150ms;
+  --duration-slow: 250ms;
+  --ease-default: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Tailwind v4 glue — token names consumed by ACME-UI components. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft-foreground: var(--primary-soft-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft-foreground: var(--destructive-soft-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-soft-foreground: var(--success-soft-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-soft-foreground: var(--warning-soft-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-info-soft-foreground: var(--info-soft-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-hover: var(--hover);
+  --color-scrim: var(--scrim);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-ai-soft: var(--ai-soft);
+  --color-ai-soft-foreground: var(--ai-soft-foreground);
+  --color-human-soft: var(--human-soft);
+  --color-human-soft-foreground: var(--human-soft-foreground);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-soft-foreground: var(--warning-soft-foreground);
+
+  --font-sans: var(--ws-font-sans);
+
+  --radius-xs: 0.25rem;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  /* Wasistant's explicit card-radius brand override; never use rounded-[16px]. */
+  --radius-xl: 16px;
+
+  --shadow-sm: var(--ws-shadow-sm);
+  --shadow-md: var(--ws-shadow-md);
+  --shadow-lg: var(--ws-shadow-lg);
+  --shadow-xl: var(--ws-shadow-lg);
+
+  /* Preserve ACME-UI's z-index tiers. */
+  --z-sticky: 10;
+  --z-header: 20;
+  --z-overlay: 40;
+  --z-modal: 50;
+  --z-popover: 60;
+  --z-toast: 70;
+  --z-tooltip: 80;
+}
+
+/* Motion utilities used by ACME overlays and disclosure primitives. */
+@theme {
+  --animate-fade-in: fade-in var(--duration-base) var(--ease-default);
+  --animate-fade-out: fade-out var(--duration-base) var(--ease-default);
+  --animate-scale-in: scale-in var(--duration-slow) var(--ease-out-expo);
+  --animate-scale-out: scale-out var(--duration-base) var(--ease-default);
+  --animate-slide-in: slide-in var(--duration-slow) var(--ease-out-expo);
+  --animate-slide-out: slide-out var(--duration-base) var(--ease-default);
+  --animate-accordion-down: accordion-down var(--duration-slow) var(--ease-out-expo);
+  --animate-accordion-up: accordion-up var(--duration-base) var(--ease-default);
+  --animate-collapsible-down: collapsible-down var(--duration-slow) var(--ease-out-expo);
+  --animate-collapsible-up: collapsible-up var(--duration-base) var(--ease-default);
+
+  @keyframes fade-in  { from { opacity: 0; } }
+  @keyframes fade-out { to   { opacity: 0; } }
+  @keyframes scale-in {
+    from { opacity: 0; transform: scale(0.95); }
+  }
+  @keyframes scale-out {
+    to { opacity: 0; transform: scale(0.95); }
+  }
+  @keyframes slide-in {
+    from { opacity: 0; transform: translate(var(--slide-x, 0), var(--slide-y, 0)); }
+  }
+  @keyframes slide-out {
+    to { opacity: 0; transform: translate(var(--slide-x, 0), var(--slide-y, 0)); }
+  }
+  @keyframes accordion-down {
+    from { height: 0; opacity: 0; }
+    to   { height: var(--radix-accordion-content-height); opacity: 1; }
+  }
+  @keyframes accordion-up {
+    from { height: var(--radix-accordion-content-height); opacity: 1; }
+    to   { height: 0; opacity: 0; }
+  }
+  @keyframes collapsible-down {
+    from { height: 0; opacity: 0; }
+    to   { height: var(--radix-collapsible-content-height); opacity: 1; }
+  }
+  @keyframes collapsible-up {
+    from { height: var(--radix-collapsible-content-height); opacity: 1; }
+    to   { height: 0; opacity: 0; }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  :focus-visible {
+    @apply outline-[3px] outline-ring/50 outline-offset-2;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
