@@ -1,0 +1,414 @@
+# Wasistant × ACME-UI — full adoption review and plan
+
+> **Planning/discussion draft.** Re-checked against ACME-UI `e9ef033`
+> (`origin/main`, superseding the previously reviewed `ed57e14`),
+> `jtanori/rust-admin` `c364e43`, the six supplied product specifications, and
+> the current `apps/dashboard` checkout.
+>
+> This round is a review and plan only. It does **not** approve route migration,
+> ACME integration, general implementation, or a render-all CI run. The next
+> gate is review with the ACME maintainers and explicit user approval; only
+> after that should all screens be rendered in CI and captured.
+>
+> **CI preparation update (2026-12-25):** the user selected the `static-design-fixtures`
+> path. The CI-only HTML renderer, Playwright capture path, and two manually
+> dispatched workflows are now prepared under `design-system/preview/` and
+> `.github/workflows/`. Neither workflow has been launched. This is preparation
+> only, not route migration, ACME integration, or approval for a render-all run.
+> See `design-system/preview/README.md` for the gated launch order.
+
+## 1. Executive recommendation
+
+Use ACME-UI as a **foundation and source of reusable UI behavior**, not as a
+collection of finished Wasistant pages.
+
+The recommended adoption model is:
+
+1. Keep the Wasistant Warm Operational SaaS theme and restaurant-first product
+   model in a consumer theme.
+2. Reuse ACME primitives for controls, surfaces, forms, navigation, overlays,
+   and data states.
+3. Use selected blocks as structural references:
+   - `master-detail` for Reservas and Conocimiento.
+   - `settings` for Ajustes content/navigation/SaveBar patterns, with a
+     consumer state/save adapter.
+   - `auth` for auth form primitives, with custom Login and Change password
+     compositions.
+   - `shell` for scroll/sidebar/header structure only, with a Wasistant shell.
+4. Build the product-specific compositions and integrations outside ACME:
+   vertical packs, restaurant view models, routes, API clients, WhatsApp and
+   webhook adapters, onboarding state, preview behavior, and screenshot mocks.
+5. Do not install `dashboard`, `crud`, or `three-column` as finished product
+   pages. Their demos do not match the restaurant workflows.
+
+### The main design constraint
+
+ACME is useful at the **primitive and archetype layers**. Wasistant needs a
+consumer application layer between ACME and the real product. That layer must
+own domain data and third-party behavior; ACME must not be asked to invent
+restaurant, WhatsApp, reservation, or onboarding semantics.
+
+## 2. Sources and reconciliation
+
+| Source | How this plan uses it |
+| --- | --- |
+| `STITCH-PROMPTS.md` and `DESIGN.md` | Current visual/product sequence: restaurant-first **Warm Operational SaaS**, teal/warm tokens, shared shell, and the ten logical route groups. Prompt 19 requires split teal Login; Prompt 20 requires a focused centered Change password card. |
+| Six files in `/tmp/arena-coding-uploads` | Detailed restaurant pack, Home, onboarding, navigation, and settings requirements. Early tour-company examples are treated as legacy mock content, not the V1 restaurant content. |
+| `apps/dashboard` | Implementation baseline to preserve where real: session/auth, inbox, knowledge, settings draft/publish, health, preview client, onboarding, and legal pages. It is not the target design by itself. |
+| Older design-review documents | They contain conflicting Warm Precision/crimson and two-section proposals. Those alternatives are recorded as open decisions, not silently merged into this restaurant-first plan. |
+| ACME-UI `e9ef033` | Re-fetched `origin/main`; new `navbar`, `header`, and `footer` blocks, contracts, registry/docs, and token-spacing fixes inspected read-only. |
+| `jtanori/rust-admin` `c364e43` | Tooling recipe for npm-hosted Rust/browser provisioning in restricted sandboxes; browser recipe inspected and its npm Chromium approach was verified separately. |
+
+The earlier two-screen ACME demo smoke check covered only Login and Ajustes at
+`ed57e14`. It was not a Wasistant implementation test and did not run the
+all-screen CI manifest proposed below.
+
+### Upstream re-check — `e9ef033`
+
+`origin/main` advanced from `ed57e14` to `e9ef033` with four commits. The
+substantive product-relevant addition is the `navbar`, authenticated-app
+`header`, and public `footer` registry blocks, with contracts, registry entries,
+demos, and docs. The other commits adjust token-spacing audits and docs demo
+loading. No files in the previously reviewed `auth`, `settings`, `shell`,
+`crud`, `master-detail`, `three-column`, `dashboard`, or `empty-first` blocks
+changed, so their limitations remain in force.
+
+The three new block entry files contain no direct Next/router imports, which is
+a useful framework-neutral direction. They are not drop-in Wasistant chrome:
+`navbar` is a public marketing navigation block; `header` is a 56 px authenticated
+header with search/`Kbd`, notifications, and hardcoded demo actions; and
+`footer` is a public marketing footer whose newsletter can report success without
+a real subscription callback.
+
+An isolated ACME docs build at `e9ef033` passed, generating 51 registry items
+and 82 static pages. ACME's `check:all` (types, registry validation, and
+contrast) and `check:styles` (18/18 checks) also passed. These are ACME-only
+source/build checks; no new block demo was treated as a Wasistant screen and no
+Wasistant CI render was run.
+
+## 3. Current baseline to preserve
+
+| Area | Current implementation to reuse or reconcile | Required product work |
+| --- | --- | --- |
+| Shell/navigation | The current `(app)` layout uses `AppHeader`; its primary nav/bottom nav contains only Bandeja and Asistente, plus health and account actions. | There is no complete ten-destination sidebar or dedicated Inicio/Menu/Ajustes navigation yet. Reconcile the existing session/health/account behavior with the proposed shell rather than treating the header as the target design. |
+| Authentication | `/login`, `/cambiar-password`, `/api/session`, and the backend change-password proxy; `mustChangePassword` routing exists. | Preserve the separate password event. Add the required confirmation field, validation, pending/error/success behavior, and correct post-login destination. Do not copy the demo credentials or autosave passwords. |
+| Bandeja | `/` renders `InboxScreen`; conversation list/detail, owner filters, takeover/release, messages, polling, leads, and context components exist. `/conversations` redirects to `/`, and `/conversations/[id]` redirects to `/?c=<id>`. | Adapt the existing operational behavior into the new three-panel restaurant inbox and route contract. Do not create a second reservation inbox. |
+| Asistente | `/asistente` has `resumen`, `conocimiento`, `configuracion`, and `probar` tabs. Knowledge CRUD/gaps, settings draft/publish, health, and an `assistant/preview` client exist. | Reconcile these capabilities with the new Asistente tabs and restaurant pack; verify the real preview backend contract before adding restaurant scenarios. |
+| Configuration | `TenantConfig` already covers business name/timezone/languages, assistant tone/fallback/reply length, modules, lead fields, handoff/webhooks, notifications, owner-alert template fields, and retention. | Reuse the structured model and advanced JSON escape hatch. Add restaurant pack fields and a settings adapter rather than replacing real behavior with a demo form. |
+| Preview | The current UI calls `assistant/preview`; its examples mention check-in and `PreviewLead` currently models name/service/date/partySize. | Preserve the safe simulator and metadata. Map the restaurant pack's time/date/party-size and scenario metadata to the real backend contract; do not assume the existing four lead fields cover the pack. |
+| Onboarding | `/asistente/onboarding` already has a seven-step model, draft saving/resume, progress derivation, health, preview, and publish flow. It sits under the current `(app)` layout. | Reconcile its current step semantics and shell with the new restaurant sequence and focused target; preserve resume/no-password-autosave and separate setup, publication, connection, and activation. |
+| WhatsApp/health | `dashboard/health` and health UI are already consumed by the shell/onboarding. Owner-alert template name/language fields and 24-hour error handling exist in the current client/tests. | Do not claim these are absent. Verify the real channel, template approval/send, activation, and concierge flows; never infer a connected state from a mock. |
+| Legal and roles | Public legal pages and protected `/settings/legal` exist; user/platform roles are represented. | Keep legal pages and role-aware account/setup/publish permissions unchanged unless a separate requirement says otherwise. |
+
+### Important baseline corrections
+
+- The current `/` is **Bandeja**, not a dedicated Inicio page.
+- The current wizard's seven steps are
+  `meet → teach → communicate → capabilities → connect → try → publish`; the
+  new restaurant specification has a different seven-step sequence. This is a
+  reconciliation task, not a blank-slate onboarding implementation.
+- The current settings editor is not merely raw JSON; it already has structured
+  fields plus an advanced JSON option.
+- The current preview UI calls `assistant/preview`; the earlier assumption that
+  no preview client exists is outdated. The external service contract still
+  needs verification.
+
+## 4. Route and page/view contract
+
+The ten logical route groups remain proposals until the route decision is
+approved. `/app/*` is a target naming option, not a completed migration.
+
+| ID | Current baseline | Logical target and local boundaries | ACME starting point | Wasistant-specific work |
+| --- | --- | --- | --- | --- |
+| `AUTH-LOGIN` | `/login` | `/login`; outside the operational sidebar. No registration/OAuth/forgot-password unless a real flow exists. | `blocks/auth` primitives; Card/FormField/Input/Button. | Custom split teal brand panel and restaurant chat mockup if Prompt 19 remains approved; session adapter and accessible pending/error states. |
+| `AUTH-PASSWORD` | `/cambiar-password` | Separate auth event; focused centered card, not an onboarding step. | Auth primitives and `InputGroup` when a visibility toggle is wanted. | Current/new/confirmation fields, validation, pending/error/success, no autosave, no onboarding restart, post-change session routing. |
+| `HOME` | No dedicated current Home; `/` is Bandeja | Proposed `/app` or an explicitly retained logical Inicio route. Fixed alert, human-attention, vertical queue, metrics, knowledge, and secondary-card slots. | Page/Card/Badge/DataState/Skeleton; `dashboard` only as a primitive reference. | Restaurant shift-control composition, real metric definitions, setup/resume, conditional alerts, and mobile ordering. |
+| `INBOX` | `/`, `/conversations` → `/`, `/conversations/[id]` → `/?c=<id>` | Proposed `/app/inbox`; selection such as `?c=` and filters such as `?owner=`. Thread/context are views or sheets, not new sidebar destinations. | `master-detail`/`three-column` as structural references; existing inbox components as behavioral reference. | Real chat thread, composer/takeover states, customer context, URL adapter, polling, and mobile list → thread → context sheet. |
+| `LEADS` | `/leads` → `/?tab=clientes` | Proposed `/app/leads`; Reservas/Solicitudes list, board, and detail are local views. Incomplete requests remain separate and quieter. | `master-detail` plus `crud` table/filter/pagination/confirmation patterns. | Reservation status/timestamps, staff actions, detail review, optional board, mobile detail sheet, and pack-driven vocabulary. |
+| `CATALOG` | No catalog route found | Proposed `/app/catalog`; categories, dishes, editor, availability/review state are local views. | `crud`/Table/FormField/Input/Textarea/Select/Switch patterns. | Pack-driven restaurant fields, allergen review, seasonal review, empty/skipped states, and import only when a real importer exists. |
+| `KNOWLEDGE` | `/knowledge` → `/asistente?tab=conocimiento` | Proposed `/app/knowledge`; tabs `preguntas`, `informacion`, `por-ensenar`. | `master-detail`, Tabs, FormField, Input/Textarea/Badge. | Bilingual ES/EN editing, placeholders resolved at answer time, draft/published/missing-translation states, and knowledge-gap prefill. |
+| `ASSISTANT` | `/asistente?tab=configuracion`; other tabs are Resumen/Probar | Proposed `/app/assistant`; local tabs `personalidad`, `reservas`, `atencion-humana`, `si-no-sabe`. Preview is an overlay/view, not another route. | Settings form/save patterns, Card/Switch/Select, Sheet/Popover. | Tone/length/language cards, pack-driven reservation fields, safety rules, draft/published phone preview, and no duplicate Ajustes forms. |
+| `SETTINGS` | `/settings` → `/asistente?tab=configuracion` | Proposed `/app/settings`; local sections `negocio`, `whatsapp`, `avisos`, `integraciones`, `estado`, `cuenta`, `avanzado`. | `settings` anchor nav/cards/`sections?`/SaveBar reference. | Consumer-owned values/dirty/save adapter, real WhatsApp health, integrations, service status, account/legal links, roles, and advanced settings. |
+| `ONBOARDING` | `/asistente/onboarding`, currently under the shared app layout | Focused route; `/app/onboarding` only if the `/app/*` migration is approved. Steps 1–7 are states of one route, normally `?step=1`…`7`. | `OnboardingBlock` progress reference and existing onboarding behavior. | Custom focused shell, restaurant pack copies, service blocks, catalog, knowledge review, simulator, resume, and distinct completion states. |
+
+Legal pages (`/privacy-policy`, `/terms`, `/data-rights`, `/settings/legal`)
+remain separate. The following are overlays or local views, **not** additional
+route groups: Probar asistente, publish review, assistant status popover,
+simulator, reservation/context details, mobile context sheets, and
+publish-versus-activate review.
+
+### Route decisions still requiring approval
+
+- Adopt `/app/*` with legacy redirects, or retain current URLs and treat the new
+  names as logical labels only.
+- Choose the normal post-login destination. The later Home specification says
+  Inicio; the current application lands on Bandeja. Deep links must still win.
+- Choose the focused onboarding target route.
+- Preserve `/login`, `/cambiar-password`, and legal routes during any future
+  migration.
+
+## 5. ACME block and component reuse matrix
+
+| ACME item | What is useful now | Limitation found at `e9ef033` | Recommended handling |
+| --- | --- | --- | --- |
+| `shell` | SidebarProvider/SidebarInset scroll structure, data-driven nav groups, header actions/breadcrumbs. | Demo sidebar/header content is Acme-specific; global search/`Kbd` conflicts with Wasistant V1. `app-sidebar.tsx` and `site-header.tsx` import `next/navigation`. | Use sidebar primitives and a custom Wasistant shell. Ask upstream to separate framework/router adapters from core blocks. |
+| `navbar` (new) | Public marketing navigation with data-driven links, `NavigationMenu` on desktop, CTA slots, and a mobile `Sheet`; no direct Next/router import in the block entry. | It is explicitly not the authenticated app header. The brand link is fixed to `#inicio`, and default links/CTAs are demo hashes; consumers must supply real destinations and avoid a second banner landmark. | Reuse `NavigationMenu`/`Sheet` primitives or adapt only for a real public marketing page. Do not use it as the Wasistant operational sidebar. |
+| `header` (new) | Authenticated-app breadcrumb, sidebar-trigger, account-menu, and notification primitives; no direct Next/router import in the block entry. | It is 56 px rather than Wasistant's 64 px, defaults to search/`Kbd` and a notification count of 2, and contains hardcoded notification/account actions. Search remains focusable when `onOpenSearch` is omitted. | Do not install it as the Wasistant top bar. Build the custom 64 px status/test/publish/account header; ask upstream for configurable slots or omit unsupported controls. |
+| `footer` (new) | Public link columns, social-link fallbacks, legal text, and accessible form primitives; no direct Next/router import in the block entry. | It is a marketing footer, not an authenticated app footer. Its newsletter sets `done` even when `onSubscribe` is absent, and default social/legal content is demo-specific. | Use only for a real public footer with consumer-owned subscription/status behavior; otherwise omit it. Do not use it as a substitute for Wasistant's account/legal shell. |
+| `dashboard` | Page/Card/Badge/DataState/Skeleton patterns. | Generic KPI, chart, activity, and invoice model does not represent restaurant shift control; trend data must not be invented. | Do not use as Inicio. Build fixed Wasistant slots and use only defined metrics. |
+| `crud` | Named `CrudPage` filter/status/page callbacks, table states, pagination, bulk actions, and AlertDialog patterns. | Users-specific demo. The module/default `UsersPage` imports Next `useRouter`/`useSearchParams`, despite the contract's framework-neutral adapter rule. | Use patterns, not the demo page. Ask upstream to move URL wiring to a consumer/example module; Wasistant owns its route adapter and mobile cards. |
+| `master-detail` | Controlled selection, `renderItem`/`renderDetail`, list header/count/action slots, empty states. | Selection URL and mobile detail behavior belong to the consumer; default stacked mobile layout is not enough for the product workflows. | Strongest structural starter for Reservas and Conocimiento; add consumer URL and mobile sheet adapters. |
+| `three-column` | Composition of master-detail plus a resources rail and configurable desktop width. | Resources are hidden below `xl`; it is not a chat thread/composer or complete mobile inbox. | Layout reference only; build the actual Bandeja grid and mobile behavior. |
+| `settings` | Anchor navigation/scrollspy, cards, replacement `sections`, sticky SaveBar, optional confirmed danger zone. | `sections?` replaces content, but dirty tracking and `onSave` still watch only fixed `SettingsValues`. Default content is not Ajustes. | Use as a content reference with a consumer values/dirty/save adapter, or ask upstream for controlled arbitrary values and save slots. |
+| `auth` | Login/register form primitives, field errors, pending button, brand/provider/legal slots. | Still a centered card; no change-password mode or current/new/confirmation model. Older contract note about password visibility is stale now that `input-group` exists. | Use as candidate source for both auth flows, with custom compositions and application auth behavior. Do not add OAuth/registration to Wasistant. |
+| `empty-first` | DataState and contextual Empty/ErrorState composition. | Its setup/checklist content is a demo, not a product archetype. | Reuse primitives for new-account, configured-empty, no-results, and error states. |
+
+### Primitive inventory and deliberate omissions
+
+Useful current primitives include Button, Card, Badge, Avatar, Input,
+Textarea, Label, FormField, InputGroup, Select, Checkbox, Switch, Tabs, Table,
+Sidebar, Page, Sheet, Dialog, AlertDialog, Popover, DropdownMenu, Tooltip,
+DataState, Skeleton, Empty, ErrorState, and Sonner. Newer additions include
+`accordion`, `collapsible`, `command`, `form` (React Hook Form binding),
+`input-group`, `navigation-menu`, `pagination`, and `radio-group`.
+
+Use them only where they serve the product:
+
+- `InputGroup`: composite fields/password adornments with accessible button
+  behavior; `AuthBlock` does not apply it automatically.
+- `form`: optional React Hook Form binding; the consumer supplies any zod
+  resolver. `FormField` remains the presentational label/error recipe.
+- `accordion`/`collapsible`: advanced settings or optional sections, not a
+  reason to hide required safety information.
+- `radio-group`: visible single-choice groups such as tone or appearance.
+- `command`/`navigation-menu`: do **not** introduce global ⌘K search or extra
+  top-level navigation merely because they exist; Wasistant V1 excludes them.
+- Not present in the reviewed registry are a dedicated slider/range control,
+  calendar/date-picker, combobox, advanced data-table, and scroll-area. If a
+  screen needs one, specify a consumer composition or ask upstream separately;
+  do not invent an ACME component or add a fake control.
+
+Wasistant retains semantic radii: 16 px cards (`rounded-xl`/`--radius-xl`), 10
+px controls (`rounded-lg`), 8 px badges (`rounded-md`), and 4 px Checkbox
+(`rounded-xs`). ACME's default blue/Inter theme and demo content are not the
+Wasistant brand.
+
+## 6. Third-party integration and standard-library contract
+
+### Recommended boundary
+
+A reusable standard library should provide **typed, framework-neutral UI
+building blocks and extension slots**. It should not own Wasistant's APIs,
+tenant packs, WhatsApp connection, or restaurant rules.
+
+| Concern | Standard-library handling requested | Wasistant fallback if upstream does not change |
+| --- | --- | --- |
+| Framework/router coupling | Core blocks have no Next/router imports; router adapters live in a separate consumer/example package. | Use primitives or a custom shell/route adapter; do not copy the demo entry points. |
+| Controlled state | Blocks accept `value`/`onValueChange`, `items`/`onItemsChange`, and explicit callbacks rather than owning product state. | Wasistant route/form/state adapters own all state. |
+| Arbitrary settings sections | Settings supports consumer values, dirty state, save/discard slots, and section renderers. | Consumer settings adapter maps the real config model and draft/publish operations. |
+| Domain content and layout | Blocks expose slots/render props and ship no required Acme-specific content. | Wasistant compositions own restaurant content and fixed page slots. |
+| URL state | Blocks emit filter/selection/page/tab changes; the consumer reflects them in the URL. | Next route adapter owns `useSearchParams`/router behavior. |
+| Third-party integrations | Explicit capability/status/action slots; no simulated success or hardcoded provider behavior. | Consumer integration adapters call real APIs and derive status from responses. |
+| Accessibility/responsive behavior | Contracts and tests cover keyboard, focus, ARIA, reduced motion, target sizes, and mobile behavior. | Wasistant CI/a11y checks cover the composed screens. |
+| Versioning | Documented contracts and breaking-change guidance for block API changes. | Pin the reviewed ACME revision and record consumer adapters. |
+
+### Integration adapter shape to discuss
+
+The following is a **Wasistant consumer contract**, not a request to hardcode
+WhatsApp into ACME:
+
+```ts
+type IntegrationStatus =
+  | "not_configured"
+  | "pending"
+  | "connected"
+  | "error"
+  | "unsupported";
+
+interface IntegrationAdapter {
+  id: string;
+  capabilities: readonly string[];
+  readStatus(context: unknown): Promise<{
+    status: IntegrationStatus;
+    message?: string;
+    lastSuccessAt?: string | null;
+    lastFailureAt?: string | null;
+  }>;
+  // Only expose operations that really exist:
+  connect?(context: unknown): Promise<unknown>;
+  disconnect?(context: unknown): Promise<unknown>;
+}
+```
+
+ACME can offer generic status/action/render slots if maintainers want them;
+Wasistant must supply the adapter and real data. The library should never
+manufacture a `connected` state or a fake connect button.
+
+| Integration | Required behavior | Security and honesty rule |
+| --- | --- | --- |
+| WhatsApp | Real configured/active/error health, manual/concierge setup where applicable, and approved-template handling for messages outside the 24-hour window. | Secrets and template approval stay server-side. Simulator never sends a real message; UI never claims connection without a real status. |
+| Webhooks | Consumer-configured lead/handoff/alert destinations with real success/error states. | Verify signatures, use allowlists/rate limits/idempotency where appropriate, and never expose secrets in pack JSON, logs, or browser state. |
+| OAuth/third-party brand assets | Consumer-supplied handlers and brand icons. | ACME does not invent brand icons or provider flows; unsupported providers are omitted. |
+| Catalog/POS/calendar/follow-up | Only expose capabilities that exist and are approved. | Hide or clearly mark unsupported operations; no fake import, availability, payment, or integration status. |
+| API/data layer | Consumer adapters translate API responses into typed view models and preserve pending/error/empty/success states. | Server validation remains authoritative; no invented metrics or reservations. |
+
+### Vertical pack boundary
+
+The restaurant pack belongs in **Wasistant**, not ACME. It should be a
+versioned, schema-validated declarative definition with:
+
+- vocabulary and navigation capabilities;
+- business facts, service-block hours, policies, lead fields, and catalog fields;
+- seed knowledge and sample tests;
+- escalation/guardrail rules and settings defaults;
+- stable IDs for consumer renderers/formatters, never raw HTML, React
+  components, or arbitrary layout instructions.
+
+Each tenant gets editable copies pinned to `vertical_id` and `pack_version`.
+Pack upgrades must not overwrite conflicting tenant edits. A future vertical
+should reuse the shell and fixed page slots; genuinely different workflows need
+registered consumer widgets rather than a generic page builder.
+
+## 7. Prioritized questions for the ACME maintainers
+
+### P0 — before relying on blocks as third-party dependencies
+
+1. Will core `shell` and `crud` blocks be framework-neutral, with Next/router
+   adapters moved to separate examples or a separate adapter package?
+2. Will `settings` support controlled arbitrary values/sections and explicit
+   dirty/save/discard slots, rather than only fixed `SettingsValues`?
+3. Will block contracts consistently require consumer-owned data, URL state,
+   and API behavior, with demo content confined to docs?
+4. Can the auth contract be updated to acknowledge `input-group` and document
+   composition rather than calling it a future follow-up?
+5. For the new `header` block, can consumers omit search, notifications, and
+   account actions and configure the height without rendering dead controls?
+6. For the new `navbar` and `footer` blocks, will brand navigation and
+   subscription/status behavior be consumer-controlled so demos cannot imply
+   real navigation or a successful subscription?
+
+### P1 — useful generic extensions, only where needed
+
+7. Does ACME want generic integration capability/status/action slots, or should
+   consumers own that boundary entirely?
+8. Are a range control, date/time picker, combobox, advanced data-table, or
+   scroll-area genuinely needed by other consumers? Wasistant can compose these
+   itself if not.
+9. Will ACME add consumer-installation tests, accessibility tests, and a docs
+   screenshot workflow that works in restricted sandboxes with npm-hosted
+   Chromium?
+
+### Explicitly not upstream scope for this plan
+
+Restaurant packs, WhatsApp semantics, reservation workflows, Wasistant's
+brand/theme, and its onboarding product behavior should remain in Wasistant.
+They are examples of consumer adaptation, not reasons to fork ACME.
+
+## 8. Proposed implementation sequence after approval
+
+These are future phases, not work authorized by this document.
+
+1. **Reconcile and approve:** brand/style, route/default-landing strategy,
+   Login direction, reservation badge rule, onboarding model, integration
+   capabilities, and the upstream request list.
+2. **Foundation:** consumer theme, shell adapter, route/state adapters, API
+   adapters, and shared data states. Keep ACME source unmodified.
+3. **Auth and restaurant foundation:** Login/Change password, vertical pack
+   schema/registry and tenant copies, then Inicio/Bandeja/Reservas/Menú/
+   Conocimiento compositions.
+4. **Configuration and lifecycle:** Asistente, Ajustes, onboarding reconciliation,
+   preview, WhatsApp/webhook adapters, roles, and completion states.
+5. **Quality and CI:** expand the screenshot harness and mocks, run the approved
+   all-screen CI manifest, and upload artifacts.
+
+Any future route migration must preserve existing URLs through explicit
+redirects and must not restart onboarding after a later password reset.
+
+## 9. Historical dashboard render plan — superseded for the selected static-fixture path
+
+### Current harness and gaps
+
+The repository already has:
+
+- `apps/dashboard/playwright.screenshots.config.ts` with a Next server on port
+  3010 and `PLAYWRIGHT_WEBSERVER_COMMAND` override.
+- `apps/dashboard/e2e-screenshots/full-pages.spec.ts` with mocked backend
+  responses and full-page captures.
+- `.github/workflows/screenshots.yml`, currently manually dispatched and
+  limited to login/legal/inbox/assistant screens.
+
+The current mocks are not a complete restaurant manifest: they do not cover all
+new routes, onboarding steps, settings sections, integration states, or preview
+calls. The workflow also uses the normal Playwright CDN installation step,
+which is not reliable in this restricted sandbox.
+
+### Required CI approach after approval
+
+1. Build the dashboard and start it with the existing web-server override.
+2. Use deterministic restaurant fixtures and a fixed clock/timezone. Mock all
+   backend calls, including `assistant/preview`; never call real WhatsApp or
+   production APIs and never include secrets.
+3. Cover the approved manifest at desktop and mobile widths:
+   - Login and Change password auth states.
+   - Inicio default/new-account/attention/disconnected states.
+   - Bandeja list/detail and mobile thread/context.
+   - Reservas list/board/detail and incomplete-request state.
+   - Menú list/editor/empty or skipped state.
+   - Conocimiento questions/information/Por Enseñar and bilingual editor.
+   - Asistente configuration and draft/published preview.
+   - Ajustes' seven sections, dirty/save, health/error, and account/legal states.
+   - Onboarding steps 1–7 and live/not-connected/saved-incomplete completion
+     states.
+   - Legal pages and the approved overlays (simulator, status, publish review).
+4. Capture full-page screenshots and fail CI on missing routes, unmocked API
+   calls, browser errors, or unexpected overflow.
+5. Upload the screenshot artifact for review; do not treat generated images as
+   a substitute for interaction/accessibility tests.
+
+### Browser provisioning in restricted CI
+
+`jtanori/rust-admin` documents this from **its own repository root**:
+
+```bash
+eval "$(./scripts/sandbox_browser.sh --env)"
+"$CHROMIUM_PATH" --version
+```
+
+The script provisions `@sparticuz/chromium` and `puppeteer-core` into
+`/tmp/rust-admin-browser` and exports `CHROMIUM_PATH` and `LD_LIBRARY_PATH`.
+It is not a script in this Wasistant repository. A restricted Wasistant CI job
+must either vendor an equivalent npm-based step or use the documented approach
+with Playwright's `executablePath`; it must not rely on the blocked Playwright
+CDN. The Rust bootstrap command is separate and was not needed for UI review:
+
+```bash
+eval "$(./scripts/bootstrap_rust_npm.sh --env)"
+```
+
+No all-screen CI render has been run in this round.
+
+## 10. Decisions to close before implementation/CI
+
+| Decision | Recommended starting point | Status |
+| --- | --- | --- |
+| Brand/style | Keep the current restaurant-first Warm Operational SaaS/teal prompts; explicitly reconcile the older crimson/two-section documents. | Open |
+| Routes/default landing | Choose `/app/*` plus legacy redirects or retained URLs; choose Inicio versus Bandeja as the normal post-login destination. | Open |
+| Login composition | Prompt 19's split teal remains the Stitch source proposal; the user explicitly selected a centered card for the CI-only static fixture. Any broader product-direction change still needs approval. | CI fixture choice recorded |
+| Reservation queues | Keep complete requests in Reservas and separate human-reply needs in Bandeja; resolve the pack JSON's conflicting `attentionQueue` note. | Open |
+| Menu/import/content | Catalog is optional in V1; import is phase 2 only when real. Confirm seed ownership and native ES/EN review. | Open |
+| Onboarding | Reconcile the existing seven steps with the restaurant sequence and preserve resume/publication/activation distinctions. | Open |
+| WhatsApp/integrations | Confirm manual/concierge versus self-serve capabilities and the real 24-hour template flow. | Open |
+| ACME upstream scope | Agree which generic API changes are requested and which consumers will handle locally, including configurable behavior for the new `navbar`, `header`, and `footer` blocks. | Ready for maintainer discussion |
+| CI manifest | Approve the route/state/viewport list and mocked fixtures before expanding the workflow. | Gated on approval |
+
+## 11. Planning deliverable and next gate
+
+This document is the full review to take to the ACME maintainers. It records
+what can be reused, what must be adapted, and which standard-library changes
+would reduce third-party integration work.
+
+After the maintainer discussion and user approval, the next authorized step is
+to finalize the implementation/CI plan and then render the approved screens in
+CI. The current preparation adds only CI-only fixture/workflow files; no
+application routes, ACME source, or integration code have been changed. Both
+new workflows remain manually dispatched and unlaunched.

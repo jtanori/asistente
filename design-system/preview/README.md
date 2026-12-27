@@ -1,0 +1,91 @@
+# Wasistant CI design previews
+
+This directory contains the **CI-only static design fixture renderer** and the
+separate Stitch generation runner. It is not an application package, a route
+migration, an ACME integration, or a real WhatsApp/backend integration.
+
+## Source of truth
+
+- `manifest.mjs` is the shared screen/viewport inventory. It preserves the ten
+  proposed logical route groups and distinguishes shared-shell, overlay, and
+  existing legal assets from those route groups.
+- `templates.mjs` and `preview.css` render static HTML from the restaurant-first
+  **Warm Operational SaaS** direction and the Casa Pelícano mock data.
+- `../tokens.css`, `../../DESIGN.md`, and `../../STITCH-PROMPTS.md` remain the
+  design-specification sources. Proposed `/app/*` names are not implemented
+  routes.
+- `stitch: false` marks secondary static states that are captured by step 1 but
+  excluded from the default Stitch generation plan.
+
+The Login fixture uses the **centered composition explicitly selected for this
+CI fixture**. Prompt 19's split-teal text remains unchanged in
+`STITCH-PROMPTS.md` for the Stitch comparison; the override is recorded in the
+manifest and artifact metadata rather than hidden in the renderer.
+
+## Step 1 — static HTML and screenshots
+
+From the repository root, with Node 24 and pnpm available:
+
+```bash
+corepack pnpm install --frozen-lockfile
+corepack pnpm design:fixtures
+corepack pnpm design:screenshots
+```
+
+The commands generate ignored files under `artifacts/design-fixtures`:
+
+- `html/` — standalone static HTML fixtures and `index.html`;
+- `screenshots/` — full-page PNG captures at 1440×1000 (desktop) and 375×812
+  (mobile);
+- `manifest.json` — screen inventory, viewport dimensions, capture status, and
+  paths.
+
+The screenshot runner uses Playwright with the npm-hosted
+`@sparticuz/chromium` executable. It extracts the package's bundled Amazon
+Linux shared libraries for Ubuntu CI and sets `LD_LIBRARY_PATH`; it does not
+use the Playwright CDN. Set `CHROMIUM_PATH` only when intentionally supplying
+another compatible Chromium binary.
+
+The capture fails on a missing visible heading, a browser/page error, an empty
+screenshot, or unexpected horizontal overflow. No Next.js server is started.
+
+## Step 2 — Stitch generation (separate gate)
+
+The `.github/workflows/stitch-designs.yml` workflow is manually dispatched and
+has no push or pull-request trigger. It uses the pinned official
+`@google/stitch-sdk@0.3.5` package and these environment inputs:
+
+| Variable | Meaning |
+| --- | --- |
+| `STITCH_API_KEY` | Required; supplied by the GitHub Actions secret when the user chooses to run step 2. |
+| `STITCH_PROJECT_ID` / `STITCH_PROJECT_ID_INPUT` | Optional existing project ID. A `projects/` prefix is accepted. The workflow input (or repository variable `STITCH_PROJECT_ID`) is passed through `STITCH_PROJECT_ID_INPUT`; an explicit environment variable is also honored. |
+| `STITCH_PROMPTS` | Comma-separated numbers or ranges; default `0-20`. Use `18,19,20` for a focused settings/auth run. |
+| `STITCH_DEVICE_TYPE` | Blank uses primary desktop/mobile screens from the manifest; or explicitly `DESKTOP`, `MOBILE`, `TABLET`, `AGNOSTIC`. |
+| `STITCH_MODEL_ID` | Optional `GEMINI_3_PRO`, `GEMINI_3_FLASH`, or `GEMINI_3_1_PRO`. |
+
+The default `0-20` selection is intended to build a new project sequentially.
+When continuing an existing project, use a focused selection such as `18,19,20`
+to avoid regenerating earlier screens. If no project ID is supplied, the runner
+creates a project and writes its ID to `artifacts/stitch/manifest.json` **before**
+generation. The manifest also records
+prompt source hashes, screen IDs, local HTML/screenshot paths, and status. API
+keys and signed download URLs are not written to the artifact.
+
+The runner calls `project.generate()`, `screen.getHtml()`, and
+`screen.getImage()`, then downloads the returned URLs. It does not call any
+Stitch endpoint during preparation. A missing API key fails before dependency
+installation or network activity in the workflow.
+
+## Required launch order
+
+1. Review this preparation and explicitly dispatch **Design fixtures**.
+2. Wait for that workflow to succeed and review its `design-fixtures` artifact.
+3. Only then set `STITCH_API_KEY` and, if desired, `STITCH_PROJECT_ID`, and
+   explicitly dispatch **Stitch designs**.
+4. After both runs succeed, compare the static fixture captures with the
+   downloaded Stitch HTML/images. Do not launch step 2 before a successful
+   step 1 run.
+
+The existing `.github/workflows/screenshots.yml` and dashboard Playwright
+harness remain unchanged; they cover the current application baseline, not these
+proposed static fixtures.
