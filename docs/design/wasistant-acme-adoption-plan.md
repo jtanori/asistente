@@ -116,7 +116,7 @@ Other sources of truth are explicitly demoted:
 | `design-system/` | Design specification and exploration harness only: tokens spec, recipes, and static fixtures. Not an installed package, not a verified theme, and not acceptance proof. |
 | `apps/dashboard` | Implementation baseline to preserve where real: session/auth, inbox, knowledge, settings draft/publish, health, preview client, onboarding, and legal pages. `apps/dashboard/app/globals.css` is legacy crimson styling, not a design-system source. |
 | Older design-review documents | They contain conflicting Warm Precision/crimson and two-section proposals. Those alternatives are recorded as open decisions, not silently merged into this restaurant-first plan. |
-| ACME-UI `8448a17` / Railway registry | Pinned `origin/main` reference and stable deployed endpoint `https://acme-ui-docs-production.up.railway.app`; 58-item registry matches the local `8448a17` build exactly. Adds `settings-layout`, consumer token contract/checker, and Vite/React consumer fixture on top of the `0bb0a17` namespacing/router-neutral/controlled-sidebar/chrome fixes. Token files unchanged; our parity gate passes latest components; official theme checker flags one contrast threshold (see below). |
+| ACME-UI `8448a17` / Railway registry | Pinned `origin/main` reference and stable deployed endpoint `https://acme-ui-docs-production.up.railway.app`; 58-item registry matches the local `8448a17` build exactly. Adds `settings-layout`, consumer token contract/checker, and Vite/React consumer fixture on top of the `0bb0a17` namespacing/router-neutral/controlled-sidebar/chrome fixes. Base token files unchanged; our parity gate passes latest components; official theme checker passes with ink `#1E2126` on `#F7F8F4` (15.14:1). |
 | `jtanori/rust-admin` `c364e43` | Tooling recipe for npm-hosted Rust/browser provisioning in restricted sandboxes; browser recipe inspected and its npm Chromium approach was verified separately. |
 
 The earlier two-screen ACME demo smoke check covered only Login and Ajustes at
@@ -569,10 +569,12 @@ These are future phases, not work authorized by this document.
    `#F7F8F4`). Document required/optional exclusions and the light-only `.dark`
    contract.
 3. **Real-component vertical slice gate:** in an isolated fixture app or
-   disposable branch, install pinned ACME registry items from the Railway
-   endpoint (`https://acme-ui-docs-production.up.railway.app/r/` at `8448a17`:
+   disposable branch, install pinned ACME registry items from the pinned local
+   `8448a17` registry build (or from the Railway endpoint
+   `https://acme-ui-docs-production.up.railway.app/r/` and verify every
+   installed artifact against that pinned build before accepting the report):
    theme base/utils, `Button`, `Card`, `Badge`, `Dialog`/`Sheet`, one shell
-   wrapper, one settings/auth wrapper including `SettingsLayout`), use the
+   wrapper, one settings/auth wrapper including `SettingsLayout`; use the
    canonical theme, and validate build, token resolution, contrast,
    keyboard/focus/ARIA, responsive behavior, and token leakage. Re-test
    controlled `SidebarProvider`, router-neutral `shell`, and controlled
