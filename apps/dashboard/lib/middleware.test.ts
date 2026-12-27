@@ -146,16 +146,55 @@ describe("dashboard middleware onboarding gate", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it("fails open when the onboarding status probe is unavailable", async () => {
+  it("fails closed when the onboarding status probe is unavailable", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
         throw new Error("offline");
       }),
     );
-    const response = await middleware(request("/", "token"));
+    const root = await middleware(request("/", "token"));
+    expect(root.status).toBe(200);
+    expect(root.headers.get("x-middleware-rewrite")).toContain("/onboarding");
+    expect(
+      root.headers.get(
+        `x-middleware-request-${ONBOARDING_ROOT_REQUEST_HEADER}`,
+      ),
+    ).toBe(ONBOARDING_ROOT_HEADER_VALUE);
+
+    const other = await middleware(request("/asistente", "token"));
+    expect(other.status).toBe(307);
+    expect(other.headers.get("location")).toBe("http://localhost/");
+  });
+
+  it("fails closed on non-OK or malformed status responses", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false, json: async () => null })),
+    );
+    const nonOk = await middleware(request("/asistente", "token"));
+    expect(nonOk.status).toBe(307);
+    expect(nonOk.headers.get("location")).toBe("http://localhost/");
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => ({ complete: "yes" }) })),
+    );
+    const malformed = await middleware(request("/asistente", "token"));
+    expect(malformed.status).toBe(307);
+    expect(malformed.headers.get("location")).toBe("http://localhost/");
+  });
+
+  it("strips the root-surface request header on direct onboarding requests", async () => {
+    mockOnboardingStatus(true);
+    const response = await middleware(
+      request("/onboarding?step=1", "token"),
+    );
     expect(response.status).toBe(200);
-    expect(response.headers.get("location")).toBeNull();
-    expect(response.headers.get("x-middleware-rewrite")).toBeNull();
+    expect(
+      response.headers.get(
+        `x-middleware-request-${ONBOARDING_ROOT_REQUEST_HEADER}`,
+      ),
+    ).toBeNull();
   });
 });

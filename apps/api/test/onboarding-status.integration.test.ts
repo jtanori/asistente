@@ -1,5 +1,11 @@
-import { eq } from "drizzle-orm";
-import { configVersions, createDb, runMigrations, tenants } from "@ab/database";
+import { and, eq } from "drizzle-orm";
+import {
+  auditLogs,
+  configVersions,
+  createDb,
+  runMigrations,
+  tenants,
+} from "@ab/database";
 import type { Db } from "@ab/database";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { signToken } from "../src/auth.ts";
@@ -95,9 +101,32 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("onboarding status/complete gate
       .where(eq(tenants.id, tenantId));
     expect(rows[0]?.onboardingCompletedAt).toBeInstanceOf(Date);
 
+    const audits = await db
+      .select({ action: auditLogs.action, entityId: auditLogs.entityId })
+      .from(auditLogs)
+      .where(
+        and(
+          eq(auditLogs.tenantId, tenantId),
+          eq(auditLogs.action, "onboarding.completed"),
+        ),
+      );
+    expect(audits).toHaveLength(1);
+    expect(audits[0]?.entityId).toBe(tenantId);
+
     response = await complete();
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ ok: true, complete: true });
+
+    const auditsAfterRepeat = await db
+      .select({ id: auditLogs.id })
+      .from(auditLogs)
+      .where(
+        and(
+          eq(auditLogs.tenantId, tenantId),
+          eq(auditLogs.action, "onboarding.completed"),
+        ),
+      );
+    expect(auditsAfterRepeat).toHaveLength(1);
   });
 
   it("rejects unauthenticated status and completion", async () => {

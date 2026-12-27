@@ -19,8 +19,9 @@ Next.js 15 companion app for the business owner (Spanish UI, phone-friendly).
   other auth-gated page to `/`; `/cambiar-password` and public legal routes stay
   accessible. Completing setup (`POST /api/onboarding/complete`, also triggered
   after onboarding publish) sets the flag; then `/` serves the normal app and
-  `/onboarding` remains available for review. The status probe fails open if the
-  API is unreachable.
+  `/onboarding` remains available for review. The status probe fails closed: a
+  non-OK, malformed, or unreachable status response keeps the tenant locked.
+  Deploy the API before the dashboard so the status endpoint exists first.
 - Screens: `/login`, `/cambiar-password`, `/onboarding`, `/privacy-policy`,
   `/terms`, `/data-rights`, `/` (Panel), `/conversations`, `/leads`,
   `/knowledge`, `/settings`.

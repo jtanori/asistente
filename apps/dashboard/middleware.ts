@@ -30,15 +30,14 @@ async function isOnboardingLocked(token: string): Promise<boolean> {
       cache: "no-store",
       signal: AbortSignal.timeout(ONBOARDING_STATUS_TIMEOUT_MS),
     });
-    if (!response.ok) return false;
+    if (!response.ok) return true;
     const data = (await response.json().catch(() => null)) as
       | { complete?: unknown }
       | null;
-    return data?.complete === false;
+    // Fail closed: only an explicit complete:true from the API unlocks the app.
+    return data?.complete !== true;
   } catch {
-    // Fail open when the status probe is unavailable; client API calls remain
-    // protected by the API auth boundary.
-    return false;
+    return true;
   }
 }
 
@@ -69,15 +68,24 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  const sanitizedHeaders = new Headers(request.headers);
+  sanitizedHeaders.delete(ONBOARDING_ROOT_REQUEST_HEADER);
+
   const onboardingLocked = await isOnboardingLocked(token);
-  if (!onboardingLocked) return NextResponse.next();
+  if (!onboardingLocked) {
+    return normalizedPath === "/onboarding"
+      ? NextResponse.next({ request: { headers: sanitizedHeaders } })
+      : NextResponse.next();
+  }
 
   if (normalizedPath === "/") {
-    const headers = new Headers(request.headers);
-    headers.set(ONBOARDING_ROOT_REQUEST_HEADER, ONBOARDING_ROOT_HEADER_VALUE);
+    sanitizedHeaders.set(
+      ONBOARDING_ROOT_REQUEST_HEADER,
+      ONBOARDING_ROOT_HEADER_VALUE,
+    );
     return NextResponse.rewrite(
       new URL(`/onboarding${search}`, request.url),
-      { request: { headers } },
+      { request: { headers: sanitizedHeaders } },
     );
   }
 
