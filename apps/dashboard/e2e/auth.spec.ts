@@ -191,3 +191,18 @@ test("change password surfaces backend validation issues", async ({ page }) => {
   );
   await expect(page.getByRole("button", { name: "Guardar contraseña" })).toBeEnabled();
 });
+
+test("auth stylesheet does not override legacy page tokens after client navigation", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.getByRole("link", { name: "Privacidad" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/privacy-policy`);
+  await expect(page.locator("h1")).toHaveText("Aviso de privacidad");
+
+  const legacyLinkColor = await page
+    .locator(".legal-nav a")
+    .first()
+    .evaluate((element) => getComputedStyle(element).color);
+  expect(legacyLinkColor).toBe("rgb(200, 16, 62)");
+});

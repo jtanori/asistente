@@ -5,14 +5,14 @@
   /* Warm Precision colour tokens */
   --bg: #f8f7f5;
   --surface: #ffffff;
-  --border: #e8e4df;
+  --legacy-border: #e8e4df;
   --border-strong: #d6d0c9;
   --text: #22252b;
   /* #737780 is 4.19:1 on canvas; #6b6f78 keeps AA (4.70:1 canvas, 5.04:1 white). */
   --text-muted: #6b6f78;
   /* Faint/disabled text uses the same AA-safe value; do not reintroduce #7b7f88. */
   --text-faint: #6b6f78;
-  --accent: #c8103e;
+  --legacy-accent: #c8103e;
   --accent-hover: #a30d32;
   --accent-tint: #fcecf0;
   --danger: #b42318;
@@ -29,8 +29,8 @@
   --space-7: 48px;
 
   /* shape */
-  --radius: 12px;
-  --radius-sm: 8px;
+  --legacy-radius: 12px;
+  --legacy-radius-sm: 8px;
 
   /* layout */
   --content: 1280px;
@@ -57,7 +57,7 @@ body {
 }
 
 a {
-  color: var(--accent);
+  color: var(--legacy-accent);
   text-decoration: none;
 }
 
@@ -67,7 +67,7 @@ a:hover {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--legacy-accent);
   outline-offset: 2px;
 }
 
@@ -77,9 +77,9 @@ a:hover {
   left: var(--space-2);
   z-index: 100;
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
+  border-radius: var(--legacy-radius-sm);
   background: var(--surface);
-  border: 1px solid var(--accent);
+  border: 1px solid var(--legacy-accent);
   color: var(--text);
   font-weight: 600;
   transform: translateY(-200%);
@@ -91,7 +91,7 @@ a:hover {
 }
 
 .app-main:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--legacy-accent);
   outline-offset: -2px;
 }
 
@@ -124,7 +124,7 @@ a:hover {
 
 .hairline {
   border: 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--legacy-border);
   margin: var(--space-6) 0 0;
 }
 
@@ -154,8 +154,8 @@ a:hover {
 .inline-notice {
   margin: 0;
   padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--legacy-border);
+  border-radius: var(--legacy-radius);
   background: var(--surface);
   font-size: 14px;
 }
@@ -199,7 +199,7 @@ a:hover {
   height: 14px;
   flex: 0 0 auto;
   border: 2px solid var(--border-strong);
-  border-top-color: var(--accent);
+  border-top-color: var(--legacy-accent);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -259,7 +259,7 @@ a:hover {
 
 .topnav {
   background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--legacy-border);
 }
 
 .topnav-inner {
@@ -310,7 +310,7 @@ a:hover {
   color: var(--text);
   font-size: 14px;
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
+  border-radius: var(--legacy-radius-sm);
   white-space: nowrap;
   flex: 0 0 auto;
   display: inline-flex;
@@ -326,7 +326,7 @@ a:hover {
 
 .nav-link.active {
   background: var(--accent-tint);
-  color: var(--accent);
+  color: var(--legacy-accent);
 }
 
 .nav-logout {
@@ -375,7 +375,7 @@ a:hover {
   font-size: 14px;
   font-weight: 500;
   line-height: 1;
-  border-radius: var(--radius-sm);
+  border-radius: var(--legacy-radius-sm);
   border: 1px solid transparent;
   cursor: pointer;
   transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
@@ -386,7 +386,7 @@ a:hover {
 }
 
 .btn-primary {
-  background: var(--accent);
+  background: var(--legacy-accent);
   color: #ffffff;
 }
 
@@ -396,7 +396,7 @@ a:hover {
 
 .btn-primary:disabled {
   background: var(--surface);
-  border-color: var(--border);
+  border-color: var(--legacy-border);
   color: var(--text-faint);
 }
 
@@ -412,7 +412,7 @@ a:hover {
 
 .btn-secondary:disabled {
   background: var(--surface);
-  border-color: var(--border);
+  border-color: var(--legacy-border);
   color: var(--text-faint);
 }
 
@@ -422,7 +422,7 @@ a:hover {
   padding: 0;
   font-family: inherit;
   font-size: 14px;
-  color: var(--accent);
+  color: var(--legacy-accent);
   cursor: pointer;
 }
 
@@ -450,7 +450,7 @@ a:hover {
   width: 100%;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
+  border-radius: var(--legacy-radius-sm);
   padding: var(--space-2) var(--space-3);
   font-family: inherit;
   font-size: 16px;
@@ -467,7 +467,7 @@ a:hover {
 .input:focus,
 .select:focus,
 .textarea:focus {
-  border-color: var(--accent);
+  border-color: var(--legacy-accent);
 }
 
 .textarea {
@@ -531,8 +531,8 @@ a:hover {
 .stats {
   display: flex;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--legacy-border);
+  border-radius: var(--legacy-radius);
   overflow-x: auto;
 }
 
@@ -540,7 +540,7 @@ a:hover {
   flex: 1 0 auto;
   min-width: 152px;
   padding: var(--space-4) var(--space-5);
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--legacy-border);
 }
 
 .stat:first-child {
@@ -579,14 +579,14 @@ a:hover {
   color: var(--text-muted);
   text-align: left;
   padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--legacy-border);
   white-space: nowrap;
 }
 
 .table td {
   font-size: 14px;
   padding: var(--space-3);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--legacy-border);
   vertical-align: top;
 }
 
@@ -645,7 +645,7 @@ a:hover {
 }
 
 .dot-persona {
-  background: var(--accent);
+  background: var(--legacy-accent);
 }
 
 /* -------------------------------------------------------------- thread */
@@ -677,7 +677,7 @@ a:hover {
 
 .bubble {
   padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius);
+  border-radius: var(--legacy-radius);
   font-size: 14px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -689,12 +689,12 @@ a:hover {
 
 .message-staff .bubble {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--legacy-border);
 }
 
 .message-assistant .bubble {
   background: var(--accent-tint);
-  border: 1px solid var(--accent);
+  border: 1px solid var(--legacy-accent);
 }
 
 .caption {
@@ -727,7 +727,7 @@ a:hover {
 .error-box {
   background: var(--surface);
   border: 1px solid var(--danger);
-  border-radius: var(--radius);
+  border-radius: var(--legacy-radius);
   padding: var(--space-3) var(--space-4);
   color: var(--danger);
   font-size: 14px;
@@ -772,8 +772,8 @@ a:hover {
   width: 100%;
   max-width: 360px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--legacy-border);
+  border-radius: var(--legacy-radius);
   padding: var(--space-5);
 }
 
@@ -831,7 +831,7 @@ a:hover {
 
 .app-header {
   background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--legacy-border);
 }
 
 .app-header-inner {
@@ -859,7 +859,7 @@ a:hover {
   flex: 0 0 auto;
   min-height: 36px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--border);
+  border: 1px solid var(--legacy-border);
   border-radius: 999px;
   background: var(--bg);
   color: var(--text);
@@ -929,8 +929,8 @@ a:hover {
   z-index: 20;
   min-width: 230px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--legacy-border);
+  border-radius: var(--legacy-radius);
   box-shadow: 0 12px 32px rgba(34, 37, 43, 0.12);
   padding: var(--space-2);
 }
@@ -940,7 +940,7 @@ a:hover {
   flex-direction: column;
   gap: 4px;
   padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--legacy-border);
 }
 
 .account-language-label {
@@ -961,7 +961,7 @@ a:hover {
 
 .account-summary {
   padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--legacy-border);
   margin-bottom: var(--space-1);
 }
 
@@ -983,7 +983,7 @@ a:hover {
   min-height: 38px;
   padding: var(--space-2) var(--space-3);
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--legacy-radius-sm);
   background: none;
   color: var(--text);
   font-family: inherit;
@@ -1042,7 +1042,7 @@ a:hover {
     z-index: 15;
     display: flex;
     background: var(--surface);
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--legacy-border);
     padding: var(--space-2) var(--space-4) calc(var(--space-2) + env(safe-area-inset-bottom));
     gap: var(--space-2);
   }
@@ -1053,7 +1053,7 @@ a:hover {
     align-items: center;
     justify-content: center;
     min-height: 44px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--legacy-radius-sm);
     color: var(--text-muted);
     font-size: 14px;
     font-weight: 500;
@@ -1061,7 +1061,7 @@ a:hover {
 
   .bottom-nav-link.active {
     background: var(--accent-tint);
-    color: var(--accent);
+    color: var(--legacy-accent);
   }
 
   .app-main {
@@ -1088,7 +1088,7 @@ a:hover {
 .view-toggle {
   display: inline-flex;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--legacy-border);
   border-radius: 999px;
   padding: 3px;
   gap: 2px;
@@ -1108,7 +1108,7 @@ a:hover {
 
 .view-toggle button.active {
   background: var(--accent-tint);
-  color: var(--accent);
+  color: var(--legacy-accent);
   font-weight: 600;
 }
 
@@ -1123,8 +1123,8 @@ a:hover {
 .inbox-thread-panel,
 .inbox-context-panel {
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--legacy-border);
+  border-radius: var(--legacy-radius);
   min-width: 0;
 }
 
@@ -1170,8 +1170,8 @@ a:hover {
 }
 
 .chip.active {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--legacy-accent);
+  border-color: var(--legacy-accent);
   color: #ffffff;
 }
 
@@ -1191,7 +1191,7 @@ a:hover {
   gap: 2px;
   text-align: left;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: var(--legacy-radius-sm);
   background: none;
   padding: var(--space-3);
   font-family: inherit;
@@ -1205,7 +1205,7 @@ a:hover {
 
 .conversation-item.active {
   background: var(--accent-tint);
-  border-color: var(--accent);
+  border-color: var(--legacy-accent);
 }
 
 .conversation-item-top {
@@ -1264,7 +1264,7 @@ a:hover {
   justify-content: space-between;
   gap: var(--space-3);
   flex-wrap: wrap;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--legacy-border);
   padding-bottom: var(--space-4);
 }
 
@@ -1302,7 +1302,7 @@ a:hover {
 }
 
 .thread-composer {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--legacy-border);
   padding-top: var(--space-4);
 }
 
@@ -1355,8 +1355,8 @@ a:hover {
 }
 
 .lead-card {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--legacy-border);
+  border-radius: var(--legacy-radius-sm);
   padding: var(--space-3);
   margin-top: var(--space-3);
   background: var(--bg);
@@ -1378,8 +1378,8 @@ a:hover {
 .context-dialog {
   width: min(480px, calc(100vw - 32px));
   max-height: 80vh;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--legacy-border);
+  border-radius: var(--legacy-radius);
   padding: var(--space-4);
   background: var(--surface);
   color: var(--text);
@@ -1428,8 +1428,8 @@ a:hover {
   justify-content: space-between;
   gap: var(--space-3);
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--legacy-border);
+  border-radius: var(--legacy-radius);
   padding: var(--space-3) var(--space-4);
   flex-wrap: wrap;
 }
@@ -1455,8 +1455,8 @@ a:hover {
 
 .client-detail {
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--legacy-border);
+  border-radius: var(--legacy-radius);
   padding: var(--space-4);
   min-height: 180px;
 }
@@ -1549,7 +1549,7 @@ a:hover {
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--legacy-border);
   overflow-x: auto;
   max-width: 100%;
 }
@@ -1572,14 +1572,14 @@ a:hover {
 }
 
 .assistant-tab.active {
-  border-bottom-color: var(--accent);
-  color: var(--accent);
+  border-bottom-color: var(--legacy-accent);
+  color: var(--legacy-accent);
 }
 
 .assistant-panel {
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--legacy-border);
+  border-radius: var(--legacy-radius);
   padding: var(--space-5);
   min-width: 0;
 }
@@ -1596,13 +1596,13 @@ a:hover {
   gap: var(--space-2);
   padding: var(--space-4);
   background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--legacy-border);
+  border-radius: var(--legacy-radius-sm);
   color: var(--text);
 }
 
 .summary-card:hover {
-  border-color: var(--accent);
+  border-color: var(--legacy-accent);
   color: var(--text);
   text-decoration: none;
 }
@@ -1631,7 +1631,7 @@ a:hover {
 }
 
 .summary-actions a {
-  color: var(--accent);
+  color: var(--legacy-accent);
 }
 
 .gap-list {
@@ -1650,8 +1650,8 @@ a:hover {
   gap: var(--space-3);
   flex-wrap: wrap;
   padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--legacy-border);
+  border-radius: var(--legacy-radius-sm);
   background: var(--bg);
 }
 
@@ -1706,8 +1706,8 @@ a:hover {
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--legacy-border);
+  border-radius: var(--legacy-radius-sm);
   background: var(--surface);
   overflow-wrap: anywhere;
 }
@@ -1724,8 +1724,8 @@ a:hover {
 
 .unsaved-dialog {
   width: min(420px, calc(100vw - 32px));
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--legacy-border);
+  border-radius: var(--legacy-radius);
   padding: var(--space-5);
   background: var(--surface);
   color: var(--text);
@@ -1759,8 +1759,8 @@ a:hover {
 }
 
 .config-fieldset {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--legacy-border);
+  border-radius: var(--legacy-radius-sm);
   padding: var(--space-4);
   margin: 0;
   min-width: 0;
@@ -1805,8 +1805,8 @@ a:hover {
 }
 
 .config-advanced {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--legacy-border);
+  border-radius: var(--legacy-radius-sm);
   padding: var(--space-3) var(--space-4);
 }
 
@@ -1835,8 +1835,8 @@ a:hover {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--legacy-border);
+  border-radius: var(--legacy-radius);
   padding: var(--space-4);
   background: var(--surface);
   scroll-margin-top: 80px;
@@ -1900,7 +1900,7 @@ a:hover {
 }
 
 .health-alert-detail {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--legacy-border);
   padding-top: var(--space-3);
   display: flex;
   flex-direction: column;
@@ -1933,7 +1933,7 @@ a:hover {
   gap: var(--space-3);
   padding: var(--space-4);
   border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-sm);
+  border-radius: var(--legacy-radius-sm);
   background: var(--bg);
 }
 
@@ -1977,7 +1977,7 @@ a:hover {
 
 .preview-lead {
   font-size: 13px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--legacy-border);
   padding-top: var(--space-2);
   display: flex;
   flex-direction: column;
@@ -1993,7 +1993,7 @@ a:hover {
   width: 100%;
   padding: var(--space-3) var(--space-4);
   border: 1px solid #fedf89;
-  border-radius: var(--radius-sm);
+  border-radius: var(--legacy-radius-sm);
   background: #fffaeb;
   color: #93370d;
   font-size: 14px;
@@ -2018,8 +2018,8 @@ a:hover {
   gap: var(--space-3);
   flex-wrap: wrap;
   padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--legacy-border);
+  border-radius: var(--legacy-radius);
   background: var(--surface);
 }
 
@@ -2055,8 +2055,8 @@ a:hover {
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--legacy-border);
+  border-radius: var(--legacy-radius-sm);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -2070,7 +2070,7 @@ a:hover {
 }
 
 .onboarding-step-button.active {
-  border-color: var(--accent);
+  border-color: var(--legacy-accent);
   background: var(--accent-tint);
 }
 
@@ -2121,8 +2121,8 @@ a:hover {
 }
 
 .onboarding-panel {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--legacy-border);
+  border-radius: var(--legacy-radius);
   padding: var(--space-5);
   background: var(--surface);
   display: flex;
@@ -2145,7 +2145,7 @@ a:hover {
   justify-content: space-between;
   gap: var(--space-3);
   flex-wrap: wrap;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--legacy-border);
   padding-top: var(--space-4);
   margin-top: var(--space-2);
 }
