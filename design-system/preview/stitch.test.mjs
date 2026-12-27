@@ -196,10 +196,10 @@ test("download errors redact API keys and signed URLs", async () => {
           apiKey: "super-secret-key",
         }),
       (error) => {
-        assert.ok(!error.message.includes("super-secret-key"));
-        assert.ok(!error.message.includes("https://stitch.googleapis.com"));
-        assert.ok(error.message.includes("[redacted-url]"));
-        assert.ok(error.message.includes("[redacted-api-key]"));
+        assert.equal(
+          error.message,
+          "[stitch] redacted: Stitch download failed via download_file (POST failed [redacted-url] with key [redacted-api-key])"
+        );
         return true;
       }
     );
