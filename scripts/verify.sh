@@ -62,6 +62,9 @@ pnpm lint
 step "i18n dictionaries (ES/EN parity)"
 pnpm i18n:check
 
+step "design token parity (@ab/ui)"
+pnpm --filter @ab/ui check:parity
+
 step "workflow checks (DoD, templates, shell syntax)"
 ./scripts/check-workflow.sh
 

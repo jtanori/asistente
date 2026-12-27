@@ -397,9 +397,8 @@ The reviewed direction has been converted into exploratory Stitch artifacts:
   pages, onboarding steps, auth screens, and shared overlays.
 - [`design-system/README.md`](../../design-system/README.md) — exploration
   specification and integration notes.
-- [`design-system/tokens.css`](../../design-system/tokens.css) — exploration-only
-  manual light-theme subset; token parity is pending and canonical production
-  theme is `packages/ui/src/theme.css`.
+- [`design-system/tokens.css`](../../design-system/tokens.css) — deprecated
+  pointer; canonical production theme is `packages/ui/src/theme.css`.
 - [`design-system/components.md`](../../design-system/components.md) — component
   recipes and ACME block adaptation map.
 

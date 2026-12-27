@@ -4,9 +4,9 @@
 > system yet.** Canonical strategy, authoritative chain, token-parity gate, and
 > real-component spike gate live in
 > [`../docs/design/wasistant-acme-adoption-plan.md`](../docs/design/wasistant-acme-adoption-plan.md).
-> The canonical production theme will live at `packages/ui/src/theme.css`
-> (`@ab/ui`); `tokens.css` here is a manual light-theme subset based on ACME-UI
-> `51db31a` with token parity pending, not a synced theme.
+> The canonical production theme lives at `packages/ui/src/theme.css`
+> (`@ab/ui`); `tokens.css` here is a deprecated exploration pointer with no
+> theme values.
 
 This is the Stitch-facing design specification for Wasistant. It is derived from
 [`jtanori/acme-ui`](https://github.com/jtanori/acme-ui), not from the legacy
@@ -14,7 +14,7 @@ root `src/` app.
 
 ## Files
 
-- `tokens.css` — exploration-only manual light-theme subset pending parity.
+- `tokens.css` — deprecated pointer to `packages/ui/src/theme.css`.
 - `components.md` — component recipes and ACME-UI block adaptation rules for
   Stitch and later implementation; not installed-component proof.
 - `../DESIGN.md` — Stitch exploration brief.
@@ -50,8 +50,8 @@ before generating more screens.
 
 ACME-UI's three-layer model is preserved:
 
-1. **Primitives:** raw brand values are allowed only in the consumer theme (in
-   this exploration folder, `tokens.css`; in production, `packages/ui/src/theme.css`).
+1. **Primitives:** raw brand values are allowed only in the canonical consumer
+   theme at `../packages/ui/src/theme.css`.
 2. **Semantic tokens:** `background`, `foreground`, `card`, `primary`,
    `muted`, `accent`, `warning`, `info`, `success`, `border`, `sidebar-*`, and
    the Wasistant-specific soft-surface pairs.
