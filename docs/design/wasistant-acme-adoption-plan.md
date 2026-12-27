@@ -16,6 +16,17 @@
 > `.github/workflows/`. Neither workflow has been launched. This is preparation
 > only, not route migration, ACME integration, or approval for a render-all run.
 > See `design-system/preview/README.md` for the gated launch order.
+>
+> **Strategy revision (2026-12-27):** this document is the single canonical
+> strategy text for ACME-UI adoption. The supporting design docs are short
+> pointers here, not independent strategy sources. The next gates are the
+> canonical Wasistant theme with a token-parity check (follow-up #139) and an
+> isolated real-ACME component spike (follow-up #140); static fixtures and
+> Stitch remain exploratory until that spike passes. Upstream handoff context is
+> in https://github.com/jtanori/acme-ui/issues/146, with related tooling in
+> https://github.com/jtanori/acme-ui/issues/32 and
+> https://github.com/jtanori/acme-ui/issues/34, and the chrome functionality
+> audit in https://github.com/jtanori/acme-ui/issues/111.
 
 ## 1. Executive recommendation
 
@@ -48,15 +59,63 @@ consumer application layer between ACME and the real product. That layer must
 own domain data and third-party behavior; ACME must not be asked to invent
 restaurant, WhatsApp, reservation, or onboarding semantics.
 
+### Adoption acquisition model — one authoritative chain
+
+Adopt ACME-UI like an upstream library, not a bespoke design-system project:
+
+```text
+pinned ACME ref + contracts
+        ↓
+one Wasistant consumer theme
+        ↓
+installed ACME registry components
+        ↓
+consumer wrappers / adapters
+        ↓
+generated docs / previews
+```
+
+The **production design system** is the pinned ACME registry + the Wasistant
+consumer theme + consumer wrappers + automated gates. The current
+`design-system/` folder is a **design specification and exploration harness**,
+not the production design system: it is not an installed package boundary, has
+no verified parity gate, and contains exploratory recipes and fixtures.
+`DESIGN.md`, `STITCH-PROMPTS.md`, `design-system/components.md`,
+`design-system/preview/`, and Stitch output are exploration/reference artifacts
+— never the source of truth or acceptance proof.
+
+**Canonical theme decision:** the production theme will live in a new shared
+`@ab/ui` workspace package at `packages/ui/`, with
+`packages/ui/src/theme.css` as its single entrypoint. Installed ACME registry
+components and Wasistant wrappers will live in that package in later
+implementation work. `design-system/tokens.css` is **not** promoted: it is a
+manual light-theme subset based on ACME-UI `51db31a`, not a synced theme, and
+has not passed token parity. Once the canonical theme exists,
+`design-system/tokens.css` is removed or reduced to a non-authoritative pointer;
+there must not be two parallel production themes. The legacy
+`apps/dashboard/app/globals.css` remains the current crimson implementation
+baseline until a separately approved migration, not a design-system source.
+
+Other sources of truth are explicitly demoted:
+
+| Artifact | Role |
+| --- | --- |
+| Pinned ACME contracts/tokens + `packages/ui/src/theme.css` + wrappers | Production authority. |
+| `docs/design/wasistant-acme-adoption-plan.md` | Canonical strategy text. |
+| `design-system/*`, `DESIGN.md`, `STITCH-PROMPTS.md` | Exploration/reference only. |
+| `design-system/preview/`, Stitch output | Exploratory visual artifacts; not acceptance proof. |
+| `apps/dashboard/app/globals.css` | Legacy implementation baseline pending migration. |
+
 ## 2. Sources and reconciliation
 
 | Source | How this plan uses it |
 | --- | --- |
-| `STITCH-PROMPTS.md` and `DESIGN.md` | Current visual/product sequence: restaurant-first **Warm Operational SaaS**, teal/warm tokens, shared shell, and the ten logical route groups. Prompt 19 requires split teal Login; Prompt 20 requires a focused centered Change password card. |
+| `STITCH-PROMPTS.md` and `DESIGN.md` | Exploration reference for the restaurant-first **Warm Operational SaaS** visual sequence, teal/warm palette, shared shell, ten logical route groups, Prompt 19 split Login, and Prompt 20 centered Change password. Not production authority. |
 | Six files in `/tmp/arena-coding-uploads` | Detailed restaurant pack, Home, onboarding, navigation, and settings requirements. Early tour-company examples are treated as legacy mock content, not the V1 restaurant content. |
-| `apps/dashboard` | Implementation baseline to preserve where real: session/auth, inbox, knowledge, settings draft/publish, health, preview client, onboarding, and legal pages. It is not the target design by itself. |
+| `design-system/` | Design specification and exploration harness only: tokens spec, recipes, and static fixtures. Not an installed package, not a verified theme, and not acceptance proof. |
+| `apps/dashboard` | Implementation baseline to preserve where real: session/auth, inbox, knowledge, settings draft/publish, health, preview client, onboarding, and legal pages. `apps/dashboard/app/globals.css` is legacy crimson styling, not a design-system source. |
 | Older design-review documents | They contain conflicting Warm Precision/crimson and two-section proposals. Those alternatives are recorded as open decisions, not silently merged into this restaurant-first plan. |
-| ACME-UI `51db31a` | Re-fetched `origin/main`; new `toggle`, `toggle-group`, `slider`, `progress`, `alert`, and `scroll-area` primitives plus `auth`/`crud`/`dashboard`/`settings`/`sidebar` updates inspected read-only. |
+| ACME-UI `51db31a` | Pinned `origin/main` reference; new `toggle`, `toggle-group`, `slider`, `progress`, `alert`, and `scroll-area` primitives plus `auth`/`crud`/`dashboard`/`settings`/`sidebar` updates inspected read-only. Contracts/token coverage still requires the parity gate below. |
 | `jtanori/rust-admin` `c364e43` | Tooling recipe for npm-hosted Rust/browser provisioning in restricted sandboxes; browser recipe inspected and its npm Chromium approach was verified separately. |
 
 The earlier two-screen ACME demo smoke check covered only Login and Ajustes at
@@ -104,7 +163,24 @@ An isolated ACME docs build at `51db31a` passed, generating 57 registry items
 and 88 static pages. ACME's `check:all` (types, registry validation at 57 items,
 and contrast) and `check:styles` (18/18 checks) also passed. These are ACME-only
 source/build checks; no new block demo was treated as a Wasistant screen and no
-Wasistant CI render was run.
+Wasisant CI render was run.
+
+### Pinning and resync procedure
+
+- Pin the upstream ACME revision (`51db31a`) and record the upstream
+  contract/docs revision used by the parity manifest; do not rely on a moving
+  `main`.
+- Record any upstream contract version or breaking-change metadata available
+  from ACME; if none is published for a change, record the commit and the
+  affected contract files.
+- When ACME `main` moves, compare changed tokens/contracts/components/blocks,
+  update the pinned inventory and parity manifest, and rerun token parity and
+  the real-component spike where the component set is affected.
+- Treat a stale pin as a visible drift item, not a silent documentation edit.
+  Automate this check once the `@ab/ui` package and parity gate exist.
+- ACME's token rules may be unchanged since `ed57e14`, but Wasistant's manual
+  `design-system/tokens.css` is **not** a synced bridge and does not cover the
+  full ACME contract.
 
 ## 3. Current baseline to preserve
 
@@ -230,6 +306,39 @@ px controls (`rounded-lg`), 8 px badges (`rounded-md`), and 4 px Checkbox
 (`rounded-xs`). ACME's default blue/Inter theme and demo content are not the
 Wasistant brand.
 
+### Token bridge status and parity gate
+
+`design-system/tokens.css` is a **manual light-theme subset** based on
+ACME-UI `51db31a`, not a verified bridge. Known tokens consumed by real ACME
+components that are missing from it include `--scrim` and `--color-scrim`,
+`--primary-soft-foreground`, `--destructive-soft-foreground`,
+`--info-soft-foreground`, `--success-soft-foreground`, and their corresponding
+`@theme inline` mappings. Installing ACME `Badge` soft variants or
+`Dialog`/`Sheet` today would reference undefined tokens.
+
+Before relying on any installed ACME component, the canonical theme in
+`packages/ui/src/theme.css` must pass a parity gate:
+
+- **Required surface:** every semantic token and `@theme inline` mapping
+  referenced by the installed ACME component set, including soft-foreground
+  pairs and `--scrim`/`--color-scrim`; plus non-color tokens used by those
+  components: radii, z-index tiers, shadows, motion tokens, fonts, and required
+  sidebar/shell tokens.
+- **Required vs optional:** tokens consumed by installed components/wrappers are
+  required; chart tokens and landing gradients are optional/excluded until a
+  real consumer exists; sidebar/shell tokens become required when the shell
+  wrapper is installed.
+- **Light-only `.dark` contract:** Wasistant intentionally does not ship ACME's
+  `.dark` theme. The gate must prove required light-theme tokens resolve from
+  non-dark declarations without depending on `.dark`, and that components do not
+  rely on dark-only declarations.
+- **Failure conditions:** fail on any component reference to an undefined token,
+  a missing `@theme inline` mapping for a consumed semantic token, or raw colors
+  used outside the canonical theme.
+- **Contrast:** added/remapped tokens must pass ACME-style contrast checks for
+  required foreground pairs.
+- Never describe the theme as “synced” until this gate passes.
+
 ## 6. Third-party integration and standard-library contract
 
 ### Recommended boundary
@@ -308,34 +417,45 @@ registered consumer widgets rather than a generic page builder.
 
 ## 7. Prioritized questions for the ACME maintainers
 
-### P0 — before relying on blocks as third-party dependencies
+### A. Generic upstream blockers — worth asking ACME
 
 1. Will core `shell` and `crud` blocks be framework-neutral, with Next/router
    adapters moved to separate examples or a separate adapter package?
-2. Will `settings` support controlled arbitrary values/sections and explicit
-   dirty/save/discard slots, rather than only fixed `SettingsValues` (now
-   including `density`)?
+2. Will `SidebarProvider` support controlled `open`/`onOpenChange` state for
+   consumers that need to own sidebar state?
 3. Will block contracts consistently require consumer-owned data, URL state,
    and API behavior, with demo content confined to docs?
 4. Can the auth contract be updated to acknowledge `input-group` and document
    composition rather than still calling it a future follow-up? `formError?`
    is a useful addition, but the stale note remains.
-5. For the new `header` block, can consumers omit search, notifications, and
-   account actions and configure the height without rendering dead controls?
-6. For the new `navbar` and `footer` blocks, will brand navigation and
-   subscription/status behavior be consumer-controlled so demos cannot imply
-   real navigation or a successful subscription?
-
-### P1 — useful generic extensions, only where needed
-
-7. Does ACME want generic integration capability/status/action slots, or should
-   consumers own that boundary entirely?
-8. Are a date/time picker, combobox, or advanced data-table genuinely needed
-   by other consumers? `slider` and `scroll-area` now exist; Wasistant can
-   compose any remaining control itself if not.
-9. Will ACME add consumer-installation tests, accessibility tests, and a docs
+5. Will ACME add consumer-installation tests, accessibility tests, and a docs
    screenshot workflow that works in restricted sandboxes with npm-hosted
    Chromium?
+
+### B. Local adapter/wrapper — default path, no upstream dependency
+
+These are Wasistant adaptation problems; compose them locally from primitives
+or write thin consumer wrappers rather than blocking adoption:
+
+- arbitrary settings values/dirty/save model;
+- configurable 64 px header without search, notifications, or dead account
+  controls;
+- navbar/footer brand, navigation, and subscription/status behavior;
+- integration capability/status/action boundary;
+- restaurant, inbox, and workflow compositions.
+
+### C. Optional upstream nice-to-have — only if another consumer needs it
+
+- **date/calendar primitive + date-picker recipe** (composed with Popover and
+  Input);
+- **combobox primitive or official recipe**, depending on upstream scope;
+- **advanced data-table as a composition recipe** built from `Table`, toolbar
+  filters, and pagination — not a monolithic primitive.
+
+Related upstream work already tracks token-contract/tooling and chrome audit
+questions: https://github.com/jtanori/acme-ui/issues/32,
+https://github.com/jtanori/acme-ui/issues/34, and
+https://github.com/jtanori/acme-ui/issues/111.
 
 ### Explicitly not upstream scope for this plan
 
@@ -350,20 +470,38 @@ These are future phases, not work authorized by this document.
 1. **Reconcile and approve:** brand/style, route/default-landing strategy,
    Login direction, reservation badge rule, onboarding model, integration
    capabilities, and the upstream request list.
-2. **Foundation:** consumer theme, shell adapter, route/state adapters, API
-   adapters, and shared data states. Keep ACME source unmodified.
-3. **Auth and restaurant foundation:** Login/Change password, vertical pack
+2. **Pin and define one theme:** create `@ab/ui` with
+   `packages/ui/src/theme.css`, map the required token surface, add the automated
+   token-parity check, and document required/optional exclusions and the
+   light-only `.dark` contract.
+3. **Real-component vertical slice gate:** in an isolated fixture app or
+   disposable branch, install pinned ACME registry items (theme base/utils,
+   `Button`, `Card`, `Badge`, `Dialog`/`Sheet`, one shell wrapper, one
+   settings/auth wrapper), use the canonical theme, and validate build,
+   token resolution, contrast, keyboard/focus/ARIA, responsive behavior, and
+   token leakage. Record a go/no-go report and adaptation friction. Do not edit
+   ACME source, migrate routes, replace `apps/dashboard/app/globals.css`, or
+   scale fixture/Stitch work until this passes.
+4. **Foundation:** shell adapter, route/state adapters, API adapters, and shared
+   data states. Keep ACME source unmodified.
+5. **Auth and restaurant foundation:** Login/Change password, vertical pack
    schema/registry and tenant copies, then Inicio/Bandeja/Reservas/Menú/
    Conocimiento compositions.
-4. **Configuration and lifecycle:** Asistente, Ajustes, onboarding reconciliation,
-   preview, WhatsApp/webhook adapters, roles, and completion states.
-5. **Quality and CI:** expand the screenshot harness and mocks, run the approved
-   all-screen CI manifest, and upload artifacts.
+6. **Configuration and lifecycle:** Asistente, Ajustes, onboarding
+   reconciliation, preview, WhatsApp/webhook adapters, roles, and completion
+   states.
+7. **Quality and CI:** expand the screenshot harness and mocks only after the
+   spike passes, run the approved all-screen CI manifest, and upload artifacts.
 
 Any future route migration must preserve existing URLs through explicit
 redirects and must not restart onboarding after a later password reset.
 
 ## 9. Historical dashboard render plan — superseded for the selected static-fixture path
+
+> The static fixtures and Stitch output produced from `design-system/preview/`
+> are **exploratory artifacts**, not acceptance proof or a design-system source
+> of truth. Do not expand their catalog until the real-component spike in
+> section 8 passes.
 
 ### Current harness and gaps
 
@@ -431,23 +569,27 @@ No all-screen CI render has been run in this round.
 | Decision | Recommended starting point | Status |
 | --- | --- | --- |
 | Brand/style | Keep the current restaurant-first Warm Operational SaaS/teal prompts; explicitly reconcile the older crimson/two-section documents. | Open |
+| Authoritative chain and terminology | Pinned ACME + `packages/ui/src/theme.css` + wrappers are production authority; `design-system/` and previews are exploration. | Recorded; implementation via #139/#140 |
+| Token parity | Add missing tokens/mappings and parity gate in `@ab/ui`; never call `design-system/tokens.css` synced. | Open; gated on #139 |
+| Real-component spike | Isolated fixture/branch with pinned ACME items and canonical theme; record go/no-go and friction. | Gated on #139 and #140 |
 | Routes/default landing | Choose `/app/*` plus legacy redirects or retained URLs; choose Inicio versus Bandeja as the normal post-login destination. | Open |
 | Login composition | Prompt 19's split teal remains the Stitch source proposal; the user explicitly selected a centered card for the CI-only static fixture. Any broader product-direction change still needs approval. | CI fixture choice recorded |
 | Reservation queues | Keep complete requests in Reservas and separate human-reply needs in Bandeja; resolve the pack JSON's conflicting `attentionQueue` note. | Open |
 | Menu/import/content | Catalog is optional in V1; import is phase 2 only when real. Confirm seed ownership and native ES/EN review. | Open |
 | Onboarding | Reconcile the existing seven steps with the restaurant sequence and preserve resume/publication/activation distinctions. | Open |
 | WhatsApp/integrations | Confirm manual/concierge versus self-serve capabilities and the real 24-hour template flow. | Open |
-| ACME upstream scope | Agree which generic API changes are requested and which consumers will handle locally, including configurable behavior for the new `navbar`, `header`, and `footer` blocks. | Ready for maintainer discussion |
-| CI manifest | Approve the route/state/viewport list and mocked fixtures before expanding the workflow. | Gated on approval |
+| ACME upstream scope | Generic upstream blockers (router coupling, controlled sidebar state, contract accuracy) vs local wrappers by default vs optional nice-to-have extensions. | Ready for maintainer discussion |
+| CI manifest / Stitch expansion | Approve the route/state/viewport list and mocked fixtures, but keep expansion paused until the real-component spike passes. | Gated on spike |
 
 ## 11. Planning deliverable and next gate
 
-This document is the full review to take to the ACME maintainers. It records
-what can be reused, what must be adapted, and which standard-library changes
-would reduce third-party integration work.
+This document is the canonical strategy and full review to take to the ACME
+maintainers. It records what can be reused, what must be adapted, and which
+standard-library changes would reduce third-party integration work.
 
-After the maintainer discussion and user approval, the next authorized step is
-to finalize the implementation/CI plan and then render the approved screens in
-CI. The current preparation adds only CI-only fixture/workflow files; no
+The next authorized gates are the canonical theme with token parity (#139) and
+the isolated real-component spike (#140). Only after the spike passes should
+the implementation/CI plan expand and the approved screens be rendered in CI.
+The current preparation adds only CI-only fixture/workflow files; no
 application routes, ACME source, or integration code have been changed. Both
 new workflows remain manually dispatched and unlaunched.

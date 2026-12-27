@@ -1,18 +1,25 @@
 # Wasistant CI design previews
 
+> **Exploratory artifacts — not source of truth or acceptance proof.** These
+> static fixtures and Stitch output do not validate ACME component APIs,
+> keyboard/ARIA behavior, token resolution, or adaptation cost. Do not expand
+> the fixture/Stitch catalog until the real-component spike passes. See the
+> canonical strategy in
+> [`../../docs/design/wasistant-acme-adoption-plan.md`](../../docs/design/wasistant-acme-adoption-plan.md).
+
 This directory contains the **CI-only static design fixture renderer** and the
 separate Stitch generation runner. It is not an application package, a route
 migration, an ACME integration, or a real WhatsApp/backend integration.
 
-## Source of truth
+## Inventory and inputs
 
 - `manifest.mjs` is the shared screen/viewport inventory. It preserves the ten
   proposed logical route groups and distinguishes shared-shell, overlay, and
   existing legal assets from those route groups.
 - `templates.mjs` and `preview.css` render static HTML from the restaurant-first
   **Warm Operational SaaS** direction and the Casa Pelícano mock data.
-- `../tokens.css`, `../../DESIGN.md`, and `../../STITCH-PROMPTS.md` remain the
-  design-specification sources. Proposed `/app/*` names are not implemented
+- `../tokens.css`, `../../DESIGN.md`, and `../../STITCH-PROMPTS.md` are
+  exploration/reference inputs only. Proposed `/app/*` names are not implemented
   routes.
 - `stitch: false` marks secondary static states that are captured by step 1 but
   excluded from the default Stitch generation plan.

@@ -1,5 +1,10 @@
 # Wasistant component recipes
 
+> **Exploration/reference artifact.** These recipes are design guidance, not
+> proof that ACME components are installed or that tokens resolve. Canonical
+> strategy, token-parity gate, and real-component spike gate live in
+> [`../docs/design/wasistant-acme-adoption-plan.md`](../docs/design/wasistant-acme-adoption-plan.md).
+
 These recipes translate ACME-UI's component contracts into instructions for
 Stitch. Component names refer to the ACME-UI registry; the visual values come
 from `tokens.css` and `../DESIGN.md`.
@@ -186,7 +191,10 @@ día” and useful next actions.
 - Preserve focus visibility, keyboard operation, accessible names, semantic
   headings, and reduced-motion behavior in every generated screen.
 
-## 11. ACME-UI sync — `51db31a`
+## 11. ACME-UI inventory sync — `51db31a`
+
+This is an upstream inventory check, not installed-component proof or a token
+parity claim.
 
 Re-fetched `jtanori/acme-ui` `origin/main` at `51db31a`; this supersedes
 `e9ef033`, `ed57e14`, and earlier `8ec509d` synchronization notes. The route

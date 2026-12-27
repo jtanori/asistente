@@ -1,11 +1,11 @@
 /*
- * Wasistant light theme derived from jtanori/acme-ui.
+ * EXPLORATION-ONLY manual light-theme subset based on jtanori/acme-ui 51db31a.
  *
- * ACME-UI supplies the semantic-token architecture, component contracts, and
- * state model. This file supplies the Wasistant brand remap for a Tailwind v4
- * consumer. Raw color values belong only in this theme file; components should
- * consume the semantic tokens below. Synced with ACME-UI main at 51db31a;
- * the token rules are unchanged since ed57e14, and radius-xs comes from a806161.
+ * This file is NOT a synced theme and has not passed token parity. It omits
+ * ACME tokens consumed by real components (including scrim and soft-foreground
+ * pairs). The canonical production theme will live at packages/ui/src/theme.css
+ * in @ab/ui; see docs/design/wasistant-acme-adoption-plan.md. Once that theme
+ * exists this file must be removed or reduced to a non-authoritative pointer.
  *
  * Product scope: light only. ACME-UI's dark theme is intentionally not included
  * because the Wasistant direction explicitly excludes dark mode.

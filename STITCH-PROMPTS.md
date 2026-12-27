@@ -1,5 +1,12 @@
 # Wasistant — Stitch sequential prompts
 
+> **Exploration/reference artifact.** These prompts are exploratory visual
+> inputs, not the production design system or acceptance proof. The canonical
+> ACME-UI adoption strategy, token-parity gate, and real-component spike gate
+> live in
+> [`docs/design/wasistant-acme-adoption-plan.md`](docs/design/wasistant-acme-adoption-plan.md).
+> Do not expand fixture/Stitch output until that spike passes.
+
 ## How to use this file
 
 1. Copy **Prompt 0** into a new Stitch project and generate the master style and

@@ -1,5 +1,11 @@
 # Wasistant — Stitch master design specification
 
+> **Exploration/reference artifact.** This is a Stitch-facing design
+> specification, not the production design system or an acceptance proof. The
+> canonical ACME-UI adoption strategy, authoritative chain, token-parity gate,
+> and real-component spike gate live in
+> [`docs/design/wasistant-acme-adoption-plan.md`](docs/design/wasistant-acme-adoption-plan.md).
+>
 > **Prompt 0 / master brief.** Paste this entire file into Stitch to create a new
 > project. It defines the design system and shared shell only. Do not generate
 > all pages in this prompt; the numbered prompts in `STITCH-PROMPTS.md` add one

@@ -1,9 +1,13 @@
 # Wasistant — ACME auth/settings fit test
 
-> **Design-only assessment/preview — ACME-UI `ed57e14`.** This is a two-screen
-> test of Login and Ajustes. Change password is an auth adaptation, not a third
-> screen in this round. The restaurant-first **Warm Operational SaaS** plan, its
-> ten logical route groups, and its page/view boundaries are unchanged.
+> **Design-only assessment/exploration preview — ACME-UI `ed57e14`.** This is a
+> two-screen test of Login and Ajustes. Change password is an auth adaptation,
+> not a third screen in this round. The restaurant-first **Warm Operational
+> SaaS** plan, its ten logical route groups, and its page/view boundaries are
+> unchanged. Canonical strategy, token-parity gate, and real-component spike
+> gate live in
+> [`wasistant-acme-adoption-plan.md`](./wasistant-acme-adoption-plan.md); this
+> assessment is supporting exploration, not acceptance proof.
 >
 > This document does not implement routes, integrate ACME into Wasistant, or
 > approve a full route migration. The rendered checks below are smoke checks of

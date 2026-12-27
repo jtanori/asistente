@@ -1,19 +1,28 @@
 # Wasistant design system — ACME-UI derived
 
-This is the Stitch-facing design system for Wasistant. It is derived from
+> **Design specification + exploration harness, not the production design
+> system yet.** Canonical strategy, authoritative chain, token-parity gate, and
+> real-component spike gate live in
+> [`../docs/design/wasistant-acme-adoption-plan.md`](../docs/design/wasistant-acme-adoption-plan.md).
+> The canonical production theme will live at `packages/ui/src/theme.css`
+> (`@ab/ui`); `tokens.css` here is a manual light-theme subset based on ACME-UI
+> `51db31a` with token parity pending, not a synced theme.
+
+This is the Stitch-facing design specification for Wasistant. It is derived from
 [`jtanori/acme-ui`](https://github.com/jtanori/acme-ui), not from the legacy
 root `src/` app.
 
 ## Files
 
-- `tokens.css` — light-only Wasistant semantic theme for a Tailwind v4 consumer.
+- `tokens.css` — exploration-only manual light-theme subset pending parity.
 - `components.md` — component recipes and ACME-UI block adaptation rules for
-  Stitch and for the later dashboard implementation.
-- `../DESIGN.md` — master design specification for Stitch.
-- `../docs/design/wasistant-acme-adoption-plan.md` — full route/view review,
-  ACME limitations, third-party integration contract, and gated CI plan.
-- `../STITCH-PROMPTS.md` — sequential, copy-paste prompts for the pages.
-- `preview/` — CI-only static HTML fixtures, Playwright captures, and the
+  Stitch and later implementation; not installed-component proof.
+- `../DESIGN.md` — Stitch exploration brief.
+- `../docs/design/wasistant-acme-adoption-plan.md` — the canonical ACME
+  adoption strategy, inventory, limitations, integration contract, gates, and
+  CI plan.
+- `../STITCH-PROMPTS.md` — sequential, copy-paste prompts for exploration.
+- `preview/` — exploratory static HTML fixtures, Playwright captures, and the
   separately gated Stitch runner; see [`preview/README.md`](./preview/README.md).
 
 This folder is a design specification, not a published React package. No ACME
@@ -41,7 +50,8 @@ before generating more screens.
 
 ACME-UI's three-layer model is preserved:
 
-1. **Primitives:** raw brand values are allowed only in `tokens.css`.
+1. **Primitives:** raw brand values are allowed only in the consumer theme (in
+   this exploration folder, `tokens.css`; in production, `packages/ui/src/theme.css`).
 2. **Semantic tokens:** `background`, `foreground`, `card`, `primary`,
    `muted`, `accent`, `warning`, `info`, `success`, `border`, `sidebar-*`, and
    the Wasistant-specific soft-surface pairs.
@@ -109,7 +119,10 @@ adaptation rules are recorded in
 [`components.md`](./components.md) and in
 `../docs/design/wasistant-page-inventory-and-acme-specs.md`.
 
-## ACME-UI sync — `51db31a`
+## ACME-UI inventory sync — `51db31a`
+
+This records the upstream inventory check; it is not a claim that
+`tokens.css` is a synced or parity-verified theme.
 
 Re-fetched `jtanori/acme-ui` `origin/main` at `51db31a`; this supersedes
 `e9ef033`, `ed57e14`, and earlier `8ec509d` notes. The update adds `toggle`,
