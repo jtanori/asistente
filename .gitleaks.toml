@@ -14,6 +14,8 @@ paths = [
 ]
 regexes = [
   '''ci-jwt-secret-0123456789-abcdefghijklmnop''',
+  # Fake password in the dashboard auth E2E fixture (generic-api-key false positive)
+  '''nueva-contrasena-123''',
   # i18n message keys are not credentials (generic-api-key false positive)
   '''knowledge\.days\.(?:7|30|90)''',
 ]
