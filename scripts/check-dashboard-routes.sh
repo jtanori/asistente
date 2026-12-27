@@ -117,8 +117,8 @@ check_trailing_slash() { # path (with trailing slash)
   fi
 }
 
-check_redirect() { # path, expected_location, description, [cookie]
-  local path="$1" want="$2" desc="$3" cookie="${4:-}"
+check_redirect() { # path, expected_status, expected_location, description, [cookie]
+  local path="$1" want_status="$2" want="$3" desc="$4" cookie="${5:-}"
   local got location
   if [ -n "$cookie" ]; then
     got="$(curl -s -o /dev/null -w '%{http_code}' -H "Cookie: $cookie" "$BASE$path")"
@@ -127,10 +127,10 @@ check_redirect() { # path, expected_location, description, [cookie]
     got="$(curl -s -o /dev/null -w '%{http_code}' "$BASE$path")"
     location="$(curl -s -o /dev/null -w '%{redirect_url}' "$BASE$path")"
   fi
-  if [ "$got" = "307" ] && [ "$location" = "$want" ]; then
-    printf '  ✓ %s -> 307 %s\n' "$path" "$location"
+  if [ "$got" = "$want_status" ] && [ "$location" = "$want" ]; then
+    printf '  ✓ %s -> %s %s\n' "$path" "$got" "$location"
   else
-    printf '  ✗ %s -> %s redirect=%s (want 307 to %s) — %s\n' "$path" "$got" "$location" "$want" "$desc" >&2
+    printf '  ✗ %s -> %s redirect=%s (want %s to %s) — %s\n' "$path" "$got" "$location" "$want_status" "$want" "$desc" >&2
     failures=$((failures + 1))
   fi
 }
@@ -147,7 +147,7 @@ check_redirect / 307 "$BASE/login" "protected root redirects to login"
 check_redirect "/?c=conv-1" 307 "$BASE/login?next=%2F%3Fc%3Dconv-1" "root query deep link is preserved"
 check_redirect /inbox 307 "$BASE/login?next=%2Finbox" "protected final inbox redirects to login"
 check_redirect "/inbox?c=conv-1" 307 "$BASE/login?next=%2Finbox%3Fc%3Dconv-1" "inbox deep link query is preserved"
-check_redirect /inbox/ 307 "$BASE/login?next=%2Finbox" "trailing slash normalized in next"
+check_trailing_slash /inbox/
 check_redirect /leads 307 "$BASE/login?next=%2Fleads" "protected final leads redirects to login"
 check_redirect /catalog 307 "$BASE/login?next=%2Fcatalog" "protected final catalog redirects to login"
 check_redirect /knowledge 307 "$BASE/login?next=%2Fknowledge" "protected final knowledge redirects to login"
