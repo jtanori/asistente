@@ -22,17 +22,6 @@ const ONBOARDING_STATUS_TIMEOUT_MS = 1500;
  */
 const PUBLIC_PATHS = new Set(["/login", "/privacy-policy", "/terms", "/data-rights"]);
 
-function requestOrigin(request: NextRequest): string {
-  const forwardedHost = request.headers.get("x-forwarded-host");
-  const host = forwardedHost ?? request.headers.get("host");
-  if (!host) return request.nextUrl.origin;
-  const forwardedProto = request.headers.get("x-forwarded-proto");
-  const protocol =
-    forwardedProto?.split(",")[0]?.trim() ||
-    request.nextUrl.protocol.replace(/:$/, "");
-  return `${protocol}://${host}`;
-}
-
 async function isOnboardingLocked(token: string): Promise<boolean> {
   try {
     const response = await fetch(`${API_BASE}${ONBOARDING_STATUS_PATH}`, {
@@ -83,20 +72,19 @@ export async function middleware(request: NextRequest) {
   const onboardingLocked = await isOnboardingLocked(token);
   if (!onboardingLocked) return NextResponse.next();
 
-  const origin = requestOrigin(request);
-
   if (normalizedPath === "/") {
     const headers = new Headers(request.headers);
     headers.set(ONBOARDING_ROOT_REQUEST_HEADER, ONBOARDING_ROOT_HEADER_VALUE);
-    return NextResponse.rewrite(new URL(`/onboarding${search}`, origin), {
-      request: { headers },
-    });
+    return NextResponse.rewrite(
+      new URL(`/onboarding${search}`, request.url),
+      { request: { headers } },
+    );
   }
 
   // Onboarding is locked: every other auth-gated page redirects to `/`, which
   // serves onboarding until the gate is passed. Password change and public
   // legal pages are handled above.
-  return NextResponse.redirect(new URL("/", origin));
+  return NextResponse.redirect(new URL("/", request.url));
 }
 
 export const config = {

@@ -30,7 +30,7 @@ export default defineConfig({
     {
       command:
         process.env.PLAYWRIGHT_WEBSERVER_COMMAND ??
-        "pnpm exec next start -H 127.0.0.1 -p 3010",
+        "pnpm exec next start -H 0.0.0.0 -p 3010",
       url: "http://127.0.0.1:3010/login",
       env: { ...inheritedEnv, API_BASE_URL: MOCK_API_BASE },
       reuseExistingServer: false,
