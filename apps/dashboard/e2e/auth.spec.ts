@@ -192,7 +192,7 @@ test("change password surfaces backend validation issues", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Guardar contraseña" })).toBeEnabled();
 });
 
-test("auth stylesheet does not override legacy page tokens after client navigation", async ({
+test("auth stylesheet does not override legacy page tokens on legal navigation", async ({
   page,
 }) => {
   await page.goto("/login");

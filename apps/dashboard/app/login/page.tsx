@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import "@/app/auth.css";
 import { AuthShell, PasswordField } from "@/components/auth-shell";
@@ -70,17 +69,19 @@ export default function LoginPage() {
       description={t("login.description")}
       footer={
         <nav aria-label={t("legal.nav.label")} className="flex flex-wrap items-center justify-center gap-2">
-          <Link href="/privacy-policy" className="text-muted-foreground hover:text-foreground hover:underline">
+          {/* Full document navigation keeps the route-scoped auth stylesheet from
+              persisting on the legacy legal pages. */}
+          <a href="/privacy-policy" className="text-muted-foreground hover:text-foreground hover:underline">
             {t("link.privacy")}
-          </Link>
+          </a>
           <span aria-hidden="true">·</span>
-          <Link href="/terms" className="text-muted-foreground hover:text-foreground hover:underline">
+          <a href="/terms" className="text-muted-foreground hover:text-foreground hover:underline">
             {t("link.terms")}
-          </Link>
+          </a>
           <span aria-hidden="true">·</span>
-          <Link href="/data-rights" className="text-muted-foreground hover:text-foreground hover:underline">
+          <a href="/data-rights" className="text-muted-foreground hover:text-foreground hover:underline">
             {t("link.dataRights")}
-          </Link>
+          </a>
         </nav>
       }
     >
