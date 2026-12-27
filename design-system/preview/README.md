@@ -24,10 +24,13 @@ migration, an ACME integration, or a real WhatsApp/backend integration.
 - `stitch: false` marks secondary static states that are captured by step 1 but
   excluded from the default Stitch generation plan.
 
-The Login fixture uses the **centered composition explicitly selected for this
-CI fixture**. Prompt 19's split-teal text remains unchanged in
-`STITCH-PROMPTS.md` for the Stitch comparison; the override is recorded in the
-manifest and artifact metadata rather than hidden in the renderer.
+The Login fixture uses the centered ACME-UI auth composition now used by the
+product route and reflected in Prompt 19 of `STITCH-PROMPTS.md`; the override
+stays recorded in the manifest and artifact metadata rather than hidden in the
+renderer. The current Stitch phase is desktop-only at 1440 px: the default
+manifest plan excludes mobile fixtures unless `STITCH_DEVICE_TYPE` is set
+explicitly. Mobile fixtures remain available for static preview captures, and
+the deferred mobile-generation guidance is documented in `STITCH-PROMPTS.md`.
 
 ## Step 1 — static HTML and screenshots
 
@@ -67,7 +70,7 @@ has no push or pull-request trigger. It uses the pinned official
 | `STITCH_API_KEY` | Required; supplied by the GitHub Actions secret when the user chooses to run step 2. |
 | `STITCH_PROJECT_ID` / `STITCH_PROJECT_ID_INPUT` | Optional existing project ID. A `projects/` prefix is accepted. The workflow input (or repository variable `STITCH_PROJECT_ID`) is passed through `STITCH_PROJECT_ID_INPUT`; an explicit environment variable is also honored. |
 | `STITCH_PROMPTS` | Comma-separated numbers or ranges; default `0-20`. Use `18,19,20` for a focused settings/auth run. |
-| `STITCH_DEVICE_TYPE` | Blank uses primary desktop/mobile screens from the manifest; or explicitly `DESKTOP`, `MOBILE`, `TABLET`, `AGNOSTIC`. |
+| `STITCH_DEVICE_TYPE` | Blank plans desktop-only (1440 px) for the current phase; or explicitly `DESKTOP`, `MOBILE`, `TABLET`, `AGNOSTIC` for an intentional later pass. |
 | `STITCH_MODEL_ID` | Optional `GEMINI_3_PRO`, `GEMINI_3_FLASH`, `GEMINI_3_1_PRO`, `GEMINI_3_8_FLASH`, or `GEMINI_3_5_FLASH_LITE`. |
 
 The default `0-20` selection is intended to build a new project sequentially.

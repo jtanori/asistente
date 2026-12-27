@@ -1,8 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
+import "@/app/auth.css";
+import { AuthShell, PasswordField } from "@/components/auth-shell";
 import { useI18n } from "@/components/i18n-provider";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { FormField } from "@/components/ui/form-field";
+import { Input } from "@/components/ui/input";
 import { hardNavigate } from "@/lib/navigation";
 
 export default function LoginPage() {
@@ -14,6 +19,7 @@ export default function LoginPage() {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (pending) return;
     setPending(true);
     setError(null);
 
@@ -58,58 +64,61 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="login-screen">
-      <div className="login-card">
-        <h1 className="section-title">{t("login.title")}</h1>
+    <AuthShell
+      title={t("login.title")}
+      description={t("login.description")}
+      footer={
+        <nav aria-label={t("legal.nav.label")} className="flex flex-wrap items-center justify-center gap-2">
+          {/* Full document navigation keeps the route-scoped auth stylesheet from
+              persisting on the legacy legal pages. */}
+          <a href="/privacy-policy" className="text-muted-foreground hover:text-foreground hover:underline">
+            {t("link.privacy")}
+          </a>
+          <span aria-hidden="true">·</span>
+          <a href="/terms" className="text-muted-foreground hover:text-foreground hover:underline">
+            {t("link.terms")}
+          </a>
+          <span aria-hidden="true">·</span>
+          <a href="/data-rights" className="text-muted-foreground hover:text-foreground hover:underline">
+            {t("link.dataRights")}
+          </a>
+        </nav>
+      }
+    >
+      <form onSubmit={submit} className="grid gap-4" data-slot="auth-form">
+        {error ? (
+          <Alert variant="destructive">
+            <AlertTitle>{t("auth.errorTitle")}</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
 
-        <form onSubmit={submit} className="stack">
-          {error ? (
-            <p className="error-box" role="alert">
-              {error}
-            </p>
-          ) : null}
+        <FormField label={t("login.email")} required>
+          <Input
+            name="email"
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
+          />
+        </FormField>
 
-          <div className="field">
-            <label className="label" htmlFor="email">
-              {t("login.email")}
-            </label>
-            <input
-              id="email"
-              className="input"
-              type="email"
-              autoComplete="username"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </div>
+        <PasswordField
+          label={t("login.password")}
+          name="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={setPassword}
+          required
+          showLabel={t("auth.showPassword")}
+          hideLabel={t("auth.hidePassword")}
+        />
 
-          <div className="field">
-            <label className="label" htmlFor="password">
-              {t("login.password")}
-            </label>
-            <input
-              id="password"
-              className="input"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </div>
-
-          <button type="submit" className="btn btn-primary" disabled={pending}>
-            {pending ? t("login.loading") : t("login.submit")}
-          </button>
-        </form>
-
-        <p className="login-legal">
-          <Link href="/privacy-policy">{t("link.privacy")}</Link>
-          <span aria-hidden="true"> · </span>
-          <Link href="/terms">{t("link.terms")}</Link>
-          <span aria-hidden="true"> · </span>
-          <Link href="/data-rights">{t("link.dataRights")}</Link>
-        </p>
-      </div>
-    </main>
+        <Button type="submit" className="w-full" loading={pending}>
+          {t("login.submit")}
+        </Button>
+      </form>
+    </AuthShell>
   );
 }

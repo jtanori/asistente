@@ -65,8 +65,8 @@ add("home-mobile", "Inicio — mobile", "Inicio", "home", [0, 1], "MOBILE");
 add("home-attention-desktop", "Inicio — human attention first", "Inicio", "home", [0, 1], "DESKTOP", { variant: "attention", stitch: false });
 
 add("inbox-desktop", "Bandeja — desktop", "Bandeja", "inbox", [0, 2]);
-add("inbox-mobile", "Bandeja — mobile thread", "Bandeja", "inbox", [0, 3, 2], "MOBILE");
-add("inbox-human-desktop", "Bandeja — human handoff", "Bandeja", "inbox", [0, 2], "DESKTOP", { variant: "human", stitch: false });
+add("inbox-mobile", "Bandeja — mobile thread", "Bandeja", "inbox", [0, 2], "MOBILE");
+add("inbox-human-desktop", "Bandeja — human handoff", "Bandeja", "inbox", [0, 3], "DESKTOP", { variant: "human", stitch: false });
 
 add("reservations-desktop", "Reservas — list and detail", "Reservas", "reservations", [0, 4]);
 add("reservations-mobile", "Reservas — mobile detail", "Reservas", "reservations", [0, 4], "MOBILE");
@@ -158,7 +158,7 @@ export const manifest = {
   fixtureOverrides: {
     login: {
       composition: "centered",
-      source: "User-selected CI fixture composition; Prompt 19 source remains split teal for Stitch comparison.",
+      source: "ACME-UI AuthBlock centered login composition, now used by both the product route and Prompt 19.",
     },
   },
   stitchPromptNumbers: Array.from({ length: 21 }, (_, index) => index),

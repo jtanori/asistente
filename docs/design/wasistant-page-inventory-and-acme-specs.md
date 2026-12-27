@@ -99,7 +99,7 @@ the routes are implemented.
 
 | ID | Page / logical destination | Current implementation | Target route and local state | What is actually needed |
 | --- | --- | --- | --- | --- |
-| `AUTH-LOGIN` | Login | `/login` | `/login` | Adapt the existing screen to the approved brand. The CI-only static fixture explicitly uses the user-selected centered composition; Prompt 19's split-teal source proposal remains for Stitch comparison. A forgot-password link requires a real destination; otherwise omit it. |
+| `AUTH-LOGIN` | Login | `/login` | `/login` | Centered ACME-UI auth composition shared with the actual route (issue #153); Prompt 19 is now centered and desktop-only. A forgot-password link requires a real destination; otherwise omit it. |
 | `AUTH-PASSWORD` | Change password | `/cambiar-password` | `/cambiar-password` | Keep as a separate auth event. It is not an onboarding step and must not restart onboarding on a later password reset. |
 | `HOME` | Inicio | No dedicated current Home; current `/` is Bandeja and the old summary lives under Asistente | `/app` | New shift-control page for the restaurant. Include conditional alerts, human attention, pending reservations, defined metrics, knowledge improvement, and setup/catalog secondary card. |
 | `INBOX` | Bandeja | `/`; `/conversations` → `/`; selection such as `/?c=<id>` | `/app/inbox`; selection such as `?c=<id>` and filters such as `?owner=` | Adapt the existing three-panel inbox. Desktop needs list + thread + context; mobile needs list → thread → context sheet. Do not create a second inbox for reservations. |
@@ -210,9 +210,11 @@ adaptation guidance:
   `SettingsValues`/density/storage figures; Wasistant maps its seven Ajustes
   sections and `TenantConfig`/draft-publish state into `SettingsLayout`.
 - `auth` supports brand/provider/remember-me/forgot-password/legal slots plus
-  `formError?`, but remains a centered login/register card. It has no
-  change-password mode or current/new/confirmation fields; use its primitives
-  in a custom auth adapter for both Login and Change password.
+  `formError?`, and the later upstream `auth` expansion (`61cfcde`, deployed
+  from `5cbec58`) adds change-password, recovery, reset, verification, and
+  password visibility. Wasistant still composes consumer wrappers around the
+  installed primitives to keep the email-bearing change-password contract and
+  avoid unbacked remember-me behavior (#153).
 - `crud` exports pure `CrudPage` with `ToggleGroup type="single"` status
   filtering and no Next imports; the seeded/URL demo moved to docs. `dashboard`
   remains a generic KPI/chart/invoice model. `sidebar` separates desktop
@@ -271,7 +273,7 @@ default 14 px card radius.
 | [`master-detail`](https://github.com/jtanori/acme-ui/blob/main/packages/registry/blocks/master-detail/page.tsx) | **Best structural starter** | Reservas/Solicitudes list + detail and Conocimiento list + editor. | Add consumer-owned URL selection, custom item/detail renderers, and mobile detail route/sheet behavior. Its default stacked mobile layout is not enough for the inbox/lead workflows. |
 | [`three-column`](https://github.com/jtanori/acme-ui/blob/main/packages/registry/blocks/three-column/page.tsx) | **Reference, not a finished Bandeja** | The idea of composing list/detail/resources. | It wraps a generic master-detail and hides resources below `xl`; Bandeja needs a real chat thread, takeover/composer states, and a context sheet. Prefer a custom inbox grid using the current dashboard components as behavioral reference. |
 | [`settings-layout`](https://github.com/jtanori/acme-ui/blob/main/packages/registry/components/ui/settings-layout.tsx) | **Controlled layout starter** | Anchor nav, consumer `sections`, sticky SaveBar, danger sections, and `ToggleGroup`/`Slider`/`Progress` form patterns. | `SettingsLayout` owns no values/persistence/routing; Wasistant maps `TenantConfig`/draft-publish state for Negocio, WhatsApp, Avisos, Integraciones, Estado del servicio, Cuenta, and Avanzado, with role-aware forms and real health/legal states. |
-| [`auth`](https://github.com/jtanori/acme-ui/blob/main/packages/registry/blocks/auth/page.tsx) | **Useful auth primitives; incomplete product flow** | `blocks/auth` as the candidate source for Login and Change password, including `formError?` destructive `Alert`; contract documents `InputGroup` and change-password composition. | `AuthBlock` is still a centered login/register card and has no current/new/confirmation password model. Keep Prompt 19's custom split teal Login, adapt Change password with pending/error/success states, and do not autosave passwords or restart onboarding. |
+| [`auth`](https://github.com/jtanori/acme-ui/blob/main/packages/registry/blocks/auth/page.tsx) | **Installed source for the auth pages** | Centered auth shell plus login/change-password/recovery/reset/verification modes and accessible `InputGroup` password fields. | Wasistant uses installed primitives in centered Login and Change-password wrappers (`apps/dashboard`, #153), preserving the email field and avoiding the unbacked remember-me control; prompts 19/20 are now desktop-only. |
 | [`crud`](https://github.com/jtanori/acme-ui/blob/main/packages/registry/blocks/crud/page.tsx) | **Patterns only** | Pure `CrudPage` with filter toolbar, `ToggleGroup` status filtering, table states, bulk actions, and confirmation patterns for a future generalized catalog/work queue. | Users-specific demo; the seeded/URL demo lives in docs. Use callback adapters; menu and reservation screens need custom fields/cards and mobile card layouts. |
 | [`empty-first`](https://github.com/jtanori/acme-ui/blob/main/packages/registry/blocks/empty-first/page.tsx) | **Useful primitives, wrong content** | `Empty`, `DataState`, and CTA composition. | Its project-specific content is not relevant. Use the primitives for new-account, no-activity, no-results, and error states. |
 
@@ -344,7 +346,7 @@ edit to the copied components.
 | Group | Frames / states to specify | Mock content and integration notes |
 | --- | --- | --- |
 | Master + shell | Desktop expanded/collapsed, medium drawer, mobile drawer/bottom nav; status popover; account menu | Real tenant name in production; Casa Pelícano only in mocks. Show the correct badge rules and no dead Help/search controls. |
-| Auth | Login desktop/mobile; change-password desktop/mobile | Split brand panel can reuse the phone/chat preview. Do not add registration or forgot-password screens without real flows. |
+| Auth | Login desktop; change-password desktop (mobile deferred) | Centered ACME-UI auth composition; do not add registration or forgot-password screens without real flows. |
 | Home | Desktop/mobile; service alert, setup incomplete, configured empty, normal activity | Restaurant pending reservations + human attention + defined metrics + Por enseñar. No arbitrary “hours saved” or unresolved resolution percentage. |
 | Bandeja | Desktop three-column; mobile list, thread, context sheet; no selection; assistant-owned and human-owned composer; error/retry | Include a reservation request and a separate allergy/human-attention conversation so the two queues are visibly distinct. |
 | Reservas/Solicitudes | Desktop list/board/detail; mobile list/detail sheet; complete and incomplete requests; empty/filter states | Staff review happens in detail. A request received by the assistant is not confirmed and does not automatically create an urgent Bandeja badge. |

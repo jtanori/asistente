@@ -76,8 +76,9 @@ composite fields), `form` (optional React Hook Form binding), `Select`,
 - `FormField` owns the label/control/error relationship. Errors take precedence
   over hints and are associated with the control through `aria-describedby`.
 - `InputGroup` can compose leading/trailing adornments and a password visibility
-  button with `aria-pressed`; its button target is at least 44 px. `AuthBlock`
-  does not apply it automatically.
+  button with `aria-pressed`; its button target is at least 44 px. The expanded
+  ACME `AuthBlock` (`61cfcde`/`5cbec58`) applies it to password fields, and
+  Wasistant's auth wrappers reuse the same composition.
 - `form` is an optional React Hook Form binding; the consumer supplies any zod
   resolver. Keep using `FormField` for the presentational label/error recipe.
 - Invalid controls use `aria-invalid="true"` and a destructive border/message.
@@ -196,6 +197,14 @@ día” and useful next actions.
 
 This is an upstream inventory check, not installed-component proof or a token
 parity claim.
+
+> **Later auth expansion (2026-12-27, issue #153):** ACME's deployed registry now
+> includes commit `61cfcde` (deployed from `5cbec58`) with an expanded `auth`
+> block: login/register/recovery/reset-password/verification/change-password
+> modes and password visibility via `InputGroup`. Wasistant installs the auth
+> item and its primitives in `apps/dashboard` and composes centered login and
+> change-password wrappers around them. This is a scoped auth migration; a full
+> inventory/`@ab/ui` contract resync remains follow-up work.
 
 Re-fetched `jtanori/acme-ui` `origin/main` at `8448a17`; this supersedes
 `0bb0a17`, `51db31a`, `e9ef033`, `ed57e14`, and earlier `8ec509d` notes. The

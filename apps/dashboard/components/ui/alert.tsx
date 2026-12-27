@@ -1,0 +1,84 @@
+import * as React from "react";
+import { cva, type VariantProps } from "class-variance-authority";
+import { AlertTriangle, CheckCircle2, Info, XCircle } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+const alertVariants = cva(
+  "relative grid w-full grid-cols-[auto_1fr] items-start gap-3 rounded-lg border p-4 text-sm",
+  {
+    variants: {
+      variant: {
+        default: "border-border bg-card text-card-foreground",
+        info: "border-info/40 bg-info/10 text-foreground",
+        success: "border-success/40 bg-success/10 text-foreground",
+        warning: "border-warning/40 bg-warning/10 text-foreground",
+        destructive: "border-destructive/40 bg-destructive/10 text-foreground",
+      },
+    },
+    defaultVariants: { variant: "default" },
+  }
+);
+
+const ALERT_ICONS = {
+  default: Info,
+  info: Info,
+  success: CheckCircle2,
+  warning: AlertTriangle,
+  destructive: XCircle,
+} as const;
+
+function Alert({
+  className,
+  variant = "default",
+  children,
+  ...props
+}: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
+  // A destructive/warning alert interrupts; info/success do not.
+  const isUrgent = variant === "destructive" || variant === "warning";
+  const Icon = ALERT_ICONS[variant ?? "default"];
+
+  return (
+    <div
+      data-slot="alert"
+      data-variant={variant}
+      role={isUrgent ? "alert" : "status"}
+      aria-live={isUrgent ? "assertive" : "polite"}
+      className={cn(alertVariants({ variant }), className)}
+      {...props}
+    >
+      <Icon
+        aria-hidden="true"
+        className={cn(
+          "mt-0.5 size-4 shrink-0",
+          variant === "destructive" && "text-destructive",
+          variant === "warning" && "text-warning",
+          variant === "success" && "text-success",
+          variant === "info" && "text-info"
+        )}
+      />
+      <div data-slot="alert-content" className="grid gap-1">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
+  // No es un encabezado: dentro de un alert basta el peso tipográfico, y un
+  // `h5` suelto rompería la jerarquía de encabezados de la página.
+  return (
+    <div data-slot="alert-title" className={cn("font-medium leading-none", className)} {...props} />
+  );
+}
+
+function AlertDescription({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="alert-description"
+      className={cn("text-sm text-muted-foreground [&_p]:leading-relaxed", className)}
+      {...props}
+    />
+  );
+}
+
+export { Alert, AlertTitle, AlertDescription, alertVariants };

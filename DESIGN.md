@@ -125,11 +125,13 @@ supports controlled state, registry dependencies are namespaced,
 provides a controlled layout/save bar for custom settings. Upstream also
 publishes a consumer theme contract/checker; our theme covers all 116 required
 tokens, ink darkened to `#1E2126` gives `--background`/`--foreground` 15.14:1,
-and official `check-theme --light-only` passes. `SettingsBlock` default values,
-`dashboard`, and `AuthBlock`
-change-password remain limited, so those blocks are not finished Wasistant
-pages. The full route/view review, third-party integration contract, and gated
-CI plan are in `docs/design/wasistant-acme-adoption-plan.md`.
+and official `check-theme --light-only` passes. `SettingsBlock` default values
+and `dashboard` remain limited, so those blocks are not finished Wasistant
+pages. The deployed ACME `auth` block has since expanded (upstream `61cfcde`,
+deployed from `5cbec58`) with login/change-password modes and password
+visibility controls; Wasistant's Login and Change password pages use that
+centered auth composition. The full route/view review, third-party integration
+contract, and gated CI plan are in `docs/design/wasistant-acme-adoption-plan.md`.
 
 Do not copy ACME-UI's demo content. Use its component language, not its Acme,
 Panel, Usuarios, Documentos, project, or generic chart examples.
@@ -178,18 +180,12 @@ Menú, and Conocimiento. Implementation should follow ACME-UI's current strict
 token-leakage guardrail: semantic tokens and canonical utilities, not hardcoded
 hex utilities or arbitrary radius/type/dimension classes.
 
-### Medium and mobile
+### Desktop-only generation pass
 
-At approximately 768–1279 px, use an off-canvas navigation drawer instead of
-squeezing the sidebar. On mobile at 375 px:
-
-- Use a compact top app bar with title/back and global status.
-- Provide a full navigation drawer.
-- Use bottom tabs: `Inicio · Bandeja · Reservas · Menú · Más`.
-- `Más` contains Conocimiento, Asistente, Ajustes, Probar asistente, Help only
-  when real, and the account menu.
-- Conversation details use a contextual back button; lead/context details open
-  as a bottom sheet.
+Generate only the 1440 px desktop shell in this pass. Do not generate tablet or
+mobile frames; mobile generation is deferred to a separate later translation
+pass. Keep the shell usable and responsive in implementation, but do not ask
+Stitch to render a mobile screen now.
 
 ### Badge and queue rules
 
@@ -239,7 +235,8 @@ Every subsequent page must inherit this shell and design system:
 
 - Warm canvas, white cards, teal primary actions, indigo human state, amber
   attention state, and teal AI marker.
-- Desktop frames are 1440 px wide; mobile frames are 375 px wide.
+- All frames in this pass are desktop 1440 px wide. Do not generate mobile
+  frames.
 - Use real empty/loading/error/success compositions where data is involved.
 - Do not show dead links or fake controls. Omit Help, global search, menu import,
   availability calendar, follow-up, payments, and platform administration until
@@ -266,11 +263,12 @@ Generate:
 1. The semantic color/type/radius/elevation system described above.
 2. The desktop application shell at 1440 px with the 248 px sidebar and 64 px
    top bar.
-3. The mobile shell at 375 px with the app bar, drawer trigger, and bottom tabs.
-4. A neutral content placeholder in the main area, not a merged dashboard of all
+3. A neutral content placeholder in the main area, not a merged dashboard of all
    pages.
-5. Reusable component annotations for Button, Card, Badge, FormField, Tabs,
+4. Reusable component annotations for Button, Card, Badge, FormField, Tabs,
    Sheet, DataState, Sidebar, and PageHeader.
+
+Do not generate mobile frames in this pass.
 
 After the master shell is accepted, use `STITCH-PROMPTS.md` one prompt at a time
 in the same project. Keep the sidebar, colors, typography, mock tenant, and mock

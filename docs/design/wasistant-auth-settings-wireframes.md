@@ -1,5 +1,15 @@
 # Wasistant — ACME auth/settings fit test
 
+> **Superseding delivery note (2026-12-27, issue #153):** the user approved the
+> centered ACME-UI auth page as the actual product composition for `/login` and
+> `/cambiar-password`; the earlier split-teal Login proposal is retired. The
+> deployed auth block at `61cfcde`/`5cbec58` now includes change-password,
+> recovery, reset, verification, and password visibility controls. Wasistant
+> still composes its own wrappers using the installed primitives so the change
+> password flow keeps its email field and login omits the unbacked remember-me
+> control. Stitch prompts are desktop-only for the current pass; mobile
+> generation is deferred. The historical `ed57e14`/`8448a17` observations below
+> remain as history.
 > **Design-only assessment/exploration preview — ACME-UI `ed57e14`.** This is a
 > two-screen test of Login and Ajustes. Change password is an auth adaptation,
 > not a third screen in this round. The restaurant-first **Warm Operational

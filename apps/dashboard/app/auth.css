@@ -1,0 +1,30 @@
+@import "@ab/ui/theme.css";
+
+/* The product is light-only; ignore OS dark preference for ACME dark: utilities. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Auth routes share the root layout with the legacy dashboard stylesheet.
+ * Scope these explicit theme-token overrides to the auth shell so the legacy
+ * unlayered element rules cannot leak crimson links/focus or system fonts into
+ * the ACME-UI auth page, without restyling authenticated screens.
+ */
+.auth-shell {
+  font-family: var(--ws-font-sans);
+  color: var(--foreground);
+}
+
+.auth-shell a {
+  color: var(--muted-foreground);
+  text-decoration: none;
+}
+
+.auth-shell a:hover {
+  color: var(--foreground);
+  text-decoration: underline;
+}
+
+.auth-shell :focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}

@@ -20,6 +20,19 @@
 > only, not route migration, ACME integration, or approval for a render-all run.
 > See `design-system/preview/README.md` for the gated launch order.
 >
+> **Auth/Stitch delivery update (2026-12-27, issue #153):** the user approved
+> the desktop-only Stitch sequence and migrating `/login` and
+> `/cambiar-password` to the centered ACME-UI auth composition. Prompt 19/20
+> now reflect the centered auth page, and the current Stitch runner defaults to
+> desktop-only planning. The deployed Railway registry has advanced past the
+> `8448a17` plan pin: ACME's expanded `auth` block (`61cfcde`, deployed from
+> `5cbec58`) adds recovery/reset/verification/change-password modes and password
+> visibility controls. The dashboard installs those registry items into
+> `apps/dashboard` using `@ab/ui/theme.css`; Wasistant wrapper compositions keep
+> the existing email-bearing change-password contract and omit the currently
+> unbacked remember-me control. This is a scoped auth migration, not a full plan
+> resync; `8448a17` remains the theme-contract baseline until the next resync.
+>
 > **Strategy revision (2026-12-27):** this document is the single canonical
 > strategy text for ACME-UI adoption. The supporting design docs are short
 > pointers here, not independent strategy sources. The next gates are the
@@ -111,7 +124,7 @@ Other sources of truth are explicitly demoted:
 
 | Source | How this plan uses it |
 | --- | --- |
-| `STITCH-PROMPTS.md` and `DESIGN.md` | Exploration reference for the restaurant-first **Warm Hospitality Operations** visual sequence (evolved from Warm Operational SaaS), teal/warm palette, shared shell, ten logical route groups, Prompt 19 split Login, and Prompt 20 centered Change password. Not production authority. |
+| `STITCH-PROMPTS.md` and `DESIGN.md` | Exploration reference for the restaurant-first **Warm Hospitality Operations** visual sequence (evolved from Warm Operational SaaS), teal/warm palette, shared shell, ten logical route groups, and the desktop-only Prompt 19/20 centered ACME auth pages. Not production authority. |
 | Six files in `/tmp/arena-coding-uploads` | Detailed restaurant pack, Home, onboarding, navigation, and settings requirements. Early tour-company examples are treated as legacy mock content, not the V1 restaurant content. |
 | `design-system/` | Design specification and exploration harness only: tokens spec, recipes, and static fixtures. Not an installed package, not a verified theme, and not acceptance proof. |
 | `apps/dashboard` | Implementation baseline to preserve where real: session/auth, inbox, knowledge, settings draft/publish, health, preview client, onboarding, and legal pages. `apps/dashboard/app/globals.css` is legacy crimson styling, not a design-system source. |
@@ -296,8 +309,8 @@ approved. `/app/*` is a target naming option, not a completed migration.
 
 | ID | Current baseline | Logical target and local boundaries | ACME starting point | Wasistant-specific work |
 | --- | --- | --- | --- | --- |
-| `AUTH-LOGIN` | `/login` | `/login`; outside the operational sidebar. No registration/OAuth/forgot-password unless a real flow exists. | `blocks/auth` primitives; Card/FormField/Input/Button. | Custom split teal brand panel and restaurant chat mockup if Prompt 19 remains approved; session adapter and accessible pending/error states. |
-| `AUTH-PASSWORD` | `/cambiar-password` | Separate auth event; focused centered card, not an onboarding step. | Auth primitives and `InputGroup` when a visibility toggle is wanted. | Current/new/confirmation fields, validation, pending/error/success, no autosave, no onboarding restart, post-change session routing. |
+| `AUTH-LOGIN` | `/login` | `/login`; outside the operational sidebar. No registration/OAuth/forgot-password unless a real flow exists. | `blocks/auth` primitives; centered Card/FormField/Input/InputGroup/Button/Alert composition. | Centered Wasistant auth screen with session adapter and accessible pending/error states; installed in `apps/dashboard` under `@ab/ui/theme.css` (issue #153). |
+| `AUTH-PASSWORD` | `/cambiar-password` | Separate auth event; focused centered card, not an onboarding step. | Auth primitives and `InputGroup` password fields. | Email + current/new/confirmation fields, validation, pending/error/success, no autosave, no onboarding restart, post-change session routing (installed in `apps/dashboard`, issue #153). |
 | `HOME` | No dedicated current Home; `/` is Bandeja | Proposed `/app` or an explicitly retained logical Inicio route. Fixed alert, human-attention, vertical queue, metrics, knowledge, and secondary-card slots. | Page/Card/Badge/DataState/Skeleton; `dashboard` only as a primitive reference. | Restaurant shift-control composition, real metric definitions, setup/resume, conditional alerts, and mobile ordering. |
 | `INBOX` | `/`, `/conversations` → `/`, `/conversations/[id]` → `/?c=<id>` | Proposed `/app/inbox`; selection such as `?c=` and filters such as `?owner=`. Thread/context are views or sheets, not new sidebar destinations. | `master-detail`/`three-column` as structural references; existing inbox components as behavioral reference. | Real chat thread, composer/takeover states, customer context, URL adapter, polling, and mobile list → thread → context sheet. |
 | `LEADS` | `/leads` → `/?tab=clientes` | Proposed `/app/leads`; Reservas/Solicitudes list, board, and detail are local views. Incomplete requests remain separate and quieter. | `master-detail` plus `crud` table/filter/pagination/confirmation patterns. | Reservation status/timestamps, staff actions, detail review, optional board, mobile detail sheet, and pack-driven vocabulary. |
@@ -336,7 +349,7 @@ publish-versus-activate review.
 | `master-detail` | Controlled selection, `renderItem`/`renderDetail`, list header/count/action slots, empty states. | Selection URL and mobile detail behavior belong to the consumer; default stacked mobile layout is not enough for the product workflows. | Strongest structural starter for Reservas and Conocimiento; add consumer URL and mobile sheet adapters. |
 | `three-column` | Composition of master-detail plus a resources rail and configurable desktop width. | Resources are hidden below `xl`; it is not a chat thread/composer or complete mobile inbox. | Layout reference only; build the actual Bandeja grid and mobile behavior. |
 | `settings` / `settings-layout` | `SettingsLayout` provides reusable anchor nav/scrollspy/cards/sticky SaveBar with consumer-controlled `sections`, `dirty`, `saving`, `onSave`, `onDiscard`, labels, and danger sections; `SettingsBlock` composes it for the default demo. | `SettingsBlock` still uses fixed `SettingsValues`/demo storage; `SettingsLayout` owns no values/persistence/routing. | Use `SettingsLayout` directly for Wasistant Ajustes with a consumer `TenantConfig`/draft-publish state adapter; do not copy demo density/storage values. |
-| `auth` | Login/register form primitives, field errors, pending button, brand/provider/legal slots, and `formError?` destructive `Alert`; contract now documents `InputGroup` composition and change-password as consumer work. | Still a centered card with only login/register modes; no change-password mode or current/new/confirmation fields. | Use as candidate source for both auth flows, with custom Wasistant compositions and application auth behavior. Do not add OAuth/registration to Wasistant. |
+| `auth` | Expanded auth block now includes login/register/recovery/reset-password/verification/change-password modes, password visibility via `InputGroup`, field errors, pending button, brand/legal slots, and `formError?` destructive `Alert` (`61cfcde`/`5cbec58`). | `AuthBlock` login always renders remember-me and change-password omits email; both conflict with the existing Wasistant session/change-password contract unless wrapped or composed. | Use installed auth primitives in Wasistant consumer compositions (issue #153); add no OAuth/registration/remember-me behavior that the backend does not implement. |
 | `empty-first` | DataState and contextual Empty/ErrorState composition. | Its setup/checklist content is a demo, not a product archetype. | Reuse primitives for new-account, configured-empty, no-results, and error states. |
 
 ### Primitive inventory and deliberate omissions
@@ -673,7 +686,7 @@ No all-screen CI render has been run in this round.
 | Token parity | Canonical `@ab/ui` theme + parity gate implemented; covers all 116 upstream required tokens at `8448a17`; ink `#1E2126` gives background/foreground 15.14:1 and official checker passes. Never call `design-system/tokens.css` synced. | Implemented |
 | Real-component spike | Isolated fixture/branch with pinned ACME items from Railway endpoint (58 items) and canonical theme; record go/no-go and friction. | Initial spike run; re-run/report update against `8448a17` pending (add `SettingsLayout`, controlled sidebar, theme checker) |
 | Routes/default landing | Choose `/app/*` plus legacy redirects or retained URLs; choose Inicio versus Bandeja as the normal post-login destination. | Open |
-| Login composition | Prompt 19's split teal remains the Stitch source proposal; the user explicitly selected a centered card for the CI-only static fixture. Any broader product-direction change still needs approval. | CI fixture choice recorded |
+| Login composition | Prompt 19 and `/login` now use the centered ACME-UI auth composition (issue #153); the old split-teal proposal is retired. | Centered auth implemented |
 | Reservation queues | Keep complete requests in Reservas and separate human-reply needs in Bandeja; resolve the pack JSON's conflicting `attentionQueue` note. | Open |
 | Menu/import/content | Catalog is optional in V1; import is phase 2 only when real. Confirm seed ownership and native ES/EN review. | Open |
 | Onboarding | Reconcile the existing seven steps with the restaurant sequence and preserve resume/publication/activation distinctions. | Open |
