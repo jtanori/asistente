@@ -61,6 +61,9 @@ export const tenants = pgTable("tenants", {
   name: text("name").notNull(),
   slug: text("slug").notNull().unique(),
   defaultTimezone: text("default_timezone").notNull().default("America/Hermosillo"),
+  // Null until the owner finishes the onboarding gate; while null the
+  // dashboard serves onboarding at / and redirects other auth pages to /.
+  onboardingCompletedAt: timestamp("onboarding_completed_at", { mode: "date" }),
   createdAt: createdAt(),
 });
 

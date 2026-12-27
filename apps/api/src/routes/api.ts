@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { InvalidTransitionError } from "@ab/core";
 import { validateDraftConfig, validatePublishConfig } from "@ab/config";
 import {
@@ -144,6 +144,52 @@ export function registerApiRoutes(
       api.addHook("preHandler", authenticate);
 
       /* ---------------------------------------------------------- account */
+
+      api.get("/onboarding/status", async (request) => {
+        const auth = authOf(request);
+        const rows = await db
+          .select({ onboardingCompletedAt: tenants.onboardingCompletedAt })
+          .from(tenants)
+          .where(eq(tenants.id, auth.tenantId))
+          .limit(1);
+        return { complete: Boolean(rows[0]?.onboardingCompletedAt) };
+      });
+
+      api.post("/onboarding/complete", async (request, reply) => {
+        const auth = authOf(request);
+        const published = await db
+          .select({ id: configVersions.id })
+          .from(configVersions)
+          .where(
+            and(
+              eq(configVersions.tenantId, auth.tenantId),
+              eq(configVersions.status, "published"),
+            ),
+          )
+          .limit(1);
+        if (published.length === 0) {
+          return reply.code(409).send({ error: "onboarding_incomplete" });
+        }
+
+        await db
+          .update(tenants)
+          .set({ onboardingCompletedAt: new Date() })
+          .where(
+            and(
+              eq(tenants.id, auth.tenantId),
+              isNull(tenants.onboardingCompletedAt),
+            ),
+          );
+        const rows = await db
+          .select({ onboardingCompletedAt: tenants.onboardingCompletedAt })
+          .from(tenants)
+          .where(eq(tenants.id, auth.tenantId))
+          .limit(1);
+        return {
+          ok: true,
+          complete: Boolean(rows[0]?.onboardingCompletedAt),
+        };
+      });
 
       api.get("/me", async (request) => {
         const auth = authOf(request);

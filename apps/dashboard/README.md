@@ -13,6 +13,14 @@ Next.js 15 companion app for the business owner (Spanish UI, phone-friendly).
   reload prompt instead of writing under a different session. The headers are a
   consistency precondition, not authorization (the Bearer token remains the
   source of truth).
+- Onboarding gate: `tenants.onboarding_completed_at` is the server-authoritative
+  lock flag (`GET /api/onboarding/status`). While it is null, middleware rewrites
+  `/` internally to `/onboarding` (the browser URL stays `/`) and redirects any
+  other auth-gated page to `/`; `/cambiar-password` and public legal routes stay
+  accessible. Completing setup (`POST /api/onboarding/complete`, also triggered
+  after onboarding publish) sets the flag; then `/` serves the normal app and
+  `/onboarding` remains available for review. The status probe fails open if the
+  API is unreachable.
 - Screens: `/login`, `/cambiar-password`, `/onboarding`, `/privacy-policy`,
   `/terms`, `/data-rights`, `/` (Panel), `/conversations`, `/leads`,
   `/knowledge`, `/settings`.

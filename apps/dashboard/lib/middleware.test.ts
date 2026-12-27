@@ -1,47 +1,161 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { middleware } from "../middleware";
+import {
+  ONBOARDING_ROOT_HEADER_VALUE,
+  ONBOARDING_ROOT_REQUEST_HEADER,
+  ONBOARDING_STATUS_PATH,
+} from "./onboarding-gate";
 
 function request(path: string, token?: string): NextRequest {
   const headers = token ? { cookie: `ab_token=${token}` } : undefined;
   return new NextRequest(`http://localhost${path}`, { headers });
 }
 
+function mockOnboardingStatus(complete: boolean) {
+  const fetchMock = vi.fn(async () => ({
+    ok: true,
+    json: async () => ({ complete }),
+  }));
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 describe("dashboard middleware auth gate", () => {
-  it("allows public legal paths and trailing slashes without a session", () => {
+  it("allows public legal paths and trailing slashes without a session", async () => {
     for (const path of ["/login", "/privacy-policy", "/terms", "/data-rights", "/terms/"]) {
-      const response = middleware(request(path));
+      const response = await middleware(request(path));
       expect(response.status, path).toBe(200);
     }
   });
 
-  it("redirects protected paths to login with safe next and query preserved", () => {
-    const response = middleware(request("/inbox?c=conv-1"));
+  it("redirects protected paths to login with safe next and query preserved", async () => {
+    const response = await middleware(request("/inbox?c=conv-1"));
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe(
       "http://localhost/login?next=%2Finbox%3Fc%3Dconv-1",
     );
   });
 
-  it("keeps bare root redirect clean and normalizes trailing slash in next", () => {
-    expect(middleware(request("/")).headers.get("location")).toBe("http://localhost/login");
-    expect(middleware(request("/onboarding/")).headers.get("location")).toBe(
-      "http://localhost/login?next=%2Fonboarding",
+  it("keeps bare root redirect clean and normalizes trailing slash in next", async () => {
+    expect((await middleware(request("/"))).headers.get("location")).toBe(
+      "http://localhost/login",
     );
-    expect(middleware(request("/?c=conv-1")).headers.get("location")).toBe(
-      "http://localhost/login?next=%2F%3Fc%3Dconv-1",
-    );
+    expect(
+      (await middleware(request("/onboarding/"))).headers.get("location"),
+    ).toBe("http://localhost/login?next=%2Fonboarding");
+    expect(
+      (await middleware(request("/?c=conv-1"))).headers.get("location"),
+    ).toBe("http://localhost/login?next=%2F%3Fc%3Dconv-1");
   });
 
-  it("redirects authenticated login to safe next or root", () => {
+  it("redirects authenticated login to safe next or root", async () => {
     expect(
-      middleware(request("/login?next=%2Fprivacy-policy", "token")).headers.get("location"),
+      (
+        await middleware(
+          request("/login?next=%2Fprivacy-policy", "token"),
+        )
+      ).headers.get("location"),
     ).toBe("http://localhost/privacy-policy");
-    for (const unsafe of ["https%3A%2F%2Fevil.example", "%2F%2Fevil.example", "%2Flogin"]) {
+    for (const unsafe of [
+      "https%3A%2F%2Fevil.example",
+      "%2F%2Fevil.example",
+      "%2Flogin",
+    ]) {
       expect(
-        middleware(request(`/login?next=${unsafe}`, "token")).headers.get("location"),
+        (
+          await middleware(
+            request(`/login?next=${unsafe}`, "token"),
+          )
+        ).headers.get("location"),
         unsafe,
       ).toBe("http://localhost/");
     }
+  });
+});
+
+describe("dashboard middleware onboarding gate", () => {
+  it("serves onboarding at / via rewrite when onboarding is locked", async () => {
+    const fetchMock = mockOnboardingStatus(false);
+    const response = await middleware(request("/?step=4", "token"));
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `http://localhost:3001${ONBOARDING_STATUS_PATH}`,
+      expect.objectContaining({
+        method: "GET",
+        headers: { authorization: "Bearer token" },
+        cache: "no-store",
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("x-middleware-rewrite")).toContain(
+      "/onboarding?step=4",
+    );
+    expect(
+      response.headers.get(
+        `x-middleware-request-${ONBOARDING_ROOT_REQUEST_HEADER}`,
+      ),
+    ).toBe(ONBOARDING_ROOT_HEADER_VALUE);
+  });
+
+  it("redirects other auth-gated pages to / while locked", async () => {
+    mockOnboardingStatus(false);
+    for (const path of [
+      "/onboarding?step=4",
+      "/asistente?tab=resumen",
+      "/settings/legal",
+      "/inbox",
+    ]) {
+      const response = await middleware(request(path, "token"));
+      expect(response.status, path).toBe(307);
+      expect(response.headers.get("location"), path).toBe(
+        "http://localhost/",
+      );
+    }
+  });
+
+  it("allows password change and public legal routes while locked", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    for (const path of [
+      "/cambiar-password?email=owner%40demo.local",
+      "/privacy-policy",
+      "/terms",
+      "/data-rights",
+    ]) {
+      const response = await middleware(request(path, "token"));
+      expect(response.status, path).toBe(200);
+      expect(response.headers.get("location"), path).toBeNull();
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("allows protected pages when onboarding is complete", async () => {
+    const fetchMock = mockOnboardingStatus(true);
+    for (const path of ["/", "/onboarding?step=4", "/asistente"]) {
+      const response = await middleware(request(path, "token"));
+      expect(response.status, path).toBe(200);
+      expect(response.headers.get("location"), path).toBeNull();
+      expect(response.headers.get("x-middleware-rewrite"), path).toBeNull();
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("fails open when the onboarding status probe is unavailable", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("offline");
+      }),
+    );
+    const response = await middleware(request("/", "token"));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("x-middleware-rewrite")).toBeNull();
   });
 });
