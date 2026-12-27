@@ -49,7 +49,11 @@ test("login follows a safe internal next destination", async ({ page }) => {
 test("login rejects external next destinations", async ({ page }) => {
   let externalRequested = false;
   page.on("request", (request) => {
-    if (request.url().startsWith("https://evil.example")) externalRequested = true;
+    try {
+      if (new URL(request.url()).hostname === "evil.example") externalRequested = true;
+    } catch {
+      // Ignore non-URL request targets in the test listener.
+    }
   });
   await page.route(
     (url) => url.href === `${BASE_URL}/`,
