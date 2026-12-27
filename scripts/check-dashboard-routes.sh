@@ -3,8 +3,8 @@
 #
 # Asserts over HTTP against a production build (`next start`):
 #   * public legal pages  -> 200 without a session cookie
-#   * protected pages     -> 307 to /login without a session cookie
-#   * /login with a cookie -> 307 to / (already signed in)
+#   * protected pages     -> 307 to /login (with safe internal next) without cookie
+#   * /login with cookie  -> 307 to safe next or / (already signed in)
 #
 # Requires a prior `pnpm --filter @ab/dashboard build`. No network beyond
 # localhost. This is the automated gate for issue #1 (public legal pages);
@@ -55,6 +55,8 @@ else
   PORT="$(free_port)" || { echo "!! no free port for the smoke server" >&2; exit 1; }
 fi
 BASE="http://127.0.0.1:$PORT"
+# Middleware redirects use Next request.url host (localhost in next start).
+REDIRECT_BASE="http://localhost:$PORT"
 
 LOG="$(mktemp -t dashboard-smoke.XXXXXX.log)"
 npx next start -p "$PORT" -H 127.0.0.1 >"$LOG" 2>&1 &
@@ -117,6 +119,24 @@ check_trailing_slash() { # path (with trailing slash)
   fi
 }
 
+check_redirect() { # path, expected_status, expected_location, description, [cookie]
+  local path="$1" want_status="$2" want="$3" desc="$4" cookie="${5:-}"
+  local got location
+  if [ -n "$cookie" ]; then
+    got="$(curl -s -o /dev/null -w '%{http_code}' -H "Cookie: $cookie" "$BASE$path")"
+    location="$(curl -s -o /dev/null -w '%{redirect_url}' -H "Cookie: $cookie" "$BASE$path")"
+  else
+    got="$(curl -s -o /dev/null -w '%{http_code}' "$BASE$path")"
+    location="$(curl -s -o /dev/null -w '%{redirect_url}' "$BASE$path")"
+  fi
+  if [ "$got" = "$want_status" ] && [ "$location" = "$want" ]; then
+    printf '  ✓ %s -> %s %s\n' "$path" "$got" "$location"
+  else
+    printf '  ✗ %s -> %s redirect=%s (want %s to %s) — %s\n' "$path" "$got" "$location" "$want_status" "$want" "$desc" >&2
+    failures=$((failures + 1))
+  fi
+}
+
 check /privacy-policy 200 "public legal page without session"
 check /terms 200 "public legal page without session"
 check /data-rights 200 "public legal page without session"
@@ -125,17 +145,29 @@ check_trailing_slash /terms/
 check_trailing_slash /data-rights/
 check "/terms?x=1" 200 "public legal page ignores query strings"
 check /login 200 "login without session"
-check /conversations 307 "protected page redirects to login"
-check / 307 "protected root redirects to login"
-check /asistente 307 "protected assistant redirects to login"
-check /knowledge 307 "protected legacy knowledge redirects to login"
-check /settings 307 "protected legacy settings redirects to login"
-check /Terms 307 "route allow-list is case-sensitive"
+check_redirect / 307 "$REDIRECT_BASE/login" "protected root redirects to login"
+check_redirect "/?c=conv-1" 307 "$REDIRECT_BASE/login?next=%2F%3Fc%3Dconv-1" "root query deep link is preserved"
+check_redirect /inbox 307 "$REDIRECT_BASE/login?next=%2Finbox" "protected final inbox redirects to login"
+check_redirect "/inbox?c=conv-1" 307 "$REDIRECT_BASE/login?next=%2Finbox%3Fc%3Dconv-1" "inbox deep link query is preserved"
+check_trailing_slash /inbox/
+check_redirect /leads 307 "$REDIRECT_BASE/login?next=%2Fleads" "protected final leads redirects to login"
+check_redirect /catalog 307 "$REDIRECT_BASE/login?next=%2Fcatalog" "protected final catalog redirects to login"
+check_redirect /knowledge 307 "$REDIRECT_BASE/login?next=%2Fknowledge" "protected final knowledge redirects to login"
+check_redirect /assistant 307 "$REDIRECT_BASE/login?next=%2Fassistant" "protected final assistant redirects to login"
+check_redirect /settings 307 "$REDIRECT_BASE/login?next=%2Fsettings" "protected final settings redirects to login"
+check_redirect /settings/legal 307 "$REDIRECT_BASE/login?next=%2Fsettings%2Flegal" "protected legal editor redirects to login"
+check_redirect /onboarding 307 "$REDIRECT_BASE/login?next=%2Fonboarding" "protected onboarding redirects to login"
+check_redirect /conversations 307 "$REDIRECT_BASE/login?next=%2Fconversations" "protected existing conversation route redirects to login"
+check_redirect /asistente 307 "$REDIRECT_BASE/login?next=%2Fasistente" "protected existing assistant route redirects to login"
+check_redirect /Terms 307 "$REDIRECT_BASE/login?next=%2FTerms" "route allow-list is case-sensitive"
 # Note: the middleware only checks that the session cookie is *present*; it
 # does not verify the JWT. That is deliberate (the API is the auth boundary:
-# every /api/* route and the Fastify API validate the token). This assertion
-# therefore documents presence-only behaviour — it is not a security check.
-check /login 307 "login with session redirects to /" "ab_token=smoke-test"
+# every /api/* route and the Fastify API validate the token). These assertions
+# therefore document presence-only behaviour — they are not security checks.
+check_redirect /login 307 "$REDIRECT_BASE/" "login with session redirects to /" "ab_token=smoke-test"
+check_redirect "/login?next=%2Fprivacy-policy" 307 "$REDIRECT_BASE/privacy-policy" "login with session follows safe next" "ab_token=smoke-test"
+check_redirect "/login?next=https%3A%2F%2Fevil.example" 307 "$REDIRECT_BASE/" "login with session rejects external next" "ab_token=smoke-test"
+check_redirect "/login?next=%2F%2Fevil.example" 307 "$REDIRECT_BASE/" "login with session rejects protocol-relative next" "ab_token=smoke-test"
 
 if [ "$failures" -gt 0 ]; then
   echo "check-dashboard-routes: $failures failure(s)" >&2

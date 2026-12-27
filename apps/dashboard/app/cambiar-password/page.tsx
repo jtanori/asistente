@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { LoadingState } from "@/components/ui";
+import { resolvePostLoginDestination } from "@/lib/auth-redirect";
 import { hardNavigate } from "@/lib/navigation";
 
 interface ChangePasswordErrors {
@@ -30,6 +31,7 @@ interface ChangePasswordErrors {
 function ChangePasswordForm() {
   const { t } = useI18n();
   const searchParams = useSearchParams();
+  const nextDestination = resolvePostLoginDestination(searchParams.get("next"));
   const [email, setEmail] = useState(searchParams.get("email") ?? "");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -87,7 +89,7 @@ function ChangePasswordForm() {
 
       // Hard navigation: the new session cookie was set by a Route Handler,
       // which does not invalidate the App Router cache (see lib/navigation.ts).
-      hardNavigate("/");
+      hardNavigate(nextDestination);
     } catch {
       setError(t("changePassword.error.connect"));
       setPending(false);

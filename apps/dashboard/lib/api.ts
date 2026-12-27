@@ -1,4 +1,9 @@
 import {
+  CHANGE_PASSWORD_PATH,
+  buildChangePasswordPath,
+  normalizeAuthDestination,
+} from "./auth-redirect";
+import {
   SESSION_CHANGED_EVENT,
   SESSION_CHANGED_MESSAGE,
   activeSessionHeaders,
@@ -51,8 +56,11 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 
   // B5: this token was issued before the password was changed.
   if (response.status === 403 && (data as { error?: string } | null)?.error === "password_change_required") {
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- same hard reset as the 401 branch above.
-    window.location.href = "/cambiar-password";
+    const currentPath = `${window.location.pathname}${window.location.search}`;
+    const nextDestination = currentPath.startsWith(CHANGE_PASSWORD_PATH)
+      ? null
+      : normalizeAuthDestination(currentPath);
+    window.location.href = buildChangePasswordPath(null, nextDestination);
     throw new ApiError("password_change_required", 403, data);
   }
 
