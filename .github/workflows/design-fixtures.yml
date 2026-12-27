@@ -1,0 +1,51 @@
+name: Design fixtures
+
+# Preparation only defines this manually dispatched path. Run it explicitly
+# after review; do not treat it as an application-route or ACME integration run.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: design-fixtures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Enable pnpm via corepack
+        run: corepack enable
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Render CI-only static HTML fixtures
+        run: pnpm design:fixtures
+
+      # screenshot.mjs uses the npm-hosted @sparticuz/chromium binary and its
+      # bundled shared libraries. No Playwright CDN or Next.js server is used.
+      - name: Capture static fixture screenshots with Playwright
+        run: pnpm design:screenshots
+
+      - name: Verify fixture artifact manifest
+        run: test -s artifacts/design-fixtures/manifest.json
+
+      - name: Upload static fixtures and screenshots
+        uses: actions/upload-artifact@v7
+        with:
+          name: design-fixtures
+          path: artifacts/design-fixtures
+          retention-days: 7
+          if-no-files-found: error
