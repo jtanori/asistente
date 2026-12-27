@@ -229,7 +229,8 @@ adaptation guidance:
   newsletter can claim success without a real callback. None replaces
   Wasistant's custom shell or real integration behavior.
 
-The **restaurant-first Warm Operational SaaS plan, ten logical route groups,
+The **restaurant-first Warm Hospitality Operations plan (evolved from Warm
+Operational SaaS), ten logical route groups,
 and page/view boundaries remain unchanged**. A two-screen ACME demo smoke check
 covered Login and Ajustes only; it did not test a Wasistant implementation.
 
@@ -245,10 +246,11 @@ The earlier token synchronization updates still apply:
   utilities; pixel values in these documents remain design targets, not
   arbitrary-class instructions.
 
-Wasistant intentionally retains its semantic brand radii: 16 px cards
-(`rounded-xl` / `--radius-xl`), 10 px controls (`rounded-lg`), 8 px badges
-(`rounded-md`), and 4 px Checkbox (`rounded-xs`). Do not replace these with
-arbitrary CSS classes or accidentally adopt ACME's default 14 px card radius.
+Wasistant intentionally uses its compact Warm Hospitality Operations radii:
+12 px cards (`rounded-xl` / `--radius-xl`), 8 px controls (`rounded-lg`), 8 px
+badges (`rounded-md`, not pill-shaped), and 4 px Checkbox (`rounded-xs`). Do
+not replace these with arbitrary CSS classes or accidentally adopt ACME's
+default 14 px card radius.
 
 | ACME-UI block | Assessment | Reuse for Wasistant | Required adaptation / reason not to copy as-is |
 | --- | --- | --- | --- |

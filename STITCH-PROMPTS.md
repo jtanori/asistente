@@ -20,8 +20,9 @@
    375 px where requested.
 
 > ACME-UI synchronization re-checked against `51db31a` (superseding `e9ef033`
-> and `ed57e14`): the restaurant-first Warm Operational SaaS plan, ten logical
-> route groups, and page/view boundaries remain unchanged. The update adds
+> and `ed57e14`): the restaurant-first Warm Hospitality Operations plan (evolved
+> from Warm Operational SaaS), ten logical route groups, and page/view
+> boundaries remain unchanged. The update adds
 > `toggle`, `toggle-group`, `slider`, `progress`, `alert`, and `scroll-area`
 > primitives, plus `auth` `formError?`, `crud` `ToggleGroup` filtering,
 > `dashboard` KPI goals/activity scroll area, `settings`
@@ -46,31 +47,38 @@ answers only approved FAQs in Spanish and English, captures structured requests,
 and escalates to a person when needed. The current product direction is
 **restaurant-first**.
 
-Design style: **Warm Operational SaaS**. Combine Airbnb warmth and whitespace,
-Linear precision, and Monday status clarity. Do not use generic blue SaaS, purple
+Design style: **Warm Hospitality Operations** (evolved from Warm Operational
+SaaS). Combine warm ivory/sage whitespace, hospitality softness, Linear
+precision, and Monday status clarity. Do not use generic blue SaaS, purple
 gradients, dark mode, monospace fonts, or technical jargon. AI is always marked
 with a teal sparkle `✦`.
 
 ### Design system for every later screen
 
-- Background: warm off-white `#FAFAF7`.
-- Cards and surfaces: white `#FFFFFF`, 16 px radius through the theme's
-  `rounded-xl` token, 1 px border `#ECEAE4`, very subtle shadow. The 16 px value
+- Background: warm ivory/sage `#F7F8F4`.
+- Cards and surfaces: white `#FFFFFF`, 12 px radius through the theme's
+  `rounded-xl` token, 1 px border `#ECEAE4`, very subtle shadow. The 12 px value
   is Wasistant's semantic `--radius-xl` brand override, not an arbitrary
-  `rounded-[16px]` class.
+  `rounded-[12px]` class.
 - Primary / AI: deep teal `#0F766E`; hover `#115E59`; AI soft background
   `#E6F4F1`.
+- Brand-only terracotta: `#9C4737` with white foreground (hover `#833A2D`) for
+  auth/brand highlights or secondary brand actions; soft pair `#F8EBE6` /
+  `#8A3D2E`. `#B85C4A` is decorative-only, never normal text. Never use
+  terracotta for warning, error, AI, or operational status.
 - Text: `#22252B`; muted text `#62666F`.
 - Attention: amber `#D97706` with soft background `#FEF3C7` and dark amber text
   `#3F2D0B`.
 - Human: indigo `#4F46E5` with soft background `#EEF2FF`.
 - Success: strong green `#15803D`; destructive: `#B42318`.
-- Font: Plus Jakarta Sans, with Inter/system sans-serif fallback; 14 px body.
-- Primary buttons: teal, 10 px radius (`rounded-lg`), white text. Secondary
-  buttons: white with a border. Badges use an 8 px radius (`rounded-md`).
+- Font: Plus Jakarta Sans, with Inter/system sans-serif fallback; 14 px body. No
+  editorial serif.
+- Primary buttons: teal, 8 px radius (`rounded-lg`), white text. Secondary
+  buttons: white with a border. Badges use an 8 px radius (`rounded-md`, not
+  pill-shaped).
 - Radius utilities: Checkbox uses `rounded-xs` with `--radius-xs: 0.25rem` (4
-  px), controls use `rounded-lg` (10 px), badges use `rounded-md` (8 px), and
-  cards use `rounded-xl` (16 px brand override). Use canonical utilities and
+  px), controls use `rounded-lg` (8 px), badges use `rounded-md` (8 px), and
+  cards use `rounded-xl` (12 px brand override). Use canonical utilities and
   semantic tokens; never substitute arbitrary `rounded-[...]` classes.
 
 Use ACME-UI's component language: Button variants and loading states; Card
@@ -733,14 +741,16 @@ overlays, not new routes.
 After all screens are generated, use this prompt on any screen that drifts:
 
 ```text
-Fix this screen to match the Wasistant design system exactly: warm #FAFAF7
+Fix this screen to match the Wasistant design system exactly: warm #F7F8F4
 background, white cards with #ECEAE4 borders, teal #0F766E primary actions,
-Plus Jakarta Sans, the same 248px labeled sidebar and 64px top bar, no dark mode,
-no purple gradients, no monospace, and Spanish UI with informal tú. Keep AI
-marked with a teal sparkle. Use semantic theme tokens and canonical utilities:
-rounded-xl for the theme's 16px card radius, rounded-lg for 10px controls,
-rounded-md for 8px badges, and rounded-xs for 4px Checkbox. Do not use arbitrary
-rounded-[...], text-[...], or dimension classes; do not add Kbd or global ⌘K.
+brand-only terracotta #9C4737 accents (never status/warning/error/AI; #B85C4A
+decorative-only), Plus Jakarta Sans, the same 248px labeled sidebar and 64px top
+bar, no dark mode, no purple gradients, no monospace, and Spanish UI with
+informal tú. Keep AI marked with a teal sparkle. Use semantic theme tokens and
+canonical utilities: rounded-xl for the theme's 12px card radius, rounded-lg
+for 8px controls, rounded-md for 8px badges, and rounded-xs for 4px Checkbox. Do
+not use arbitrary rounded-[...], text-[...], or dimension classes; do not add
+Kbd or global ⌘K.
 Preserve accessible focus, keyboard behavior, and pending/error/empty/success
 states. Do not invent features, metrics, connections, or confirmed reservations.
 ```

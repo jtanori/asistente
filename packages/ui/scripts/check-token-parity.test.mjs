@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -44,6 +44,17 @@ test("canonical theme passes the pinned ACME contract", () => {
   const result = checkTheme();
   assert.deepEqual(result.errors, []);
   assert.equal(result.summary.pinnedCommit, "51db31a");
+});
+
+test("canonical theme uses approved Warm Hospitality palette and compact radii", () => {
+  const parsed = parseTheme(readFileSync(path.join(packageRoot, "src/theme.css"), "utf8"));
+  assert.equal(parsed.declarations.get("--ws-canvas"), "#f7f8f4");
+  assert.equal(parsed.declarations.get("--ws-brand-terracotta-decorative"), "#b85c4a");
+  assert.equal(parsed.declarations.get("--brand-terracotta"), "var(--ws-brand-terracotta)");
+  assert.equal(parsed.themeInline.get("--radius-xs"), "0.25rem");
+  assert.equal(parsed.themeInline.get("--radius-md"), "8px");
+  assert.equal(parsed.themeInline.get("--radius-lg"), "8px");
+  assert.equal(parsed.themeInline.get("--radius-xl"), "12px");
 });
 
 test("required token declared only in .dark fails the light-only gate", () => {
@@ -141,6 +152,26 @@ test("component token references must resolve to the theme and mappings", () => 
     assert.ok(result.errors.some((error) => error.includes("undefined token --unknown-token")));
   } finally {
     bad.cleanup();
+  }
+});
+
+test("decorative-only terracotta token cannot be used as a text utility", () => {
+  const fixture = tempFixture(
+    `:root { --brand-terracotta-decorative: #b85c4a; } @theme inline { --color-brand-terracotta-decorative: var(--brand-terracotta-decorative); }`,
+    {
+      requiredTokens: ["brand-terracotta-decorative"],
+      requiredThemeMappings: {
+        "--color-brand-terracotta-decorative": "--brand-terracotta-decorative",
+      },
+      decorativeOnlyTokens: ["--brand-terracotta-decorative", "--color-brand-terracotta-decorative"],
+    },
+    { "components/Bad.tsx": `export const Bad = () => <span className="text-brand-terracotta-decorative" />;\n` }
+  );
+  try {
+    const result = checkTheme(fixture.options);
+    assert.ok(result.errors.some((error) => error.includes("decorative-only token brand-terracotta-decorative")));
+  } finally {
+    fixture.cleanup();
   }
 });
 

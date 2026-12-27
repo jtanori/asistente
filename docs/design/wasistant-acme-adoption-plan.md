@@ -35,8 +35,8 @@ collection of finished Wasistant pages.
 
 The recommended adoption model is:
 
-1. Keep the Wasistant Warm Operational SaaS theme and restaurant-first product
-   model in a consumer theme.
+1. Keep the Wasistant Warm Hospitality Operations theme (evolved from Warm
+   Operational SaaS) and restaurant-first product model in a consumer theme.
 2. Reuse ACME primitives for controls, surfaces, forms, navigation, overlays,
    and data states.
 3. Use selected blocks as structural references:
@@ -110,7 +110,7 @@ Other sources of truth are explicitly demoted:
 
 | Source | How this plan uses it |
 | --- | --- |
-| `STITCH-PROMPTS.md` and `DESIGN.md` | Exploration reference for the restaurant-first **Warm Operational SaaS** visual sequence, teal/warm palette, shared shell, ten logical route groups, Prompt 19 split Login, and Prompt 20 centered Change password. Not production authority. |
+| `STITCH-PROMPTS.md` and `DESIGN.md` | Exploration reference for the restaurant-first **Warm Hospitality Operations** visual sequence (evolved from Warm Operational SaaS), teal/warm palette, shared shell, ten logical route groups, Prompt 19 split Login, and Prompt 20 centered Change password. Not production authority. |
 | Six files in `/tmp/arena-coding-uploads` | Detailed restaurant pack, Home, onboarding, navigation, and settings requirements. Early tour-company examples are treated as legacy mock content, not the V1 restaurant content. |
 | `design-system/` | Design specification and exploration harness only: tokens spec, recipes, and static fixtures. Not an installed package, not a verified theme, and not acceptance proof. |
 | `apps/dashboard` | Implementation baseline to preserve where real: session/auth, inbox, knowledge, settings draft/publish, health, preview client, onboarding, and legal pages. `apps/dashboard/app/globals.css` is legacy crimson styling, not a design-system source. |
@@ -301,10 +301,10 @@ Use them only where they serve the product:
   composition or ask upstream separately; do not invent an ACME component or
   add a fake control.
 
-Wasistant retains semantic radii: 16 px cards (`rounded-xl`/`--radius-xl`), 10
-px controls (`rounded-lg`), 8 px badges (`rounded-md`), and 4 px Checkbox
-(`rounded-xs`). ACME's default blue/Inter theme and demo content are not the
-Wasistant brand.
+Wasistant uses its compact Warm Hospitality Operations radius scale: 12 px
+cards (`rounded-xl`/`--radius-xl`), 8 px controls (`rounded-lg`), 8 px badges
+(`rounded-md`, not pill-shaped), and 4 px Checkbox (`rounded-xs`). ACME's
+default blue/Inter theme and demo content are not the Wasistant brand.
 
 ### Token bridge status and parity gate
 
@@ -568,7 +568,7 @@ No all-screen CI render has been run in this round.
 
 | Decision | Recommended starting point | Status |
 | --- | --- | --- |
-| Brand/style | Keep the current restaurant-first Warm Operational SaaS/teal prompts; explicitly reconcile the older crimson/two-section documents. | Open |
+| Brand/style | Warm Hospitality Operations (evolved from Warm Operational SaaS): warm `#F7F8F4` canvas, teal primary/AI, brand-only terracotta, compact radii; explicitly reconcile the older crimson/two-section documents. | Direction recorded (#142) |
 | Authoritative chain and terminology | Pinned ACME + `packages/ui/src/theme.css` + wrappers are production authority; `design-system/` and previews are exploration. | Recorded; implementation via #139/#140 |
 | Token parity | Add missing tokens/mappings and parity gate in `@ab/ui`; never call `design-system/tokens.css` synced. | Open; gated on #139 |
 | Real-component spike | Isolated fixture/branch with pinned ACME items and canonical theme; record go/no-go and friction. | Gated on #139 and #140 |

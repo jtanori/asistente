@@ -1,10 +1,19 @@
 /*
  * Wasistant canonical consumer theme for ACME-UI-derived components.
  *
+ * Direction: Warm Hospitality Operations (evolved from Warm Operational SaaS).
  * This is the single production theme entrypoint for @ab/ui. It is a
  * light-only Wasistant palette remap based on ACME-UI 51db31a; raw color
  * values belong only in this file. Do not copy values into component files or
  * docs. Token parity is enforced by packages/ui/scripts/check-token-parity.mjs.
+ *
+ * Terracotta is brand-only (auth/brand highlights or secondary brand actions),
+ * never warning, error, AI, or operational status. The accessible brand pair
+ * is --brand-terracotta-foreground on --brand-terracotta (or -hover); the
+ * decorative #B85C4A token is decorative-only (not for normal text).
+ *
+ * Radius scale: xs 4px (checkbox), sm 6px, md 8px (badges), lg 8px
+ * (buttons/inputs), xl 12px (cards/surfaces).
  *
  * Light-only contract: ACME-UI's `.dark` theme is intentionally not shipped.
  * Required light-theme tokens must resolve from the non-dark declarations
@@ -14,7 +23,7 @@
 
 :root {
   /* Layer 1 — Wasistant brand primitives */
-  --ws-canvas: #fafaf7;
+  --ws-canvas: #f7f8f4;
   --ws-surface: #ffffff;
   --ws-ink: #22252b;
   --ws-muted: #62666f;
@@ -38,6 +47,15 @@
   --ws-on-success: #ffffff;
   --ws-danger: #b42318;
   --ws-on-danger: #ffffff;
+
+  /* Brand-only hospitality accent. Decorative #B85C4A is not safe for normal
+     text; use the darker accessible pair for text/actions. */
+  --ws-brand-terracotta-decorative: #b85c4a;
+  --ws-brand-terracotta: #9c4737;
+  --ws-brand-terracotta-hover: #833a2d;
+  --ws-brand-terracotta-soft: #f8ebe6;
+  --ws-brand-terracotta-soft-foreground: #8a3d2e;
+  --ws-on-brand-terracotta: #ffffff;
 
   /* Layer 2 — ACME-compatible semantic tokens */
   --background: var(--ws-canvas);
@@ -88,6 +106,14 @@
   --sidebar-width: 15.5rem; /* 248px */
   --sidebar-width-icon: 4.75rem; /* 76px */
 
+  /* Brand-only hospitality accent tokens (not status semantics). */
+  --brand-terracotta: var(--ws-brand-terracotta);
+  --brand-terracotta-hover: var(--ws-brand-terracotta-hover);
+  --brand-terracotta-foreground: var(--ws-on-brand-terracotta);
+  --brand-terracotta-soft: var(--ws-brand-terracotta-soft);
+  --brand-terracotta-soft-foreground: var(--ws-brand-terracotta-soft-foreground);
+  --brand-terracotta-decorative: var(--ws-brand-terracotta-decorative);
+
   /* Additional semantic surface pairs for Wasistant-specific compositions. */
   --ai-soft: var(--ws-ai-soft);
   --ai-soft-foreground: var(--ws-primary);
@@ -97,7 +123,7 @@
   --warning-soft-foreground: var(--ws-attention-ink);
 
   /* Layout and elevation primitives */
-  --radius: 0.625rem;
+  --radius: 0.5rem;
   --ws-font-sans: "Plus Jakarta Sans", Inter, ui-sans-serif, system-ui, sans-serif;
   --ws-topbar-height: 64px;
   --ws-content-max: 1280px;
@@ -166,14 +192,22 @@
   --color-warning-soft: var(--warning-soft);
   --color-warning-soft-foreground: var(--warning-soft-foreground);
 
+  --color-brand-terracotta: var(--brand-terracotta);
+  --color-brand-terracotta-hover: var(--brand-terracotta-hover);
+  --color-brand-terracotta-foreground: var(--brand-terracotta-foreground);
+  --color-brand-terracotta-soft: var(--brand-terracotta-soft);
+  --color-brand-terracotta-soft-foreground: var(--brand-terracotta-soft-foreground);
+  --color-brand-terracotta-decorative: var(--brand-terracotta-decorative);
+
   --font-sans: var(--ws-font-sans);
 
+  /* Compact Warm Hospitality Operations radius scale. */
   --radius-xs: 0.25rem;
   --radius-sm: 6px;
   --radius-md: 8px;
-  --radius-lg: 10px;
-  /* Wasistant's explicit card-radius brand override; never use rounded-[16px]. */
-  --radius-xl: 16px;
+  --radius-lg: 8px;
+  /* Wasistant's explicit card-radius brand override; never use rounded-[12px]. */
+  --radius-xl: 12px;
 
   --shadow-sm: var(--ws-shadow-sm);
   --shadow-md: var(--ws-shadow-md);

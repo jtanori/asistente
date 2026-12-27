@@ -1,6 +1,8 @@
 # @ab/ui — Wasistant consumer theme
 
-Canonical Wasistant light theme for ACME-UI-derived components.
+Canonical Wasistant light theme for ACME-UI-derived components, following the
+**Warm Hospitality Operations** direction (warm `#F7F8F4` canvas, teal
+primary/AI, restrained terracotta brand accent, compact radii).
 
 - `src/theme.css` — the single production consumer theme entrypoint.
 - `acme-contract.json` — pinned ACME-UI contract snapshot (`51db31a`) with
@@ -28,6 +30,14 @@ pnpm --filter @ab/ui test
 - The manifest's `requiredTokens` also covers Wasistant-specific `ai-soft`,
   `human-soft`, and `warning-soft` pairs used by composed surfaces; upstream
   raw palette primitives are replaced by `--ws-*` primitives and excluded.
+- Terracotta tokens are **brand-only** (auth/brand highlights or secondary
+  brand actions), never warning, error, AI, or operational status.
+  `--brand-terracotta-decorative` (`#B85C4A`) is decorative-only; use the
+  accessible `--brand-terracotta` / `--brand-terracotta-foreground` pair for
+  text and actions.
+- Radius scale: xs 4 px (checkbox), sm 6 px, md 8 px (badges), lg 8 px
+  (buttons/inputs), xl 12 px (cards/surfaces). Typography stays Plus Jakarta
+  Sans only.
 - Chart tokens, landing gradients, and `--tc-resources-width` are intentionally
   optional/excluded until a real consumer exists. Monospace UI (`font-mono`) is
   excluded by product direction (`Kbd` omitted).

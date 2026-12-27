@@ -30,11 +30,12 @@ screen. The next prompt will replace the placeholder with Inicio.
 
 ## 2. Visual direction
 
-Use **Warm Operational SaaS**:
+Use **Warm Hospitality Operations** (evolved from Warm Operational SaaS):
 
-- Airbnb-like warmth and whitespace.
+- Warm ivory/sage whitespace with hospitality-oriented softness.
 - Linear-like precision and operational density.
 - Monday-like clarity for queues and statuses.
+- Terracotta is brand-only—never warning, error, AI, or operational status.
 - Not generic blue SaaS.
 - No purple gradients, no dark mode, no monospace fonts, no technical jargon.
 - AI is always identified with a teal sparkle `✦`.
@@ -43,7 +44,7 @@ Use **Warm Operational SaaS**:
 
 | Token | Value | Application |
 | --- | --- | --- |
-| Background | `#FAFAF7` | Warm off-white canvas |
+| Background | `#F7F8F4` | Warm ivory/sage canvas |
 | Cards / surfaces | `#FFFFFF` | Cards, sidebar, popovers, sheets |
 | Primary / AI | `#0F766E` | Primary buttons, selected states, AI marker |
 | Primary hover | `#115E59` | Primary button hover |
@@ -56,15 +57,18 @@ Use **Warm Operational SaaS**:
 | Human | `#4F46E5` / `#EEF2FF` | Human-owned state and human context |
 | Success | `#15803D` | Confirmed, published, healthy states |
 | Destructive | `#B42318` | Errors and destructive actions |
+| Brand accent (brand-only) | `#9C4737` / `#FFFFFF` | Auth/brand highlights or secondary brand actions; never status semantics |
+| Brand accent soft | `#F8EBE6` / `#8A3D2E` | Soft brand-only surfaces |
+| Decorative terracotta | `#B85C4A` | Decorative only; never normal text |
 
 Use **Plus Jakarta Sans**, with Inter and system sans-serif as fallbacks. Body
-text is 14 px. Use the radius scale **xs 4 px / sm 6 px / md 8 px / lg 10 px /
-xl 16 px**: Checkbox uses `rounded-xs`, buttons and inputs use `rounded-lg`,
-badges use `rounded-md`, and cards use `rounded-xl`. The 16 px card value is
-Wasistant's explicit semantic `--radius-xl` brand override, not an arbitrary
-`rounded-[16px]` class. Cards have a 1 px border and a very subtle shadow.
-Primary buttons are teal with white text. Secondary buttons are white with a
-border.
+text is 14 px. Use the compact radius scale **xs 4 px / sm 6 px / md 8 px /
+lg 8 px / xl 12 px**: Checkbox uses `rounded-xs`, buttons and inputs use
+`rounded-lg` (8 px), badges use `rounded-md` (8 px, not pill), and cards use
+`rounded-xl` (12 px). The 12 px card value is Wasistant's explicit semantic
+`--radius-xl` brand override, not an arbitrary `rounded-[12px]` class. Cards
+have a 1 px border and a very subtle shadow. Primary buttons are teal with
+white text. Secondary buttons are white with a border.
 
 These are semantic design tokens, not permission to hardcode colors or arbitrary
 classes throughout the screens. Pixel dimensions in this brief are design
@@ -78,7 +82,7 @@ recipes are:
 
 - **Button:** primary/secondary/outline/ghost/link/destructive variants; small,
   default, large, and icon sizes; loading spinner and disabled state.
-- **Card:** white surface, 16 px radius through the theme's `rounded-xl`
+- **Card:** white surface, 12 px radius through the theme's `rounded-xl`
   override, border, header/body/action/footer slots.
 - **Badge:** default, secondary, outline, success, warning, info, destructive;
   badges are non-interactive status labels.

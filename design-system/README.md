@@ -32,10 +32,12 @@ component source has been copied into the application.
 
 The prompts use the attached product direction as a working assumption:
 
-- **Style:** Warm Operational SaaS — warm whitespace, precise operational
-  density, and clear status colors.
-- **Brand:** deep teal `#0F766E`, warm canvas `#FAFAF7`, white cards, Plus
-  Jakarta Sans with Inter as fallback.
+- **Style:** Warm Hospitality Operations (evolved from Warm Operational SaaS)
+  — warm ivory/sage whitespace, precise operational density, and clear status
+  colors.
+- **Brand:** deep teal `#0F766E`, warm canvas `#F7F8F4`, white cards, restrained
+  brand-only terracotta `#9C4737` (`#B85C4A` decorative-only), Plus Jakarta
+  Sans with Inter as fallback.
 - **Product content:** restaurant-first V1 with Casa Pelícano as the mock
   tenant. Tour-company examples in the early Stitch draft are not reused.
 - **Product scope:** light only; no dark mode, purple gradients, monospace UI,
@@ -62,7 +64,7 @@ ACME-UI's three-layer model is preserved:
 
 | Role | Value | Usage |
 | --- | --- | --- |
-| Canvas | `#FAFAF7` | Application background |
+| Canvas | `#F7F8F4` | Application background |
 | Surface | `#FFFFFF` | Cards, sidebar, popovers, sheets |
 | Ink | `#22252B` | Primary text |
 | Muted text | `#62666F` | Secondary text; selected to remain AA-readable on the light surfaces |
@@ -75,6 +77,9 @@ ACME-UI's three-layer model is preserved:
 | Human / indigo | `#4F46E5` / `#EEF2FF` | Human-owned state and human context |
 | Success | `#15803D` with white foreground | Confirmed, published, healthy states |
 | Destructive | `#B42318` with white foreground | Errors and destructive actions |
+| Brand terracotta | `#9C4737` / white (`#833A2D` hover) | Brand-only highlights/actions; never status semantics |
+| Brand terracotta soft | `#F8EBE6` / `#8A3D2E` | Soft brand-only surfaces |
+| Decorative terracotta | `#B85C4A` | Decorative only; never normal text |
 
 The strong green `#15803D` is used instead of a light green with an unsafe
 white foreground. Re-run the ACME contrast check if any token is changed.
@@ -86,9 +91,9 @@ white foreground. Re-run the ACME contrast check if any token is changed.
 | Font | Plus Jakarta Sans, Inter, system-ui fallback |
 | Body | 14 px, regular/medium weights |
 | Checkbox radius | 4 px (`rounded-xs`, including `--radius-xs`) |
-| Control radius | 10 px (`rounded-lg`) |
-| Card radius | 16 px (`rounded-xl`, Wasistant brand override) |
-| Badge radius | 8 px (`rounded-md`) |
+| Control radius | 8 px (`rounded-lg`) |
+| Card radius | 12 px (`rounded-xl`, Wasistant brand override) |
+| Badge radius | 8 px (`rounded-md`, not pill-shaped) |
 | Desktop sidebar | 248 px expanded; 76 px optional icon rail |
 | Top bar | 64 px, sticky, subtle bottom border |
 | Desktop frame | 1440 px wide |
@@ -150,9 +155,11 @@ The earlier token rules remain in force: `--radius-xs: 0.25rem` (4 px),
 arbitrary-class/token-leakage guardrail. Wasistant keeps `Kbd` and global ⌘K
 out of V1 because the product excludes monospace and global search. Pixel
 values in the Stitch documents are design targets; implementation must use
-semantic theme tokens and canonical utilities, not arbitrary classes. The
-16 px card radius remains an explicit `--radius-xl` brand override rather than
-`rounded-[16px]`.
+semantic theme tokens and canonical utilities, not arbitrary classes. The warm
+`#F7F8F4` canvas, brand-only terracotta, and compact radius scale (8 px
+controls, 12 px cards, 8 px badges, 4 px checkbox) follow the Warm Hospitality
+Operations direction; the 12 px card radius remains an explicit `--radius-xl`
+brand override rather than `rounded-[12px]`.
 
 ## Non-negotiable implementation rules
 

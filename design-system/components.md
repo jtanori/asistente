@@ -16,8 +16,8 @@ here is a deprecated pointer).
 
 | Variant | Stitch treatment |
 | --- | --- |
-| Default / primary | Teal `#0F766E`, white text, 10 px radius, subtle shadow; hover `#115E59` |
-| Secondary | White surface, `#ECEAE4` border, ink text, 10 px radius |
+| Default / primary | Teal `#0F766E`, white text, 8 px radius, subtle shadow; hover `#115E59` |
+| Secondary | White surface, `#ECEAE4` border, ink text, 8 px radius |
 | Outline | Transparent/white background, visible border, teal or ink text |
 | Ghost | Transparent until hover, then soft teal `#E6F4F1` |
 | Link | Teal text, no heavy container |
@@ -34,9 +34,9 @@ buttons explain why through an adjacent hint or tooltip.
 `CardAction`, `CardFooter`.
 
 - White `#FFFFFF` surface.
-- 16 px radius through the theme's `rounded-xl` token, 1 px `#ECEAE4` border,
+- 12 px radius through the theme's `rounded-xl` token, 1 px `#ECEAE4` border,
   and subtle `shadow-sm`. This is Wasistant's explicit brand override; do not
-  use an arbitrary `rounded-[16px]` class.
+  use an arbitrary `rounded-[12px]` class.
 - 24 px desktop padding; 16 px mobile padding.
 - A card action belongs in the header's action slot, not floating arbitrarily.
 - Interactive cards use a restrained hover border/shadow and a visible focus
@@ -69,7 +69,7 @@ composite fields), `form` (optional React Hook Form binding), `Select`,
 `Checkbox`, `Switch`, `Slider`, `Toggle`, `ToggleGroup`, `Alert`, `Progress`.
 
 - Labels sit above controls; required fields are identified accessibly.
-- Inputs have a 10 px radius, visible `#ECEAE4` border, and a teal focus ring.
+- Inputs have an 8 px radius, visible `#ECEAE4` border, and a teal focus ring.
 - Checkbox uses ACME-UI's current `rounded-xs` utility and the theme's
   `--radius-xs: 0.25rem` (4 px); do not restore the old arbitrary
   `rounded-[4px]` class.
@@ -243,7 +243,8 @@ chrome blocks have advanced:
   and `rounded-xs` for Checkbox; `Kbd` uses `text-xs`; and the strict
   token-leakage/arbitrary-class guardrail requires semantic tokens and
   canonical utilities.
-- Wasistant intentionally retains its 16 px card radius as a semantic
-  `--radius-xl` brand override. If upstream parity is later preferred over the
-  attached product direction, change the theme and every reference together to
-  ACME's default 14 px scale.
+- Wasistant intentionally uses its compact Warm Hospitality Operations radius
+  scale: 8 px controls (`--radius-lg`), 12 px cards (`--radius-xl`), 8 px badges
+  (`--radius-md`), and 4 px Checkbox (`--radius-xs`). If upstream parity is later
+  preferred over the attached product direction, change the theme and every
+  reference together.

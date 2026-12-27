@@ -278,7 +278,7 @@ function normalizeColorSuffix(suffix) {
   return suffix.replace(/^[trblxyse]-/, "");
 }
 
-export function scanComponents(roots, themePaths, parsed) {
+export function scanComponents(roots, themePaths, parsed, manifest = {}) {
   const ignoredThemes = new Set(
     (Array.isArray(themePaths) ? themePaths : [themePaths]).map((value) => path.resolve(value))
   );
@@ -328,6 +328,17 @@ export function scanComponents(roots, themePaths, parsed) {
         if (/^\d/.test(suffix) || /^offset-\d+$/.test(suffix)) continue;
         if (IGNORED_UTILITY_SUFFIXES.has(suffix)) continue;
         const mapping = `--color-${suffix}`;
+        if (
+          utility.startsWith("text-") &&
+          (manifest.decorativeOnlyTokens ?? []).some(
+            (token) => token === mapping || token === `--${suffix}`
+          )
+        ) {
+          push(
+            `decorative-only token ${suffix} cannot be used for text utility ${utility}: ${relative}:${index + 1}`
+          );
+          continue;
+        }
         if (!parsed.themeInline.has(mapping)) {
           push(
             `component consumes color utility ${utility} without @theme inline mapping ${mapping}: ${relative}:${index + 1}`
@@ -437,7 +448,7 @@ export function checkTheme(options = {}) {
     }
   }
 
-  errors.push(...scanComponents(componentRoots, [themePath, defaults.themePath], parsed));
+  errors.push(...scanComponents(componentRoots, [themePath, defaults.themePath], parsed, manifest));
 
   return {
     errors,
