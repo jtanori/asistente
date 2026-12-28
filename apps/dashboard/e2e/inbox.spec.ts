@@ -361,7 +361,7 @@ test.beforeEach(async ({ page }) => {
 test("shell shows real tenant, two destinations and account menu", async ({ page }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/");
+  await page.goto("/inbox");
 
   await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
   await expect(page.locator(".wordmark")).toContainText("Casa Prueba");
@@ -370,6 +370,10 @@ test("shell shows real tenant, two destinations and account menu", async ({ page
   const nav = page.getByRole("navigation", { name: "Secciones" });
   await expect(nav.getByRole("link")).toHaveCount(2);
   await expect(nav.getByRole("link", { name: "Bandeja" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Bandeja" })).toHaveAttribute(
+    "href",
+    "/inbox",
+  );
   await expect(nav.getByRole("link", { name: "Asistente" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Conversaciones" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Clientes" })).toHaveCount(0);
@@ -390,7 +394,7 @@ test("shell shows real tenant, two destinations and account menu", async ({ page
 test("filters conversations by owner and opens thread with lead context", async ({ page }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/");
+  await page.goto("/inbox");
 
   await page.getByRole("button", { name: "Requieren atención" }).click();
   await expect(page).toHaveURL(/owner=handoff_requested/);
@@ -431,7 +435,7 @@ test("shows staff send error from API", async ({ page }) => {
   state.details["conv-1"]!.conversation.owner = "human_owned";
   state.sendStatus = 409;
   await mockApi(page, state);
-  await page.goto("/?c=conv-1");
+  await page.goto("/inbox?c=conv-1");
 
   await page.getByLabel("Mensaje").fill("Hola");
   await page.getByRole("button", { name: "Enviar" }).click();
@@ -443,7 +447,7 @@ test("shows staff send error from API", async ({ page }) => {
 test("inbox context links to the leads page", async ({ page }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/?c=conv-1");
+  await page.goto("/inbox?c=conv-1");
 
   const context = page.getByRole("complementary", { name: "Contexto" });
   await context.getByRole("link", { name: "Ver clientes" }).click();
@@ -478,7 +482,7 @@ test("leads page updates status and opens conversation or lead detail without co
   await expect(statusSelect).toHaveValue("converted");
 
   await page.getByRole("button", { name: /Abrir conversación de María López/ }).click();
-  await expect(page).toHaveURL(`${BASE_URL}/?c=conv-1`);
+  await expect(page).toHaveURL(`${BASE_URL}/inbox?c=conv-1`);
   await expect(page.getByRole("heading", { name: "María López" })).toBeVisible();
 
   await page.goto("/leads");
@@ -521,24 +525,34 @@ test("leads detail recovers conversation match after failed request", async ({
   ).toBeVisible();
 });
 
-test("legacy conversation routes redirect to the inbox", async ({ page }) => {
+test("temporary root still serves Bandeja while canonical navigation uses /inbox", async ({
+  page,
+}) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Requieren atención" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/inbox?owner=handoff_requested`);
+  await expect(page.getByRole("button", { name: /María López/ })).toBeVisible();
+});
+
+test("removed legacy conversation routes return not found", async ({ page }) => {
   const state = initialState();
   await mockApi(page, state);
 
-  await page.goto("/conversations/conv-1");
-  await expect(page).toHaveURL(/\/\?c=conv-1$/);
-  await expect(page.getByRole("heading", { name: "María López" })).toBeVisible();
-
-  await page.goto("/conversations");
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
+  const legacyList = await page.goto("/conversations");
+  expect(legacyList?.status()).toBe(404);
+  const legacyDetail = await page.goto("/conversations/conv-1");
+  expect(legacyDetail?.status()).toBe(404);
 });
 
 test("mobile layout navigates list to thread and opens context sheet", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/");
+  await page.goto("/inbox");
 
   await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Navegación principal" })).toBeVisible();
@@ -565,7 +579,7 @@ test("falls back to Wasistant wordmark and keeps inbox usable when /me fails", a
   const state = initialState();
   state.meStatus = 500;
   await mockApi(page, state);
-  await page.goto("/");
+  await page.goto("/inbox");
 
   await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
   await expect(page.locator(".wordmark")).toContainText("Wasistant");

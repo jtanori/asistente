@@ -170,11 +170,11 @@ test("shows operational indicator and health summary card", async ({ page }) => 
   await expect(card.getByText("Sin alertas pendientes.")).toBeVisible();
   await expect(card.getByRole("link", { name: "0 esperando atención" })).toHaveAttribute(
     "href",
-    "/?owner=handoff_requested",
+    "/inbox?owner=handoff_requested",
   );
   await expect(card.getByRole("link", { name: "0 atendidas por una persona" })).toHaveAttribute(
     "href",
-    "/?owner=human_owned",
+    "/inbox?owner=human_owned",
   );
 });
 

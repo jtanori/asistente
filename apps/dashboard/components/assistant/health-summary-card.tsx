@@ -135,7 +135,7 @@ export function HealthSummaryCard() {
             <div>
               <dt>{t("health.card.pendingHandoffs")}</dt>
               <dd>
-                <Link href="/?owner=handoff_requested">
+                <Link href="/inbox?owner=handoff_requested">
                   {t("health.card.waiting", {
                     count: formatNumber(health.pending.handoffs, locale),
                   })}
@@ -145,7 +145,7 @@ export function HealthSummaryCard() {
             <div>
               <dt>{t("health.card.humanConversations")}</dt>
               <dd>
-                <Link href="/?owner=human_owned">
+                <Link href="/inbox?owner=human_owned">
                   {t("health.card.attendedByPerson", {
                     count: formatNumber(health.pending.humanOwned, locale),
                   })}

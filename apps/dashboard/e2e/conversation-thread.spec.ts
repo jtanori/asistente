@@ -130,7 +130,7 @@ test("assistant messages are visually distinct from staff messages", async ({ pa
     });
   });
 
-  await page.goto(`/?c=${CONVERSATION_ID}`);
+  await page.goto(`/inbox?c=${CONVERSATION_ID}`);
 
   const customer = page.locator('[data-sender="customer"]');
   const assistant = page.locator('[data-sender="assistant"]');

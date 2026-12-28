@@ -203,9 +203,9 @@ test("captura full-page de pantallas públicas y privadas", async ({ browser }) 
   await mockApi(appPage);
 
   for (const [name, route] of [
-    ["inbox", "/"],
+    ["inbox", "/inbox"],
     ["leads", "/leads"],
-    ["conversation-detail", "/?c=conv-demo"],
+    ["conversation-detail", "/inbox?c=conv-demo"],
     ["assistant-summary", "/asistente"],
     ["assistant-knowledge", "/asistente?tab=conocimiento"],
     ["assistant-settings", "/asistente?tab=configuracion"],
