@@ -100,6 +100,49 @@ test("legal routes load ACME theme without legacy globals", async ({ page }) => 
   expect(linkColor).toBe("rgb(98, 102, 111)");
 });
 
+test("settings legal route loads ACME theme without legacy globals", async ({
+  page,
+}) => {
+  await page.context().addCookies([
+    { name: "ab_token", value: "e2e-session", url: BASE_URL },
+  ]);
+  await page.route("**/api/backend/**", (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    let body: unknown = { ok: true };
+    if (pathname.endsWith("/me")) {
+      body = { user: { ...ME.user, platformRole: "admin" } };
+    } else if (pathname.endsWith("/dashboard/health")) {
+      body = HEALTH;
+    } else if (pathname.endsWith("/platform/legal")) {
+      body = {
+        platformRole: "admin",
+        content: null,
+        status: "draft",
+        approvalMode: null,
+        approvedAt: null,
+        analysis: { unknown: [], unresolved: [], missingDocuments: [] },
+      };
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(body),
+    });
+  });
+
+  await page.goto("/settings/legal");
+  await expect(page.getByRole("heading", { name: "Contenido legal" })).toBeVisible();
+  const tokens = await routeTokens(page);
+  expect(tokens.acmeCanvas).toBe("#f7f8f4");
+  expect(tokens.legacyAccent).toBe("");
+  expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
+  const shellNav = page.getByRole("navigation", { name: "Navegación de ajustes" });
+  await expect(shellNav.getByRole("link", { name: "Contenido legal" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+});
+
 test("legacy app to change-password navigation swaps to ACME layout cleanly", async ({
   page,
 }) => {

@@ -1,6 +1,6 @@
 # Dependency audit — production dependencies
 
-Source: `pnpm audit --prod` (2026-12-23), pnpm 12.30.1, Node 22.
+Source: `pnpm audit --prod` / `pnpm audit:gate` (2026-12-28), pnpm 12.30.1, Node 22.
 
 ```
 $ pnpm audit --prod
@@ -9,6 +9,9 @@ No known vulnerabilities found
 
 Full audit (`pnpm audit`, production + development dependencies) also reports
 0 advisories after the same upgrades.
+
+2026-12-28: added `@radix-ui/react-tabs` and `@radix-ui/react-alert-dialog`
+for the ACME legal editor components; `pnpm audit:gate` reports 0 advisories.
 
 > History: `bcrypt → @mapbox/node-pre-gyp → tar` critical was removed by
 > replacing `bcrypt` with `bcryptjs` (31 → 5 advisories). The remaining 5
