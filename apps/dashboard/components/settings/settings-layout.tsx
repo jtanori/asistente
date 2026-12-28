@@ -26,6 +26,8 @@ export interface SettingsLayoutProps {
   headerAside?: ReactNode;
   feedback?: ReactNode;
   className?: string;
+  /** Re-run hash positioning when async section content finishes loading. */
+  scrollKey?: string;
 }
 
 /**
@@ -49,6 +51,7 @@ export function SettingsLayout({
   headerAside,
   feedback,
   className,
+  scrollKey = "",
 }: SettingsLayoutProps) {
   const [activeSection, setActiveSection] = useState<string | undefined>(
     () => sections[0]?.id,
@@ -82,7 +85,7 @@ export function SettingsLayout({
       window.cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [sectionIdsKey]);
+  }, [sectionIdsKey, scrollKey]);
 
   return (
     <div className={cn("settings-layout-page", className)}>

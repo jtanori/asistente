@@ -803,6 +803,7 @@ export function SettingsScreen() {
 
   return (
     <SettingsLayout
+      scrollKey={config ? "loaded" : "loading"}
       title={t("settings.title")}
       description={t("settings.pageDescription")}
       sections={sections}
