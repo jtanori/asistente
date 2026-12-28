@@ -280,7 +280,9 @@ test("new tenant completes guided steps and publishes", async ({ page }) => {
     page.getByRole("heading", { name: "Horarios y reglas" }),
   ).toBeVisible();
   await expect(page.getByText("Bloques de servicio")).toBeVisible();
-  await expect(page.getByLabel("Política de reservas")).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Política de reservas" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Siguiente" }).click();
 
   await expect(page.getByText("Paso 3 de 7")).toBeVisible();
@@ -541,8 +543,10 @@ test("unsupported onboarding sections are visibly disabled without fake controls
 
   await page.goto("/onboarding?step=2");
   await expect(page.getByText("Bloques de servicio")).toBeVisible();
-  await expect(page.getByText("Horario")).toBeVisible();
-  await expect(page.getByLabel("Política de reservas")).toBeVisible();
+  await expect(page.getByText("Horario", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Política de reservas" }),
+  ).toBeVisible();
   await expect(
     page.getByText(
       "Los horarios de servicio, cierres y políticas de reserva estarán disponibles próximamente.",
