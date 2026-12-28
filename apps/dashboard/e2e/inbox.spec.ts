@@ -70,6 +70,7 @@ interface MockState {
   lastMessagePost?: { id: string; body: unknown };
   lastTakeover?: string;
   sendStatus?: number;
+  leadsFailRemaining?: number;
 }
 
 function initialState(): MockState {
@@ -300,6 +301,15 @@ async function mockApi(page: Page, state: MockState): Promise<void> {
     }
 
     if (path === "leads" && method === "GET") {
+      if ((state.leadsFailRemaining ?? 0) > 0) {
+        state.leadsFailRemaining = (state.leadsFailRemaining ?? 0) - 1;
+        await route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "unavailable" }),
+        });
+        return;
+      }
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -351,6 +361,7 @@ test("shell shows real tenant, two destinations and account menu", async ({ page
   await expect(nav.getByRole("link", { name: "Bandeja" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Asistente" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Conversaciones" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Clientes" })).toHaveCount(0);
 
   await page.getByRole("button", { name: /Cuenta/ }).click();
   const menu = page.getByRole("menu");
@@ -418,31 +429,68 @@ test("shows staff send error from API", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("clients view opens conversation or lead detail without composer", async ({ page }) => {
+test("inbox context links to the leads page", async ({ page }) => {
   const state = initialState();
-  // Remove Carlos's conversation so the clients view must show lead detail only.
+  await mockApi(page, state);
+  await page.goto("/?c=conv-1");
+
+  const context = page.getByRole("complementary", { name: "Contexto" });
+  await context.getByRole("link", { name: "Ver clientes" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/leads`);
+  await expect(page.getByRole("heading", { name: "Clientes" })).toBeVisible();
+});
+
+test("leads page updates status and opens conversation or lead detail without composer", async ({
+  page,
+}) => {
+  const state = initialState();
+  // Remove Carlos's conversation so the leads page must show lead detail only.
   state.conversations = state.conversations.filter((item) => item.id !== "conv-2");
   await mockApi(page, state);
-  await page.goto("/");
+  await page.goto("/leads");
 
-  await page.getByRole("button", { name: "Clientes" }).click();
-  await expect(page).toHaveURL(/tab=clientes/);
+  await expect(page).toHaveURL(`${BASE_URL}/leads`);
   await expect(page.getByRole("heading", { name: "Clientes" })).toBeVisible();
+  await expect(page.getByText("2 clientes")).toBeVisible();
   await expect(page.getByText("María López")).toBeVisible();
   await expect(page.getByText("Carlos Ruiz")).toBeVisible();
 
+  const statusSelect = page.getByLabel("Estado de Carlos Ruiz");
+  await statusSelect.selectOption("converted");
+  await expect.poll(() => state.lastLeadPatch).toEqual({
+    id: "lead-2",
+    body: { status: "converted" },
+  });
+  await expect(
+    page.getByRole("status").filter({ hasText: "Estado del cliente actualizado." }),
+  ).toBeVisible();
+  await expect(statusSelect).toHaveValue("converted");
+
   await page.getByRole("button", { name: /Abrir conversación de María López/ }).click();
-  await expect(page).toHaveURL(/c=conv-1/);
-  await expect(page).not.toHaveURL(/tab=clientes/);
+  await expect(page).toHaveURL(`${BASE_URL}/?c=conv-1`);
   await expect(page.getByRole("heading", { name: "María López" })).toBeVisible();
 
-  await page.goto("/?tab=clientes");
+  await page.goto("/leads");
   await page.getByRole("button", { name: /Ver cliente Carlos Ruiz/ }).click();
   await expect(page.getByText("Sin conversación registrada")).toBeVisible();
   await expect(page.getByLabel("Mensaje")).toHaveCount(0);
 });
 
-test("legacy routes redirect to the new destinations", async ({ page }) => {
+test("leads page recovers from failed load with retry", async ({ page }) => {
+  const state = initialState();
+  state.leadsFailRemaining = 1;
+  await mockApi(page, state);
+  await page.goto("/leads");
+
+  const error = page
+    .getByRole("alert")
+    .filter({ hasText: "No se pudieron cargar los clientes." });
+  await expect(error).toBeVisible();
+  await error.getByRole("button", { name: "Reintentar" }).click();
+  await expect(page.getByText("María López")).toBeVisible();
+});
+
+test("legacy conversation routes redirect to the inbox", async ({ page }) => {
   const state = initialState();
   await mockApi(page, state);
 
@@ -453,10 +501,6 @@ test("legacy routes redirect to the new destinations", async ({ page }) => {
   await page.goto("/conversations");
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
-
-  await page.goto("/leads");
-  await expect(page).toHaveURL(/\/\?tab=clientes$/);
-  await expect(page.getByRole("heading", { name: "Clientes" })).toBeVisible();
 });
 
 test("mobile layout navigates list to thread and opens context sheet", async ({ page }) => {

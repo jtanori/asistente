@@ -24,7 +24,9 @@ Next.js 15 companion app for the business owner (Spanish UI, phone-friendly).
   Deploy the API before the dashboard so the status endpoint exists first.
 - Screens: `/login`, `/cambiar-password`, `/onboarding`, `/privacy-policy`,
   `/terms`, `/data-rights`, `/` (Panel), `/conversations`, `/leads`,
-  `/knowledge`, `/settings`.
+  `/knowledge`, `/settings`. `/leads` is a real page rendering the current
+  clients/leads view (list, detail, status updates, and conversation linking);
+  the former Clients tab is removed from Bandeja.
 - Styling: two isolated root layouts. `app/(acme)/layout.tsx` loads `app/acme.css` (canonical `@ab/ui/theme.css`) for ACME routes such as `/login`, `/cambiar-password`, the focused `/onboarding` flow, and public legal pages under `(acme)/(public)` using the unedited ACME `public-pages` block. `app/(legacy)/layout.tsx` loads legacy `app/globals.css` for remaining routes under `(legacy)/(app)`. Navigation between root layouts is a full document transition; remove the legacy layout/globals once all routes migrate (#160).
 - Polling: conversation thread polls every 5s and pauses while the tab is hidden.
 

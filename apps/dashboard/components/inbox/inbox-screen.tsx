@@ -9,8 +9,6 @@ import {
   inboxHref,
   parseConversationParam,
   parseOwnerParam,
-  parseTabParam,
-  type InboxTab,
 } from "@/lib/inbox";
 import type {
   ConversationDetail,
@@ -18,7 +16,6 @@ import type {
   Lead,
   Owner,
 } from "@/lib/types";
-import { ClientsView } from "./clients-view";
 import { ContextPanel } from "./context-panel";
 import { ConversationList } from "./conversation-list";
 import { ConversationThread } from "./conversation-thread";
@@ -33,7 +30,6 @@ export function InboxScreen() {
   const searchParams = useSearchParams();
 
   const owner = parseOwnerParam(searchParams.get("owner"));
-  const tab = parseTabParam(searchParams.get("tab"));
   const selectedId = parseConversationParam(searchParams.get("c"));
 
   const [conversations, setConversations] = useState<ConversationListItem[] | null>(null);
@@ -56,7 +52,7 @@ export function InboxScreen() {
 
   const navigate = useCallback(
     (
-      input: { owner?: "" | Owner; conversationId?: string | null; tab?: InboxTab },
+      input: { owner?: "" | Owner; conversationId?: string | null },
       mode: "push" | "replace" = "replace",
     ) => {
       const href = inboxHref(input);
@@ -209,42 +205,19 @@ export function InboxScreen() {
   }, [loadDetail, loadConversations]);
 
   function handleOwnerChange(nextOwner: "" | Owner) {
-    navigate({ owner: nextOwner, conversationId: selectedId, tab }, "replace");
+    navigate({ owner: nextOwner, conversationId: selectedId }, "replace");
   }
 
   function handleSelectConversation(id: string) {
     setContextOpen(false);
     setDetailError(null);
-    navigate({ owner, conversationId: id, tab: "conversaciones" }, "push");
-  }
-
-  function handleViewChange(nextTab: InboxTab) {
-    setContextOpen(false);
-    navigate(
-      {
-        owner,
-        tab: nextTab,
-        conversationId: nextTab === "clientes" ? null : selectedId,
-      },
-      "push",
-    );
-  }
-
-  function handleOpenClients() {
-    setContextOpen(false);
-    navigate({ owner, tab: "clientes", conversationId: null }, "push");
-  }
-
-  function handleOpenConversation(conversationId: string) {
-    setContextOpen(false);
-    setDetailError(null);
-    navigate({ owner, conversationId, tab: "conversaciones" }, "push");
+    navigate({ owner, conversationId: id }, "push");
   }
 
   function handleBackToList() {
     setContextOpen(false);
     setDetailError(null);
-    navigate({ owner, conversationId: null, tab: "conversaciones" }, "push");
+    navigate({ owner, conversationId: null }, "push");
   }
 
   function retryConversations() {
@@ -264,83 +237,52 @@ export function InboxScreen() {
     <div className="inbox-page">
       <div className="inbox-toolbar">
         <h1 className="page-title">{t("inbox.title")}</h1>
-        <div className="view-toggle" role="group" aria-label={t("inbox.viewToggle")}>
-          <button
-            type="button"
-            className={tab === "conversaciones" ? "active" : undefined}
-            aria-pressed={tab === "conversaciones"}
-            onClick={() => handleViewChange("conversaciones")}
-          >
-            {t("inbox.tab.conversations")}
-          </button>
-          <button
-            type="button"
-            className={tab === "clientes" ? "active" : undefined}
-            aria-pressed={tab === "clientes"}
-            onClick={() => handleViewChange("clientes")}
-          >
-            {t("inbox.tab.clients")}
-          </button>
-        </div>
       </div>
 
-      {tab === "clientes" ? (
-        <ClientsView
-          leads={leads}
-          loading={leadsLoading}
-          error={leadsError}
-          onRetry={retryLeads}
-          conversations={conversations}
-          onOpenConversation={handleOpenConversation}
-          onLeadUpdated={() => loadLeads()}
+      <div className="inbox-grid" data-has-selection={selectedId ? "true" : "false"}>
+        <ConversationList
+          owner={owner}
+          onOwnerChange={handleOwnerChange}
+          items={conversations}
+          loading={conversationsLoading}
+          error={conversationsError}
+          onRetry={retryConversations}
+          selectedId={selectedId}
+          onSelect={handleSelectConversation}
         />
-      ) : (
-        <div className="inbox-grid" data-has-selection={selectedId ? "true" : "false"}>
-          <ConversationList
-            owner={owner}
-            onOwnerChange={handleOwnerChange}
-            items={conversations}
-            loading={conversationsLoading}
-            error={conversationsError}
-            onRetry={retryConversations}
-            selectedId={selectedId}
-            onSelect={handleSelectConversation}
-          />
 
-          {selectedId ? (
-            <ConversationThread
-              key={selectedId}
-              detail={activeDetail}
-              loading={!activeDetail && !detailError}
-              error={detailError}
-              onRetry={() => loadDetail()}
-              onRefresh={refreshThread}
-              onBack={handleBackToList}
-              onOpenContext={() => setContextOpen(true)}
+        {selectedId ? (
+          <ConversationThread
+            key={selectedId}
+            detail={activeDetail}
+            loading={!activeDetail && !detailError}
+            error={detailError}
+            onRetry={() => loadDetail()}
+            onRefresh={refreshThread}
+            onBack={handleBackToList}
+            onOpenContext={() => setContextOpen(true)}
+          />
+        ) : (
+          <section className="inbox-thread-panel inbox-empty" aria-label={t("thread.aria")}>
+            <EmptyState description={t("inbox.empty.selectConversation")} />
+          </section>
+        )}
+
+        <aside className="inbox-context-panel" aria-label={t("inbox.context")}>
+          {activeDetail ? (
+            <ContextPanel
+              conversation={activeDetail.conversation}
+              leads={leads}
+              leadsLoading={leadsLoading}
+              leadsError={leadsError}
+              onRetryLeads={retryLeads}
+              onLeadUpdated={() => loadLeads()}
             />
           ) : (
-            <section className="inbox-thread-panel inbox-empty" aria-label={t("thread.aria")}>
-              <EmptyState description={t("inbox.empty.selectConversation")} />
-            </section>
+            <EmptyState description={t("inbox.empty.selectContext")} />
           )}
-
-          <aside className="inbox-context-panel" aria-label={t("inbox.context")}>
-            {activeDetail ? (
-              <ContextPanel
-                conversation={activeDetail.conversation}
-                leads={leads}
-                leadsLoading={leadsLoading}
-                leadsError={leadsError}
-                onRetryLeads={retryLeads}
-                onLeadUpdated={() => loadLeads()}
-                onOpenClients={handleOpenClients}
-              />
-            ) : (
-              <EmptyState description={t("inbox.empty.selectContext")} />
-            )}
-          </aside>
-        </div>
-      )}
+        </aside>
+      </div>
 
       {contextOpen && activeDetail ? (
         <dialog
@@ -374,10 +316,6 @@ export function InboxScreen() {
             leadsError={leadsError}
             onRetryLeads={retryLeads}
             onLeadUpdated={() => loadLeads()}
-            onOpenClients={() => {
-              setContextOpen(false);
-              handleOpenClients();
-            }}
           />
         </dialog>
       ) : null}

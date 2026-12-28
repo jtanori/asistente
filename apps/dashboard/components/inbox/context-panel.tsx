@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { GuardedLink as Link } from "@/components/guarded-link";
 import { useTenantTimezone } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
 import { EmptyState, ErrorState, InlineNotice, LoadingState } from "@/components/ui";
@@ -16,7 +17,6 @@ interface ContextPanelProps {
   leadsError: string | null;
   onRetryLeads: () => void;
   onLeadUpdated: () => Promise<void> | void;
-  onOpenClients: () => void;
 }
 
 export function ContextPanel({
@@ -26,7 +26,6 @@ export function ContextPanel({
   leadsError,
   onRetryLeads,
   onLeadUpdated,
-  onOpenClients,
 }: ContextPanelProps) {
   const { locale, t } = useI18n();
   const tenantTimezone = useTenantTimezone();
@@ -95,9 +94,9 @@ export function ContextPanel({
       <section className="context-section">
         <div className="row-between">
           <h3 className="context-title flush">{t("context.client")}</h3>
-          <button type="button" className="btn-link" onClick={onOpenClients}>
-            Ver clientes
-          </button>
+          <Link href="/leads" className="btn-link">
+            {t("context.viewClients")}
+          </Link>
         </div>
 
         {actionError ? <InlineNotice tone="error">{actionError}</InlineNotice> : null}

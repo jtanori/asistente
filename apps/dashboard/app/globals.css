@@ -1085,33 +1085,6 @@ a:hover {
   flex-wrap: wrap;
 }
 
-.view-toggle {
-  display: inline-flex;
-  background: var(--surface);
-  border: 1px solid var(--legacy-border);
-  border-radius: 999px;
-  padding: 3px;
-  gap: 2px;
-}
-
-.view-toggle button {
-  border: 0;
-  border-radius: 999px;
-  min-height: 36px;
-  padding: 0 var(--space-4);
-  background: none;
-  color: var(--text-muted);
-  font-family: inherit;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.view-toggle button.active {
-  background: var(--accent-tint);
-  color: var(--legacy-accent);
-  font-weight: 600;
-}
-
 .inbox-grid {
   display: grid;
   grid-template-columns: minmax(260px, 320px) minmax(0, 1fr) minmax(250px, 300px);
@@ -2189,7 +2162,6 @@ a:hover {
   .btn-link,
   .chip,
   .assistant-tab,
-  .view-toggle button,
   .health-indicator,
   .account-button {
     min-height: 44px;

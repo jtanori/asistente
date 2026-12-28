@@ -109,7 +109,7 @@ export function SummaryTab() {
           </span>
         </div>
 
-        <Link href="/?tab=clientes" className="summary-card">
+        <Link href="/leads" className="summary-card">
           <span className="summary-label">{t("summary.cards.newLeads")}</span>
           <span className="summary-value">{formatNumber(summary.newLeads, locale)}</span>
           <span className="meta">{t("summary.viewLeads")}</span>

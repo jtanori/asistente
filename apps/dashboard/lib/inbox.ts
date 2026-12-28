@@ -2,8 +2,6 @@ import { intentLabel, leadFieldLabel, leadStatusLabel } from "./format";
 import type { MessageKey, Translator } from "./i18n";
 import type { Lead, Owner } from "./types";
 
-export type InboxTab = "conversaciones" | "clientes";
-
 export const INBOX_FILTERS: ReadonlyArray<{
   value: "" | Owner;
   labelKey: MessageKey;
@@ -21,10 +19,6 @@ export function parseOwnerParam(value: string | null): "" | Owner {
   return "";
 }
 
-export function parseTabParam(value: string | null): InboxTab {
-  return value === "clientes" ? "clientes" : "conversaciones";
-}
-
 export function parseConversationParam(value: string | null): string | null {
   return value && value.trim().length > 0 ? value : null;
 }
@@ -32,11 +26,9 @@ export function parseConversationParam(value: string | null): string | null {
 export function inboxHref(input: {
   owner?: "" | Owner;
   conversationId?: string | null;
-  tab?: InboxTab;
 }): string {
   const params = new URLSearchParams();
   if (input.owner) params.set("owner", input.owner);
-  if (input.tab === "clientes") params.set("tab", "clientes");
   if (input.conversationId) params.set("c", input.conversationId);
   const query = params.toString();
   return query ? `/?${query}` : "/";
