@@ -269,7 +269,11 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
     page.getByRole("button", { name: "Take over conversation" }),
   ).toBeVisible();
   await expect(page.locator("[data-context-toggle]")).toHaveText("Context");
-  await page.getByRole("button", { name: "Leads" }).click();
+  await page
+    .getByRole("complementary", { name: "Context" })
+    .getByRole("link", { name: "View leads" })
+    .click();
+  await expect(page).toHaveURL(`${BASE_URL}/leads`);
   await expect(page.getByRole("heading", { name: "Leads" })).toBeVisible();
 
   await page
