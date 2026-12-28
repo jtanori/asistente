@@ -1,0 +1,152 @@
+import { z } from "zod";
+
+export const verticalIdSchema = z.enum(["generic", "restaurant"]);
+export type VerticalId = z.infer<typeof verticalIdSchema>;
+
+export const verticalPackSchema = z.object({
+  id: verticalIdSchema,
+  version: z.string().regex(/^\d+\.\d+\.\d+$/),
+  name: z.object({ es: z.string().min(1), en: z.string().min(1) }),
+  description: z.object({ es: z.string().min(1), en: z.string().min(1) }),
+  vocabulary: z.object({
+    lead: z.object({ es: z.string().min(1), en: z.string().min(1) }),
+    leads: z.object({ es: z.string().min(1), en: z.string().min(1) }),
+    catalog: z.object({ es: z.string().min(1), en: z.string().min(1) }),
+    catalogItem: z.object({ es: z.string().min(1), en: z.string().min(1) }),
+  }),
+  currencies: z.array(z.string().regex(/^[A-Z]{3}$/)).min(1),
+  hoursBlocks: z.array(
+    z.object({
+      key: z.string().min(1),
+      label: z.object({ es: z.string().min(1), en: z.string().min(1) }),
+      suggestedOpen: z.string(),
+      suggestedClose: z.string(),
+      defaultEnabled: z.boolean(),
+    }),
+  ),
+});
+export type VerticalPack = z.infer<typeof verticalPackSchema>;
+
+const genericPack: VerticalPack = {
+  id: "generic",
+  version: "1.0.0",
+  name: { es: "Otro negocio", en: "Other business" },
+  description: {
+    es: "Configuración general para cualquier tipo de negocio.",
+    en: "General setup for any business type.",
+  },
+  vocabulary: {
+    lead: { es: "Cliente", en: "Lead" },
+    leads: { es: "Clientes", en: "Leads" },
+    catalog: { es: "Catálogo", en: "Catalog" },
+    catalogItem: { es: "Artículo", en: "Item" },
+  },
+  currencies: ["MXN", "USD", "EUR", "COP", "CRC", "DOP"],
+  hoursBlocks: [
+    {
+      key: "hours",
+      label: { es: "Horario", en: "Hours" },
+      suggestedOpen: "09:00",
+      suggestedClose: "18:00",
+      defaultEnabled: false,
+    },
+  ],
+};
+
+const restaurantPack: VerticalPack = {
+  id: "restaurant",
+  version: "1.0.0",
+  name: { es: "Restaurante", en: "Restaurant" },
+  description: {
+    es: "Responde sobre tu menú y horarios, y toma solicitudes de reserva.",
+    en: "Answers menu and opening-hours questions, and takes reservation requests.",
+  },
+  vocabulary: {
+    lead: { es: "Reserva", en: "Reservation" },
+    leads: { es: "Reservas", en: "Reservations" },
+    catalog: { es: "Menú", en: "Menu" },
+    catalogItem: { es: "Platillo", en: "Dish" },
+  },
+  currencies: ["MXN", "USD", "EUR", "COP", "CRC", "DOP"],
+  hoursBlocks: [
+    {
+      key: "breakfast",
+      label: { es: "Desayuno", en: "Breakfast" },
+      suggestedOpen: "08:00",
+      suggestedClose: "12:00",
+      defaultEnabled: false,
+    },
+    {
+      key: "lunch",
+      label: { es: "Comida", en: "Lunch" },
+      suggestedOpen: "13:00",
+      suggestedClose: "17:00",
+      defaultEnabled: true,
+    },
+    {
+      key: "dinner",
+      label: { es: "Cena", en: "Dinner" },
+      suggestedOpen: "18:00",
+      suggestedClose: "23:00",
+      defaultEnabled: true,
+    },
+  ],
+};
+
+export const VERTICAL_PACKS: readonly VerticalPack[] = [genericPack, restaurantPack];
+export const VERTICAL_PACK_REGISTRY: Record<VerticalId, VerticalPack> = {
+  generic: genericPack,
+  restaurant: restaurantPack,
+};
+
+export function getVerticalPack(id: VerticalId): VerticalPack {
+  return VERTICAL_PACK_REGISTRY[id] ?? genericPack;
+}
+
+export function listVerticalPacks(): readonly VerticalPack[] {
+  return VERTICAL_PACKS;
+}
+
+export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+export const RESERVATION_POLICY_VALUES = ["recommended", "required", "walk_in_only"] as const;
+
+export const serviceBlockSchema = z
+  .object({
+    key: z.string().min(1).max(32),
+    enabled: z.boolean(),
+    days: z.array(z.enum(WEEKDAYS)).default([]),
+    open: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    close: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  })
+  .passthrough();
+export type ServiceBlock = z.infer<typeof serviceBlockSchema>;
+
+export const hoursConfigSchema = z
+  .object({
+    blocks: z.array(serviceBlockSchema).max(12).default([]),
+    lastSeatingMinutesBeforeClose: z.number().int().min(0).max(240).default(0),
+    holidayClosures: z
+      .array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/))
+      .max(365)
+      .default([]),
+  })
+  .passthrough();
+export type HoursConfig = z.infer<typeof hoursConfigSchema>;
+
+const policyTextSchema = z.string().trim().max(300);
+export const policiesConfigSchema = z
+  .object({
+    reservations: z.enum(RESERVATION_POLICY_VALUES).optional(),
+    lateArrival: policyTextSchema.optional(),
+    cancellation: policyTextSchema.optional(),
+    pets: policyTextSchema.optional(),
+    children: policyTextSchema.optional(),
+    dressCode: policyTextSchema.optional(),
+    takeoutDelivery: policyTextSchema.optional(),
+    parking: policyTextSchema.optional(),
+    accessibility: policyTextSchema.optional(),
+    paymentMethods: z.array(policyTextSchema).max(20).optional(),
+    seatingAreas: z.array(policyTextSchema).max(20).optional(),
+  })
+  .passthrough();
+export type PoliciesConfig = z.infer<typeof policiesConfigSchema>;

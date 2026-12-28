@@ -201,6 +201,10 @@ test("settings route renders all target sections with supported fields", async (
 
   const business = page.locator("#negocio");
   await expect(business.getByLabel("Nombre del negocio")).toHaveValue("Casa Prueba");
+  await expect(business.getByLabel("Tipo de negocio")).toHaveValue("generic");
+  await expect(business.getByLabel("Dirección")).toBeVisible();
+  await expect(business.getByLabel("Enlace del mapa")).toBeVisible();
+  await expect(business.getByLabel("Moneda")).toBeVisible();
   await expect(business.getByLabel("Zona horaria")).toHaveValue("America/Hermosillo");
   await expect(business.getByLabel("Español")).toBeChecked();
   await expect(business.getByLabel("Inglés")).toBeChecked();
@@ -265,8 +269,6 @@ test("settings route renders all target sections with supported fields", async (
   await expect(advanced.getByLabel("Configuración avanzada (JSON)")).toBeVisible();
 
   // Unsupported/planned fields stay omitted; no fake connect controls.
-  await expect(page.getByLabel("Dirección")).toHaveCount(0);
-  await expect(page.getByLabel("Moneda")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /conectar whatsapp/i })).toHaveCount(0);
   await expect(page.getByLabel("Tono")).toHaveCount(0);
 });
@@ -561,6 +563,47 @@ test("legal content links stay hidden for non-platform roles", async ({ page }) 
     page.getByRole("navigation", { name: "Navegación de ajustes" }).getByRole("link"),
   ).toHaveCount(1);
   await expect(page.getByRole("link", { name: "Contenido legal" })).toHaveCount(0);
+});
+
+test("restaurant pack selection saves structured business facts and publishes", async ({
+  page,
+}) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/settings");
+
+  await page.getByLabel("Tipo de negocio").selectOption("restaurant");
+  await expect(page.getByLabel("Moneda")).toHaveValue("MXN");
+  await page.getByLabel("Dirección").fill("Av. Principal 100");
+  await page
+    .getByLabel("Enlace del mapa")
+    .fill("https://maps.example.com/casa");
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await expect.poll(() => state.lastDraftPut).toBeTruthy();
+  const draft = state.lastDraftPut as { config: Record<string, unknown> };
+  expect(draft.config.business).toMatchObject({
+    verticalId: "restaurant",
+    packVersion: "1.0.0",
+    address: "Av. Principal 100",
+    mapsUrl: "https://maps.example.com/casa",
+    currency: "MXN",
+  });
+  expect(draft.config.hours).toMatchObject({
+    blocks: expect.arrayContaining([
+      expect.objectContaining({ key: "dinner", enabled: true }),
+    ]),
+  });
+  expect(draft.config.policies).toMatchObject({ reservations: "recommended" });
+  await expect(page.getByRole("status")).toContainText("Borrador guardado");
+
+  await page.getByRole("button", { name: "Publicar" }).click();
+  await expect.poll(() => state.lastPublishPost).toBeTruthy();
+  const published = state.lastPublishPost as { config: Record<string, unknown> };
+  expect(published.config.business).toMatchObject({
+    verticalId: "restaurant",
+    address: "Av. Principal 100",
+  });
+  await expect(page.getByRole("status")).toContainText("Configuración publicada");
 });
 
 test("assistant config no longer duplicates settings-owned fields", async ({ page }) => {

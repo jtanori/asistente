@@ -32,11 +32,15 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { getVerticalPack, type VerticalId } from "@ab/config";
 import { ApiError, api, issuesFromBody, messageFromBody } from "@/lib/api";
 import {
   CONFIG_LOCALES,
+  VERTICAL_OPTIONS,
+  applyVerticalSelection,
   buildPayload,
   configKey,
+  ensurePackHours,
   issueLabel,
   normalizeLoadedConfig,
   validateClient,
@@ -74,8 +78,38 @@ import {
 
 const CONFIG_STEP_IDS: ReadonlySet<OnboardingStepId> = new Set([
   "business",
+  "schedule",
   "behavior",
 ]);
+
+const VERTICAL_LABEL_KEYS: Record<VerticalId, MessageKey> = {
+  generic: "config.vertical.generic.name",
+  restaurant: "config.vertical.restaurant.name",
+};
+
+const VERTICAL_DESCRIPTION_KEYS: Record<VerticalId, MessageKey> = {
+  generic: "config.vertical.generic.description",
+  restaurant: "config.vertical.restaurant.description",
+};
+
+const RESERVATION_POLICY_OPTIONS: Array<{
+  value: "recommended" | "required" | "walk_in_only";
+  labelKey: MessageKey;
+}> = [
+  { value: "recommended", labelKey: "onboarding.schedule.policy.recommended" },
+  { value: "required", labelKey: "onboarding.schedule.policy.required" },
+  { value: "walk_in_only", labelKey: "onboarding.schedule.policy.walk_in_only" },
+];
+
+const WEEKDAY_LABELS: ReadonlyArray<{ key: string; label: string }> = [
+  { key: "mon", label: "L" },
+  { key: "tue", label: "M" },
+  { key: "wed", label: "M" },
+  { key: "thu", label: "J" },
+  { key: "fri", label: "V" },
+  { key: "sat", label: "S" },
+  { key: "sun", label: "D" },
+];
 
 const TONE_OPTIONS: Array<{ value: AssistantTone; labelKey: MessageKey }> = [
   { value: "friendly", labelKey: "config.tone.friendly" },
@@ -225,6 +259,70 @@ function BusinessStep({
         </FormField>
 
         <FormField
+          label={t("settings.business.verticalId")}
+          hint={`${t("onboarding.business.verticalHelp")} ${t(
+            VERTICAL_DESCRIPTION_KEYS[config.business.verticalId],
+          )}`}
+        >
+          <Select
+            value={config.business.verticalId}
+            disabled={saving}
+            onChange={(event) => {
+              const verticalId = event.target.value as VerticalId;
+              const next = applyVerticalSelection(config, verticalId);
+              updateConfig((draft) => {
+                Object.assign(draft, next);
+              });
+            }}
+          >
+            {VERTICAL_OPTIONS.map((pack) => (
+              <option key={pack.id} value={pack.id}>
+                {t(VERTICAL_LABEL_KEYS[pack.id])}
+              </option>
+            ))}
+          </Select>
+        </FormField>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            label={t("onboarding.business.address")}
+            error={errorFor("business.address")}
+            required={config.business.verticalId === "restaurant"}
+          >
+            <Input
+              value={config.business.address ?? ""}
+              disabled={saving}
+              placeholder={t("settings.business.addressPlaceholder")}
+              onChange={(event) => {
+                const value = event.target.value;
+                updateConfig((draft) => {
+                  draft.business.address = value;
+                });
+              }}
+            />
+          </FormField>
+          <FormField label={t("onboarding.business.currency")}>
+            <Select
+              value={config.business.currency ?? ""}
+              disabled={saving}
+              onChange={(event) => {
+                const value = event.target.value;
+                updateConfig((draft) => {
+                  draft.business.currency = value;
+                });
+              }}
+            >
+              <option value="">—</option>
+              {getVerticalPack(config.business.verticalId).currencies.map((currency) => (
+                <option key={currency} value={currency}>
+                  {currency}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+        </div>
+
+        <FormField
           label={t("settings.business.timezone")}
           hint={t("settings.business.timezoneHelp")}
           error={errorFor("business.timezone")}
@@ -315,12 +413,190 @@ function BusinessStep({
         </FormField>
       </SectionCard>
 
-      <UnsupportedBlock
-        title={t("onboarding.business.verticalTitle")}
-        description={t("onboarding.business.verticalDisabled")}
-        badgeLabel={t("onboarding.status.unavailable")}
-      />
     </>
+  );
+}
+
+function ScheduleStep({
+  config,
+  locale,
+  updateConfig,
+  errorFor,
+  saving,
+  t,
+}: {
+  config: TenantConfig;
+  locale: ConfigLocale;
+  updateConfig: (mutator: (draft: TenantConfig) => void) => void;
+  errorFor: (path: string) => string | undefined;
+  saving: boolean;
+  t: Translator;
+}) {
+  const hours = ensurePackHours(config);
+  const pack = getVerticalPack(config.business.verticalId);
+  const labelByKey = new Map(pack.hoursBlocks.map((block) => [block.key, block.label]));
+  const reservations = config.policies?.reservations;
+  return (
+    <div className="grid gap-4">
+      <SectionCard title={t("onboarding.schedule.blocks")}>
+        <div className="grid gap-3">
+          {hours.blocks.map((block, index) => {
+            const blockLabel = labelByKey.get(block.key);
+            const label = blockLabel ? blockLabel[locale] : block.key;
+            return (
+              <div
+                key={block.key}
+                className="grid gap-3 rounded-xl border border-border bg-background/60 p-3"
+              >
+                <label className="flex items-center gap-2 text-sm font-medium">
+                  <Checkbox
+                    checked={block.enabled}
+                    disabled={saving}
+                    onCheckedChange={(value) =>
+                      updateConfig((draft) => {
+                        const nextHours = ensurePackHours(draft);
+                        const target = nextHours.blocks.find((item) => item.key === block.key);
+                        if (target) target.enabled = value === true;
+                        draft.hours = nextHours;
+                      })
+                    }
+                  />
+                  <span>{label}</span>
+                </label>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <FormField label={`${label} · ${t("onboarding.schedule.open")}`}>
+                    <Input
+                      type="time"
+                      value={block.open}
+                      disabled={saving}
+                      onChange={(event) =>
+                        updateConfig((draft) => {
+                          const nextHours = ensurePackHours(draft);
+                          const target = nextHours.blocks[index];
+                          if (target) target.open = event.target.value;
+                          draft.hours = nextHours;
+                        })
+                      }
+                    />
+                  </FormField>
+                  <FormField label={`${label} · ${t("onboarding.schedule.close")}`}>
+                    <Input
+                      type="time"
+                      value={block.close}
+                      disabled={saving}
+                      onChange={(event) =>
+                        updateConfig((draft) => {
+                          const nextHours = ensurePackHours(draft);
+                          const target = nextHours.blocks[index];
+                          if (target) target.close = event.target.value;
+                          draft.hours = nextHours;
+                        })
+                      }
+                    />
+                  </FormField>
+                </div>
+                <div
+                  role="group"
+                  aria-label={`${label} · ${t("onboarding.schedule.days")}`}
+                  className="flex flex-wrap gap-2"
+                >
+                  {WEEKDAY_LABELS.map((day) => {
+                    const checked = block.days.includes(day.key as never);
+                    return (
+                      <label
+                        key={day.key}
+                        className="flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs"
+                      >
+                        <Checkbox
+                          checked={checked}
+                          disabled={saving}
+                          onCheckedChange={(value) =>
+                            updateConfig((draft) => {
+                              const nextHours = ensurePackHours(draft);
+                              const target = nextHours.blocks[index];
+                              if (!target) return;
+                              if (value === true) {
+                                if (!target.days.includes(day.key as never)) {
+                                  target.days = [...target.days, day.key as never];
+                                }
+                              } else {
+                                target.days = target.days.filter((item) => item !== day.key);
+                              }
+                              draft.hours = nextHours;
+                            })
+                          }
+                        />
+                        <span aria-hidden="true">{day.label}</span>
+                        <span className="sr-only">{day.key}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <FormField label={t("onboarding.schedule.lastSeating")}>
+          <Input
+            type="number"
+            min={0}
+            max={240}
+            value={hours.lastSeatingMinutesBeforeClose}
+            disabled={saving}
+            onChange={(event) => {
+              const value = Number(event.target.value);
+              updateConfig((draft) => {
+                const nextHours = ensurePackHours(draft);
+                nextHours.lastSeatingMinutesBeforeClose = Number.isFinite(value) ? value : 0;
+                draft.hours = nextHours;
+              });
+            }}
+          />
+        </FormField>
+        <OnboardingFieldError
+          id="err-onboarding-hours"
+          message={errorFor("hours.blocks")}
+        />
+      </SectionCard>
+
+      <SectionCard title={t("onboarding.schedule.reservationPolicy")}>
+        <FormField
+          label={t("onboarding.schedule.reservationPolicy")}
+          error={errorFor("policies.reservations")}
+          required={config.business.verticalId === "restaurant"}
+        >
+          <Select
+            value={reservations ?? ""}
+            disabled={saving}
+            onChange={(event) => {
+              const value = event.target.value as
+                | "recommended"
+                | "required"
+                | "walk_in_only"
+                | "";
+              updateConfig((draft) => {
+                draft.policies = {
+                  ...(draft.policies ?? {}),
+                  ...(value ? { reservations: value } : { reservations: undefined }),
+                };
+              });
+            }}
+          >
+            <option value="">{t("onboarding.schedule.reservationPolicyPlaceholder")}</option>
+            {RESERVATION_POLICY_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {t(option.labelKey)}
+              </option>
+            ))}
+          </Select>
+        </FormField>
+        <UnsupportedBlock
+          title={t("onboarding.schedule.optionalPoliciesTitle")}
+          description={t("onboarding.schedule.optionalPoliciesNote")}
+          badgeLabel={t("onboarding.status.unavailable")}
+        />
+      </SectionCard>
+    </div>
   );
 }
 
@@ -763,7 +1039,7 @@ export function OnboardingWizard({
 }: {
   rootSurface?: boolean;
 }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const tRef = useRef(t);
   useEffect(() => {
     tRef.current = t;
@@ -1449,20 +1725,14 @@ export function OnboardingWizard({
               ) : null}
 
               {stepId === "schedule" ? (
-                <UnsupportedBlock
-                  title={t("onboarding.schedule.disabledTitle")}
-                  description={t("onboarding.schedule.disabledBody")}
-                  badgeLabel={t("onboarding.status.unavailable")}
-                >
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <div className="rounded-lg border border-border/70 bg-background/60 px-3 py-2 text-xs text-muted-foreground">
-                      {t("onboarding.schedule.servicesLabel")}
-                    </div>
-                    <div className="rounded-lg border border-border/70 bg-background/60 px-3 py-2 text-xs text-muted-foreground">
-                      {t("onboarding.schedule.policiesLabel")}
-                    </div>
-                  </div>
-                </UnsupportedBlock>
+                <ScheduleStep
+                  config={config}
+                  locale={locale}
+                  updateConfig={updateConfig}
+                  errorFor={errorFor}
+                  saving={saving}
+                  t={t}
+                />
               ) : null}
 
               {stepId === "menu" ? (

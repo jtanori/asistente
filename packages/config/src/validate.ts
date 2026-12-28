@@ -38,6 +38,10 @@ export function validateDraftConfig(input: unknown): ValidationResult {
     };
   }
 
+  if (config.business.mapsUrl !== undefined && config.business.mapsUrl.trim() === "") {
+    delete config.business.mapsUrl;
+  }
+
   return { ok: true, config };
 }
 
@@ -45,6 +49,7 @@ export function validateDraftConfig(input: unknown): ValidationResult {
  * Draft rules plus the publish rules:
  *  - handoff.enabled requires modules.humanHandoff and handoff.notifyWebhookUrl
  *  - assistant.fallback "human_handoff" requires handoff.enabled
+ *  - restaurant pack requires address, reservation policy and confirmed hours
  */
 export function validatePublishConfig(input: unknown): ValidationResult {
   const draft = validateDraftConfig(input);
@@ -93,6 +98,33 @@ export function validatePublishConfig(input: unknown): ValidationResult {
       issues.push({
         path: "notifications.ownerAlerts.templateLanguage",
         message: "is required when ownerAlerts.enabled is true",
+      });
+    }
+  }
+
+  if (config.business.verticalId === "restaurant") {
+    if (!config.business.address?.trim()) {
+      issues.push({
+        path: "business.address",
+        message: "is required for the restaurant pack",
+      });
+    }
+    if (!config.policies?.reservations) {
+      issues.push({
+        path: "policies.reservations",
+        message: "is required for the restaurant pack",
+      });
+    }
+    const enabledBlocks = config.hours?.blocks.filter((block) => block.enabled) ?? [];
+    if (enabledBlocks.length === 0) {
+      issues.push({
+        path: "hours.blocks",
+        message: "at least one enabled service block is required for the restaurant pack",
+      });
+    } else if (enabledBlocks.some((block) => block.days.length === 0)) {
+      issues.push({
+        path: "hours.blocks",
+        message: "every enabled service block requires at least one day",
       });
     }
   }

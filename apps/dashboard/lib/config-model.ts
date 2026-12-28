@@ -1,3 +1,10 @@
+import {
+  getVerticalPack,
+  listVerticalPacks,
+  type PoliciesConfig,
+  type ServiceBlock,
+  type VerticalId,
+} from "@ab/config";
 import { translate, type MessageKey, type Translator } from "./i18n";
 import type { ApiIssue } from "./types";
 
@@ -22,6 +29,11 @@ export interface TenantConfig {
     timezone: string;
     languages: ConfigLocale[];
     defaultLanguage: ConfigLocale;
+    verticalId: VerticalId;
+    packVersion: string;
+    address?: string;
+    mapsUrl?: string;
+    currency?: string;
   };
   assistant: {
     enabled: boolean;
@@ -51,6 +63,12 @@ export interface TenantConfig {
     alertWebhookUrl?: string;
     ownerAlerts?: OwnerAlertsConfig;
   };
+  hours?: {
+    blocks: ServiceBlock[];
+    lastSeatingMinutesBeforeClose: number;
+    holidayClosures: string[];
+  };
+  policies?: PoliciesConfig;
   [key: string]: unknown;
 }
 
@@ -72,6 +90,15 @@ const FIELD_LABEL_KEYS: Record<string, MessageKey> = {
   "business.timezone": "config.field.business.timezone",
   "business.languages": "config.field.business.languages",
   "business.defaultLanguage": "config.field.business.defaultLanguage",
+  "business.verticalId": "config.field.business.verticalId",
+  "business.packVersion": "config.field.business.packVersion",
+  "business.address": "config.field.business.address",
+  "business.mapsUrl": "config.field.business.mapsUrl",
+  "business.currency": "config.field.business.currency",
+  "hours.blocks": "config.field.hours.blocks",
+  "hours.lastSeatingMinutesBeforeClose": "config.field.hours.lastSeatingMinutesBeforeClose",
+  "hours.holidayClosures": "config.field.hours.holidayClosures",
+  "policies.reservations": "config.field.policies.reservations",
   retentionDays: "config.field.retentionDays",
   "assistant.enabled": "config.field.assistant.enabled",
   "assistant.autoReplyEnabled": "config.field.assistant.autoReplyEnabled",
@@ -149,6 +176,8 @@ export function defaultConfig(businessName = ""): TenantConfig {
       timezone: "America/Hermosillo",
       languages: ["es"],
       defaultLanguage: "es",
+      verticalId: "generic",
+      packVersion: getVerticalPack("generic").version,
     },
     assistant: {
       enabled: true,
@@ -191,14 +220,34 @@ export function normalizeLoadedConfig(raw: unknown, fallbackName = ""): TenantCo
     requestedDefault === "es" || requestedDefault === "en"
       ? requestedDefault
       : languages[0] ?? "es";
-  const business = {
+  const verticalId = findField(
+    rawBusiness.verticalId,
+    ["generic", "restaurant"] as const,
+    base.business.verticalId,
+  );
+  const pack = getVerticalPack(verticalId);
+  const packVersion =
+    typeof rawBusiness.packVersion === "string" &&
+    /^\d+\.\d+\.\d+$/.test(rawBusiness.packVersion)
+      ? rawBusiness.packVersion
+      : pack.version;
+  const business: Record<string, unknown> = {
     ...base.business,
     ...rawBusiness,
     name: stringValue(rawBusiness.name, base.business.name),
     timezone: stringValue(rawBusiness.timezone, base.business.timezone),
     languages,
     defaultLanguage: languages.includes(defaultLanguage) ? defaultLanguage : languages[0] ?? "es",
-  } as TenantConfig["business"];
+    verticalId,
+    packVersion,
+  };
+  for (const key of ["address", "mapsUrl", "currency"] as const) {
+    if (typeof rawBusiness[key] === "string" && rawBusiness[key].trim() !== "") {
+      business[key] = rawBusiness[key];
+    } else if (key in business) {
+      delete business[key];
+    }
+  }
 
   const rawAssistant = isPlainObject(raw.assistant) ? raw.assistant : {};
   const assistant = {
@@ -266,16 +315,58 @@ export function normalizeLoadedConfig(raw: unknown, fallbackName = ""): TenantCo
     delete notifications.ownerAlerts;
   }
 
+  let hours: TenantConfig["hours"];
+  if (isPlainObject(raw.hours)) {
+    const rawBlocks = Array.isArray(raw.hours.blocks) ? raw.hours.blocks : [];
+    const blocks: ServiceBlock[] = rawBlocks
+      .filter((block): block is Record<string, unknown> => isPlainObject(block))
+      .map((block) => ({
+        ...block,
+        key: stringValue(block.key, "hours"),
+        enabled: booleanValue(block.enabled, false),
+        days: Array.isArray(block.days)
+          ? block.days.filter(
+              (day): day is ServiceBlock["days"][number] =>
+                day === "mon" ||
+                day === "tue" ||
+                day === "wed" ||
+                day === "thu" ||
+                day === "fri" ||
+                day === "sat" ||
+                day === "sun",
+            )
+          : [],
+        open: stringValue(block.open, "09:00"),
+        close: stringValue(block.close, "18:00"),
+      })) as ServiceBlock[];
+    hours = {
+      ...raw.hours,
+      blocks,
+      lastSeatingMinutesBeforeClose: numericValue(
+        raw.hours.lastSeatingMinutesBeforeClose,
+        0,
+      ),
+      holidayClosures: Array.isArray(raw.hours.holidayClosures)
+        ? raw.hours.holidayClosures.filter((value): value is string => typeof value === "string")
+        : [],
+    } as TenantConfig["hours"];
+  }
+  const policies = isPlainObject(raw.policies)
+    ? ({ ...raw.policies } as PoliciesConfig)
+    : undefined;
+
   return {
     ...raw,
     schemaVersion: numericValue(raw.schemaVersion, base.schemaVersion),
     retentionDays: numericValue(raw.retentionDays, base.retentionDays),
-    business,
+    business: business as TenantConfig["business"],
     assistant,
     modules: modules as unknown as TenantConfig["modules"],
     lead,
     handoff: handoff as unknown as TenantConfig["handoff"],
     notifications: notifications as unknown as TenantConfig["notifications"],
+    ...(hours ? { hours } : {}),
+    ...(policies ? { policies } : {}),
   } as TenantConfig;
 }
 
@@ -303,6 +394,15 @@ export function buildPayload(config: TenantConfig): TenantConfig {
     business.defaultLanguage === "es" || business.defaultLanguage === "en"
       ? business.defaultLanguage
       : languages[0] ?? "es";
+  for (const key of ["address", "mapsUrl", "currency"] as const) {
+    if (typeof business[key] === "string") {
+      const trimmed = (business[key] as string).trim();
+      if (trimmed) business[key] = trimmed;
+      else delete business[key];
+    } else if (business[key] !== undefined) {
+      delete business[key];
+    }
+  }
   payload.business = business;
 
   const assistant = isPlainObject(payload.assistant) ? { ...payload.assistant } : {};
@@ -443,6 +543,25 @@ export function validateClient(
     add("assistant.maxReplyLength", t("config.validation.maxReplyLengthRange"));
   }
 
+  if (config.business.mapsUrl !== undefined && config.business.mapsUrl.trim() !== "") {
+    validateOptionalUrl(config.business.mapsUrl, "business.mapsUrl", add, t);
+  }
+  if (
+    config.business.currency !== undefined &&
+    !/^[A-Z]{3}$/.test(config.business.currency)
+  ) {
+    add("business.currency", t("config.validation.currencyFormat"));
+  }
+  if (config.hours) {
+    for (const block of config.hours.blocks) {
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(block.open)) {
+        add("hours.blocks", t("config.validation.timeFormat"));
+      }
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(block.close)) {
+        add("hours.blocks", t("config.validation.timeFormat"));
+      }
+    }
+  }
   validateOptionalUrl(config.handoff.notifyWebhookUrl, "handoff.notifyWebhookUrl", add, t);
   validateOptionalUrl(config.notifications.leadWebhookUrl, "notifications.leadWebhookUrl", add, t);
   validateOptionalUrl(config.notifications.alertWebhookUrl, "notifications.alertWebhookUrl", add, t);
@@ -490,6 +609,20 @@ export function validateClient(
         t("config.validation.assistantFallbackHandoff"),
       );
     }
+    if (config.business.verticalId === "restaurant") {
+      if (!config.business.address?.trim()) {
+        add("business.address", t("config.validation.addressRequiredRestaurant"));
+      }
+      if (!config.policies?.reservations) {
+        add("policies.reservations", t("config.validation.reservationPolicyRequired"));
+      }
+      const enabledBlocks = config.hours?.blocks.filter((block) => block.enabled) ?? [];
+      if (enabledBlocks.length === 0) {
+        add("hours.blocks", t("config.validation.hoursBlockRequired"));
+      } else if (enabledBlocks.some((block) => block.days.length === 0)) {
+        add("hours.blocks", t("config.validation.hoursBlockDaysRequired"));
+      }
+    }
     if (owner?.enabled) {
       if (!owner.phone?.trim()) {
         add(
@@ -519,4 +652,64 @@ export function issueLabel(issue: ApiIssue, t: Translator): string {
   const key = FIELD_LABEL_KEYS[issue.path];
   const label = key ? t(key) : null;
   return label ? `${label}: ${issue.message}` : `${issue.path}: ${issue.message}`;
+}
+
+export const VERTICAL_OPTIONS = listVerticalPacks();
+
+export function packLabel(
+  verticalId: VerticalId,
+  locale: ConfigLocale,
+): string {
+  return getVerticalPack(verticalId).name[locale];
+}
+
+export function applyVerticalSelection(
+  config: TenantConfig,
+  verticalId: VerticalId,
+): TenantConfig {
+  const pack = getVerticalPack(verticalId);
+  const next = structuredClone(config);
+  next.business.verticalId = verticalId;
+  next.business.packVersion = pack.version;
+  if (verticalId === "restaurant") {
+    if (!next.business.currency) next.business.currency = "MXN";
+    if (!next.hours) {
+      next.hours = {
+        blocks: pack.hoursBlocks.map((block) => ({
+          key: block.key,
+          enabled: block.defaultEnabled,
+          days: block.defaultEnabled
+            ? ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+            : [],
+          open: block.suggestedOpen,
+          close: block.suggestedClose,
+        })),
+        lastSeatingMinutesBeforeClose: 0,
+        holidayClosures: [],
+      };
+    }
+    next.policies = {
+      ...(next.policies ?? {}),
+      reservations: next.policies?.reservations ?? "recommended",
+    };
+  }
+  return next;
+}
+
+export function ensurePackHours(config: TenantConfig): NonNullable<TenantConfig["hours"]> {
+  if (config.hours) return config.hours;
+  const pack = getVerticalPack(config.business.verticalId);
+  return {
+    blocks: pack.hoursBlocks.map((block) => ({
+      key: block.key,
+      enabled: block.defaultEnabled,
+      days: block.defaultEnabled
+        ? ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+        : [],
+      open: block.suggestedOpen,
+      close: block.suggestedClose,
+    })),
+    lastSeatingMinutesBeforeClose: 0,
+    holidayClosures: [],
+  };
 }

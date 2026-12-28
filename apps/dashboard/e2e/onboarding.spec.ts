@@ -533,20 +533,26 @@ test("unsupported onboarding sections are visibly disabled without fake controls
   await mockApi(page, state);
 
   await page.goto("/onboarding?step=1");
+  await expect(page.getByLabel("Tipo de negocio")).toBeVisible();
+  await expect(page.getByLabel("Dirección")).toBeVisible();
+  await expect(page.getByLabel("Moneda")).toBeVisible();
   await expect(
     page.getByText(
       "La selección de tipo de negocio y paquete estará disponible próximamente.",
     ),
-  ).toBeVisible();
-  await expect(page.getByLabel("Tipo de negocio")).toHaveCount(0);
+  ).toHaveCount(0);
 
   await page.goto("/onboarding?step=2");
+  await expect(page.getByText("Bloques de servicio")).toBeVisible();
+  await expect(page.getByText("Desayuno")).toBeVisible();
+  await expect(page.getByText("Comida")).toBeVisible();
+  await expect(page.getByText("Cena")).toBeVisible();
+  await expect(page.getByLabel("Política de reservas")).toBeVisible();
   await expect(
     page.getByText(
       "Los horarios de servicio, cierres y políticas de reserva estarán disponibles próximamente.",
     ),
-  ).toBeVisible();
-  await expect(page.locator('[data-disabled="true"]').first()).toBeVisible();
+  ).toHaveCount(0);
 
   await page.goto("/onboarding?step=3");
   await expect(

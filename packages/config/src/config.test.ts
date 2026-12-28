@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { validateDraftConfig, validatePublishConfig } from "./validate.ts";
+import { getVerticalPack } from "./verticals.ts";
 import type { TenantConfig } from "./schema.ts";
 import type { ValidationResult } from "./validate.ts";
 
@@ -181,5 +182,83 @@ describe("validatePublishConfig", () => {
       }),
     );
     expect(valid.notifications.ownerAlerts?.templateLanguage).toBe("es_MX");
+  });
+});
+
+describe("vertical pack and structured restaurant fields", () => {
+  it("defaults existing configs to generic pack without changing publishability", () => {
+    const config = expectOk(validatePublishConfig(baseConfig()));
+    expect(config.business.verticalId).toBe("generic");
+    expect(config.business.packVersion).toBe("1.0.0");
+    expect(config.hours).toBeUndefined();
+    expect(config.policies).toBeUndefined();
+  });
+
+  it("preserves unknown keys through draft validation", () => {
+    const config = expectOk(
+      validateDraftConfig({
+        ...baseConfig(),
+        customField: { keep: true },
+        business: { ...baseConfig().business, legacyCode: "abc" },
+      }),
+    ) as TenantConfig & { customField?: { keep: boolean } };
+    expect(config.customField).toEqual({ keep: true });
+    expect((config.business as unknown as { legacyCode?: string }).legacyCode).toBe("abc");
+  });
+
+  it("validates structured hours, policies and business facts", () => {
+    const restaurant = {
+      ...baseConfig(),
+      business: {
+        ...baseConfig().business,
+        verticalId: "restaurant",
+        packVersion: getVerticalPack("restaurant").version,
+        address: "Av. Principal 100",
+        mapsUrl: "https://maps.example.com/casa",
+        currency: "MXN",
+      },
+      hours: {
+        blocks: [
+          {
+            key: "dinner",
+            enabled: true,
+            days: ["thu", "fri", "sat"],
+            open: "18:00",
+            close: "23:00",
+          },
+        ],
+        lastSeatingMinutesBeforeClose: 30,
+        holidayClosures: ["2026-12-25"],
+      },
+      policies: { reservations: "recommended", pets: "terrace_only" },
+    };
+    const config = expectOk(validatePublishConfig(restaurant));
+    expect(config.business.address).toBe("Av. Principal 100");
+    expect(config.hours?.blocks[0]?.key).toBe("dinner");
+    expect(config.policies?.reservations).toBe("recommended");
+
+    expect(expectIssues(validateDraftConfig({ ...restaurant, business: { ...restaurant.business, mapsUrl: "bad" } }))).toEqual([
+      "business.mapsUrl",
+    ]);
+    expect(
+      expectIssues(
+        validateDraftConfig({
+          ...restaurant,
+          hours: { ...restaurant.hours, blocks: [{ ...restaurant.hours.blocks[0], open: "25:00" }] },
+        }),
+      ),
+    ).toContain("hours.blocks.0.open");
+  });
+
+  it("requires restaurant address, reservation policy and confirmed hours on publish", () => {
+    const incomplete = {
+      ...baseConfig(),
+      business: { ...baseConfig().business, verticalId: "restaurant", address: undefined },
+    };
+    expect(expectIssues(validatePublishConfig(incomplete))).toEqual([
+      "business.address",
+      "policies.reservations",
+      "hours.blocks",
+    ]);
   });
 });

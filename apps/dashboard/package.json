@@ -12,6 +12,7 @@
     "test": "vitest run --config vitest.config.ts"
   },
   "dependencies": {
+    "@ab/config": "workspace:*",
     "@ab/ui": "workspace:*",
     "@radix-ui/react-alert-dialog": "^1.2.8",
     "@radix-ui/react-checkbox": "^1.4.7",
