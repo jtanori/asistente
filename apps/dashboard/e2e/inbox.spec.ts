@@ -358,26 +358,40 @@ test.beforeEach(async ({ page }) => {
   ]);
 });
 
-test("shell shows real tenant, two destinations and account menu", async ({ page }) => {
+test("shell shows real tenant, final destinations and compact account menu", async ({ page }) => {
   const state = initialState();
   await mockApi(page, state);
   await page.goto("/inbox");
 
   await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
-  await expect(page.locator(".wordmark")).toContainText("Casa Prueba");
+  await expect(
+    page.locator('[data-slot="sidebar"]').getByText("Casa Prueba"),
+  ).toBeVisible();
   await expect(page.locator("body")).not.toContainText("Casa Pelícano");
 
   const nav = page.getByRole("navigation", { name: "Secciones" });
-  await expect(nav.getByRole("link")).toHaveCount(3);
+  await expect(nav.getByRole("link")).toHaveCount(6);
   await expect(nav.getByRole("link", { name: "Inicio" })).toHaveAttribute("href", "/");
   await expect(nav.getByRole("link", { name: "Bandeja" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Bandeja" })).toHaveAttribute(
     "href",
     "/inbox",
   );
+  await expect(nav.getByRole("link", { name: "Bandeja" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(nav.getByRole("link", { name: "Clientes" })).toHaveAttribute(
+    "href",
+    "/leads",
+  );
+  await expect(nav.getByRole("link", { name: "Conocimiento" })).toHaveAttribute(
+    "href",
+    "/knowledge",
+  );
   await expect(nav.getByRole("link", { name: "Asistente" })).toBeVisible();
+  await expect(nav.getByRole("button", { name: /Menú/ })).toBeDisabled();
   await expect(page.getByRole("link", { name: "Conversaciones" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Clientes" })).toHaveCount(0);
 
   await page.getByRole("button", { name: /Cuenta/ }).click();
   const menu = page.getByRole("menu");
@@ -386,10 +400,13 @@ test("shell shows real tenant, two destinations and account menu", async ({ page
   const settingsLink = menu.getByRole("menuitem", { name: "Ajustes" });
   await expect(settingsLink).toBeVisible();
   await expect(settingsLink).toHaveAttribute("href", "/settings#cuenta");
-  await expect(menu.getByRole("menuitem", { name: "Cambiar contraseña" })).toHaveCount(0);
+  await expect(menu.getByRole("menuitem", { name: "Cambiar contraseña" })).toHaveAttribute(
+    "href",
+    `/cambiar-password?email=${encodeURIComponent("owner@demo.local")}`,
+  );
+  await expect(menu.getByRole("menuitem", { name: "Salir" })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "Privacidad" })).toHaveCount(0);
   await expect(menu.getByRole("menuitem", { name: "Contenido legal" })).toHaveCount(0);
-  await expect(menu.getByRole("menuitem", { name: "Salir" })).toHaveCount(0);
   await expect(menu.getByRole("group", { name: "Idioma" })).toHaveCount(0);
 
   await page.keyboard.press("Escape");
@@ -574,6 +591,8 @@ test("falls back to Wasistant wordmark and keeps inbox usable when /me fails", a
   await page.goto("/inbox");
 
   await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
-  await expect(page.locator(".wordmark")).toContainText("Wasistant");
+  await expect(
+    page.locator('[data-slot="sidebar"]').getByText("Wasistant").first(),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: /María López/ })).toBeVisible();
 });

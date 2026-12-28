@@ -136,6 +136,10 @@ export function WasistantShell({
                 </Button>
               </div>
             ) : null}
+            <nav
+              aria-label={t("nav.sections")}
+              className="flex min-h-0 flex-1 flex-col gap-4"
+            >
             <SidebarGroup>
               <SidebarGroupLabel>{t("nav.sections")}</SidebarGroupLabel>
               <SidebarMenu>
@@ -274,6 +278,7 @@ export function WasistantShell({
                 </SidebarMenuItem>
               </SidebarMenu>
             </SidebarGroup>
+            </nav>
           </SidebarContent>
         </Sidebar>
         <SidebarInset>

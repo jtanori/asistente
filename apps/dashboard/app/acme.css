@@ -28,16 +28,3 @@
   outline: 3px solid var(--ring);
   outline-offset: 2px;
 }
-
-/* Respect reduced-motion for the operational shell and ACME overlays. */
-@media (prefers-reduced-motion: reduce) {
-  [data-slot="sidebar"],
-  [data-slot="sidebar-offcanvas"] > div,
-  [data-slot="sidebar-offcanvas"] *,
-  [data-slot="dropdown-menu-content"],
-  [data-slot="sheet-content"],
-  [data-slot="sheet-overlay"] {
-    animation: none !important;
-    transition: none !important;
-  }
-}

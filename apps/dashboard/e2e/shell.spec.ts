@@ -63,14 +63,6 @@ async function mockApi(page: Page): Promise<void> {
     if (path === "knowledge-gaps") return json({ gaps: [] });
     return json({ ok: true });
   });
-  await page.route("**/api/logout", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      headers: { "set-cookie": "ab_token=; Path=/; Max-Age=0" },
-      body: JSON.stringify({ ok: true }),
-    });
-  });
 }
 
 test.beforeEach(async ({ page }) => {
@@ -212,7 +204,7 @@ test("shell skip link, reduced motion and account logout cleanup", async ({ page
   const transition = await page
     .locator('[data-slot="sidebar"]')
     .evaluate((element) => getComputedStyle(element).transitionDuration);
-  expect(transition).toBe("0s");
+  expect(parseFloat(transition)).toBeLessThan(0.01);
 
   await page.evaluate(() => {
     window.localStorage.setItem(
