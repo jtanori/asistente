@@ -38,9 +38,9 @@ export function LeadsScreen() {
   const leadsSeq = useRef(0);
   const conversationsSeq = useRef(0);
 
-  const loadLeads = useCallback(() => {
+  const loadLeads = useCallback((): Promise<void> => {
     const seq = ++leadsSeq.current;
-    api<{ leads: Lead[] }>("leads")
+    return api<{ leads: Lead[] }>("leads")
       .then((data) => {
         if (seq !== leadsSeq.current) return;
         setLeads(data.leads);
@@ -76,9 +76,34 @@ export function LeadsScreen() {
   }, []);
 
   useEffect(() => {
-    loadLeads();
+    void loadLeads();
+  }, [loadLeads]);
+
+  useEffect(() => {
     loadConversations();
-  }, [loadLeads, loadConversations]);
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const start = () => {
+      if (timer === null) {
+        timer = setInterval(loadConversations, 15000);
+      }
+    };
+    const stop = () => {
+      if (timer !== null) {
+        clearInterval(timer);
+        timer = null;
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") stop();
+      else start();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    if (document.visibilityState !== "hidden") start();
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      stop();
+    };
+  }, [loadConversations]);
 
   const selectedLead = leads?.find((lead) => lead.id === selectedLeadId) ?? null;
 
@@ -89,6 +114,7 @@ export function LeadsScreen() {
 
   function retryConversations() {
     setConversationsError(false);
+    setConversations(null);
     loadConversations();
   }
 
@@ -244,6 +270,8 @@ export function LeadsScreen() {
                     message={t("inbox.error.conversations")}
                     onRetry={retryConversations}
                   />
+                ) : conversations === null ? (
+                  <LoadingState label={t("inbox.list.loading")} />
                 ) : !matchingConversation(selectedLead) ? (
                   <p className="muted flush">{t("clients.noConversation")}</p>
                 ) : (

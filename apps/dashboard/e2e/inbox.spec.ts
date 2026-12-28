@@ -71,6 +71,7 @@ interface MockState {
   lastTakeover?: string;
   sendStatus?: number;
   leadsFailRemaining?: number;
+  conversationsFailRemaining?: number;
 }
 
 function initialState(): MockState {
@@ -213,6 +214,16 @@ async function mockApi(page: Page, state: MockState): Promise<void> {
 
     if (path === "conversations" && method === "GET") {
       state.lastConversationsUrl = request.url();
+      if ((state.conversationsFailRemaining ?? 0) > 0) {
+        state.conversationsFailRemaining =
+          (state.conversationsFailRemaining ?? 0) - 1;
+        await route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "unavailable" }),
+        });
+        return;
+      }
       const owner = url.searchParams.get("owner");
       const items = owner
         ? state.conversations.filter((item) => item.owner === owner)
@@ -488,6 +499,26 @@ test("leads page recovers from failed load with retry", async ({ page }) => {
   await expect(error).toBeVisible();
   await error.getByRole("button", { name: "Reintentar" }).click();
   await expect(page.getByText("María López")).toBeVisible();
+});
+
+test("leads detail recovers conversation match after failed request", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.conversationsFailRemaining = 1;
+  await mockApi(page, state);
+  await page.goto("/leads");
+
+  await page.getByRole("button", { name: /Ver cliente Carlos Ruiz/ }).click();
+  const error = page
+    .getByRole("alert")
+    .filter({ hasText: "No se pudieron cargar las conversaciones." });
+  await expect(error).toBeVisible();
+  await expect(page.getByText("Sin conversación registrada")).toHaveCount(0);
+  await error.getByRole("button", { name: "Reintentar" }).click();
+  await expect(
+    page.getByRole("button", { name: "Abrir conversación" }),
+  ).toBeVisible();
 });
 
 test("legacy conversation routes redirect to the inbox", async ({ page }) => {
