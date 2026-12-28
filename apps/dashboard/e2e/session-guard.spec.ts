@@ -242,10 +242,12 @@ test("knowledge gap prefill cannot be saved under another tenant after session s
 }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/asistente?tab=conocimiento");
+  await page.goto("/knowledge");
 
   await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
+  await page.getByRole("tab", { name: "Por enseñar" }).click();
   await page.getByRole("button", { name: /Usar como pregunta/ }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
   await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue(
     "¿Tienen estacionamiento?",
   );

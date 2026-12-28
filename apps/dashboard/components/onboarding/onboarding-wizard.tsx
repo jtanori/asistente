@@ -368,7 +368,7 @@ function KnowledgeStep({
           <p>
             {t("onboarding.knowledge.draftWarning")}
             <Link
-              href="/asistente?tab=conocimiento"
+              href="/knowledge"
               className="font-medium text-primary underline underline-offset-2"
             >
               {t("assistant.tabs.knowledge")}
@@ -478,7 +478,7 @@ function KnowledgeStep({
                 : t("onboarding.faq.add")}
             </Button>
             <Link
-              href="/asistente?tab=conocimiento"
+              href="/knowledge"
               className={buttonVariants({ variant: "secondary" })}
             >
               {t("onboarding.faq.manage")}

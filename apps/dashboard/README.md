@@ -26,8 +26,10 @@ Next.js 15 companion app for the business owner (Spanish UI, phone-friendly).
   `/terms`, `/data-rights`, `/inbox` (Bandeja; temporary root `/` until #158),
   `/leads`, `/knowledge`, `/settings`. `/inbox` is the canonical Bandeja route;
   `/leads` is a real page rendering the current clients/leads view (list,
-  detail, status updates, and conversation linking); the former Clients tab is
-  removed from Bandeja and legacy `/conversations` routes are removed.
+  detail, status updates, and conversation linking); `/knowledge` is a real
+  page with `Preguntas` and `Por enseñar` views while `Información y políticas`
+  and ES/EN translation review are marked coming soon; the former Clients tab
+  is removed from Bandeja and legacy `/conversations` routes are removed.
 - Styling: two isolated root layouts. `app/(acme)/layout.tsx` loads `app/acme.css` (canonical `@ab/ui/theme.css`) for ACME routes such as `/login`, `/cambiar-password`, the focused `/onboarding` flow, and public legal pages under `(acme)/(public)` using the unedited ACME `public-pages` block. `app/(legacy)/layout.tsx` loads legacy `app/globals.css` for remaining routes under `(legacy)/(app)`. Navigation between root layouts is a full document transition; remove the legacy layout/globals once all routes migrate (#160).
 - Polling: conversation thread polls every 5s and pauses while the tab is hidden.
 

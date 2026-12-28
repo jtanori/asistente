@@ -1549,6 +1549,36 @@ a:hover {
   color: var(--legacy-accent);
 }
 
+.knowledge-tab {
+  background: none;
+  border-top: 0;
+  border-left: 0;
+  border-right: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.knowledge-tab:disabled {
+  color: var(--text-faint);
+  cursor: not-allowed;
+}
+
+.knowledge-tab .badge {
+  margin-left: var(--space-2);
+  padding: 1px 6px;
+  font-size: 11px;
+}
+
+.knowledge-upcoming {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--legacy-radius);
+  background: var(--bg);
+}
+
 .assistant-panel {
   background: var(--surface);
   border: 1px solid var(--legacy-border);

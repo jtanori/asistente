@@ -314,6 +314,9 @@ test("new tenant completes guided steps and publishes", async ({ page }) => {
       .getByRole("list", { name: "Conocimiento guardado" })
       .getByText("¿A qué hora es el check-in?"),
   ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Gestionar conocimiento" }),
+  ).toHaveAttribute("href", "/knowledge");
   await page.getByRole("button", { name: "Siguiente" }).click();
 
   await expect(page.getByText("Paso 5 de 7")).toBeVisible();
