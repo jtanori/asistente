@@ -274,6 +274,20 @@ test("settings draft is blocked after session switch", async ({ page }) => {
   expect(nonReadRequests(state)).toEqual([]);
 });
 
+test("assistant draft save is blocked after session switch", async ({ page }) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/assistant?tab=personalidad");
+  await expect(page.getByLabel("Tono")).toBeVisible();
+  await page.getByLabel("Tono").selectOption("formal");
+
+  state.requests.length = 0;
+  switchSession(state);
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: SESSION_MESSAGE })).toBeVisible();
+  expect(nonReadRequests(state)).toEqual([]);
+});
+
 test("settings publish is blocked after session switch", async ({ page }) => {
   const state = initialState();
   await mockApi(page, state);

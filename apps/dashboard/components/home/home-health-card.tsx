@@ -65,7 +65,7 @@ export function HomeHealthCard() {
   const tenantTimezone = useTenantTimezone();
 
   return (
-    <Card data-slot="home-health-card">
+    <Card id="salud" data-slot="home-health-card" className="scroll-mt-6">
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
         <div className="grid gap-1">
           <CardTitle role="heading" aria-level={2} className="text-base">

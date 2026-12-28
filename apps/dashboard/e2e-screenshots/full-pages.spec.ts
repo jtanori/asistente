@@ -207,10 +207,10 @@ test("captura full-page de pantallas públicas y privadas", async ({ browser }) 
     ["inbox", "/inbox"],
     ["leads", "/leads"],
     ["conversation-detail", "/inbox?c=conv-demo"],
-    ["assistant-summary", "/asistente"],
+    ["assistant", "/assistant"],
     ["knowledge", "/knowledge"],
     ["settings", "/settings"],
-    ["assistant-config", "/asistente?tab=configuracion"],
+    ["assistant-reservations", "/assistant?tab=reservas"],
   ] as const) {
     await appPage.goto(route, { waitUntil: "networkidle" });
     if (name === "conversation-detail") {

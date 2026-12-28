@@ -181,11 +181,15 @@ function ResponseMeta({
 
 export function PreviewTab({
   embedded = false,
+  hideSubtitle = false,
   onPreviewSuccess,
+  onGoToSettings,
   variant = "legacy",
 }: {
   embedded?: boolean;
+  hideSubtitle?: boolean;
   onPreviewSuccess?: () => void;
+  onGoToSettings?: () => void;
   variant?: "legacy" | "acme";
 } = {}) {
   const { locale, t } = useI18n();
@@ -330,9 +334,11 @@ export function PreviewTab({
             {embedded ? null : (
               <h2 className="text-base font-semibold">{t("preview.title")}</h2>
             )}
-            <p className="text-xs text-muted-foreground">
-              {t("preview.subtitle")}
-            </p>
+            {hideSubtitle ? null : (
+              <p className="text-xs text-muted-foreground">
+                {t("preview.subtitle")}
+              </p>
+            )}
           </div>
           <Button
             type="button"
@@ -469,14 +475,15 @@ export function PreviewTab({
                       {skipNoticeText(entry.skipReason, t)}
                     </AlertDescription>
                     <Link
-                      href="/asistente?tab=configuracion"
+                      href="/assistant?tab=personalidad"
+                      onClick={onGoToSettings}
                       className={buttonVariants({
                         variant: "secondary",
                         size: "sm",
                         className: "mt-2 w-fit",
                       })}
                     >
-                      {t("preview.goToSettings")}
+                      {t("preview.goToAssistant")}
                     </Link>
                   </Alert>
                 </div>
@@ -685,10 +692,11 @@ export function PreviewTab({
                 <div className="preview-skip-box">
                   <p className="flush">{skipNoticeText(entry.skipReason, t)}</p>
                   <Link
-                    href="/asistente?tab=configuracion"
+                    href="/assistant?tab=personalidad"
+                    onClick={onGoToSettings}
                     className="btn btn-secondary mt-8"
                   >
-                    {t("preview.goToSettings")}
+                    {t("preview.goToAssistant")}
                   </Link>
                 </div>
               </div>

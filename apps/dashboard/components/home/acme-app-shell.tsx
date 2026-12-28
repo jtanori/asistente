@@ -10,7 +10,7 @@ import type { MessageKey } from "@/lib/i18n";
 const DESTINATIONS: ReadonlyArray<{ href: string; labelKey: MessageKey }> = [
   { href: "/", labelKey: "nav.home" },
   { href: "/inbox", labelKey: "nav.inbox" },
-  { href: "/asistente", labelKey: "nav.assistant" },
+  { href: "/assistant", labelKey: "nav.assistant" },
   { href: "/settings", labelKey: "settings.title" },
 ];
 

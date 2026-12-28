@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useAppShell, useShellHealth, useTenantTimezone } from "@/components/app-shell-provider";
 import { OnboardingBanner } from "@/components/assistant/onboarding-banner";
+import { PreviewSheet } from "@/components/assistant/preview-sheet";
 import { useI18n } from "@/components/i18n-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -49,6 +50,7 @@ export function HomeScreen() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const summarySeq = useRef(0);
 
   const loadSummary = useCallback(() => {
@@ -104,6 +106,13 @@ export function HomeScreen() {
           </PageDescription>
         </div>
         <PageActions>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setPreviewOpen(true)}
+          >
+            {t("preview.title")}
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -354,6 +363,8 @@ export function HomeScreen() {
           </ul>
         </CardContent>
       </Card>
+
+      <PreviewSheet open={previewOpen} onOpenChange={setPreviewOpen} />
     </PageContainer>
   );
 }

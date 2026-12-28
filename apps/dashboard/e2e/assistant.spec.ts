@@ -438,71 +438,62 @@ test.beforeEach(async ({ page }) => {
   ]);
 });
 
-test("assistant summary shows real metrics, actions, tabs and handles retry", async ({ page }) => {
+test("assistant route exposes target tabs and defaults unknown tabs to personality", async ({
+  page,
+}) => {
   const state = initialState();
-  state.summaryErrorRemaining = 1;
   await mockApi(page, state);
-  await page.goto("/asistente");
+  await page.goto("/assistant");
 
   await expect(page.getByRole("heading", { name: "Asistente" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Resumen/ })).toHaveAttribute("aria-current", "page");
+  const tabs = page.getByRole("tablist", { name: "Secciones de Asistente" });
+  await expect(tabs.getByRole("tab", { name: "Personalidad" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(tabs.getByRole("tab", { name: "Reservas" })).toBeVisible();
+  await expect(tabs.getByRole("tab", { name: "Atención humana" })).toBeVisible();
+  await expect(tabs.getByRole("tab", { name: "Si no sabe" })).toBeVisible();
+  await expect(page.getByLabel("Tono")).toBeVisible();
+  await expect(page.getByLabel("El asistente responde mensajes")).toBeVisible();
+  await expect(page.getByLabel("Respuestas automáticas activadas")).toBeVisible();
+  await expect(page.getByText("Próximamente", { exact: true }).first()).toBeVisible();
 
-  const errorAlert = page.getByRole("alert").filter({ hasText: "No se pudo cargar el resumen." });
-  await expect(errorAlert).toBeVisible();
-  await page.getByRole("button", { name: "Reintentar" }).click();
+  await tabs.getByRole("tab", { name: "Reservas" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=reservas`);
+  await expect(tabs.getByRole("tab", { name: "Reservas" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByLabel("Nombre", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Servicio", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Fecha", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Personas", { exact: true })).toBeVisible();
 
-  await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
-  await expect(page.getByText("Fallos registrados (histórico)")).toBeVisible();
-  await expect(page.getByText("Último evento:")).toBeVisible();
+  await tabs.getByRole("tab", { name: "Atención humana" }).click();
+  await expect(page.getByLabel("Activar traspaso a una persona")).toBeVisible();
+  await expect(page.getByLabel("Solo en horario laboral")).toBeVisible();
+  await expect(page.getByText("Reglas de seguridad para restaurantes")).toBeVisible();
 
-  await expect(page.getByRole("link", { name: /Conversaciones abiertas/ })).toHaveAttribute(
-    "href",
-    "/inbox",
-  );
-  await expect(page.getByRole("link", { name: /Con el asistente/ })).toHaveAttribute(
-    "href",
-    "/inbox?owner=automated",
-  );
-  await expect(page.getByRole("link", { name: /Clientes nuevos/ })).toHaveAttribute(
-    "href",
-    "/leads",
-  );
-  await expect(page.getByRole("link", { name: "Requieren atención" })).toHaveAttribute(
-    "href",
-    "/inbox?owner=handoff_requested",
-  );
-  await expect(page.getByRole("link", { name: "Conmigo" })).toHaveAttribute(
-    "href",
-    "/inbox?owner=human_owned",
-  );
+  await tabs.getByRole("tab", { name: "Si no sabe" }).click();
+  await expect(page.getByLabel("Si no sabe responder")).toHaveValue("polite_decline");
 
-  await expect(page.getByRole("link", { name: "Conocimiento" })).toHaveAttribute(
-    "href",
-    "/knowledge",
-  );
-  await page.getByRole("link", { name: "Conocimiento" }).click();
-  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
-  await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
-
-  await page.goto("/asistente");
-  await page.getByRole("link", { name: "Configuración" }).click();
-  await expect(page).toHaveURL(/tab=configuracion/);
-
-  await page.goto("/asistente?tab=inventada");
-  await expect(page.getByRole("link", { name: "Resumen" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-  await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
+  await page.goto("/assistant?tab=inventada");
+  await expect(
+    page
+      .getByRole("tablist", { name: "Secciones de Asistente" })
+      .getByRole("tab", { name: "Personalidad" }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByLabel("Tono")).toBeVisible();
 });
 
-test("assistant times follow the tenant timezone with a safe fallback", async ({ page }) => {
+test("home times follow the tenant timezone with a safe fallback", async ({ page }) => {
   const state = initialState();
   state.tenantTimezone = "UTC";
   await mockApi(page, state);
-  await page.goto("/asistente");
+  await page.goto("/");
 
-  const lastEvent = page.locator("p.meta", { hasText: "Último evento:" });
+  const lastEvent = page.locator("p", { hasText: "Último evento:" });
   await expect(lastEvent).toContainText(/12:00/);
 
   state.tenantTimezone = "America/Mexico_City";
@@ -541,7 +532,7 @@ test("knowledge route exposes active FAQ/gaps views and disabled upcoming sectio
   const translation = page.locator('[data-disabled="true"]');
   await expect(translation).toContainText("Traducción ES/EN");
   await expect(translation.getByText("Próximamente", { exact: true })).toBeVisible();
-  await expect(page.locator('a[href="/asistente?tab=conocimiento"]')).toHaveCount(0);
+  await expect(page.locator('a[href^="/asistente"]')).toHaveCount(0);
 
   await tabs.getByRole("tab", { name: "Por enseñar" }).click();
   await expect(tabs.getByRole("tab", { name: "Por enseñar" })).toHaveAttribute(
@@ -874,8 +865,8 @@ test("knowledge form confirms before discarding unsaved changes on navigation", 
     .click();
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Descartar y salir" }).click();
-  await expect(page).toHaveURL(`${BASE_URL}/asistente`);
-  await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
+  await expect(page).toHaveURL(`${BASE_URL}/assistant`);
+  await expect(page.getByRole("heading", { name: "Asistente" })).toBeVisible();
 });
 
 test("browser back guard preserves knowledge form on cancel and supports explicit discard", async ({
@@ -883,9 +874,9 @@ test("browser back guard preserves knowledge form on cancel and supports explici
 }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/asistente");
-  await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
-  await page.getByRole("link", { name: "Conocimiento" }).click();
+  await page.goto("/assistant");
+  await expect(page.getByRole("heading", { name: "Asistente" })).toBeVisible();
+  await page.goto("/knowledge");
   await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
   await page.getByLabel("Pregunta", { exact: true }).fill("Borrador con historial");
 
@@ -910,8 +901,8 @@ test("browser back guard preserves knowledge form on cancel and supports explici
   await page.goBack();
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Descartar y salir" }).click();
-  await expect(page).toHaveURL(`${BASE_URL}/asistente`);
-  await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
+  await expect(page).toHaveURL(`${BASE_URL}/assistant`);
+  await expect(page.getByRole("heading", { name: "Asistente" })).toBeVisible();
 
   await page.goForward();
   await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
@@ -929,7 +920,7 @@ test("browser forward history stays available after a knowledge form becomes dir
     .getByRole("navigation", { name: "Secciones" })
     .getByRole("link", { name: "Asistente" })
     .click();
-  await expect(page).toHaveURL(`${BASE_URL}/asistente`);
+  await expect(page).toHaveURL(`${BASE_URL}/assistant`);
 
   await page.goBack();
   await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
@@ -950,8 +941,8 @@ test("browser forward history stays available after a knowledge form becomes dir
   await page.goForward();
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Descartar y salir" }).click();
-  await expect(page).toHaveURL(`${BASE_URL}/asistente`);
-  await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
+  await expect(page).toHaveURL(`${BASE_URL}/assistant`);
+  await expect(page.getByRole("heading", { name: "Asistente" })).toBeVisible();
 });
 
 test("browser back guard can save an assistant config draft before leaving", async ({
@@ -959,52 +950,57 @@ test("browser back guard can save an assistant config draft before leaving", asy
 }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/asistente");
-  await page.getByRole("link", { name: "Configuración" }).click();
-  await expect(page).toHaveURL(/tab=configuracion/);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("link", { name: "Asistente" })
+    .click();
+  await expect(page).toHaveURL(`${BASE_URL}/assistant`);
   await expect(page.getByLabel("Tono")).toBeVisible();
   await page.getByLabel("Tono").selectOption("formal");
 
   const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
   await page.goBack();
   await expect(dialog).toBeVisible();
-  await expect(page).toHaveURL(/tab=configuracion/);
+  await expect(page).toHaveURL(`${BASE_URL}/assistant`);
   await dialog.getByRole("button", { name: "Guardar borrador y salir" }).click();
   await expect.poll(() => state.lastDraftPut).toBeTruthy();
   const draftBody = state.lastDraftPut as { config: Record<string, unknown> };
   expect(draftBody.config.assistant).toMatchObject({ tone: "formal" });
-  await expect(page).toHaveURL(/\/asistente$/);
-  await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
+  await expect(page).toHaveURL(`${BASE_URL}/`);
+  await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
 });
 
 test("browser back and forward navigate normally without unsaved changes", async ({ page }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/asistente");
-  await page.getByRole("link", { name: "Conocimiento" }).click();
-  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
-  await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
   await page
     .getByRole("navigation", { name: "Secciones" })
     .getByRole("link", { name: "Asistente" })
     .click();
-  await expect(page).toHaveURL(`${BASE_URL}/asistente`);
-  await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
-  await page.getByRole("link", { name: "Configuración" }).click();
-  await expect(page).toHaveURL(/tab=configuracion/);
+  await expect(page).toHaveURL(`${BASE_URL}/assistant`);
   await expect(page.getByLabel("Tono")).toBeVisible();
 
+  await page.getByRole("tab", { name: "Reservas" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=reservas`);
+  await expect(page.getByLabel("Nombre", { exact: true })).toBeVisible();
+
   await page.goBack();
-  await expect(page).toHaveURL(`${BASE_URL}/asistente`);
+  await expect(page).toHaveURL(`${BASE_URL}/assistant`);
   await expect(page.getByRole("dialog", { name: "Cambios sin guardar" })).toHaveCount(0);
-  await page.goBack();
-  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
-  await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
-  await page.goForward();
-  await expect(page).toHaveURL(`${BASE_URL}/asistente`);
-  await page.goForward();
-  await expect(page).toHaveURL(/tab=configuracion/);
   await expect(page.getByLabel("Tono")).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(`${BASE_URL}/`);
+  await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(`${BASE_URL}/assistant`);
+  await expect(page.getByLabel("Tono")).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=reservas`);
+  await expect(page.getByLabel("Nombre", { exact: true })).toBeVisible();
 });
 
 test("assistant configuration saves draft, publishes and maps validation errors", async ({
@@ -1012,7 +1008,7 @@ test("assistant configuration saves draft, publishes and maps validation errors"
 }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/asistente?tab=configuracion");
+  await page.goto("/assistant?tab=personalidad");
 
   await expect(page.getByLabel("Tono")).toHaveValue("friendly");
   await expect(page.getByLabel("Nombre del negocio")).toHaveCount(0);
@@ -1020,9 +1016,13 @@ test("assistant configuration saves draft, publishes and maps validation errors"
     "href",
     "/settings",
   );
+  await expect(page.getByLabel("Restaurante")).toHaveCount(0);
+  await expect(
+    page.getByText("Campos del paquete de restaurante"),
+  ).toBeVisible();
 
   await page.getByLabel("Tono").selectOption("formal");
-  await page.getByLabel("Restaurante").check();
+  await page.getByLabel("Ofrecer traspaso a una persona").check();
   await page.getByLabel("Largo máximo de respuesta").fill("50");
   await page.getByRole("button", { name: "Publicar" }).click();
   await expect(
@@ -1039,7 +1039,10 @@ test("assistant configuration saves draft, publishes and maps validation errors"
     tone: "formal",
     maxReplyLength: 1200,
   });
-  expect(draftBody.config.modules).toMatchObject({ restaurant: true });
+  expect(draftBody.config.modules).toMatchObject({
+    humanHandoff: true,
+    restaurant: false,
+  });
   expect(draftBody.config.business).toMatchObject({ name: "Casa Prueba" });
   await expect(page.getByRole("status")).toContainText("Borrador guardado");
   await expect(page.getByText("Borrador v2 sin publicar")).toBeVisible();
@@ -1075,7 +1078,7 @@ test("assistant config confirms before discarding unsaved changes and saves befo
 }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/asistente?tab=configuracion");
+  await page.goto("/assistant?tab=personalidad");
 
   await page.getByLabel("Tono").selectOption("formal");
   const beforeUnloadPrevented = await page.evaluate(() => {
@@ -1085,7 +1088,10 @@ test("assistant config confirms before discarding unsaved changes and saves befo
   });
   expect(beforeUnloadPrevented).toBe(true);
 
-  await page.getByRole("link", { name: "Conocimiento" }).click();
+  const homeLink = page
+    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("link", { name: "Inicio" });
+  await homeLink.click();
   const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Seguir editando" }).click();
@@ -1093,34 +1099,29 @@ test("assistant config confirms before discarding unsaved changes and saves befo
   await expect(page.getByLabel("Tono")).toHaveValue("formal");
   expect(state.lastDraftPut).toBeUndefined();
 
-  await page.getByRole("link", { name: "Conocimiento" }).click();
+  await homeLink.click();
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Guardar borrador y salir" }).click();
   await expect.poll(() => state.lastDraftPut).toBeTruthy();
   const draftBody = state.lastDraftPut as { config: Record<string, unknown> };
   expect(draftBody.config.assistant).toMatchObject({ tone: "formal" });
-  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
-  await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
+  await expect(page).toHaveURL(`${BASE_URL}/`);
+  await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
 });
 
 test("assistant tabs are usable on mobile without horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/asistente");
+  await page.goto("/assistant");
 
-  await expect(page.getByRole("link", { name: "Resumen" })).toBeVisible();
-  await page.getByRole("link", { name: "Conocimiento" }).click();
-  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
-  await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
-  await page.getByRole("tab", { name: "Por enseñar" }).click();
-  await expect(page.getByLabel("Periodo")).toBeVisible();
-  await page
-    .getByRole("navigation", { name: "Navegación principal" })
-    .getByRole("link", { name: "Asistente" })
-    .click();
-  await page.getByRole("link", { name: "Configuración" }).click();
-  await expect(page.getByLabel("Tono")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Asistente" })).toBeVisible();
+  const tabs = page.getByRole("tablist", { name: "Secciones de Asistente" });
+  await expect(tabs.getByRole("tab", { name: "Personalidad" })).toBeVisible();
+  await tabs.getByRole("tab", { name: "Reservas" }).click();
+  await expect(page.getByLabel("Nombre", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Probar asistente" }).click();
+  await expect(page.getByLabel("Pregunta de prueba")).toBeVisible();
 
   const noOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,

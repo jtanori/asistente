@@ -11,7 +11,7 @@ import { HealthIndicator } from "./health-indicator";
 const DESTINATIONS: ReadonlyArray<{ href: string; labelKey: MessageKey }> = [
   { href: "/", labelKey: "nav.home" },
   { href: "/inbox", labelKey: "nav.inbox" },
-  { href: "/asistente", labelKey: "nav.assistant" },
+  { href: "/assistant", labelKey: "nav.assistant" },
 ];
 
 function isActive(pathname: string, href: string): boolean {

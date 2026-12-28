@@ -564,7 +564,7 @@ test("legal content links stay hidden for non-platform roles", async ({ page }) 
 test("assistant config no longer duplicates settings-owned fields", async ({ page }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/asistente?tab=configuracion");
+  await page.goto("/assistant?tab=personalidad");
 
   await expect(page.getByLabel("Tono")).toBeVisible();
   await expect(page.getByLabel("Nombre del negocio")).toHaveCount(0);

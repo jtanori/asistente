@@ -345,7 +345,7 @@ test("shared feedback shows loading, error with retry, success and empty states"
   state.summaryFailRemaining = 1;
   state.summaryDelayMs = 250;
   await mockApi(page, state);
-  await page.goto("/asistente");
+  await page.goto("/");
 
   await expect(
     page.getByRole("status").filter({ hasText: "Cargando resumen…" }),
@@ -355,10 +355,9 @@ test("shared feedback shows loading, error with retry, success and empty states"
   await error.getByRole("button", { name: "Reintentar" }).click();
 
   await expect(page.getByText("Conversaciones abiertas", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Actualizar" }).first().click();
-  await expect(
-    page.getByRole("status").filter({ hasText: "Resumen actualizado." }),
-  ).toBeVisible();
+  await page.getByRole("button", { name: "Actualizar resumen" }).click();
+  await expect(page.getByRole("button", { name: "Actualizando…" })).toBeVisible();
+  await expect(page.getByText("Conversaciones abiertas", { exact: true })).toBeVisible();
 
   state.leads = [];
   await page.goto("/leads");
@@ -536,12 +535,6 @@ test("critical routes do not overflow and keep actions usable at 360 and 390 px"
       },
     },
     {
-      path: "/asistente?tab=resumen",
-      ready: async () => {
-        await expect(page.getByText("Conversaciones abiertas", { exact: true })).toBeVisible();
-      },
-    },
-    {
       path: "/knowledge",
       ready: async () => {
         await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
@@ -551,7 +544,7 @@ test("critical routes do not overflow and keep actions usable at 360 and 390 px"
       },
     },
     {
-      path: "/asistente?tab=configuracion",
+      path: "/assistant?tab=personalidad",
       ready: async () => {
         await expect(page.getByLabel("Tono")).toBeVisible();
         await expect(page.getByRole("button", { name: "Guardar borrador" })).toBeVisible();
@@ -567,7 +560,7 @@ test("critical routes do not overflow and keep actions usable at 360 and 390 px"
       },
     },
     {
-      path: "/asistente?tab=probar",
+      path: "/assistant?preview=1",
       ready: async () => {
         await expect(page.getByLabel("Pregunta de prueba")).toBeVisible();
         await expect(page.getByRole("button", { name: "Enviar" })).toBeVisible();

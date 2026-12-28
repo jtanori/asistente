@@ -1,67 +1,68 @@
 "use client";
 
-import { GuardedLink as Link } from "@/components/guarded-link";
+import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n-provider";
-import type { MessageKey } from "@/lib/i18n";
-import { useSearchParams } from "next/navigation";
-import { PreviewTab } from "./preview-tab";
-import { SettingsTab } from "./settings-tab";
-import { SummaryTab } from "./summary-tab";
-
-type AssistantTab = "resumen" | "configuracion" | "probar";
-
-type AssistantNavItem =
-  | { id: AssistantTab; labelKey: MessageKey }
-  | { href: string; labelKey: MessageKey };
-
-const TABS: ReadonlyArray<AssistantNavItem> = [
-  { id: "resumen", labelKey: "assistant.tabs.summary" },
-  { href: "/knowledge", labelKey: "assistant.tabs.knowledge" },
-  { id: "configuracion", labelKey: "assistant.tabs.settings" },
-  { id: "probar", labelKey: "assistant.tabs.preview" },
-];
-
-function parseTab(value: string | null): AssistantTab {
-  if (value === "configuracion" || value === "probar") {
-    return value;
-  }
-  return "resumen";
-}
+import {
+  PageActions,
+  PageContainer,
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from "@/components/acme/page";
+import { Button } from "@/components/ui/button";
+import { parseAssistantTab, type AssistantTab } from "@/lib/assistant-tabs";
+import { AssistantConfig } from "./assistant-config";
+import { PreviewSheet } from "./preview-sheet";
 
 export function AssistantScreen() {
   const { t } = useI18n();
+  const router = useRouter();
   const searchParams = useSearchParams();
-  const activeTab = parseTab(searchParams.get("tab"));
+  const activeTab = parseAssistantTab(searchParams.get("tab"));
+  const previewFromUrl = searchParams.get("preview") === "1";
+  const [previewOpen, setPreviewOpen] = useState(previewFromUrl);
+
+  function changeTab(next: AssistantTab) {
+    router.push(`/assistant?tab=${next}`, { scroll: false });
+  }
+
+  function changePreview(open: boolean) {
+    setPreviewOpen(open);
+    if (!open && previewFromUrl) {
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete("preview");
+      const query = params.toString();
+      router.replace(`/assistant${query ? `?${query}` : ""}`, { scroll: false });
+    }
+  }
 
   return (
-    <div className="assistant-page">
-      <div>
-        <h1 className="page-title">{t("assistant.title")}</h1>
-        <p className="muted mt-4 flush">{t("assistant.subtitle")}</p>
-      </div>
+    <PageContainer className="px-4 py-6 sm:p-6">
+      <PageHeader>
+        <div>
+          <PageTitle>{t("assistant.title")}</PageTitle>
+          <PageDescription>{t("assistant.subtitle")}</PageDescription>
+        </div>
+        <PageActions>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setPreviewOpen(true)}
+          >
+            {t("preview.title")}
+          </Button>
+        </PageActions>
+      </PageHeader>
 
-      <nav className="assistant-tabs" aria-label={t("assistant.tabs.label")}>
-        {TABS.map((tab) => {
-          const href = "href" in tab ? tab.href : `/asistente?tab=${tab.id}`;
-          const active = !("href" in tab) && tab.id === activeTab;
-          return (
-            <Link
-              key={tab.labelKey}
-              href={href}
-              className={`assistant-tab${active ? " active" : ""}`}
-              aria-current={active ? "page" : undefined}
-            >
-              {t(tab.labelKey)}
-            </Link>
-          );
-        })}
-      </nav>
+      <AssistantConfig activeTab={activeTab} onTabChange={changeTab} />
 
-      <section className="assistant-panel" aria-label={t("assistant.contentLabel")}>
-        {activeTab === "resumen" ? <SummaryTab /> : null}
-        {activeTab === "configuracion" ? <SettingsTab /> : null}
-        {activeTab === "probar" ? <PreviewTab /> : null}
-      </section>
-    </div>
+      <PreviewSheet
+        open={previewOpen}
+        onOpenChange={changePreview}
+        onGoToSettings={() => setPreviewOpen(false)}
+      />
+    </PageContainer>
   );
 }

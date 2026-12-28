@@ -154,49 +154,42 @@ test.beforeEach(async ({ page }) => {
 test("shows operational indicator and health summary card", async ({ page }) => {
   const state: HealthMockState = { health: OPERATIONAL, healthErrorRemaining: 0 };
   await mockApi(page, state);
-  await page.goto("/asistente");
+  await page.goto("/knowledge");
 
   const indicator = page.getByRole("link", { name: /Asistente activo/ });
   await expect(indicator).toBeVisible();
-  await expect(indicator).toHaveAttribute("href", "/asistente?tab=resumen#salud");
+  await expect(indicator).toHaveAttribute("href", "/#salud");
 
+  await page.goto("/");
   const card = page.locator("#salud");
   await expect(card.getByRole("heading", { name: "Salud de conexión" })).toBeVisible();
-  await expect(card.getByText("Operativo")).toBeVisible();
+  await expect(card.getByText("Operativo", { exact: true })).toBeVisible();
   await expect(card.getByText("Configurado y activo")).toBeVisible();
   await expect(card.getByText("En línea")).toBeVisible();
   await expect(card.getByText("Sin mensajes recientes")).toBeVisible();
   await expect(card.getByText("Sin fallos registrados")).toBeVisible();
-  await expect(card.getByText("Sin alertas pendientes.")).toBeVisible();
-  await expect(card.getByRole("link", { name: "0 esperando atención" })).toHaveAttribute(
-    "href",
-    "/inbox?owner=handoff_requested",
-  );
-  await expect(card.getByRole("link", { name: "0 atendidas por una persona" })).toHaveAttribute(
-    "href",
-    "/inbox?owner=human_owned",
-  );
+  await expect(page.locator('[data-slot="home-health-alert"]')).toHaveCount(0);
+  const awaiting = card.getByRole("link", { name: "0 esperando atención" });
+  await expect(awaiting).toHaveAttribute("href", "/inbox?owner=handoff_requested");
+  const attended = card.getByRole("link", { name: "0 atendidas por una persona" });
+  await expect(attended).toHaveAttribute("href", "/inbox?owner=human_owned");
 });
 
 test("shows attention reasons, action and pending counts", async ({ page }) => {
   const state: HealthMockState = { health: ATTENTION, healthErrorRemaining: 0 };
   await mockApi(page, state);
-  await page.goto("/asistente");
+  await page.goto("/");
 
-  await expect(page.getByRole("link", { name: /Requiere atención/ })).toBeVisible();
-  const card = page.locator("#salud");
-  await expect(card.getByText("Requiere atención")).toBeVisible();
-  await expect(
-    card.getByText(/Hubo un fallo de envío en las últimas 24 h\. Revisa la lista/),
-  ).toBeVisible();
-  await expect(
-    card.getByText("Hay conversaciones esperando atención humana."),
-  ).toBeVisible();
-  const alertDetail = card.locator(".health-alert-detail");
-  await expect(alertDetail).toContainText("400:131030");
-  await expect(alertDetail).toContainText(
-    "Acción sugerida: Revisa la lista de destinatarios permitidos en Meta.",
+  const alert = page.locator('[data-slot="home-health-alert"]');
+  await expect(alert).toBeVisible();
+  await expect(alert).toContainText("Requiere atención");
+  await expect(alert).toContainText(
+    /Hubo un fallo de envío en las últimas 24 h\. Revisa la lista/,
   );
+  await expect(alert).toContainText("Hay conversaciones esperando atención humana.");
+
+  const card = page.locator("#salud");
+  await expect(card.getByText("Requiere atención", { exact: true })).toBeVisible();
   await expect(card.getByRole("link", { name: "2 esperando atención" })).toBeVisible();
   await expect(card.getByRole("link", { name: "1 atendidas por una persona" })).toBeVisible();
 });
@@ -204,15 +197,16 @@ test("shows attention reasons, action and pending counts", async ({ page }) => {
 test("shows disconnected state for an inactive channel", async ({ page }) => {
   const state: HealthMockState = { health: DISCONNECTED, healthErrorRemaining: 0 };
   await mockApi(page, state);
-  await page.goto("/asistente");
+  await page.goto("/");
 
-  await expect(page.getByRole("link", { name: /Sin conexión/ })).toBeVisible();
+  const alert = page.locator('[data-slot="home-health-alert"]');
+  await expect(alert).toContainText("Sin conexión");
+  await expect(alert).toContainText(
+    "WhatsApp no está conectado; el canal está inactivo.",
+  );
   const card = page.locator("#salud");
   await expect(card.getByText("Sin conexión", { exact: true })).toBeVisible();
   await expect(card.getByText("Inactivo", { exact: true })).toBeVisible();
-  await expect(
-    card.getByText("WhatsApp no está conectado; el canal está inactivo."),
-  ).toBeVisible();
 });
 
 test("degrades to unknown on 503 and retries from the health card", async ({ page }) => {
@@ -221,16 +215,15 @@ test("degrades to unknown on 503 and retries from the health card", async ({ pag
     healthErrorRemaining: 1,
   };
   await mockApi(page, state);
-  await page.goto("/asistente");
+  await page.goto("/");
 
-  await expect(page.getByRole("link", { name: /No se pudo verificar/ })).toBeVisible();
   const card = page.locator("#salud");
   await expect(
     card.getByRole("alert").filter({ hasText: "No se pudo verificar la salud del asistente" }),
   ).toBeVisible();
   await card.getByRole("button", { name: "Reintentar" }).click();
-  await expect(page.getByRole("link", { name: /Asistente activo/ })).toBeVisible();
   await expect(card.getByText("Configurado y activo")).toBeVisible();
+  await expect(card.getByText("Operativo", { exact: true })).toBeVisible();
 });
 
 test("health indicator and card are usable on mobile without horizontal overflow", async ({
@@ -239,12 +232,17 @@ test("health indicator and card are usable on mobile without horizontal overflow
   await page.setViewportSize({ width: 375, height: 812 });
   const state: HealthMockState = { health: OPERATIONAL, healthErrorRemaining: 0 };
   await mockApi(page, state);
-  await page.goto("/asistente");
-
+  await page.goto("/knowledge");
   await expect(page.getByRole("link", { name: /Asistente activo/ })).toBeVisible();
-  await expect(page.locator("#salud")).toBeVisible();
-  const noOverflow = await page.evaluate(
+  const knowledgeNoOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,
   );
-  expect(noOverflow).toBe(true);
+  expect(knowledgeNoOverflow).toBe(true);
+
+  await page.goto("/");
+  await expect(page.locator("#salud")).toBeVisible();
+  const homeNoOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  );
+  expect(homeNoOverflow).toBe(true);
 });

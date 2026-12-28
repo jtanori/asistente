@@ -161,7 +161,7 @@ test("locked tenant sees onboarding at / and other auth pages redirect to /", as
   await expect(page.getByText("Paso 1 de 7")).toBeVisible();
 
   for (const path of [
-    "/asistente?tab=resumen",
+    "/assistant",
     "/settings/legal",
     "/onboarding?step=4",
   ]) {
