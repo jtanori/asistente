@@ -196,7 +196,7 @@ test("home renders real summary, health, onboarding resume and canonical links",
     "/settings",
   );
 
-  const openLink = page.getByRole("link", { name: /Conversaciones abiertas/ });
+  const openLink = page.getByRole("link", { name: /^Conversaciones abiertas 3/ });
   await expect(openLink).toHaveAttribute("href", "/inbox");
   await expect(openLink).toContainText("3");
   await expect(openLink).toContainText("Conversaciones con estado abierto.");
@@ -215,7 +215,7 @@ test("home renders real summary, health, onboarding resume and canonical links",
     "href",
     "/inbox?owner=human_owned",
   );
-  const leadsLink = page.getByRole("link", { name: /Clientes nuevos/ });
+  const leadsLink = page.getByRole("link", { name: /^Clientes nuevos 4/ });
   await expect(leadsLink).toHaveAttribute("href", "/leads");
   await expect(leadsLink).toContainText("4");
   await expect(page.getByText("Fallos registrados (histórico)")).toBeVisible();
@@ -269,7 +269,7 @@ test("home renders real summary, health, onboarding resume and canonical links",
   await page.goBack();
   await expect(page).toHaveURL(`${BASE_URL}/`);
   await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
-  await page.getByRole("link", { name: /Clientes nuevos/ }).click();
+  await page.getByRole("link", { name: /^Clientes nuevos 4/ }).click();
   await expect(page).toHaveURL(`${BASE_URL}/leads`);
   await expect(page.getByRole("heading", { name: "Clientes" })).toBeVisible();
 });
@@ -284,7 +284,7 @@ test("home shows loading state before summary data resolves", async ({ page }) =
     page.getByRole("status").filter({ hasText: "Cargando resumen…" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: /Conversaciones abiertas/ }),
+    page.getByRole("link", { name: /^Conversaciones abiertas 3/ }),
   ).toBeVisible();
 });
 
@@ -300,7 +300,7 @@ test("home recovers from summary errors with retry", async ({ page }) => {
   await expect(error).toBeVisible();
   await error.getByRole("button", { name: "Reintentar" }).click();
   await expect(
-    page.getByRole("link", { name: /Conversaciones abiertas/ }),
+    page.getByRole("link", { name: /^Conversaciones abiertas 3/ }),
   ).toBeVisible();
 });
 
