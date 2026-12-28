@@ -537,10 +537,10 @@ test("knowledge route exposes active FAQ/gaps views and disabled upcoming sectio
   );
   const infoTab = tabs.getByRole("tab", { name: /Información y políticas/ });
   await expect(infoTab).toBeDisabled();
-  await expect(infoTab.getByText("Próximamente")).toBeVisible();
+  await expect(infoTab.getByText("Próximamente", { exact: true })).toBeVisible();
   const translation = page.locator('[data-disabled="true"]');
   await expect(translation).toContainText("Traducción ES/EN");
-  await expect(translation.getByText("Próximamente")).toBeVisible();
+  await expect(translation.getByText("Próximamente", { exact: true })).toBeVisible();
   await expect(page.locator('a[href="/asistente?tab=conocimiento"]')).toHaveCount(0);
 
   await tabs.getByRole("tab", { name: "Por enseñar" }).click();
@@ -608,7 +608,7 @@ test("knowledge route manages FAQ CRUD, publishes drafts and prefills from gaps"
   );
 
   await page.getByLabel("Categoría").fill("Servicios");
-  await page.getByLabel("Pregunta").fill("¿Hay kayaks?");
+  await page.getByLabel("Pregunta", { exact: true }).fill("¿Hay kayaks?");
   await page.getByLabel("Respuesta aprobada").fill("Sí, hay dos kayaks.");
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect.poll(() => state.knowledge.some((item) => item.question === "¿Hay kayaks?")).toBe(
@@ -618,7 +618,7 @@ test("knowledge route manages FAQ CRUD, publishes drafts and prefills from gaps"
 
   const editRow = page.getByRole("row", { name: /¿A qué hora es el check-in\?/ });
   await editRow.getByRole("button", { name: "Editar" }).click();
-  await expect(page.getByLabel("Pregunta")).toHaveValue("¿A qué hora es el check-in?");
+  await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("¿A qué hora es el check-in?");
   await page.getByLabel("Respuesta aprobada").fill("El check-in es a las 16:00.");
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect.poll(() => state.knowledge.find((item) => item.id === "kn-1")?.answer).toBe(
@@ -641,7 +641,7 @@ test("knowledge route manages FAQ CRUD, publishes drafts and prefills from gaps"
   await expect(replaceDialog).toBeVisible();
   await replaceDialog.getByRole("button", { name: "Descartar y salir" }).click();
   await expect(replaceDialog).toHaveCount(0);
-  await expect(page.getByLabel("Pregunta")).toHaveValue("¿Tienen estacionamiento?");
+  await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("¿Tienen estacionamiento?");
   await expect(page.getByLabel("Categoría")).toHaveValue("");
   await expect(page.getByLabel("Idioma")).toHaveValue("es");
   expect(
@@ -798,7 +798,7 @@ test("knowledge validation errors are visible and accessible", async ({ page }) 
   await mockApi(page, state);
   await page.goto("/knowledge");
 
-  await page.getByLabel("Pregunta").fill("Pregunta sin respuesta");
+  await page.getByLabel("Pregunta", { exact: true }).fill("Pregunta sin respuesta");
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "question: Required" })).toBeVisible();
 
@@ -834,10 +834,10 @@ test("retrying knowledge load does not overwrite text typed over a stored draft"
   await expect(
     page.getByRole("alert").filter({ hasText: "No se pudieron cargar las preguntas." }),
   ).toBeVisible();
-  await page.getByLabel("Pregunta").fill("Texto nuevo");
+  await page.getByLabel("Pregunta", { exact: true }).fill("Texto nuevo");
   state.knowledgeFailLoads = false;
   await page.getByRole("button", { name: "Reintentar" }).click();
-  await expect(page.getByLabel("Pregunta")).toHaveValue("Texto nuevo");
+  await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("Texto nuevo");
   await expect(page.getByText("Recuperamos un borrador sin guardar.")).toHaveCount(0);
 });
 
@@ -848,7 +848,7 @@ test("knowledge form confirms before discarding unsaved changes on navigation", 
   await mockApi(page, state);
   await page.goto("/knowledge");
 
-  await page.getByLabel("Pregunta").fill("Borrador sin guardar");
+  await page.getByLabel("Pregunta", { exact: true }).fill("Borrador sin guardar");
   const beforeUnloadPrevented = await page.evaluate(() => {
     const event = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(event);
@@ -866,7 +866,7 @@ test("knowledge form confirms before discarding unsaved changes on navigation", 
 
   await dialog.getByRole("button", { name: "Seguir editando" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador sin guardar");
+  await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("Borrador sin guardar");
 
   await page
     .getByRole("navigation", { name: "Secciones" })
@@ -887,25 +887,25 @@ test("browser back guard preserves knowledge form on cancel and supports explici
   await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
   await page.getByRole("link", { name: "Conocimiento" }).click();
   await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
-  await page.getByLabel("Pregunta").fill("Borrador con historial");
+  await page.getByLabel("Pregunta", { exact: true }).fill("Borrador con historial");
 
   const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
   await page.goBack();
   await expect(dialog).toBeVisible();
   await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
-  await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador con historial");
+  await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("Borrador con historial");
 
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
-  await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador con historial");
+  await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("Borrador con historial");
 
   await page.goBack();
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Seguir editando" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
-  await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador con historial");
+  await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("Borrador con historial");
 
   await page.goBack();
   await expect(dialog).toBeVisible();
@@ -924,7 +924,7 @@ test("browser forward history stays available after a knowledge form becomes dir
   const state = initialState();
   await mockApi(page, state);
   await page.goto("/knowledge");
-  await expect(page.getByLabel("Pregunta")).toBeVisible();
+  await expect(page.getByLabel("Pregunta", { exact: true })).toBeVisible();
   await page
     .getByRole("navigation", { name: "Secciones" })
     .getByRole("link", { name: "Asistente" })
@@ -933,19 +933,19 @@ test("browser forward history stays available after a knowledge form becomes dir
 
   await page.goBack();
   await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
-  await expect(page.getByLabel("Pregunta")).toBeVisible();
-  await page.getByLabel("Pregunta").fill("Borrador con Forward");
+  await expect(page.getByLabel("Pregunta", { exact: true })).toBeVisible();
+  await page.getByLabel("Pregunta", { exact: true }).fill("Borrador con Forward");
 
   const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
   await page.goForward();
   await expect(dialog).toBeVisible();
   await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
-  await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador con Forward");
+  await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("Borrador con Forward");
 
   await dialog.getByRole("button", { name: "Seguir editando" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
-  await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador con Forward");
+  await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("Borrador con Forward");
 
   await page.goForward();
   await expect(dialog).toBeVisible();
