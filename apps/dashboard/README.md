@@ -31,7 +31,8 @@ Next.js 15 companion app for the business owner (Spanish UI, phone-friendly).
   and ES/EN translation review are marked coming soon; `/settings` is a real
   controlled SettingsLayout with Negocio, WhatsApp, Avisos, Integraciones,
   Estado del servicio, Cuenta and Avanzado sections. `/settings/legal` renders
-  in the settings shell (link only for platform admin/legal roles); account
+  the ACME-UI legal editor in the settings shell (link only for platform
+  admin/legal roles) with its own draft/approve workflow; account
   language, password, legal links and logout live in Settings > Cuenta and the
   header account menu links there. The former Clients tab is removed from
   Bandeja and legacy `/conversations` routes are removed.

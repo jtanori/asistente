@@ -51,6 +51,8 @@ test("route-group root layouts isolate legacy globals from ACME theme", () => {
     "(acme)/cambiar-password/page.tsx",
     "(acme)/onboarding/page.tsx",
     "(acme)/onboarding/layout.tsx",
+    "(acme)/settings/legal/page.tsx",
+    "(acme)/settings/legal/layout.tsx",
     "(acme)/(public)/privacy-policy/page.tsx",
     "(acme)/(public)/terms/page.tsx",
     "(acme)/(public)/data-rights/page.tsx",
@@ -73,6 +75,7 @@ test("legacy route groups remain under the legacy root layout during migration",
     "(legacy)/(public)/terms/page.tsx",
     "(legacy)/(public)/data-rights/page.tsx",
     "(legacy)/(app)/asistente/onboarding/page.tsx",
+    "(legacy)/(app)/settings/legal/page.tsx",
   ]) {
     expect(existsSync(fileURLToPath(new URL(`../app/${route}`, import.meta.url))), route).toBe(
       false,
@@ -80,6 +83,7 @@ test("legacy route groups remain under the legacy root layout during migration",
   }
   for (const route of [
     "(acme)/onboarding/page.tsx",
+    "(acme)/settings/legal/page.tsx",
     "(acme)/(public)/privacy-policy/page.tsx",
     "(acme)/(public)/terms/page.tsx",
     "(acme)/(public)/data-rights/page.tsx",

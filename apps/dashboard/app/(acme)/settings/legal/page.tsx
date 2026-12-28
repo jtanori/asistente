@@ -1,5 +1,5 @@
+import { LegalEditor } from "@/components/settings/legal-editor";
 import { loadSeedLegalContent } from "@/lib/legal-docs";
-import { LegalEditor } from "./legal-editor";
 
 export const dynamic = "force-dynamic";
 
