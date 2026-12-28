@@ -264,7 +264,7 @@ test("knowledge gap prefill cannot be saved under another tenant after session s
 test("settings draft is blocked after session switch", async ({ page }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/asistente?tab=configuracion");
+  await page.goto("/settings");
   await page.getByLabel("Nombre del negocio").fill("Casa Cambio");
 
   state.requests.length = 0;
@@ -277,7 +277,7 @@ test("settings draft is blocked after session switch", async ({ page }) => {
 test("settings publish is blocked after session switch", async ({ page }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/asistente?tab=configuracion");
+  await page.goto("/settings");
   await page.getByLabel("Nombre del negocio").fill("Casa Publicar");
 
   state.requests.length = 0;
@@ -338,7 +338,7 @@ test("onboarding publish is blocked after session switch", async ({ page }) => {
 test("focus/visibility check blocks a stale tab before any write", async ({ page }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/asistente?tab=configuracion");
+  await page.goto("/settings");
   await expect(page.getByLabel("Nombre del negocio")).toBeVisible();
 
   state.requests.length = 0;
@@ -358,8 +358,8 @@ test("same tenant and user in two tabs keeps working and sends expected headers"
   const second = await context.newPage();
   await mockApi(second, state);
 
-  await page.goto("/asistente?tab=configuracion");
-  await second.goto("/asistente?tab=configuracion");
+  await page.goto("/settings");
+  await second.goto("/settings");
   await expect(page.getByLabel("Nombre del negocio")).toBeVisible();
   await expect(second.getByLabel("Nombre del negocio")).toBeVisible();
 

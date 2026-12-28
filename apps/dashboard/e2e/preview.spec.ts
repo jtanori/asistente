@@ -420,7 +420,7 @@ test("settings unsaved guard offers save draft and test for the Probar destinati
   await mockApi(page, state);
   await page.goto("/asistente?tab=configuracion");
 
-  await page.getByLabel("Nombre del negocio").fill("Casa Guardada");
+  await page.getByLabel("Tono").selectOption("formal");
   await page.getByRole("link", { name: "Probar" }).click();
   const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
   await expect(dialog).toBeVisible();
@@ -432,7 +432,7 @@ test("settings unsaved guard offers save draft and test for the Probar destinati
   await dialog.getByRole("button", { name: "Guardar borrador y probar" }).click();
   await expect.poll(() => state.lastDraftPut).toBeTruthy();
   const draftBody = state.lastDraftPut as { config: Record<string, unknown> };
-  expect(draftBody.config.business).toMatchObject({ name: "Casa Guardada" });
+  expect(draftBody.config.assistant).toMatchObject({ tone: "formal" });
   await expect(page).toHaveURL(/\/asistente\?tab=probar/);
   await expect(page.getByRole("heading", { name: "Probar asistente" })).toBeVisible();
 });

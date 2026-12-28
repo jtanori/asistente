@@ -380,12 +380,16 @@ test("shell shows real tenant, two destinations and account menu", async ({ page
 
   await page.getByRole("button", { name: /Cuenta/ }).click();
   const menu = page.getByRole("menu");
-  await expect(menu.getByRole("menuitem", { name: "Cambiar contraseña" })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "Privacidad" })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "Términos" })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "Derechos de datos" })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "Contenido legal" })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "Salir" })).toBeVisible();
+  await expect(menu.getByText("Dueño Demo")).toBeVisible();
+  await expect(menu.getByText("owner@demo.local")).toBeVisible();
+  const settingsLink = menu.getByRole("menuitem", { name: "Ajustes" });
+  await expect(settingsLink).toBeVisible();
+  await expect(settingsLink).toHaveAttribute("href", "/settings#cuenta");
+  await expect(menu.getByRole("menuitem", { name: "Cambiar contraseña" })).toHaveCount(0);
+  await expect(menu.getByRole("menuitem", { name: "Privacidad" })).toHaveCount(0);
+  await expect(menu.getByRole("menuitem", { name: "Contenido legal" })).toHaveCount(0);
+  await expect(menu.getByRole("menuitem", { name: "Salir" })).toHaveCount(0);
+  await expect(menu.getByRole("group", { name: "Idioma" })).toHaveCount(0);
 
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);

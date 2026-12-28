@@ -422,7 +422,7 @@ test("inbox and settings recover from failed loads with retry", async ({ page })
   await inboxError.getByRole("button", { name: "Reintentar" }).click();
   await expect(page.getByRole("button", { name: /María López/ })).toBeVisible();
 
-  await page.goto("/asistente?tab=configuracion");
+  await page.goto("/settings");
   const settingsError = page
     .getByRole("alert")
     .filter({ hasText: "No se pudo cargar la configuración." });
@@ -546,8 +546,16 @@ test("critical routes do not overflow and keep actions usable at 360 and 390 px"
     {
       path: "/asistente?tab=configuracion",
       ready: async () => {
-        await expect(page.getByLabel("Nombre del negocio")).toBeVisible();
+        await expect(page.getByLabel("Tono")).toBeVisible();
         await expect(page.getByRole("button", { name: "Guardar borrador" })).toBeVisible();
+        await expect(page.getByRole("button", { name: "Publicar" })).toBeVisible();
+      },
+    },
+    {
+      path: "/settings",
+      ready: async () => {
+        await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+        await expect(page.getByLabel("Nombre del negocio")).toBeVisible();
         await expect(page.getByRole("button", { name: "Publicar" })).toBeVisible();
       },
     },
