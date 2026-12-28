@@ -204,7 +204,7 @@ test("captura full-page de pantallas públicas y privadas", async ({ browser }) 
 
   for (const [name, route] of [
     ["inbox", "/"],
-    ["inbox-clients", "/?tab=clientes"],
+    ["leads", "/leads"],
     ["conversation-detail", "/?c=conv-demo"],
     ["assistant-summary", "/asistente"],
     ["assistant-knowledge", "/asistente?tab=conocimiento"],

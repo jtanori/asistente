@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { LeadsScreen } from "@/components/leads/leads-screen";
 
-export default function LegacyLeadsPage() {
-  redirect("/?tab=clientes");
+export default function LeadsPage() {
+  return <LeadsScreen />;
 }

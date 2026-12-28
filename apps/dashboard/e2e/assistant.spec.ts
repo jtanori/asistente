@@ -465,7 +465,7 @@ test("assistant summary shows real metrics, actions, tabs and handles retry", as
   );
   await expect(page.getByRole("link", { name: /Clientes nuevos/ })).toHaveAttribute(
     "href",
-    "/?tab=clientes",
+    "/leads",
   );
   await expect(page.getByRole("link", { name: "Requieren atención" })).toHaveAttribute(
     "href",

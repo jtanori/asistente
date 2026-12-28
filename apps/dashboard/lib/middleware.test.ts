@@ -110,6 +110,7 @@ describe("dashboard middleware onboarding gate", () => {
       "/asistente?tab=resumen",
       "/settings/legal",
       "/inbox",
+      "/leads",
     ]) {
       const response = await middleware(request(path, "token"));
       expect(response.status, path).toBe(307);

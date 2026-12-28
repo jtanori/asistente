@@ -1,47 +1,122 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useTenantTimezone } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
 import { EmptyState, ErrorState, InlineNotice, LoadingState } from "@/components/ui";
 import { ApiError, api, messageFromBody } from "@/lib/api";
-import { formatDateTime, LEAD_STATUS_OPTIONS, intentLabel } from "@/lib/format";
-import { formatNumber } from "@/lib/format";
-import { formatLeadPayload } from "@/lib/inbox";
+import { formatDateTime, formatNumber, intentLabel, LEAD_STATUS_OPTIONS } from "@/lib/format";
+import { formatLeadPayload, inboxHref } from "@/lib/inbox";
 import type { Translator } from "@/lib/i18n";
 import type { ConversationListItem, Lead } from "@/lib/types";
-
-interface ClientsViewProps {
-  leads: Lead[] | null;
-  loading: boolean;
-  error: string | null;
-  onRetry: () => void;
-  conversations: ConversationListItem[] | null;
-  onOpenConversation: (conversationId: string) => void;
-  onLeadUpdated: () => Promise<void> | void;
-}
 
 function leadName(lead: Lead, t: Translator): string {
   return lead.contactName ?? lead.phone ?? t("common.noName");
 }
 
-export function ClientsView({
-  leads,
-  loading,
-  error,
-  onRetry,
-  conversations,
-  onOpenConversation,
-  onLeadUpdated,
-}: ClientsViewProps) {
+export function LeadsScreen() {
   const { locale, t } = useI18n();
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
+  const router = useRouter();
   const tenantTimezone = useTenantTimezone();
+
+  const [leads, setLeads] = useState<Lead[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [conversations, setConversations] = useState<ConversationListItem[] | null>(null);
+  const [conversationsError, setConversationsError] = useState(false);
+
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [pendingLeadId, setPendingLeadId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const leadsSeq = useRef(0);
+  const conversationsSeq = useRef(0);
+
+  const loadLeads = useCallback((): Promise<void> => {
+    const seq = ++leadsSeq.current;
+    return api<{ leads: Lead[] }>("leads")
+      .then((data) => {
+        if (seq !== leadsSeq.current) return;
+        setLeads(data.leads);
+        setError(null);
+      })
+      .catch((cause: unknown) => {
+        if (seq !== leadsSeq.current) return;
+        const fallback = tRef.current("inbox.error.leads");
+        setError(
+          cause instanceof ApiError && cause.status >= 500
+            ? fallback
+            : messageFromBody(cause, fallback),
+        );
+      })
+      .finally(() => {
+        if (seq === leadsSeq.current) setLoading(false);
+      });
+  }, []);
+
+  const loadConversations = useCallback(() => {
+    const seq = ++conversationsSeq.current;
+    api<{ conversations: ConversationListItem[] }>("conversations")
+      .then((data) => {
+        if (seq !== conversationsSeq.current) return;
+        setConversations(data.conversations);
+        setConversationsError(false);
+      })
+      .catch(() => {
+        if (seq !== conversationsSeq.current) return;
+        setConversations(null);
+        setConversationsError(true);
+      });
+  }, []);
+
+  useEffect(() => {
+    void loadLeads();
+  }, [loadLeads]);
+
+  useEffect(() => {
+    loadConversations();
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const start = () => {
+      if (timer === null) {
+        timer = setInterval(loadConversations, 15000);
+      }
+    };
+    const stop = () => {
+      if (timer !== null) {
+        clearInterval(timer);
+        timer = null;
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") stop();
+      else start();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    if (document.visibilityState !== "hidden") start();
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      stop();
+    };
+  }, [loadConversations]);
+
   const selectedLead = leads?.find((lead) => lead.id === selectedLeadId) ?? null;
+
+  function retryLeads() {
+    setLoading(true);
+    loadLeads();
+  }
+
+  function retryConversations() {
+    setConversationsError(false);
+    setConversations(null);
+    loadConversations();
+  }
 
   async function changeStatus(leadId: string, status: string) {
     setPendingLeadId(leadId);
@@ -49,7 +124,7 @@ export function ClientsView({
     setNotice(null);
     try {
       await api(`leads/${leadId}`, { method: "PATCH", body: { status } });
-      await onLeadUpdated();
+      await loadLeads();
       setNotice(t("context.notice.updated"));
     } catch (cause) {
       const fallback = t("context.error.status");
@@ -70,7 +145,7 @@ export function ClientsView({
   function openLead(lead: Lead) {
     const conversation = matchingConversation(lead);
     if (conversation) {
-      onOpenConversation(conversation.id);
+      router.push(inboxHref({ conversationId: conversation.id }), { scroll: false });
     } else {
       setSelectedLeadId(lead.id);
     }
@@ -80,7 +155,7 @@ export function ClientsView({
     <section className="clients-view" aria-label={t("clients.aria")}>
       <div className="row-between">
         <div>
-          <h2 className="section-title flush">{t("clients.title")}</h2>
+          <h1 className="page-title">{t("clients.title")}</h1>
           <p className="meta mt-4">
             {leads
               ? leads.length === 1
@@ -94,7 +169,7 @@ export function ClientsView({
       {actionError ? <InlineNotice tone="error">{actionError}</InlineNotice> : null}
       {notice ? <InlineNotice tone="success">{notice}</InlineNotice> : null}
 
-      {error ? <ErrorState message={error} onRetry={onRetry} /> : null}
+      {error ? <ErrorState message={error} onRetry={retryLeads} /> : null}
 
       {loading && !leads ? <LoadingState label={t("clients.loading")} /> : null}
 
@@ -161,7 +236,7 @@ export function ClientsView({
                   {t("clients.back")}
                 </button>
                 <div>
-                  <h3 className="section-title flush">{leadName(selectedLead, t)}</h3>
+                  <h2 className="section-title flush">{leadName(selectedLead, t)}</h2>
                   <p className="meta mt-4">{selectedLead.phone}</p>
                 </div>
                 <div className="field">
@@ -190,7 +265,14 @@ export function ClientsView({
                     </div>
                   ))}
                 </dl>
-                {!matchingConversation(selectedLead) ? (
+                {conversationsError ? (
+                  <ErrorState
+                    message={t("inbox.error.conversations")}
+                    onRetry={retryConversations}
+                  />
+                ) : conversations === null ? (
+                  <LoadingState label={t("inbox.list.loading")} />
+                ) : !matchingConversation(selectedLead) ? (
                   <p className="muted flush">{t("clients.noConversation")}</p>
                 ) : (
                   <button

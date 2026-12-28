@@ -361,7 +361,7 @@ test("shared feedback shows loading, error with retry, success and empty states"
   ).toBeVisible();
 
   state.leads = [];
-  await page.goto("/?tab=clientes");
+  await page.goto("/leads");
   await expect(
     page.getByText(
       "Aún no hay clientes. Cuando el asistente tome los datos de un mensaje aparecerán aquí.",
@@ -374,7 +374,7 @@ test("clients status update announces error and success accessibly", async ({ pa
   const state = initialState();
   state.leadPatchFailRemaining = 1;
   await mockApi(page, state);
-  await page.goto("/?tab=clientes");
+  await page.goto("/leads");
 
   const select = page.getByLabel("Estado de María López");
   await select.selectOption("contacted");
@@ -522,7 +522,7 @@ test("critical routes do not overflow and keep actions usable at 360 and 390 px"
       },
     },
     {
-      path: "/?tab=clientes",
+      path: "/leads",
       ready: async () => {
         await expect(page.getByRole("heading", { name: "Clientes" })).toBeVisible();
         await expect(page.getByLabel("Estado de María López")).toBeVisible();
