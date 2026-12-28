@@ -14,8 +14,11 @@ import {
   InlineNotice,
   LoadingState,
 } from "@/components/ui";
+import { getVerticalPack, type VerticalId } from "@ab/config";
 import {
   CONFIG_LOCALES,
+  VERTICAL_OPTIONS,
+  applyVerticalSelection,
   issueLabel,
   type ConfigLocale,
 } from "@/lib/config-model";
@@ -31,6 +34,16 @@ const LOCALE_LABEL_KEYS: Record<ConfigLocale, MessageKey> = {
 const LANGUAGE_OPTION_KEYS: Record<ConfigLocale, MessageKey> = {
   es: "language.es",
   en: "language.en",
+};
+
+const VERTICAL_LABEL_KEYS: Record<VerticalId, MessageKey> = {
+  generic: "config.vertical.generic.name",
+  restaurant: "config.vertical.restaurant.name",
+};
+
+const VERTICAL_DESCRIPTION_KEYS: Record<VerticalId, MessageKey> = {
+  generic: "config.vertical.generic.description",
+  restaurant: "config.vertical.restaurant.description",
 };
 
 function FieldError({ id, message }: { id: string; message?: string }) {
@@ -268,6 +281,114 @@ export function SettingsScreen() {
               }}
             />
             <FieldError id="err-business-name" message={errorFor("business.name")} />
+          </div>
+
+          <div className="field">
+            <label className="label" htmlFor="config-business-vertical">
+              {t("settings.business.verticalId")}
+            </label>
+            <select
+              id="config-business-vertical"
+              className="select"
+              value={config.business.verticalId}
+              disabled={disabled}
+              aria-describedby="config-business-vertical-help"
+              onChange={(event) => {
+                const verticalId = event.target.value as VerticalId;
+                const next = applyVerticalSelection(config, verticalId);
+                updateConfig((draft) => {
+                  Object.assign(draft, next);
+                });
+              }}
+            >
+              {VERTICAL_OPTIONS.map((pack) => (
+                <option key={pack.id} value={pack.id}>
+                  {t(VERTICAL_LABEL_KEYS[pack.id])}
+                </option>
+              ))}
+            </select>
+            <p id="config-business-vertical-help" className="meta flush">
+              {t("settings.business.verticalHelp")}{" "}
+              {t(VERTICAL_DESCRIPTION_KEYS[config.business.verticalId])}
+            </p>
+          </div>
+
+          <div className="field">
+            <label className="label" htmlFor="config-business-address">
+              {t("settings.business.address")}
+            </label>
+            <input
+              id="config-business-address"
+              className="input"
+              value={config.business.address ?? ""}
+              disabled={disabled}
+              placeholder={t("settings.business.addressPlaceholder")}
+              aria-invalid={errorFor("business.address") ? true : undefined}
+              aria-describedby={
+                errorFor("business.address") ? "err-business-address" : undefined
+              }
+              onChange={(event) => {
+                const value = event.target.value;
+                updateConfig((draft) => {
+                  draft.business.address = value;
+                });
+              }}
+            />
+            <FieldError id="err-business-address" message={errorFor("business.address")} />
+          </div>
+
+          <div className="field-row">
+            <div className="field">
+              <label className="label" htmlFor="config-business-maps-url">
+                {t("settings.business.mapsUrl")}
+              </label>
+              <input
+                id="config-business-maps-url"
+                className="input"
+                type="url"
+                value={config.business.mapsUrl ?? ""}
+                disabled={disabled}
+                placeholder={t("settings.business.mapsUrlPlaceholder")}
+                aria-invalid={errorFor("business.mapsUrl") ? true : undefined}
+                aria-describedby={
+                  errorFor("business.mapsUrl") ? "err-business-maps-url" : undefined
+                }
+                onChange={(event) => {
+                  const value = event.target.value;
+                  updateConfig((draft) => {
+                    draft.business.mapsUrl = value;
+                  });
+                }}
+              />
+              <FieldError id="err-business-maps-url" message={errorFor("business.mapsUrl")} />
+            </div>
+
+            <div className="field">
+              <label className="label" htmlFor="config-business-currency">
+                {t("settings.business.currency")}
+              </label>
+              <select
+                id="config-business-currency"
+                className="select"
+                value={config.business.currency ?? ""}
+                disabled={disabled}
+                aria-invalid={errorFor("business.currency") ? true : undefined}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  updateConfig((draft) => {
+                    draft.business.currency = value;
+                  });
+                }}
+              >
+                <option value="">—</option>
+                {getVerticalPack(config.business.verticalId).currencies.map((currency) => (
+                  <option key={currency} value={currency}>
+                    {currency}
+                  </option>
+                ))}
+              </select>
+              <FieldError id="err-business-currency" message={errorFor("business.currency")} />
+            </div>
           </div>
 
           <div className="field">
@@ -682,6 +803,7 @@ export function SettingsScreen() {
 
   return (
     <SettingsLayout
+      scrollKey={config ? "loaded" : "loading"}
       title={t("settings.title")}
       description={t("settings.pageDescription")}
       sections={sections}

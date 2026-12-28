@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  transpilePackages: ["@ab/config"],
   async headers() {
     // M6: this app serves HTML + JSON to the same origin only.
     const headers = [

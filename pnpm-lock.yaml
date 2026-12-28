@@ -339,6 +339,9 @@ importers:
 
   apps/dashboard:
     dependencies:
+      '@ab/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@ab/ui':
         specifier: workspace:*
         version: link:../../packages/ui

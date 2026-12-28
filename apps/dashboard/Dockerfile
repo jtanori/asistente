@@ -28,6 +28,8 @@ RUN pnpm install --frozen-lockfile --filter @ab/dashboard...
 FROM deps AS build
 COPY tsconfig.base.json ./
 COPY apps/dashboard apps/dashboard
+COPY packages/config packages/config
+COPY packages/core packages/core
 COPY packages/ui packages/ui
 COPY docs/security/public docs/security/public
 RUN pnpm --filter @ab/dashboard build
