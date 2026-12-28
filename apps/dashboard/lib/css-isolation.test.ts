@@ -29,7 +29,7 @@ function appFile(relativePath: string): string {
   );
 }
 
-test("route-group root layouts isolate legacy globals from ACME theme", () => {
+test("route-group root layouts scope legacy styles below ACME shell utilities", () => {
   expect(existsSync(fileURLToPath(new URL("../app/layout.tsx", import.meta.url)))).toBe(
     false,
   );
@@ -40,10 +40,15 @@ test("route-group root layouts isolate legacy globals from ACME theme", () => {
 
   const legacyLayout = appFile("(legacy)/layout.tsx");
   expect(legacyLayout).toContain('import "../globals.css"');
-  expect(legacyLayout).not.toContain("acme.css");
+  expect(legacyLayout).toContain('import "../acme.css"');
+
+  const legacyCss = appFile("globals.css");
+  expect(legacyCss).toContain("@layer theme, base, components, legacy, utilities;");
+  expect(legacyCss).toContain("@layer legacy {");
 
   const acmeCss = appFile("acme.css");
   expect(acmeCss).toContain('@import "@ab/ui/theme.css"');
+  expect(acmeCss).toContain("@layer theme, base, components, legacy, utilities;");
   expect(acmeCss).not.toContain("--legacy-");
 
   for (const page of [
