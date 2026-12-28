@@ -517,7 +517,7 @@ test("leads detail recovers conversation match after failed request", async ({
   await expect(page.getByText("Sin conversación registrada")).toHaveCount(0);
   await error.getByRole("button", { name: "Reintentar" }).click();
   await expect(
-    page.getByRole("button", { name: "Abrir conversación" }),
+    page.getByRole("button", { name: "Abrir conversación", exact: true }),
   ).toBeVisible();
 });
 
