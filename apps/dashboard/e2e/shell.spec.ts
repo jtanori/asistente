@@ -207,7 +207,7 @@ test("shell skip link, reduced motion and account logout cleanup", async ({ page
   expect(parseFloat(transition)).toBeLessThan(0.01);
 
   await page.evaluate(() => {
-    window.localStorage.setItem(
+    window.sessionStorage.setItem(
       "ab.knowledge.draft.v1:tenant-1:user-1",
       JSON.stringify({
         id: null,
@@ -223,7 +223,7 @@ test("shell skip link, reduced motion and account logout cleanup", async ({ page
   await page.getByRole("menuitem", { name: "Salir" }).click();
   await expect(page).toHaveURL(`${BASE_URL}/login`);
   const draft = await page.evaluate(() =>
-    window.localStorage.getItem("ab.knowledge.draft.v1:tenant-1:user-1"),
+    window.sessionStorage.getItem("ab.knowledge.draft.v1:tenant-1:user-1"),
   );
   expect(draft).toBeNull();
 });
