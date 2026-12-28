@@ -468,23 +468,45 @@ test("preview overlay opens from home and assistant and closes with Escape or cl
   await expect(assistantTrigger).toBeFocused();
 });
 
-test("assistant preview overlay keeps unsaved configuration edits", async ({ page }) => {
+test("assistant preview overlay asks to save draft before testing dirty edits", async ({
+  page,
+}) => {
   const state = initialState();
   await mockApi(page, state);
   await page.goto("/assistant?tab=personalidad");
 
+  await expect(page.getByLabel("Tono")).toBeVisible();
   await page.getByLabel("Tono").selectOption("formal");
   await page.getByRole("button", { name: "Probar asistente" }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toBeVisible();
-  await dialog.getByLabel("Pregunta de prueba").fill("Hola");
-  await dialog.getByRole("button", { name: "Enviar" }).click();
-  await expect(dialog.locator('[data-preview-role="assistant"]')).toContainText(
-    "Respuesta de prueba",
-  );
+  const discardDialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
+  await expect(discardDialog).toBeVisible();
+  await expect(
+    discardDialog.getByRole("button", { name: "Guardar borrador y probar" }),
+  ).toBeVisible();
+  await expect(
+    discardDialog.getByRole("button", { name: "Descartar y probar" }),
+  ).toBeVisible();
+
+  await discardDialog.getByRole("button", { name: "Seguir editando" }).click();
+  await expect(discardDialog).toHaveCount(0);
+  await expect(page.getByLabel("Pregunta de prueba")).toHaveCount(0);
+  await expect(page.getByLabel("Tono")).toHaveValue("formal");
   expect(state.lastDraftPut).toBeUndefined();
 
+  await page.getByRole("button", { name: "Probar asistente" }).click();
+  await discardDialog.getByRole("button", { name: "Guardar borrador y probar" }).click();
+  await expect.poll(() => state.lastDraftPut).toBeTruthy();
+  const draftBody = state.lastDraftPut as { config: Record<string, unknown> };
+  expect(draftBody.config.assistant).toMatchObject({ tone: "formal" });
+
+  const sheet = page.getByRole("dialog", { name: "Probar asistente" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByLabel("Pregunta de prueba").fill("Hola");
+  await sheet.getByRole("button", { name: "Enviar" }).click();
+  await expect(sheet.locator('[data-preview-role="assistant"]')).toContainText(
+    "Respuesta de prueba",
+  );
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(sheet).toHaveCount(0);
   await expect(page.getByLabel("Tono")).toHaveValue("formal");
 });

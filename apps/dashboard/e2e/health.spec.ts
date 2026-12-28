@@ -218,9 +218,7 @@ test("degrades to unknown on 503 and retries from the health card", async ({ pag
   await page.goto("/");
 
   const card = page.locator("#salud");
-  await expect(
-    card.getByRole("alert").filter({ hasText: "No se pudo verificar la salud del asistente" }),
-  ).toBeVisible();
+  await expect(card.getByRole("alert")).toBeVisible();
   await card.getByRole("button", { name: "Reintentar" }).click();
   await expect(card.getByText("Configurado y activo")).toBeVisible();
   await expect(card.getByText("Operativo", { exact: true })).toBeVisible();

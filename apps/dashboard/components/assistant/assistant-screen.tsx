@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 import { useI18n } from "@/components/i18n-provider";
 import {
   PageActions,
@@ -19,22 +19,20 @@ export function AssistantScreen() {
   const { t } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { confirmDiscard } = useUnsavedChanges();
   const activeTab = parseAssistantTab(searchParams.get("tab"));
-  const previewFromUrl = searchParams.get("preview") === "1";
-  const [previewOpen, setPreviewOpen] = useState(previewFromUrl);
+  const previewOpen = searchParams.get("preview") === "1";
 
   function changeTab(next: AssistantTab) {
     router.push(`/assistant?tab=${next}`, { scroll: false });
   }
 
   function changePreview(open: boolean) {
-    setPreviewOpen(open);
-    if (!open && previewFromUrl) {
-      const params = new URLSearchParams(searchParams.toString());
-      params.delete("preview");
-      const query = params.toString();
-      router.replace(`/assistant${query ? `?${query}` : ""}`, { scroll: false });
-    }
+    const params = new URLSearchParams(searchParams.toString());
+    if (open) params.set("preview", "1");
+    else params.delete("preview");
+    const query = params.toString();
+    router.replace(`/assistant${query ? `?${query}` : ""}`, { scroll: false });
   }
 
   return (
@@ -45,24 +43,29 @@ export function AssistantScreen() {
           <PageDescription>{t("assistant.subtitle")}</PageDescription>
         </div>
         <PageActions>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => setPreviewOpen(true)}
-          >
-            {t("preview.title")}
-          </Button>
+          <PreviewSheet
+            open={previewOpen}
+            onOpenChange={changePreview}
+            trigger={
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={(event) => {
+                  event.preventDefault();
+                  confirmDiscard(() => changePreview(true), {
+                    target: "/assistant?preview=1",
+                  });
+                }}
+              >
+                {t("preview.title")}
+              </Button>
+            }
+          />
         </PageActions>
       </PageHeader>
 
       <AssistantConfig activeTab={activeTab} onTabChange={changeTab} />
-
-      <PreviewSheet
-        open={previewOpen}
-        onOpenChange={changePreview}
-        onGoToSettings={() => setPreviewOpen(false)}
-      />
     </PageContainer>
   );
 }

@@ -110,7 +110,7 @@ export function AssistantConfig({
   }
 
   return (
-    <div className="grid gap-4">
+    <div className="grid min-w-0 gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid gap-2">
           <p className="text-sm text-muted-foreground">{t("settings.description")}</p>
@@ -150,10 +150,14 @@ export function AssistantConfig({
         formatIssue={(issue) => issueLabel(issue, t)}
       />
 
-      <Tabs value={activeTab} onValueChange={(value) => onTabChange(value as AssistantTab)}>
+      <Tabs
+        value={activeTab}
+        className="min-w-0"
+        onValueChange={(value) => onTabChange(value as AssistantTab)}
+      >
         <TabsList
           variant="underline"
-          className="max-w-full overflow-x-auto"
+          className="w-full max-w-full overflow-x-auto"
           aria-label={t("assistant.tabs.label")}
         >
           {ASSISTANT_TABS.map((tab) => (
@@ -164,8 +168,8 @@ export function AssistantConfig({
         </TabsList>
 
         <TabsContent value="personalidad">
-          <Card>
-            <CardContent className="grid gap-4 pt-6">
+          <Card className="min-w-0">
+            <CardContent className="grid min-w-0 gap-4 pt-6">
               <div className="grid gap-2">
                 <label
                   htmlFor="assistant-enabled"
@@ -289,8 +293,8 @@ export function AssistantConfig({
         </TabsContent>
 
         <TabsContent value="reservas">
-          <Card>
-            <CardContent className="grid gap-4 pt-6">
+          <Card className="min-w-0">
+            <CardContent className="grid min-w-0 gap-4 pt-6">
               <p className="text-sm font-medium">{t("settings.leadFieldsLegend")}</p>
               <div className="flex flex-wrap gap-x-6 gap-y-2">
                 {LEAD_FIELD_OPTIONS.map((option) => {
@@ -324,8 +328,8 @@ export function AssistantConfig({
         </TabsContent>
 
         <TabsContent value="atencion-humana">
-          <Card>
-            <CardContent className="grid gap-4 pt-6">
+          <Card className="min-w-0">
+            <CardContent className="grid min-w-0 gap-4 pt-6">
               <div className="grid gap-2">
                 <label
                   htmlFor="assistant-handoff-enabled"
@@ -389,8 +393,8 @@ export function AssistantConfig({
         </TabsContent>
 
         <TabsContent value="si-no-sabe">
-          <Card>
-            <CardContent className="grid gap-4 pt-6">
+          <Card className="min-w-0">
+            <CardContent className="grid min-w-0 gap-4 pt-6">
               <FormField
                 label={t("settings.assistant.fallback")}
                 hint={t("assistant.fallbackHelp")}

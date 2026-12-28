@@ -357,6 +357,7 @@ test("shared feedback shows loading, error with retry, success and empty states"
   await expect(page.getByText("Conversaciones abiertas", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Actualizar resumen" }).click();
   await expect(page.getByRole("button", { name: "Actualizando…" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Actualizar resumen" })).toBeEnabled();
   await expect(page.getByText("Conversaciones abiertas", { exact: true })).toBeVisible();
 
   state.leads = [];

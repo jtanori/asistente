@@ -359,6 +359,24 @@ async function mockApi(page: Page, state: MockState): Promise<void> {
       }
     }
 
+    if (path === "conversations" && method === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ conversations: [] }),
+      });
+      return;
+    }
+
+    if (path === "leads" && method === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ leads: [] }),
+      });
+      return;
+    }
+
     if (path === "knowledge-gaps" && method === "GET") {
       state.gapsRequests.push(request.url());
       if (state.gapsErrorRemaining > 0) {
@@ -874,11 +892,14 @@ test("browser back guard preserves knowledge form on cancel and supports explici
 }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/assistant");
-  await expect(page.getByRole("heading", { name: "Asistente" })).toBeVisible();
   await page.goto("/knowledge");
-  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
+  await expect(page.getByLabel("Pregunta", { exact: true })).toBeVisible();
   await page.getByLabel("Pregunta", { exact: true }).fill("Borrador con historial");
+  // Seed a same-document history entry so Back crosses the legacy document's
+  // own popstate guard instead of unloading the document.
+  await page.evaluate(() => {
+    window.history.pushState({}, "", "/knowledge");
+  });
 
   const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
   await page.goBack();
@@ -901,12 +922,9 @@ test("browser back guard preserves knowledge form on cancel and supports explici
   await page.goBack();
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Descartar y salir" }).click();
-  await expect(page).toHaveURL(`${BASE_URL}/assistant`);
-  await expect(page.getByRole("heading", { name: "Asistente" })).toBeVisible();
-
-  await page.goForward();
+  await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
-  await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
+  await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("");
 });
 
 test("browser forward history stays available after a knowledge form becomes dirty", async ({
@@ -918,9 +936,9 @@ test("browser forward history stays available after a knowledge form becomes dir
   await expect(page.getByLabel("Pregunta", { exact: true })).toBeVisible();
   await page
     .getByRole("navigation", { name: "Secciones" })
-    .getByRole("link", { name: "Asistente" })
+    .getByRole("link", { name: "Bandeja" })
     .click();
-  await expect(page).toHaveURL(`${BASE_URL}/assistant`);
+  await expect(page).toHaveURL(`${BASE_URL}/inbox`);
 
   await page.goBack();
   await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
@@ -941,8 +959,8 @@ test("browser forward history stays available after a knowledge form becomes dir
   await page.goForward();
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Descartar y salir" }).click();
-  await expect(page).toHaveURL(`${BASE_URL}/assistant`);
-  await expect(page.getByRole("heading", { name: "Asistente" })).toBeVisible();
+  await expect(page).toHaveURL(`${BASE_URL}/inbox`);
+  await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
 });
 
 test("browser back guard can save an assistant config draft before leaving", async ({

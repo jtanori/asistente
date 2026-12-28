@@ -106,13 +106,15 @@ export function HomeScreen() {
           </PageDescription>
         </div>
         <PageActions>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => setPreviewOpen(true)}
-          >
-            {t("preview.title")}
-          </Button>
+          <PreviewSheet
+            open={previewOpen}
+            onOpenChange={setPreviewOpen}
+            trigger={
+              <Button type="button" size="sm">
+                {t("preview.title")}
+              </Button>
+            }
+          />
           <Button
             type="button"
             variant="outline"
@@ -364,7 +366,6 @@ export function HomeScreen() {
         </CardContent>
       </Card>
 
-      <PreviewSheet open={previewOpen} onOpenChange={setPreviewOpen} />
     </PageContainer>
   );
 }

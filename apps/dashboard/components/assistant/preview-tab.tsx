@@ -183,13 +183,11 @@ export function PreviewTab({
   embedded = false,
   hideSubtitle = false,
   onPreviewSuccess,
-  onGoToSettings,
   variant = "legacy",
 }: {
   embedded?: boolean;
   hideSubtitle?: boolean;
   onPreviewSuccess?: () => void;
-  onGoToSettings?: () => void;
   variant?: "legacy" | "acme";
 } = {}) {
   const { locale, t } = useI18n();
@@ -476,7 +474,6 @@ export function PreviewTab({
                     </AlertDescription>
                     <Link
                       href="/assistant?tab=personalidad"
-                      onClick={onGoToSettings}
                       className={buttonVariants({
                         variant: "secondary",
                         size: "sm",
@@ -693,7 +690,6 @@ export function PreviewTab({
                   <p className="flush">{skipNoticeText(entry.skipReason, t)}</p>
                   <Link
                     href="/assistant?tab=personalidad"
-                    onClick={onGoToSettings}
                     className="btn btn-secondary mt-8"
                   >
                     {t("preview.goToAssistant")}
