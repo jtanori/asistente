@@ -1,3 +1,5 @@
+@layer theme, base, components, legacy, utilities;
+@layer legacy {
 /* Asistente — Casa Pelícano · single stylesheet
    All visual styling lives here. Tokens first, then layout, then components. */
 
@@ -1987,6 +1989,12 @@ a:hover {
   box-shadow: 0 8px 24px rgba(34, 37, 43, 0.12);
 }
 
+@media (max-width: 767px) {
+  .settings-savebar {
+    bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+}
+
 @media (max-width: 900px) {
   .settings-layout {
     grid-template-columns: 1fr;
@@ -2409,4 +2417,6 @@ a:hover {
     transition: none !important;
     animation: none !important;
   }
+}
+
 }

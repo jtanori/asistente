@@ -181,7 +181,9 @@ test("home renders real summary, health, onboarding resume and canonical links",
 
   await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
   await expect(page.getByText(/Hola, Dueño Demo/)).toBeVisible();
-  await expect(page.locator("header").getByText("Casa Prueba")).toBeVisible();
+  await expect(
+    page.locator('[data-slot="sidebar"]').getByText("Casa Prueba"),
+  ).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Secciones" });
   await expect(nav.getByRole("link", { name: "Inicio" })).toHaveAttribute(
     "aria-current",

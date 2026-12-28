@@ -537,7 +537,9 @@ test("settings mobile savebar stays above bottom navigation", async ({ page }) =
     const save = document
       .querySelector('[data-slot="settings-layout-savebar"]')
       ?.getBoundingClientRect();
-    const nav = document.querySelector(".bottom-nav")?.getBoundingClientRect();
+    const nav = document
+      .querySelector('nav[aria-label="Navegación principal"]')
+      ?.getBoundingClientRect();
     if (!save || !nav) return false;
     return save.bottom > nav.top;
   });

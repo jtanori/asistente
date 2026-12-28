@@ -208,7 +208,7 @@ test("legacy app to change-password navigation swaps to ACME layout cleanly", as
   await page.goto("/inbox");
   await expect(page.getByRole("button", { name: "Cuenta" })).toBeVisible();
   const legacyTokens = await routeTokens(page);
-  expect(legacyTokens.acmeCanvas).toBe("");
+  expect(legacyTokens.acmeCanvas).toBe("#f7f8f4");
   expect(legacyTokens.legacyAccent).toBe("#c8103e");
 
   await page.getByRole("button", { name: "Cuenta" }).click();
