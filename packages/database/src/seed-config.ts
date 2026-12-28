@@ -42,6 +42,8 @@ export function buildSeedConfig(input: SeedConfigInput): SeedConfigResult {
       timezone: "America/Hermosillo",
       languages: ["es", "en"],
       defaultLanguage: "es",
+      verticalId: "generic",
+      packVersion: "1.0.0",
     },
     assistant: {
       enabled: true,
