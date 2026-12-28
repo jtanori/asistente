@@ -759,5 +759,8 @@
   "config.vertical.restaurant.name": "Restaurant",
   "config.vertical.generic.description": "General setup for any business type.",
   "config.vertical.restaurant.description": "Answers menu and opening-hours questions, and takes reservation requests.",
-  "onboarding.schedule.optionalPoliciesTitle": "Optional policies"
+  "onboarding.schedule.optionalPoliciesTitle": "Optional policies",
+  "config.validation.hoursInvalid": "Hours must be an object with a list of blocks.",
+  "onboarding.detail.scheduleComplete": "Service hours and reservation policy configured.",
+  "onboarding.detail.schedulePending": "Complete service hours and reservation policy."
 }

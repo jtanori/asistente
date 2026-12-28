@@ -248,6 +248,14 @@ describe("vertical pack and structured restaurant fields", () => {
         }),
       ),
     ).toContain("hours.blocks.0.open");
+    expect(
+      expectIssues(
+        validateDraftConfig({
+          ...restaurant,
+          hours: { ...restaurant.hours, holidayClosures: ["2026-02-31"] },
+        }),
+      ),
+    ).toContain("hours.holidayClosures.0");
   });
 
   it("requires restaurant address, reservation policy and confirmed hours on publish", () => {

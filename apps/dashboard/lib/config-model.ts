@@ -552,13 +552,21 @@ export function validateClient(
   ) {
     add("business.currency", t("config.validation.currencyFormat"));
   }
-  if (config.hours) {
-    for (const block of config.hours.blocks) {
-      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(block.open)) {
-        add("hours.blocks", t("config.validation.timeFormat"));
-      }
-      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(block.close)) {
-        add("hours.blocks", t("config.validation.timeFormat"));
+  if (config.hours !== undefined) {
+    if (!isPlainObject(config.hours) || !Array.isArray(config.hours.blocks)) {
+      add("hours", t("config.validation.hoursInvalid"));
+    } else {
+      for (const block of config.hours.blocks) {
+        if (!isPlainObject(block)) {
+          add("hours.blocks", t("config.validation.hoursInvalid"));
+          continue;
+        }
+        if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(block.open))) {
+          add("hours.blocks", t("config.validation.timeFormat"));
+        }
+        if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(block.close))) {
+          add("hours.blocks", t("config.validation.timeFormat"));
+        }
       }
     }
   }
@@ -616,7 +624,10 @@ export function validateClient(
       if (!config.policies?.reservations) {
         add("policies.reservations", t("config.validation.reservationPolicyRequired"));
       }
-      const enabledBlocks = config.hours?.blocks.filter((block) => block.enabled) ?? [];
+      const enabledBlocks =
+        isPlainObject(config.hours) && Array.isArray(config.hours.blocks)
+          ? config.hours.blocks.filter((block) => block.enabled)
+          : [];
       if (enabledBlocks.length === 0) {
         add("hours.blocks", t("config.validation.hoursBlockRequired"));
       } else if (enabledBlocks.some((block) => block.days.length === 0)) {
@@ -677,10 +688,8 @@ export function applyVerticalSelection(
       next.hours = {
         blocks: pack.hoursBlocks.map((block) => ({
           key: block.key,
-          enabled: block.defaultEnabled,
-          days: block.defaultEnabled
-            ? ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
-            : [],
+          enabled: false,
+          days: [],
           open: block.suggestedOpen,
           close: block.suggestedClose,
         })),
@@ -688,10 +697,7 @@ export function applyVerticalSelection(
         holidayClosures: [],
       };
     }
-    next.policies = {
-      ...(next.policies ?? {}),
-      reservations: next.policies?.reservations ?? "recommended",
-    };
+    if (!next.policies) next.policies = {};
   }
   return next;
 }
@@ -702,10 +708,8 @@ export function ensurePackHours(config: TenantConfig): NonNullable<TenantConfig[
   return {
     blocks: pack.hoursBlocks.map((block) => ({
       key: block.key,
-      enabled: block.defaultEnabled,
-      days: block.defaultEnabled
-        ? ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
-        : [],
+      enabled: false,
+      days: [],
       open: block.suggestedOpen,
       close: block.suggestedClose,
     })),

@@ -565,7 +565,7 @@ test("legal content links stay hidden for non-platform roles", async ({ page }) 
   await expect(page.getByRole("link", { name: "Contenido legal" })).toHaveCount(0);
 });
 
-test("restaurant pack selection saves structured business facts and publishes", async ({
+test("restaurant pack selection saves unconfirmed defaults and blocks incomplete publish", async ({
   page,
 }) => {
   const state = initialState();
@@ -590,20 +590,17 @@ test("restaurant pack selection saves structured business facts and publishes", 
   });
   expect(draft.config.hours).toMatchObject({
     blocks: expect.arrayContaining([
-      expect.objectContaining({ key: "dinner", enabled: true }),
+      expect.objectContaining({ key: "dinner", enabled: false }),
     ]),
   });
-  expect(draft.config.policies).toMatchObject({ reservations: "recommended" });
+  expect(draft.config.policies).toEqual({});
   await expect(page.getByRole("status")).toContainText("Borrador guardado");
 
   await page.getByRole("button", { name: "Publicar" }).click();
-  await expect.poll(() => state.lastPublishPost).toBeTruthy();
-  const published = state.lastPublishPost as { config: Record<string, unknown> };
-  expect(published.config.business).toMatchObject({
-    verticalId: "restaurant",
-    address: "Av. Principal 100",
-  });
-  await expect(page.getByRole("status")).toContainText("Configuración publicada");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Política de reservas" }),
+  ).toBeVisible();
+  expect(state.lastPublishPost).toBeUndefined();
 });
 
 test("assistant config no longer duplicates settings-owned fields", async ({ page }) => {

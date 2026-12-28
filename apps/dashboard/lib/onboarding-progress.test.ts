@@ -152,7 +152,7 @@ describe("deriveOnboardingSteps", () => {
     );
 
     expect(progress.steps.find((step) => step.id === "schedule")?.status).toBe(
-      "unavailable",
+      "complete",
     );
     expect(progress.steps.find((step) => step.id === "menu")?.status).toBe(
       "optional",

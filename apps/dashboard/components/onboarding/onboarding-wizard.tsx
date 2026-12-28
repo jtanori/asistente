@@ -101,14 +101,17 @@ const RESERVATION_POLICY_OPTIONS: Array<{
   { value: "walk_in_only", labelKey: "onboarding.schedule.policy.walk_in_only" },
 ];
 
-const WEEKDAY_LABELS: ReadonlyArray<{ key: string; label: string }> = [
-  { key: "mon", label: "L" },
-  { key: "tue", label: "M" },
-  { key: "wed", label: "M" },
-  { key: "thu", label: "J" },
-  { key: "fri", label: "V" },
-  { key: "sat", label: "S" },
-  { key: "sun", label: "D" },
+const WEEKDAY_LABELS: ReadonlyArray<{
+  key: string;
+  labels: Record<ConfigLocale, string>;
+}> = [
+  { key: "mon", labels: { es: "L", en: "M" } },
+  { key: "tue", labels: { es: "M", en: "T" } },
+  { key: "wed", labels: { es: "M", en: "W" } },
+  { key: "thu", labels: { es: "J", en: "T" } },
+  { key: "fri", labels: { es: "V", en: "F" } },
+  { key: "sat", labels: { es: "S", en: "S" } },
+  { key: "sun", labels: { es: "D", en: "S" } },
 ];
 
 const TONE_OPTIONS: Array<{ value: AssistantTone; labelKey: MessageKey }> = [
@@ -455,7 +458,7 @@ function ScheduleStep({
                     onCheckedChange={(value) =>
                       updateConfig((draft) => {
                         const nextHours = ensurePackHours(draft);
-                        const target = nextHours.blocks.find((item) => item.key === block.key);
+                        const target = nextHours.blocks[index];
                         if (target) target.enabled = value === true;
                         draft.hours = nextHours;
                       })
@@ -526,7 +529,7 @@ function ScheduleStep({
                             })
                           }
                         />
-                        <span aria-hidden="true">{day.label}</span>
+                        <span aria-hidden="true">{day.labels[locale]}</span>
                         <span className="sr-only">{day.key}</span>
                       </label>
                     );

@@ -759,5 +759,8 @@
   "config.vertical.restaurant.name": "Restaurante",
   "config.vertical.generic.description": "Configuración general para cualquier tipo de negocio.",
   "config.vertical.restaurant.description": "Responde sobre tu menú y horarios, y toma solicitudes de reserva.",
-  "onboarding.schedule.optionalPoliciesTitle": "Políticas opcionales"
+  "onboarding.schedule.optionalPoliciesTitle": "Políticas opcionales",
+  "config.validation.hoursInvalid": "Los horarios deben ser un objeto con una lista de bloques.",
+  "onboarding.detail.scheduleComplete": "Horarios y política de reservas configurados.",
+  "onboarding.detail.schedulePending": "Completa los horarios y la política de reservas."
 }

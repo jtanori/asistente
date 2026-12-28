@@ -117,6 +117,10 @@ export function deriveOnboardingSteps(
   const businessReady = !draftIssues.some((issue) =>
     issue.path.startsWith("business."),
   );
+  const scheduleReady = !publishIssues.some(
+    (issue) =>
+      issue.path.startsWith("hours.") || issue.path.startsWith("policies."),
+  );
   const behaviorDraftIssues = draftIssues.filter(
     (issue) =>
       issue.path.startsWith("assistant.") ||
@@ -155,10 +159,15 @@ export function deriveOnboardingSteps(
           status: "pending",
           detail: t("onboarding.detail.businessPending"),
         },
-    schedule: {
-      status: "unavailable",
-      detail: t("onboarding.detail.scheduleUnavailable"),
-    },
+    schedule: scheduleReady
+      ? {
+          status: "complete",
+          detail: t("onboarding.detail.scheduleComplete"),
+        }
+      : {
+          status: "pending",
+          detail: t("onboarding.detail.schedulePending"),
+        },
     menu: {
       status: "optional",
       detail: t("onboarding.detail.menuOptional"),

@@ -121,14 +121,22 @@ export const serviceBlockSchema = z
   .passthrough();
 export type ServiceBlock = z.infer<typeof serviceBlockSchema>;
 
+const calendarDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => {
+    const parsed = new Date(`${value}T00:00:00.000Z`);
+    return (
+      !Number.isNaN(parsed.getTime()) &&
+      parsed.toISOString().slice(0, 10) === value
+    );
+  }, "must be a valid calendar date");
+
 export const hoursConfigSchema = z
   .object({
     blocks: z.array(serviceBlockSchema).max(12).default([]),
     lastSeatingMinutesBeforeClose: z.number().int().min(0).max(240).default(0),
-    holidayClosures: z
-      .array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/))
-      .max(365)
-      .default([]),
+    holidayClosures: z.array(calendarDateSchema).max(365).default([]),
   })
   .passthrough();
 export type HoursConfig = z.infer<typeof hoursConfigSchema>;
