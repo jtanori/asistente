@@ -354,7 +354,7 @@ test("shared feedback shows loading, error with retry, success and empty states"
   await expect(error).toBeVisible();
   await error.getByRole("button", { name: "Reintentar" }).click();
 
-  await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
+  await expect(page.getByText("Conversaciones abiertas", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Actualizar" }).first().click();
   await expect(
     page.getByRole("status").filter({ hasText: "Resumen actualizado." }),
@@ -515,6 +515,13 @@ test("critical routes do not overflow and keep actions usable at 360 and 390 px"
   await mockApi(page, initialState());
   const routes = [
     {
+      path: "/",
+      ready: async () => {
+        await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
+        await expect(page.getByText("Conversaciones abiertas", { exact: true })).toBeVisible();
+      },
+    },
+    {
       path: "/inbox",
       ready: async () => {
         await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
@@ -531,7 +538,7 @@ test("critical routes do not overflow and keep actions usable at 360 and 390 px"
     {
       path: "/asistente?tab=resumen",
       ready: async () => {
-        await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
+        await expect(page.getByText("Conversaciones abiertas", { exact: true })).toBeVisible();
       },
     },
     {

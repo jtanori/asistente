@@ -23,8 +23,10 @@ Next.js 15 companion app for the business owner (Spanish UI, phone-friendly).
   non-OK, malformed, or unreachable status response keeps the tenant locked.
   Deploy the API before the dashboard so the status endpoint exists first.
 - Screens: `/login`, `/cambiar-password`, `/onboarding`, `/privacy-policy`,
-  `/terms`, `/data-rights`, `/inbox` (Bandeja; temporary root `/` until #158),
-  `/leads`, `/knowledge`, `/settings`. `/inbox` is the canonical Bandeja route;
+  `/terms`, `/data-rights`, `/` (Inicio), `/inbox` (Bandeja),
+  `/leads`, `/knowledge`, `/settings`. `/` is the ACME Home/Inicio page with
+  real summary/health/onboarding data and `/inbox` quick links; `/inbox` is the
+  canonical Bandeja route;
   `/leads` is a real page rendering the current clients/leads view (list,
   detail, status updates, and conversation linking); `/knowledge` is a real
   page with `Preguntas` and `Por enseñar` views while `Información y políticas`

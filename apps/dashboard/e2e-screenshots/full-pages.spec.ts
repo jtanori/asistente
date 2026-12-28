@@ -203,6 +203,7 @@ test("captura full-page de pantallas públicas y privadas", async ({ browser }) 
   await mockApi(appPage);
 
   for (const [name, route] of [
+    ["home", "/"],
     ["inbox", "/inbox"],
     ["leads", "/leads"],
     ["conversation-detail", "/inbox?c=conv-demo"],

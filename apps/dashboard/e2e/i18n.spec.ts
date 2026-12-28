@@ -345,4 +345,12 @@ test("English mobile layout does not overflow horizontally", async ({ page }) =>
     () => document.documentElement.scrollWidth <= window.innerWidth,
   );
   expect(noOverflow).toBe(true);
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
+  await expect(page.getByText(/Hi, Dueño Demo/)).toBeVisible();
+  const homeNoOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  );
+  expect(homeNoOverflow).toBe(true);
 });

@@ -100,6 +100,39 @@ test("legal routes load ACME theme without legacy globals", async ({ page }) => 
   expect(linkColor).toBe("rgb(98, 102, 111)");
 });
 
+test("home root route loads ACME theme without legacy globals", async ({ page }) => {
+  await page.context().addCookies([
+    { name: "ab_token", value: "e2e-session", url: BASE_URL },
+  ]);
+  await page.route("**/api/backend/**", (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    let body: unknown = { ok: true };
+    if (pathname.endsWith("/me")) body = ME;
+    else if (pathname.endsWith("/dashboard/health")) body = HEALTH;
+    else if (pathname.endsWith("/dashboard/summary")) body = SUMMARY;
+    else if (pathname.endsWith("/settings")) {
+      body = {
+        published: null,
+        publishedVersion: null,
+        draft: null,
+        draftVersion: null,
+      };
+    } else if (pathname.endsWith("/knowledge")) body = { items: [] };
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(body),
+    });
+  });
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
+  const tokens = await routeTokens(page);
+  expect(tokens.acmeCanvas).toBe("#f7f8f4");
+  expect(tokens.legacyAccent).toBe("");
+  expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
+});
+
 test("settings legal route loads ACME theme without legacy globals", async ({
   page,
 }) => {
