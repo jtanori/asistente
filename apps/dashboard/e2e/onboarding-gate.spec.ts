@@ -225,11 +225,15 @@ test("completing onboarding lifts the gate and serves the app at /", async ({
     .click();
   await expect(page).toHaveURL(`${BASE_URL}/onboarding?step=7`);
   await page.getByRole("link", { name: "Ir a la Bandeja" }).click();
-  await expect(page).toHaveURL(`${BASE_URL}/`);
+  await expect(page).toHaveURL(`${BASE_URL}/inbox`);
   await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Puesta en marcha" }),
   ).toHaveCount(0);
+
+  await page.goto("/");
+  await expect(page).toHaveURL(`${BASE_URL}/`);
+  await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
 
   await page.goto("/onboarding?step=1");
   await expect(page).toHaveURL(`${BASE_URL}/onboarding?step=1`);

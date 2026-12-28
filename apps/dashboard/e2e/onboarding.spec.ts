@@ -355,7 +355,7 @@ test("new tenant completes guided steps and publishes", async ({ page }) => {
   await expect(page.getByText("Tu asistente está activo.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Ir a la Bandeja" })).toHaveAttribute(
     "href",
-    "/",
+    "/inbox",
   );
   await expect(
     page.getByRole("link", { name: "Probar asistente" }),

@@ -12,7 +12,7 @@ import { HealthIndicator } from "./health-indicator";
 import { useUnsavedChanges } from "./unsaved-changes-provider";
 
 const DESTINATIONS: ReadonlyArray<{ href: string; labelKey: MessageKey }> = [
-  { href: "/", labelKey: "nav.inbox" },
+  { href: "/inbox", labelKey: "nav.inbox" },
   { href: "/asistente", labelKey: "nav.assistant" },
 ];
 

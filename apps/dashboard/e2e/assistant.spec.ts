@@ -457,11 +457,11 @@ test("assistant summary shows real metrics, actions, tabs and handles retry", as
 
   await expect(page.getByRole("link", { name: /Conversaciones abiertas/ })).toHaveAttribute(
     "href",
-    "/",
+    "/inbox",
   );
   await expect(page.getByRole("link", { name: /Con el asistente/ })).toHaveAttribute(
     "href",
-    "/?owner=automated",
+    "/inbox?owner=automated",
   );
   await expect(page.getByRole("link", { name: /Clientes nuevos/ })).toHaveAttribute(
     "href",
@@ -469,11 +469,11 @@ test("assistant summary shows real metrics, actions, tabs and handles retry", as
   );
   await expect(page.getByRole("link", { name: "Requieren atención" })).toHaveAttribute(
     "href",
-    "/?owner=handoff_requested",
+    "/inbox?owner=handoff_requested",
   );
   await expect(page.getByRole("link", { name: "Conmigo" })).toHaveAttribute(
     "href",
-    "/?owner=human_owned",
+    "/inbox?owner=human_owned",
   );
 
   await page.getByRole("link", { name: "Conocimiento" }).click();

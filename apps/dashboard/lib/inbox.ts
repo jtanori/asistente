@@ -31,7 +31,7 @@ export function inboxHref(input: {
   if (input.owner) params.set("owner", input.owner);
   if (input.conversationId) params.set("c", input.conversationId);
   const query = params.toString();
-  return query ? `/?${query}` : "/";
+  return query ? `/inbox?${query}` : "/inbox";
 }
 
 export function isAbortError(error: unknown): boolean {

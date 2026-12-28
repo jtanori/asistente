@@ -207,7 +207,7 @@ test("defaults to Spanish, switches to English, persists and keeps unsaved forms
 }) => {
   await authenticate(page);
   await mockApi(page);
-  await page.goto("/");
+  await page.goto("/inbox");
 
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
   await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
@@ -258,7 +258,7 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
   await setLocale(page, "en");
   await authenticate(page);
   await mockApi(page);
-  await page.goto("/");
+  await page.goto("/inbox");
 
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
@@ -333,7 +333,7 @@ test("English mobile layout does not overflow horizontally", async ({ page }) =>
   await authenticate(page);
   await mockApi(page);
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/");
+  await page.goto("/inbox");
   await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
   const noOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,

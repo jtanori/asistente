@@ -121,7 +121,7 @@ test("legacy app to change-password navigation swaps to ACME layout cleanly", as
     });
   });
 
-  await page.goto("/");
+  await page.goto("/inbox");
   await expect(page.getByRole("button", { name: "Cuenta" })).toBeVisible();
   const legacyTokens = await routeTokens(page);
   expect(legacyTokens.acmeCanvas).toBe("");

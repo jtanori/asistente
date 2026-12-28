@@ -88,13 +88,13 @@ export function SummaryTab() {
       {notice ? <InlineNotice tone="success">{notice}</InlineNotice> : null}
 
       <div className="summary-grid">
-        <Link href="/" className="summary-card">
+        <Link href="/inbox" className="summary-card">
           <span className="summary-label">{t("summary.cards.openConversations")}</span>
           <span className="summary-value">{formatNumber(summary.openConversations, locale)}</span>
           <span className="meta">{t("summary.viewInbox")}</span>
         </Link>
 
-        <Link href="/?owner=automated" className="summary-card">
+        <Link href="/inbox?owner=automated" className="summary-card">
           <span className="summary-label">{t("summary.cards.withAssistant")}</span>
           <span className="summary-value">{formatNumber(summary.automatedConversations, locale)}</span>
           <span className="meta">{t("summary.cards.withAssistantMeta")}</span>
@@ -104,8 +104,8 @@ export function SummaryTab() {
           <span className="summary-label">{t("summary.cards.activeHandoffs")}</span>
           <span className="summary-value">{formatNumber(summary.activeHandoffs, locale)}</span>
           <span className="summary-actions">
-            <Link href="/?owner=handoff_requested">{t("summary.cards.needsAttention")}</Link>
-            <Link href="/?owner=human_owned">{t("summary.cards.withMe")}</Link>
+            <Link href="/inbox?owner=handoff_requested">{t("summary.cards.needsAttention")}</Link>
+            <Link href="/inbox?owner=human_owned">{t("summary.cards.withMe")}</Link>
           </span>
         </div>
 

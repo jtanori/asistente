@@ -414,7 +414,7 @@ test("inbox and settings recover from failed loads with retry", async ({ page })
   state.settingsFailRemaining = 1;
   await mockApi(page, state);
 
-  await page.goto("/");
+  await page.goto("/inbox");
   const inboxError = page
     .getByRole("alert")
     .filter({ hasText: "No se pudieron cargar las conversaciones." });
@@ -436,7 +436,7 @@ test("keyboard navigation exposes skip link, account menu and mobile context dia
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockApi(page, initialState());
-  await page.goto("/");
+  await page.goto("/inbox");
   await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
 
   const skipLink = page.getByRole("link", { name: "Saltar al contenido" });
@@ -467,7 +467,7 @@ test("Warm Precision tokens meet AA contrast for key text and status pairs", asy
   page,
 }) => {
   await mockApi(page, initialState());
-  await page.goto("/");
+  await page.goto("/inbox");
 
   const tokens = await page.evaluate(() => {
     const style = getComputedStyle(document.documentElement);
@@ -515,7 +515,7 @@ test("critical routes do not overflow and keep actions usable at 360 and 390 px"
   await mockApi(page, initialState());
   const routes = [
     {
-      path: "/",
+      path: "/inbox",
       ready: async () => {
         await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
         await expect(page.getByRole("button", { name: /María López/ })).toBeVisible();

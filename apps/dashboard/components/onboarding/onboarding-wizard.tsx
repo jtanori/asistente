@@ -1731,9 +1731,8 @@ export function OnboardingWizard({
                         <>
                           {/* Full document navigation re-evaluates the
                               onboarding gate after publishing/completing. */}
-                          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full document navigation re-evaluates the onboarding gate */}
                           <a
-                            href="/"
+                            href="/inbox"
                             className={buttonVariants({ variant: "secondary" })}
                           >
                             {t("onboarding.publish.goToInbox")}
