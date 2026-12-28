@@ -368,7 +368,8 @@ test("shell shows real tenant, two destinations and account menu", async ({ page
   await expect(page.locator("body")).not.toContainText("Casa Pelícano");
 
   const nav = page.getByRole("navigation", { name: "Secciones" });
-  await expect(nav.getByRole("link")).toHaveCount(2);
+  await expect(nav.getByRole("link")).toHaveCount(3);
+  await expect(nav.getByRole("link", { name: "Inicio" })).toHaveAttribute("href", "/");
   await expect(nav.getByRole("link", { name: "Bandeja" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Bandeja" })).toHaveAttribute(
     "href",
@@ -527,19 +528,6 @@ test("leads detail recovers conversation match after failed request", async ({
   await expect(
     page.getByRole("button", { name: "Abrir conversación", exact: true }),
   ).toBeVisible();
-});
-
-test("temporary root still serves Bandeja while canonical navigation uses /inbox", async ({
-  page,
-}) => {
-  const state = initialState();
-  await mockApi(page, state);
-  await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
-
-  await page.getByRole("button", { name: "Requieren atención" }).click();
-  await expect(page).toHaveURL(`${BASE_URL}/inbox?owner=handoff_requested`);
-  await expect(page.getByRole("button", { name: /María López/ })).toBeVisible();
 });
 
 test("removed legacy conversation routes return not found", async ({ page }) => {

@@ -1,0 +1,359 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { GuardedLink as Link } from "@/components/guarded-link";
+import { useAppShell, useShellHealth, useTenantTimezone } from "@/components/app-shell-provider";
+import { OnboardingBanner } from "@/components/assistant/onboarding-banner";
+import { useI18n } from "@/components/i18n-provider";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyTitle,
+} from "@/components/acme/empty";
+import {
+  PageActions,
+  PageContainer,
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from "@/components/acme/page";
+import { Skeleton } from "@/components/acme/skeleton";
+import { DataState } from "@/components/acme/data-state";
+import { ApiError, api, messageFromBody } from "@/lib/api";
+import { formatDateTime, formatNumber } from "@/lib/format";
+import type { Summary } from "@/lib/types";
+import {
+  HEALTH_STATUS_KEYS,
+  HomeHealthCard,
+  healthReasonText,
+} from "./home-health-card";
+
+const SUMMARY_CARD_CLASS =
+  "block h-full rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+
+export function HomeScreen() {
+  const { locale, t } = useI18n();
+  const { user } = useAppShell();
+  const { health } = useShellHealth();
+  const tenantTimezone = useTenantTimezone();
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const summarySeq = useRef(0);
+
+  const loadSummary = useCallback(() => {
+    const seq = ++summarySeq.current;
+    api<Summary>("dashboard/summary")
+      .then((data) => {
+        if (seq !== summarySeq.current) return;
+        setSummary(data);
+        setError(null);
+      })
+      .catch((cause: unknown) => {
+        if (seq !== summarySeq.current) return;
+        const fallback = t("summary.loadError");
+        setError(
+          cause instanceof ApiError && cause.status >= 500
+            ? fallback
+            : messageFromBody(cause, fallback),
+        );
+      })
+      .finally(() => {
+        if (seq === summarySeq.current) setLoading(false);
+      });
+  }, [t]);
+
+  useEffect(() => {
+    loadSummary();
+  }, [loadSummary]);
+
+  function refreshSummary() {
+    setLoading(true);
+    setError(null);
+    loadSummary();
+  }
+
+  const summaryStatus =
+    loading && !summary ? "pending" : error && !summary ? "error" : "success";
+  const healthTone =
+    health?.status === "disconnected"
+      ? "destructive"
+      : health?.status === "attention"
+        ? "warning"
+        : "info";
+
+  return (
+    <PageContainer className="px-4 py-6 sm:p-6">
+      <PageHeader>
+        <div>
+          <PageTitle>{t("home.title")}</PageTitle>
+          <PageDescription>
+            {user
+              ? `${t("home.greeting", { name: user.fullName })} · ${t("home.description")}`
+              : t("home.description")}
+          </PageDescription>
+        </div>
+        <PageActions>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={refreshSummary}
+            loading={loading && Boolean(summary)}
+            disabled={loading && !summary}
+          >
+            {loading && summary ? t("common.refreshing") : t("home.refreshSummary")}
+          </Button>
+        </PageActions>
+      </PageHeader>
+
+      {health && health.status !== "operational" ? (
+        <Alert variant={healthTone} data-slot="home-health-alert">
+          <AlertTitle>{t(HEALTH_STATUS_KEYS[health.status])}</AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center gap-2">
+            <span>
+              {health.reasons.length > 0
+                ? health.reasons
+                    .map((reason) => healthReasonText(reason, health, t))
+                    .join(" ")
+                : t("health.card.title")}
+            </span>
+            <Link
+              href="/settings#estado"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              {t("home.health.viewStatus")}
+            </Link>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      <OnboardingBanner variant="acme" />
+
+      <section className="grid gap-4" aria-labelledby="home-summary-title">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="home-summary-title" className="text-base font-semibold">
+            {t("home.metrics.sectionTitle")}
+          </h2>
+        </div>
+
+        {error && summary ? (
+          <Alert variant="destructive">
+            <AlertDescription className="flex flex-wrap items-center gap-2">
+              <span>{error}</span>
+              <Button type="button" variant="outline" size="sm" onClick={refreshSummary}>
+                {t("common.retry")}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        <DataState<Summary>
+          status={summaryStatus}
+          data={summary ?? undefined}
+          isEmpty={(data) =>
+            data.openConversations === 0 &&
+            data.automatedConversations === 0 &&
+            data.activeHandoffs === 0 &&
+            data.newLeads === 0 &&
+            data.failedMessages === 0 &&
+            !data.lastEventAt
+          }
+          onRetry={refreshSummary}
+          messages={{
+            title: t("home.summaryErrorTitle"),
+            description: error ?? t("home.summaryErrorDescription"),
+            retryLabel: t("common.retry"),
+            retryingLabel: t("common.refreshing"),
+          }}
+          loading={
+            <div role="status" aria-busy="true" className="grid gap-4">
+              <span className="text-sm text-muted-foreground">
+                {t("summary.loading")}
+              </span>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <Skeleton className="h-32 w-full" />
+                <Skeleton className="h-32 w-full" />
+                <Skeleton className="h-32 w-full" />
+              </div>
+            </div>
+          }
+          empty={
+            <Empty>
+              <EmptyTitle>{t("home.empty.title")}</EmptyTitle>
+              <EmptyDescription>{t("home.empty.description")}</EmptyDescription>
+              <EmptyContent>
+                <Link
+                  href="/inbox"
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  {t("summary.viewInbox")}
+                </Link>
+              </EmptyContent>
+            </Empty>
+          }
+        >
+          {(data) => (
+            <div className="grid gap-4">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <Link href="/inbox" className={SUMMARY_CARD_CLASS}>
+                  <Card variant="interactive" className="h-full">
+                    <CardHeader className="p-4 pb-2">
+                      <CardDescription>{t("summary.cards.openConversations")}</CardDescription>
+                      <CardTitle
+                        role="heading"
+                        aria-level={3}
+                        className="text-3xl font-semibold tabular-nums"
+                      >
+                        {formatNumber(data.openConversations, locale)}
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="grid gap-1 px-4 pb-4 pt-0">
+                      <p className="text-xs text-muted-foreground">
+                        {t("home.metrics.openConversations.definition")}
+                      </p>
+                      <span className="text-sm font-medium text-primary">
+                        {t("summary.viewInbox")}
+                      </span>
+                    </CardContent>
+                  </Card>
+                </Link>
+
+                <Link href="/inbox?owner=automated" className={SUMMARY_CARD_CLASS}>
+                  <Card variant="interactive" className="h-full">
+                    <CardHeader className="p-4 pb-2">
+                      <CardDescription>{t("summary.cards.withAssistant")}</CardDescription>
+                      <CardTitle
+                        role="heading"
+                        aria-level={3}
+                        className="text-3xl font-semibold tabular-nums"
+                      >
+                        {formatNumber(data.automatedConversations, locale)}
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="grid gap-1 px-4 pb-4 pt-0">
+                      <p className="text-xs text-muted-foreground">
+                        {t("home.metrics.withAssistant.definition")}
+                      </p>
+                      <span className="text-sm font-medium text-primary">
+                        {t("summary.cards.withAssistantMeta")}
+                      </span>
+                    </CardContent>
+                  </Card>
+                </Link>
+
+                <Card className="h-full">
+                  <CardHeader className="p-4 pb-2">
+                    <CardDescription>{t("summary.cards.activeHandoffs")}</CardDescription>
+                    <CardTitle
+                      role="heading"
+                      aria-level={3}
+                      className="text-3xl font-semibold tabular-nums"
+                    >
+                      {formatNumber(data.activeHandoffs, locale)}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="grid gap-1 px-4 pb-4 pt-0">
+                    <p className="text-xs text-muted-foreground">
+                      {t("home.metrics.activeHandoffs.definition")}
+                    </p>
+                    <span className="flex flex-wrap gap-3 text-sm font-medium">
+                      <Link
+                        href="/inbox?owner=handoff_requested"
+                        className="text-primary underline underline-offset-2"
+                      >
+                        {t("summary.cards.needsAttention")}
+                      </Link>
+                      <Link
+                        href="/inbox?owner=human_owned"
+                        className="text-primary underline underline-offset-2"
+                      >
+                        {t("summary.cards.withMe")}
+                      </Link>
+                    </span>
+                  </CardContent>
+                </Card>
+
+                <Link href="/leads" className={SUMMARY_CARD_CLASS}>
+                  <Card variant="interactive" className="h-full">
+                    <CardHeader className="p-4 pb-2">
+                      <CardDescription>{t("summary.cards.newLeads")}</CardDescription>
+                      <CardTitle
+                        role="heading"
+                        aria-level={3}
+                        className="text-3xl font-semibold tabular-nums"
+                      >
+                        {formatNumber(data.newLeads, locale)}
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="grid gap-1 px-4 pb-4 pt-0">
+                      <p className="text-xs text-muted-foreground">
+                        {t("home.metrics.newLeads.definition")}
+                      </p>
+                      <span className="text-sm font-medium text-primary">
+                        {t("summary.viewLeads")}
+                      </span>
+                    </CardContent>
+                  </Card>
+                </Link>
+
+                <Card className="h-full">
+                  <CardHeader className="p-4 pb-2">
+                    <CardDescription>{t("summary.cards.failed")}</CardDescription>
+                    <CardTitle
+                      role="heading"
+                      aria-level={3}
+                      className="text-3xl font-semibold tabular-nums"
+                    >
+                      {formatNumber(data.failedMessages, locale)}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="grid gap-1 px-4 pb-4 pt-0">
+                    <p className="text-xs text-muted-foreground">
+                      {t("home.metrics.failedMessages.definition")}
+                    </p>
+                  </CardContent>
+                </Card>
+              </div>
+
+              <p className="text-xs text-muted-foreground">
+                <span>{t("summary.lastEvent")}</span>{" "}
+                {data.lastEventAt
+                  ? formatDateTime(data.lastEventAt, tenantTimezone, locale)
+                  : t("summary.noEvents")}
+              </p>
+            </div>
+          )}
+        </DataState>
+      </section>
+
+      <HomeHealthCard />
+
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2} className="text-base">
+            {t("home.planned.title")}
+          </CardTitle>
+          <CardDescription>{t("home.planned.description")}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ul className="grid gap-2 text-sm text-muted-foreground sm:grid-cols-3">
+            <li>{t("home.planned.reservations")}</li>
+            <li>{t("home.planned.knowledge")}</li>
+            <li>{t("home.planned.metrics")}</li>
+          </ul>
+        </CardContent>
+      </Card>
+    </PageContainer>
+  );
+}

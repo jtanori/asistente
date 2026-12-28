@@ -9,6 +9,7 @@ import { useAppShell } from "./app-shell-provider";
 import { HealthIndicator } from "./health-indicator";
 
 const DESTINATIONS: ReadonlyArray<{ href: string; labelKey: MessageKey }> = [
+  { href: "/", labelKey: "nav.home" },
   { href: "/inbox", labelKey: "nav.inbox" },
   { href: "/asistente", labelKey: "nav.assistant" },
 ];

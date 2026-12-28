@@ -233,7 +233,7 @@ test("completing onboarding lifts the gate and serves the app at /", async ({
 
   await page.goto("/");
   await expect(page).toHaveURL(`${BASE_URL}/`);
-  await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
 
   await page.goto("/onboarding?step=1");
   await expect(page).toHaveURL(`${BASE_URL}/onboarding?step=1`);

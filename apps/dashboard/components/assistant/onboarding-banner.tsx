@@ -3,6 +3,16 @@
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useAppShell, useShellHealth } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { buttonVariants } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
@@ -27,7 +37,7 @@ function readTryDone(key: string | null): boolean {
   }
 }
 
-export function OnboardingBanner() {
+export function OnboardingBanner({ variant = "legacy" }: { variant?: "legacy" | "acme" }) {
   const { t } = useI18n();
   const { user } = useAppShell();
   const { health } = useShellHealth();
@@ -62,7 +72,24 @@ export function OnboardingBanner() {
 
   useEffect(() => load(reloadKey), [load, reloadKey]);
 
+  const retryBanner = () => {
+    setLoading(true);
+    setError(false);
+    setReloadKey((value) => value + 1);
+  };
+
   if (loading) {
+    if (variant === "acme") {
+      return (
+        <Card data-slot="home-onboarding-card">
+          <CardContent className="p-4">
+            <p role="status" className="text-sm text-muted-foreground">
+              {t("onboarding.banner.loading")}
+            </p>
+          </CardContent>
+        </Card>
+      );
+    }
     return (
       <section className="onboarding-banner" aria-label={t("onboarding.banner.aria")}>
         <LoadingState label={t("onboarding.banner.loading")} />
@@ -71,6 +98,24 @@ export function OnboardingBanner() {
   }
 
   if (error || !settings) {
+    if (variant === "acme") {
+      return (
+        <Alert variant="destructive">
+          <AlertTitle>{t("onboarding.banner.loadError")}</AlertTitle>
+          <AlertDescription className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={retryBanner}>
+              {t("common.retry")}
+            </Button>
+            <Link
+              href="/onboarding"
+              className={buttonVariants({ variant: "secondary", size: "sm" })}
+            >
+              {t("onboarding.banner.goTo")}
+            </Link>
+          </AlertDescription>
+        </Alert>
+      );
+    }
     return (
       <section
         className="onboarding-banner onboarding-banner-error"
@@ -78,11 +123,7 @@ export function OnboardingBanner() {
       >
         <ErrorState
           message={t("onboarding.banner.loadError")}
-          onRetry={() => {
-            setLoading(true);
-            setError(false);
-            setReloadKey((value) => value + 1);
-          }}
+          onRetry={retryBanner}
         />
         <Link href="/onboarding" className="btn btn-secondary">
           {t("onboarding.banner.goTo")}
@@ -107,6 +148,47 @@ export function OnboardingBanner() {
   const href = progress.nextStepId
     ? `/onboarding?step=${onboardingStepNumber(progress.nextStepId)}`
     : "/onboarding";
+
+  if (variant === "acme") {
+    if (progress.completed === progress.total) {
+      return (
+        <Card data-slot="home-onboarding-card">
+          <CardHeader>
+            <CardTitle role="heading" aria-level={2} className="text-base">
+              {t("onboarding.banner.completedTitle")}
+            </CardTitle>
+            <CardDescription>{t("onboarding.banner.completedDetail")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Link
+              href="/onboarding"
+              className={buttonVariants({ variant: "secondary", size: "sm" })}
+            >
+              {t("onboarding.banner.review")}
+            </Link>
+          </CardContent>
+        </Card>
+      );
+    }
+    return (
+      <Card data-slot="home-onboarding-card">
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2} className="text-base">
+            {t("onboarding.banner.progress", {
+              completed: progress.completed,
+              total: progress.total,
+            })}
+          </CardTitle>
+          <CardDescription>{t("onboarding.banner.hint")}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Link href={href} className={buttonVariants({ variant: "default", size: "sm" })}>
+            {t("onboarding.banner.continue")}
+          </Link>
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (progress.completed === progress.total) {
     return (

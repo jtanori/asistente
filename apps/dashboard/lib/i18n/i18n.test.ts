@@ -26,10 +26,10 @@ describe("i18n dictionaries", () => {
     expect(translate("en", "login.title")).toBe("Sign in");
     expect(
       translate("en", "header.wordmarkAria", { name: "Acme" }),
-    ).toBe("Acme, go to Inbox");
+    ).toBe("Acme, go to Home");
     expect(
       translate("es", "header.wordmarkAria", { name: "Acme" }),
-    ).toBe("Acme, ir a Bandeja");
+    ).toBe("Acme, ir a Inicio");
     expect(translate("en", "health.aria.detail", { label: "Active" })).toBe(
       "Active. View assistant health details",
     );

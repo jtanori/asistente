@@ -515,6 +515,13 @@ test("critical routes do not overflow and keep actions usable at 360 and 390 px"
   await mockApi(page, initialState());
   const routes = [
     {
+      path: "/",
+      ready: async () => {
+        await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
+        await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
+      },
+    },
+    {
       path: "/inbox",
       ready: async () => {
         await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
