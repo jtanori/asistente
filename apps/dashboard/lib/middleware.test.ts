@@ -111,6 +111,7 @@ describe("dashboard middleware onboarding gate", () => {
       "/settings/legal",
       "/inbox",
       "/leads",
+      "/knowledge",
     ]) {
       const response = await middleware(request(path, "token"));
       expect(response.status, path).toBe(307);
@@ -138,13 +139,13 @@ describe("dashboard middleware onboarding gate", () => {
 
   it("allows protected pages when onboarding is complete", async () => {
     const fetchMock = mockOnboardingStatus(true);
-    for (const path of ["/", "/inbox", "/onboarding?step=4", "/asistente"]) {
+    for (const path of ["/", "/inbox", "/onboarding?step=4", "/asistente", "/knowledge"]) {
       const response = await middleware(request(path, "token"));
       expect(response.status, path).toBe(200);
       expect(response.headers.get("location"), path).toBeNull();
       expect(response.headers.get("x-middleware-rewrite"), path).toBeNull();
     }
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
   });
 
   it("fails closed when the onboarding status probe is unavailable", async () => {

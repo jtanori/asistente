@@ -476,13 +476,15 @@ test("assistant summary shows real metrics, actions, tabs and handles retry", as
     "/inbox?owner=human_owned",
   );
 
-  await page.getByRole("link", { name: "Conocimiento" }).click();
-  await expect(page).toHaveURL(/tab=conocimiento/);
   await expect(page.getByRole("link", { name: "Conocimiento" })).toHaveAttribute(
-    "aria-current",
-    "page",
+    "href",
+    "/knowledge",
   );
+  await page.getByRole("link", { name: "Conocimiento" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
+  await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
 
+  await page.goto("/asistente");
   await page.getByRole("link", { name: "Configuración" }).click();
   await expect(page).toHaveURL(/tab=configuracion/);
 
@@ -516,12 +518,50 @@ test("assistant times follow the tenant timezone with a safe fallback", async ({
   await expect(lastEvent).toContainText(/5:00/);
 });
 
-test("knowledge tab manages FAQ CRUD, publishes drafts and prefills from gaps", async ({
+test("knowledge route exposes active FAQ/gaps views and disabled upcoming sections", async ({
   page,
 }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/asistente?tab=conocimiento");
+  await page.goto("/knowledge");
+
+  await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
+  const tabs = page.getByRole("tablist", { name: "Secciones de Conocimiento" });
+  await expect(tabs.getByRole("tab", { name: "Preguntas" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(tabs.getByRole("tab", { name: "Por enseñar" })).toHaveAttribute(
+    "aria-selected",
+    "false",
+  );
+  const infoTab = tabs.getByRole("tab", { name: /Información y políticas/ });
+  await expect(infoTab).toBeDisabled();
+  await expect(infoTab.getByText("Próximamente", { exact: true })).toBeVisible();
+  const translation = page.locator('[data-disabled="true"]');
+  await expect(translation).toContainText("Traducción ES/EN");
+  await expect(translation.getByText("Próximamente", { exact: true })).toBeVisible();
+  await expect(page.locator('a[href="/asistente?tab=conocimiento"]')).toHaveCount(0);
+
+  await tabs.getByRole("tab", { name: "Por enseñar" }).click();
+  await expect(tabs.getByRole("tab", { name: "Por enseñar" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByRole("tabpanel")).toContainText("Preguntas sin respuesta");
+  await expect(page.getByLabel("Periodo")).toHaveValue("30");
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
+
+  await tabs.getByRole("tab", { name: "Preguntas" }).click();
+  await expect(page.getByLabel("Pregunta", { exact: true })).toBeVisible();
+});
+
+test("knowledge route manages FAQ CRUD, publishes drafts and prefills from gaps", async ({
+  page,
+}) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/knowledge");
 
   await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
   await expect(page.getByText("El asistente solo responde con preguntas publicadas.")).toBeVisible();
@@ -568,7 +608,7 @@ test("knowledge tab manages FAQ CRUD, publishes drafts and prefills from gaps", 
   );
 
   await page.getByLabel("Categoría").fill("Servicios");
-  await page.getByLabel("Pregunta").fill("¿Hay kayaks?");
+  await page.getByLabel("Pregunta", { exact: true }).fill("¿Hay kayaks?");
   await page.getByLabel("Respuesta aprobada").fill("Sí, hay dos kayaks.");
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect.poll(() => state.knowledge.some((item) => item.question === "¿Hay kayaks?")).toBe(
@@ -578,7 +618,7 @@ test("knowledge tab manages FAQ CRUD, publishes drafts and prefills from gaps", 
 
   const editRow = page.getByRole("row", { name: /¿A qué hora es el check-in\?/ });
   await editRow.getByRole("button", { name: "Editar" }).click();
-  await expect(page.getByLabel("Pregunta")).toHaveValue("¿A qué hora es el check-in?");
+  await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("¿A qué hora es el check-in?");
   await page.getByLabel("Respuesta aprobada").fill("El check-in es a las 16:00.");
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect.poll(() => state.knowledge.find((item) => item.id === "kn-1")?.answer).toBe(
@@ -592,26 +632,30 @@ test("knowledge tab manages FAQ CRUD, publishes drafts and prefills from gaps", 
   );
   await expect(page.getByRole("status")).toContainText("Pregunta archivada");
 
+  await page.getByLabel("Categoría").fill("Borrador temporal");
+  await page.getByRole("tab", { name: "Por enseñar" }).click();
   await expect(page.getByText("¿Tienen estacionamiento?")).toBeVisible();
   expect(state.gapsRequests.at(-1)).toContain("days=30");
-  await page.getByLabel("Categoría").fill("Borrador temporal");
   await page.getByRole("button", { name: /Usar como pregunta/ }).click();
   const replaceDialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
   await expect(replaceDialog).toBeVisible();
   await replaceDialog.getByRole("button", { name: "Descartar y salir" }).click();
   await expect(replaceDialog).toHaveCount(0);
-  await expect(page.getByLabel("Pregunta")).toHaveValue("¿Tienen estacionamiento?");
+  await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("¿Tienen estacionamiento?");
   await expect(page.getByLabel("Categoría")).toHaveValue("");
   await expect(page.getByLabel("Idioma")).toHaveValue("es");
   expect(
     state.knowledgeRequests.filter((entry) => entry.method === "POST").length,
   ).toBe(1);
 
+  await page.getByRole("tab", { name: "Por enseñar" }).click();
   await page.getByLabel("Periodo").selectOption("7");
   await expect.poll(() => state.gapsRequests.at(-1)).toContain("days=7");
   await expect(
     page.getByText("Sin preguntas sin respuesta en los últimos 7 días."),
   ).toBeVisible();
+
+  await page.getByRole("tab", { name: "Preguntas" }).click();
 
   // A stale tab must not save tenant-owned text after the browser session
   // switched to another tenant.
@@ -633,7 +677,7 @@ test("knowledge edit conflict preserves local text and allows loading the curren
 }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/asistente?tab=conocimiento");
+  await page.goto("/knowledge");
 
   const row = page.getByRole("row", { name: /¿A qué hora es el check-in\?/ });
   await row.getByRole("button", { name: "Editar" }).click();
@@ -670,7 +714,7 @@ test("knowledge edit conflict preserves local text and allows loading the curren
 test("knowledge edit conflict requires explicit adoption before retrying", async ({ page }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/asistente?tab=conocimiento");
+  await page.goto("/knowledge");
 
   const row = page.getByRole("row", { name: /¿A qué hora es el check-in\?/ });
   await row.getByRole("button", { name: "Editar" }).click();
@@ -720,7 +764,7 @@ test("knowledge conflict recovery uses direct id lookup outside the active list"
 }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/asistente?tab=conocimiento");
+  await page.goto("/knowledge");
 
   const row = page.getByRole("row", { name: /¿A qué hora es el check-in\?/ });
   await row.getByRole("button", { name: "Editar" }).click();
@@ -752,9 +796,9 @@ test("knowledge validation errors are visible and accessible", async ({ page }) 
   const state = initialState();
   state.knowledgeValidationOnce = [{ path: "question", message: "Required" }];
   await mockApi(page, state);
-  await page.goto("/asistente?tab=conocimiento");
+  await page.goto("/knowledge");
 
-  await page.getByLabel("Pregunta").fill("Pregunta sin respuesta");
+  await page.getByLabel("Pregunta", { exact: true }).fill("Pregunta sin respuesta");
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "question: Required" })).toBeVisible();
 
@@ -785,26 +829,26 @@ test("retrying knowledge load does not overwrite text typed over a stored draft"
     );
   });
   await mockApi(page, state);
-  await page.goto("/asistente?tab=conocimiento");
+  await page.goto("/knowledge");
 
   await expect(
     page.getByRole("alert").filter({ hasText: "No se pudieron cargar las preguntas." }),
   ).toBeVisible();
-  await page.getByLabel("Pregunta").fill("Texto nuevo");
+  await page.getByLabel("Pregunta", { exact: true }).fill("Texto nuevo");
   state.knowledgeFailLoads = false;
   await page.getByRole("button", { name: "Reintentar" }).click();
-  await expect(page.getByLabel("Pregunta")).toHaveValue("Texto nuevo");
+  await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("Texto nuevo");
   await expect(page.getByText("Recuperamos un borrador sin guardar.")).toHaveCount(0);
 });
 
-test("knowledge form confirms before discarding unsaved changes on tab navigation", async ({
+test("knowledge form confirms before discarding unsaved changes on navigation", async ({
   page,
 }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/asistente?tab=conocimiento");
+  await page.goto("/knowledge");
 
-  await page.getByLabel("Pregunta").fill("Borrador sin guardar");
+  await page.getByLabel("Pregunta", { exact: true }).fill("Borrador sin guardar");
   const beforeUnloadPrevented = await page.evaluate(() => {
     const event = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(event);
@@ -812,20 +856,26 @@ test("knowledge form confirms before discarding unsaved changes on tab navigatio
   });
   expect(beforeUnloadPrevented).toBe(true);
 
-  await page.getByRole("link", { name: "Configuración" }).click();
+  await page
+    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("link", { name: "Asistente" })
+    .click();
   const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
   await expect(dialog).toBeVisible();
-  await expect(page).toHaveURL(/tab=conocimiento/);
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
 
   await dialog.getByRole("button", { name: "Seguir editando" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador sin guardar");
+  await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("Borrador sin guardar");
 
-  await page.getByRole("link", { name: "Configuración" }).click();
+  await page
+    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("link", { name: "Asistente" })
+    .click();
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Descartar y salir" }).click();
-  await expect(page).toHaveURL(/tab=configuracion/);
-  await expect(page.getByLabel("Nombre del negocio")).toBeVisible();
+  await expect(page).toHaveURL(`${BASE_URL}/asistente`);
+  await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
 });
 
 test("browser back guard preserves knowledge form on cancel and supports explicit discard", async ({
@@ -836,35 +886,35 @@ test("browser back guard preserves knowledge form on cancel and supports explici
   await page.goto("/asistente");
   await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
   await page.getByRole("link", { name: "Conocimiento" }).click();
-  await expect(page).toHaveURL(/tab=conocimiento/);
-  await page.getByLabel("Pregunta").fill("Borrador con historial");
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
+  await page.getByLabel("Pregunta", { exact: true }).fill("Borrador con historial");
 
   const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
   await page.goBack();
   await expect(dialog).toBeVisible();
-  await expect(page).toHaveURL(/tab=conocimiento/);
-  await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador con historial");
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
+  await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("Borrador con historial");
 
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(page).toHaveURL(/tab=conocimiento/);
-  await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador con historial");
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
+  await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("Borrador con historial");
 
   await page.goBack();
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Seguir editando" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page).toHaveURL(/tab=conocimiento/);
-  await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador con historial");
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
+  await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("Borrador con historial");
 
   await page.goBack();
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Descartar y salir" }).click();
-  await expect(page).toHaveURL(/\/asistente$/);
+  await expect(page).toHaveURL(`${BASE_URL}/asistente`);
   await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
 
   await page.goForward();
-  await expect(page).toHaveURL(/tab=conocimiento/);
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
   await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
 });
 
@@ -873,32 +923,35 @@ test("browser forward history stays available after a knowledge form becomes dir
 }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/asistente?tab=conocimiento");
-  await expect(page.getByLabel("Pregunta")).toBeVisible();
-  await page.getByRole("link", { name: "Configuración" }).click();
-  await expect(page).toHaveURL(/tab=configuracion/);
+  await page.goto("/knowledge");
+  await expect(page.getByLabel("Pregunta", { exact: true })).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("link", { name: "Asistente" })
+    .click();
+  await expect(page).toHaveURL(`${BASE_URL}/asistente`);
 
   await page.goBack();
-  await expect(page).toHaveURL(/tab=conocimiento/);
-  await expect(page.getByLabel("Pregunta")).toBeVisible();
-  await page.getByLabel("Pregunta").fill("Borrador con Forward");
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
+  await expect(page.getByLabel("Pregunta", { exact: true })).toBeVisible();
+  await page.getByLabel("Pregunta", { exact: true }).fill("Borrador con Forward");
 
   const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
   await page.goForward();
   await expect(dialog).toBeVisible();
-  await expect(page).toHaveURL(/tab=conocimiento/);
-  await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador con Forward");
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
+  await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("Borrador con Forward");
 
   await dialog.getByRole("button", { name: "Seguir editando" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page).toHaveURL(/tab=conocimiento/);
-  await expect(page.getByLabel("Pregunta")).toHaveValue("Borrador con Forward");
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
+  await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("Borrador con Forward");
 
   await page.goForward();
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Descartar y salir" }).click();
-  await expect(page).toHaveURL(/tab=configuracion/);
-  await expect(page.getByLabel("Nombre del negocio")).toBeVisible();
+  await expect(page).toHaveURL(`${BASE_URL}/asistente`);
+  await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
 });
 
 test("browser back guard can save a settings draft before leaving", async ({ page }) => {
@@ -927,18 +980,26 @@ test("browser back and forward navigate normally without unsaved changes", async
   await mockApi(page, state);
   await page.goto("/asistente");
   await page.getByRole("link", { name: "Conocimiento" }).click();
-  await expect(page).toHaveURL(/tab=conocimiento/);
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
+  await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("link", { name: "Asistente" })
+    .click();
+  await expect(page).toHaveURL(`${BASE_URL}/asistente`);
+  await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
   await page.getByRole("link", { name: "Configuración" }).click();
   await expect(page).toHaveURL(/tab=configuracion/);
+  await expect(page.getByLabel("Nombre del negocio")).toBeVisible();
 
   await page.goBack();
-  await expect(page).toHaveURL(/tab=conocimiento/);
+  await expect(page).toHaveURL(`${BASE_URL}/asistente`);
   await expect(page.getByRole("dialog", { name: "Cambios sin guardar" })).toHaveCount(0);
   await page.goBack();
-  await expect(page).toHaveURL(/\/asistente$/);
-  await expect(page.getByText("Conversaciones abiertas")).toBeVisible();
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
+  await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
   await page.goForward();
-  await expect(page).toHaveURL(/tab=conocimiento/);
+  await expect(page).toHaveURL(`${BASE_URL}/asistente`);
   await page.goForward();
   await expect(page).toHaveURL(/tab=configuracion/);
   await expect(page.getByLabel("Nombre del negocio")).toBeVisible();
@@ -1006,7 +1067,8 @@ test("settings structured editor saves draft, publishes and maps errors", async 
   await expect(page.getByRole("status")).toContainText("Configuración publicada");
 
   await page.goto("/knowledge");
-  await expect(page).toHaveURL(/\/asistente\?tab=conocimiento$/);
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
+  await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
   await page.goto("/settings");
   await expect(page).toHaveURL(/\/asistente\?tab=configuracion$/);
   await expect(page.getByLabel("Nombre del negocio")).toBeVisible();
@@ -1093,7 +1155,8 @@ test("settings form confirms before discarding unsaved changes and can save befo
   await expect.poll(() => state.lastDraftPut).toBeTruthy();
   const draftBody = state.lastDraftPut as { config: Record<string, unknown> };
   expect(draftBody.config.business).toMatchObject({ name: "Cambio sin guardar" });
-  await expect(page).toHaveURL(/tab=conocimiento/);
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
+  await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
 });
 
 test("assistant tabs are usable on mobile without horizontal overflow", async ({ page }) => {
@@ -1104,7 +1167,14 @@ test("assistant tabs are usable on mobile without horizontal overflow", async ({
 
   await expect(page.getByRole("link", { name: "Resumen" })).toBeVisible();
   await page.getByRole("link", { name: "Conocimiento" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
   await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
+  await page.getByRole("tab", { name: "Por enseñar" }).click();
+  await expect(page.getByLabel("Periodo")).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Navegación principal" })
+    .getByRole("link", { name: "Asistente" })
+    .click();
   await page.getByRole("link", { name: "Configuración" }).click();
   await expect(page.getByLabel("Nombre del negocio")).toBeVisible();
 

@@ -395,7 +395,7 @@ test("knowledge validation normalizes array paths and marks the field", async ({
   const state = initialState();
   state.knowledgeValidationOnce = [{ path: ["question"], message: "Required" }];
   await mockApi(page, state);
-  await page.goto("/asistente?tab=conocimiento");
+  await page.goto("/knowledge");
 
   const input = page.getByLabel("Pregunta", { exact: true });
   await input.fill("Pregunta sin respuesta");
@@ -535,7 +535,7 @@ test("critical routes do not overflow and keep actions usable at 360 and 390 px"
       },
     },
     {
-      path: "/asistente?tab=conocimiento",
+      path: "/knowledge",
       ready: async () => {
         await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
         await expect(page.getByLabel("Pregunta", { exact: true })).toBeVisible();

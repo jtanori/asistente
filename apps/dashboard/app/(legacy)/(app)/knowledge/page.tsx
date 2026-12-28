@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { KnowledgeScreen } from "@/components/knowledge/knowledge-screen";
 
-export default function LegacyKnowledgePage() {
-  redirect("/asistente?tab=conocimiento");
+export default function KnowledgePage() {
+  return <KnowledgeScreen />;
 }

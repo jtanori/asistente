@@ -219,7 +219,7 @@ test("defaults to Spanish, switches to English, persists and keeps unsaved forms
     .click();
   await page.getByRole("link", { name: "Conocimiento" }).click();
   await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
-  await page.getByLabel("Pregunta").fill("Borrador bilingüe");
+  await page.getByLabel("Pregunta", { exact: true }).fill("Borrador bilingüe");
 
   await page.getByRole("button", { name: "Cuenta" }).click();
   const languageGroup = page.getByRole("group", { name: "Idioma" });
@@ -228,15 +228,19 @@ test("defaults to Spanish, switches to English, persists and keeps unsaved forms
 
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("heading", { name: "Knowledge" })).toBeVisible();
-  await expect(page.getByLabel("Question")).toHaveValue("Borrador bilingüe");
+  await expect(page.getByLabel("Question", { exact: true })).toHaveValue("Borrador bilingüe");
   await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await page.getByRole("link", { name: "Settings" }).click();
+  await page
+    .getByRole("navigation", { name: "Sections" })
+    .getByRole("link", { name: "Assistant" })
+    .click();
   const dialog = page.getByRole("dialog", { name: "Unsaved changes" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Keep editing" }).click();
-  await expect(page.getByLabel("Question")).toHaveValue("Borrador bilingüe");
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
+  await expect(page.getByLabel("Question", { exact: true })).toHaveValue("Borrador bilingüe");
 
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
@@ -283,10 +287,20 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
   await expect(page.getByRole("heading", { name: "Assistant" })).toBeVisible();
   await expect(page.getByText("Open conversations")).toBeVisible();
   await page.getByRole("link", { name: "Knowledge" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
   await expect(page.getByRole("heading", { name: "Knowledge" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Questions" })).toBeVisible();
+  await expect(
+    page.getByRole("tab", { name: /Information and policies/ }),
+  ).toBeDisabled();
   await expect(page.getByLabel("Category")).toBeVisible();
-  await expect(page.getByLabel("Question")).toBeVisible();
+  await expect(page.getByLabel("Question", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Approved answer")).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Sections" })
+    .getByRole("link", { name: "Assistant" })
+    .click();
+  await expect(page).toHaveURL(`${BASE_URL}/asistente`);
   await page.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByLabel("Business name")).toHaveValue("Casa Prueba");
   await page.getByRole("button", { name: "Save draft" }).click();

@@ -37,6 +37,8 @@ const DAYS_OPTIONS: ReadonlyArray<{ value: string; label: MessageKey }> = [
   { value: "90", label: "knowledge.days.90" },
 ];
 
+type KnowledgeView = "questions" | "gaps";
+
 interface KnowledgeConflict {
   itemId: string;
   serverItem: KnowledgeItem;
@@ -91,13 +93,14 @@ function statusLabel(status: string, t: Translator): string {
   return t("knowledge.status.published");
 }
 
-export function KnowledgeTab() {
+export function KnowledgeScreen() {
   const { locale, t } = useI18n();
   const { user, tenantTimezone } = useAppShell();
   const tRef = useRef(t);
   useEffect(() => {
     tRef.current = t;
   }, [t]);
+  const [activeView, setActiveView] = useState<KnowledgeView>("questions");
   const [items, setItems] = useState<KnowledgeItem[] | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
@@ -414,6 +417,7 @@ export function KnowledgeTab() {
     const applyGap = () => {
       clearFeedback();
       setConflict(null);
+      setActiveView("questions");
       setForm((previous) => ({
         ...EMPTY_FORM,
         locale: gap.locale === "en" ? "en" : gap.locale === "es" ? "es" : previous.locale,
@@ -518,8 +522,51 @@ export function KnowledgeTab() {
   }
 
   return (
-    <div className="stack">
-      <h2 className="section-title flush">{t("knowledge.title")}</h2>
+    <div className="assistant-page knowledge-page">
+      <div>
+        <h1 className="page-title">{t("knowledge.title")}</h1>
+        <p className="muted mt-4 flush">{t("knowledge.publishedOnly")}</p>
+      </div>
+
+      <div
+        className="assistant-tabs knowledge-tabs"
+        role="tablist"
+        aria-label={t("knowledge.tabs.label")}
+      >
+        <button
+          type="button"
+          id="knowledge-tab-questions"
+          role="tab"
+          aria-selected={activeView === "questions"}
+          aria-controls="knowledge-panel-questions"
+          className={`assistant-tab knowledge-tab${activeView === "questions" ? " active" : ""}`}
+          onClick={() => setActiveView("questions")}
+        >
+          {t("knowledge.tabs.questions")}
+        </button>
+        <button
+          type="button"
+          id="knowledge-tab-gaps"
+          role="tab"
+          aria-selected={activeView === "gaps"}
+          aria-controls="knowledge-panel-gaps"
+          className={`assistant-tab knowledge-tab${activeView === "gaps" ? " active" : ""}`}
+          onClick={() => setActiveView("gaps")}
+        >
+          {t("knowledge.tabs.gaps")}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={false}
+          disabled
+          title={t("knowledge.comingSoon")}
+          className="assistant-tab knowledge-tab"
+        >
+          {t("knowledge.tabs.information")}
+          <span className="badge badge-draft">{t("knowledge.comingSoon")}</span>
+        </button>
+      </div>
 
       {error ? (
         <ErrorState
@@ -536,311 +583,338 @@ export function KnowledgeTab() {
       ) : null}
       {notice ? <InlineNotice tone="success">{notice}</InlineNotice> : null}
 
-      <section className="stack">
-        <div>
-          <h2 className="section-title flush">{form.id ? t("knowledge.heading.edit") : t("knowledge.heading.new")}</h2>
-          <p className="meta mt-4">{t("knowledge.publishedOnly")}</p>
-        </div>
-
-        {activeConflict ? (
-          <div className="error-box stack" role="alert" aria-live="assertive">
-            <p className="state-title flush">{t("knowledge.conflict.title")}</p>
-            <p className="state-message flush">{t("knowledge.conflict.message")}</p>
-            <div className="stack">
-              <p className="meta flush">
-                {t("knowledge.conflict.version", {
-                  date: formatDateTime(activeConflict.serverItem.updatedAt, tenantTimezone, locale),
-                  status: statusLabel(activeConflict.serverItem.status, t),
-                })}
-              </p>
-              <p className="flush">
-                <strong>{t("knowledge.conflict.question")}</strong>{" "}
-                {activeConflict.serverItem.question}
-              </p>
-              <p className="flush">
-                <strong>{t("knowledge.conflict.answer")}</strong>{" "}
-                {activeConflict.serverItem.answer}
-              </p>
-              <p className="meta flush">
-                {t("knowledge.conflict.meta", {
-                  category: activeConflict.serverItem.category,
-                  locale:
-                    activeConflict.serverItem.locale === "en"
-                      ? t("config.locale.en")
-                      : t("config.locale.es"),
-                })}
-              </p>
-            </div>
-            <div className="row">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={pending}
-                onClick={adoptCurrentRevision}
-              >
-                {t("knowledge.conflict.adopt")}
-              </button>
-              <button
-                type="button"
-                className="btn-link"
-                disabled={pending}
-                onClick={loadServerVersion}
-              >
-                {t("knowledge.conflict.discard")}
-              </button>
-            </div>
-          </div>
-        ) : null}
-
-        <form onSubmit={submit} className="stack">
-          <FormErrorSummary ref={errorSummaryRef} issues={issues} />
-
-          <div className="field-row">
+      {activeView === "questions" ? (
+        <section
+          id="knowledge-panel-questions"
+          role="tabpanel"
+          aria-labelledby="knowledge-tab-questions"
+          className="assistant-panel"
+        >
+          <div className="stack">
+          <section className="stack">
             <div>
-              <label className="label" htmlFor="categoria">
-                {t("knowledge.form.category")}
-              </label>
-              <input
-                id="categoria"
-                className="input"
-                value={form.category}
-                placeholder={t("knowledge.form.categoryPlaceholder")}
-                disabled={pending}
-                aria-invalid={issueFor("category") ? true : undefined}
-                aria-describedby={issueFor("category") ? "err-category" : undefined}
-                onChange={(event) => setForm({ ...form, category: event.target.value })}
-              />
-              {issueFor("category") ? (
-                <p id="err-category" className="error-text">
-                  {issueFor("category")}
-                </p>
-              ) : null}
+              <h2 className="section-title flush">{form.id ? t("knowledge.heading.edit") : t("knowledge.heading.new")}</h2>
             </div>
-            <div>
-              <label className="label" htmlFor="idioma">
-                {t("knowledge.form.language")}
-              </label>
-              <select
-                id="idioma"
-                className="select"
-                value={form.locale}
-                disabled={pending}
-                aria-invalid={issueFor("locale") ? true : undefined}
-                aria-describedby={issueFor("locale") ? "err-locale" : undefined}
-                onChange={(event) => setForm({ ...form, locale: event.target.value })}
-              >
-                <option value="es">{t("config.locale.es")}</option>
-                <option value="en">{t("config.locale.en")}</option>
-              </select>
-              {issueFor("locale") ? (
-                <p id="err-locale" className="error-text">
-                  {issueFor("locale")}
-                </p>
-              ) : null}
-            </div>
-          </div>
 
-          <div className="field">
-            <label className="label" htmlFor="pregunta">
-              {t("knowledge.form.question")}
-            </label>
-            <input
-              id="pregunta"
-              ref={questionInputRef}
-              className="input"
-              value={form.question}
-              placeholder={t("knowledge.form.questionPlaceholder")}
-              disabled={pending}
-              aria-invalid={issueFor("question") ? true : undefined}
-              aria-describedby={issueFor("question") ? "err-question" : undefined}
-              onChange={(event) => setForm({ ...form, question: event.target.value })}
-            />
-            {issueFor("question") ? (
-              <p id="err-question" className="error-text">
-                {issueFor("question")}
-              </p>
-            ) : null}
-          </div>
-
-          <div className="field">
-            <label className="label" htmlFor="respuesta">
-              {t("knowledge.form.answer")}
-            </label>
-            <textarea
-              id="respuesta"
-              className="textarea"
-              value={form.answer}
-              placeholder={t("knowledge.form.answerPlaceholder")}
-              disabled={pending}
-              aria-invalid={issueFor("answer") ? true : undefined}
-              aria-describedby={issueFor("answer") ? "err-answer" : undefined}
-              onChange={(event) => setForm({ ...form, answer: event.target.value })}
-            />
-            {issueFor("answer") ? (
-              <p id="err-answer" className="error-text">
-                {issueFor("answer")}
-              </p>
-            ) : null}
-          </div>
-
-          <div className="row">
-            <button type="submit" className="btn btn-primary" disabled={pending}>
-              {pending ? t("knowledge.form.saving") : t("knowledge.form.save")}
-            </button>
-            {form.id ? (
-              <button
-                type="button"
-                className="btn-link"
-                disabled={pending}
-                onClick={discardForm}
-              >
-                {t("knowledge.form.cancel")}
-              </button>
-            ) : null}
-          </div>
-        </form>
-      </section>
-
-      <hr className="hairline flush" />
-
-      <section className="stack">
-        <div className="row-between">
-          <div>
-            <h2 className="section-title flush">{t("knowledge.gaps.title")}</h2>
-            <p className="meta mt-4">{t("knowledge.gaps.description")}</p>
-          </div>
-          <div className="row">
-            <label className="meta" htmlFor="gaps-days">
-              {t("knowledge.gaps.period")}
-            </label>
-            <select
-              id="gaps-days"
-              className="select select-inline"
-              value={gapDays}
-              onChange={(event) => changeGapDays(event.target.value)}
-            >
-              {DAYS_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {t(option.label)}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {gapsError ? <ErrorState message={gapsError} onRetry={retryGaps} /> : null}
-
-        {gapsLoading && !gaps ? (
-          <LoadingState label={t("knowledge.gaps.loading")} />
-        ) : null}
-
-        {gaps && gaps.length === 0 ? (
-          <EmptyState
-            description={t("knowledge.gaps.empty", { days: gapDays })}
-          />
-        ) : null}
-
-        {gaps && gaps.length > 0 ? (
-          <ul className="gap-list">
-            {gaps.map((gap, index) => {
-              const question =
-                gap.sampleQuestion?.trim() || gap.normalizedQuestion?.trim() || "";
-              return (
-                <li className="gap-card" key={`${gap.normalizedQuestion ?? "gap"}:${gap.locale ?? ""}:${index}`}>
-                  <div className="gap-main">
-                    <span className="gap-question">
-                      {question || t("knowledge.gaps.untitled")}
-                    </span>
-                    <span className="meta">
-                      {gap.count === 1
-                        ? t("knowledge.gaps.timesOne", { count: formatNumber(gap.count, locale) })
-                        : t("knowledge.gaps.timesMany", { count: formatNumber(gap.count, locale) })}
-                      {" · "}
-                      {gap.locale === "en"
-                        ? t("config.locale.en")
-                        : gap.locale === "es"
-                          ? t("config.locale.es")
-                          : "—"}
-                      {" · "}
-                      {gap.lastSeen
-                        ? formatDateTime(gap.lastSeen, tenantTimezone, locale)
-                        : "—"}
-                    </span>
-                  </div>
+            {activeConflict ? (
+              <div className="error-box stack" role="alert" aria-live="assertive">
+                <p className="state-title flush">{t("knowledge.conflict.title")}</p>
+                <p className="state-message flush">{t("knowledge.conflict.message")}</p>
+                <div className="stack">
+                  <p className="meta flush">
+                    {t("knowledge.conflict.version", {
+                      date: formatDateTime(activeConflict.serverItem.updatedAt, tenantTimezone, locale),
+                      status: statusLabel(activeConflict.serverItem.status, t),
+                    })}
+                  </p>
+                  <p className="flush">
+                    <strong>{t("knowledge.conflict.question")}</strong>{" "}
+                    {activeConflict.serverItem.question}
+                  </p>
+                  <p className="flush">
+                    <strong>{t("knowledge.conflict.answer")}</strong>{" "}
+                    {activeConflict.serverItem.answer}
+                  </p>
+                  <p className="meta flush">
+                    {t("knowledge.conflict.meta", {
+                      category: activeConflict.serverItem.category,
+                      locale:
+                        activeConflict.serverItem.locale === "en"
+                          ? t("config.locale.en")
+                          : t("config.locale.es"),
+                    })}
+                  </p>
+                </div>
+                <div className="row">
                   <button
                     type="button"
                     className="btn btn-secondary"
-                    disabled={!question || pending}
-                    onClick={() => applyGapAsQuestion(gap)}
+                    disabled={pending}
+                    onClick={adoptCurrentRevision}
                   >
-                    {t("knowledge.gaps.useAsQuestion")}
+                    {t("knowledge.conflict.adopt")}
                   </button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : null}
-      </section>
+                  <button
+                    type="button"
+                    className="btn-link"
+                    disabled={pending}
+                    onClick={loadServerVersion}
+                  >
+                    {t("knowledge.conflict.discard")}
+                  </button>
+                </div>
+              </div>
+            ) : null}
 
-      <hr className="hairline flush" />
+            <form onSubmit={submit} className="stack">
+              <FormErrorSummary ref={errorSummaryRef} issues={issues} />
 
-      <section className="stack">
-        <h2 className="section-title flush">{t("knowledge.saved.title")}</h2>
+              <div className="field-row">
+                <div>
+                  <label className="label" htmlFor="categoria">
+                    {t("knowledge.form.category")}
+                  </label>
+                  <input
+                    id="categoria"
+                    className="input"
+                    value={form.category}
+                    placeholder={t("knowledge.form.categoryPlaceholder")}
+                    disabled={pending}
+                    aria-invalid={issueFor("category") ? true : undefined}
+                    aria-describedby={issueFor("category") ? "err-category" : undefined}
+                    onChange={(event) => setForm({ ...form, category: event.target.value })}
+                  />
+                  {issueFor("category") ? (
+                    <p id="err-category" className="error-text">
+                      {issueFor("category")}
+                    </p>
+                  ) : null}
+                </div>
+                <div>
+                  <label className="label" htmlFor="idioma">
+                    {t("knowledge.form.language")}
+                  </label>
+                  <select
+                    id="idioma"
+                    className="select"
+                    value={form.locale}
+                    disabled={pending}
+                    aria-invalid={issueFor("locale") ? true : undefined}
+                    aria-describedby={issueFor("locale") ? "err-locale" : undefined}
+                    onChange={(event) => setForm({ ...form, locale: event.target.value })}
+                  >
+                    <option value="es">{t("config.locale.es")}</option>
+                    <option value="en">{t("config.locale.en")}</option>
+                  </select>
+                  {issueFor("locale") ? (
+                    <p id="err-locale" className="error-text">
+                      {issueFor("locale")}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
 
-        {items && items.length === 0 ? (
-          <EmptyState description={t("knowledge.saved.empty")} />
-        ) : items ? (
-          <>
-            <div className="table-wrap knowledge-table">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th scope="col">{t("knowledge.table.category")}</th>
-                    <th scope="col">{t("knowledge.table.language")}</th>
-                    <th scope="col">{t("knowledge.table.question")}</th>
-                    <th scope="col">{t("knowledge.table.answer")}</th>
-                    <th scope="col">{t("knowledge.table.status")}</th>
-                    <th scope="col">{t("knowledge.table.actions")}</th>
-                  </tr>
-                </thead>
-                <tbody>
+              <div className="field">
+                <label className="label" htmlFor="pregunta">
+                  {t("knowledge.form.question")}
+                </label>
+                <input
+                  id="pregunta"
+                  ref={questionInputRef}
+                  className="input"
+                  value={form.question}
+                  placeholder={t("knowledge.form.questionPlaceholder")}
+                  disabled={pending}
+                  aria-invalid={issueFor("question") ? true : undefined}
+                  aria-describedby={issueFor("question") ? "err-question" : undefined}
+                  onChange={(event) => setForm({ ...form, question: event.target.value })}
+                />
+                {issueFor("question") ? (
+                  <p id="err-question" className="error-text">
+                    {issueFor("question")}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="field">
+                <label className="label" htmlFor="respuesta">
+                  {t("knowledge.form.answer")}
+                </label>
+                <textarea
+                  id="respuesta"
+                  className="textarea"
+                  value={form.answer}
+                  placeholder={t("knowledge.form.answerPlaceholder")}
+                  disabled={pending}
+                  aria-invalid={issueFor("answer") ? true : undefined}
+                  aria-describedby={issueFor("answer") ? "err-answer" : undefined}
+                  onChange={(event) => setForm({ ...form, answer: event.target.value })}
+                />
+                {issueFor("answer") ? (
+                  <p id="err-answer" className="error-text">
+                    {issueFor("answer")}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="row">
+                <button type="submit" className="btn btn-primary" disabled={pending}>
+                  {pending ? t("knowledge.form.saving") : t("knowledge.form.save")}
+                </button>
+                {form.id ? (
+                  <button
+                    type="button"
+                    className="btn-link"
+                    disabled={pending}
+                    onClick={discardForm}
+                  >
+                    {t("knowledge.form.cancel")}
+                  </button>
+                ) : null}
+              </div>
+            </form>
+          </section>
+            <hr className="hairline flush" />
+          <section className="stack">
+            <h2 className="section-title flush">{t("knowledge.saved.title")}</h2>
+
+            {items && items.length === 0 ? (
+              <EmptyState description={t("knowledge.saved.empty")} />
+            ) : items ? (
+              <>
+                <div className="table-wrap knowledge-table">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th scope="col">{t("knowledge.table.category")}</th>
+                        <th scope="col">{t("knowledge.table.language")}</th>
+                        <th scope="col">{t("knowledge.table.question")}</th>
+                        <th scope="col">{t("knowledge.table.answer")}</th>
+                        <th scope="col">{t("knowledge.table.status")}</th>
+                        <th scope="col">{t("knowledge.table.actions")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {items.map((item) => (
+                        <tr key={item.id}>
+                          <td>{item.category}</td>
+                          <td className="muted">{item.locale === "en" ? t("config.locale.en") : t("config.locale.es")}</td>
+                          <td>{item.question}</td>
+                          <td className="muted">{item.answer}</td>
+                          <td>
+                            <span className={`badge badge-${item.status}`}>
+                              {statusLabel(item.status, t)}
+                            </span>
+                          </td>
+                          <td>{itemActions(item)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <ul className="knowledge-cards" aria-label={t("knowledge.saved.aria")}>
                   {items.map((item) => (
-                    <tr key={item.id}>
-                      <td>{item.category}</td>
-                      <td className="muted">{item.locale === "en" ? t("config.locale.en") : t("config.locale.es")}</td>
-                      <td>{item.question}</td>
-                      <td className="muted">{item.answer}</td>
-                      <td>
+                    <li className="knowledge-card" key={item.id}>
+                      <div className="row-between">
+                        <strong>{item.question}</strong>
                         <span className={`badge badge-${item.status}`}>
                           {statusLabel(item.status, t)}
                         </span>
-                      </td>
-                      <td>{itemActions(item)}</td>
-                    </tr>
+                      </div>
+                      <p className="muted flush">{item.answer}</p>
+                      <p className="meta flush">
+                        {item.category} · {item.locale === "en" ? t("config.locale.en") : t("config.locale.es")}
+                      </p>
+                      <div className="knowledge-card-actions">{itemActions(item)}</div>
+                    </li>
                   ))}
-                </tbody>
-              </table>
+                </ul>
+              </>
+            ) : null}
+          </section>
+            <hr className="hairline flush" />
+            <section
+              data-disabled="true"
+              className="knowledge-upcoming"
+              aria-label={t("knowledge.translation.title")}
+            >
+              <div className="row-between">
+                <h2 className="section-title flush">{t("knowledge.translation.title")}</h2>
+                <span className="badge badge-draft">{t("knowledge.comingSoon")}</span>
+              </div>
+              <p className="meta flush">{t("knowledge.translation.description")}</p>
+            </section>
+          </div>
+        </section>
+      ) : (
+        <section
+          id="knowledge-panel-gaps"
+          role="tabpanel"
+          aria-labelledby="knowledge-tab-gaps"
+          className="assistant-panel"
+        >
+          <div className="stack">
+          <section className="stack">
+            <div className="row-between">
+              <div>
+                <h2 className="section-title flush">{t("knowledge.gaps.title")}</h2>
+                <p className="meta mt-4">{t("knowledge.gaps.description")}</p>
+              </div>
+              <div className="row">
+                <label className="meta" htmlFor="gaps-days">
+                  {t("knowledge.gaps.period")}
+                </label>
+                <select
+                  id="gaps-days"
+                  className="select select-inline"
+                  value={gapDays}
+                  onChange={(event) => changeGapDays(event.target.value)}
+                >
+                  {DAYS_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {t(option.label)}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-            <ul className="knowledge-cards" aria-label={t("knowledge.saved.aria")}>
-              {items.map((item) => (
-                <li className="knowledge-card" key={item.id}>
-                  <div className="row-between">
-                    <strong>{item.question}</strong>
-                    <span className={`badge badge-${item.status}`}>
-                      {statusLabel(item.status, t)}
-                    </span>
-                  </div>
-                  <p className="muted flush">{item.answer}</p>
-                  <p className="meta flush">
-                    {item.category} · {item.locale === "en" ? t("config.locale.en") : t("config.locale.es")}
-                  </p>
-                  <div className="knowledge-card-actions">{itemActions(item)}</div>
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : null}
-      </section>
+
+            {gapsError ? <ErrorState message={gapsError} onRetry={retryGaps} /> : null}
+
+            {gapsLoading && !gaps ? (
+              <LoadingState label={t("knowledge.gaps.loading")} />
+            ) : null}
+
+            {gaps && gaps.length === 0 ? (
+              <EmptyState
+                description={t("knowledge.gaps.empty", { days: gapDays })}
+              />
+            ) : null}
+
+            {gaps && gaps.length > 0 ? (
+              <ul className="gap-list">
+                {gaps.map((gap, index) => {
+                  const question =
+                    gap.sampleQuestion?.trim() || gap.normalizedQuestion?.trim() || "";
+                  return (
+                    <li className="gap-card" key={`${gap.normalizedQuestion ?? "gap"}:${gap.locale ?? ""}:${index}`}>
+                      <div className="gap-main">
+                        <span className="gap-question">
+                          {question || t("knowledge.gaps.untitled")}
+                        </span>
+                        <span className="meta">
+                          {gap.count === 1
+                            ? t("knowledge.gaps.timesOne", { count: formatNumber(gap.count, locale) })
+                            : t("knowledge.gaps.timesMany", { count: formatNumber(gap.count, locale) })}
+                          {" · "}
+                          {gap.locale === "en"
+                            ? t("config.locale.en")
+                            : gap.locale === "es"
+                              ? t("config.locale.es")
+                              : "—"}
+                          {" · "}
+                          {gap.lastSeen
+                            ? formatDateTime(gap.lastSeen, tenantTimezone, locale)
+                            : "—"}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        disabled={!question || pending}
+                        onClick={() => applyGapAsQuestion(gap)}
+                      >
+                        {t("knowledge.gaps.useAsQuestion")}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+          </section>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
