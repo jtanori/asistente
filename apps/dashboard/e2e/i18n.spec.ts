@@ -214,7 +214,7 @@ test("defaults to Spanish, switches to English, persists and keeps unsaved forms
   await expect(page.getByRole("button", { name: "Cuenta" })).toBeVisible();
   await page.getByLabel("Nombre del negocio").fill("Casa Bilingüe");
 
-  const languageGroup = page.getByRole("group", { name: "Idioma" });
+  const languageGroup = page.getByRole("group", { name: "Idioma", exact: true });
   await expect(languageGroup).toBeVisible();
   await languageGroup.getByRole("button", { name: "English" }).click();
 
@@ -238,7 +238,7 @@ test("defaults to Spanish, switches to English, persists and keeps unsaved forms
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
 
-  const englishLanguageGroup = page.getByRole("group", { name: "Language" });
+  const englishLanguageGroup = page.getByRole("group", { name: "Language", exact: true });
   await englishLanguageGroup.getByRole("button", { name: "Español" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
   await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();

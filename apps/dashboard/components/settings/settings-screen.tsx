@@ -29,6 +29,11 @@ const LOCALE_LABEL_KEYS: Record<ConfigLocale, MessageKey> = {
   en: "config.locale.en",
 };
 
+const LANGUAGE_OPTION_KEYS: Record<ConfigLocale, MessageKey> = {
+  es: "language.es",
+  en: "language.en",
+};
+
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
@@ -152,7 +157,7 @@ function AccountSection() {
               aria-pressed={locale === option}
               onClick={() => setLocale(option)}
             >
-              {t(LOCALE_LABEL_KEYS[option])}
+              {t(LANGUAGE_OPTION_KEYS[option])}
             </button>
           ))}
         </div>

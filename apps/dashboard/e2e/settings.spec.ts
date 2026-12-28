@@ -226,7 +226,7 @@ test("settings route renders all target sections with supported fields", async (
   const account = page.locator("#cuenta");
   await expect(account.getByText("Dueño Demo")).toBeVisible();
   await expect(account.getByText("owner@demo.local")).toBeVisible();
-  await expect(account.getByRole("group", { name: "Idioma" })).toBeVisible();
+  await expect(account.getByRole("group", { name: "Idioma", exact: true })).toBeVisible();
   await expect(account.getByRole("link", { name: "Cambiar contraseña" })).toHaveAttribute(
     "href",
     `/cambiar-password?email=${encodeURIComponent("owner@demo.local")}`,
@@ -447,7 +447,7 @@ test("account section switches language, opens legal shell and logs out", async 
   await page.goto("/settings");
 
   const account = page.locator("#cuenta");
-  await account.getByRole("group", { name: "Idioma" }).getByRole("button", { name: "English" }).click();
+  await account.getByRole("group", { name: "Idioma", exact: true }).getByRole("button", { name: "English" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await expect(
