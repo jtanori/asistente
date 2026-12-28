@@ -667,7 +667,7 @@
   "legal.editor.uninitialized": "El contenido inicial aún no está guardado en la base de datos. Guárdalo para poder aprobarlo.",
   "legal.editor.unknownPlaceholders": "Placeholders desconocidos: {keys}. Al guardar serán rechazados.",
   "legal.editor.unresolvedPlaceholders": "Placeholders sin dato (se muestran como [Pendiente] y bloquean la aprobación): {keys}.",
-  "legal.editor.missingDocuments": "Documentos sin contenido: {docs}. Las páginas públicas no mostrarán esos documentos.",
+  "legal.editor.missingDocuments": "Documentos sin contenido: {docs}. Mientras estén vacíos, las páginas públicas usan el contenido semilla del repositorio.",
   "legal.editor.dataTitle": "Datos legales",
   "legal.editor.docsTitle": "Documentos legales",
   "legal.editor.localeEs": "Español (ES)",

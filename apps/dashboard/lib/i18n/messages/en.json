@@ -667,7 +667,7 @@
   "legal.editor.uninitialized": "Initial content is not saved to the database yet. Save it to be able to approve it.",
   "legal.editor.unknownPlaceholders": "Unknown placeholders: {keys}. They will be rejected when saving.",
   "legal.editor.unresolvedPlaceholders": "Placeholders without data (shown as [Pending] and block approval): {keys}.",
-  "legal.editor.missingDocuments": "Documents without content: {docs}. Public pages will not show those documents.",
+  "legal.editor.missingDocuments": "Documents without content: {docs}. While empty, public pages use the repository seed content.",
   "legal.editor.dataTitle": "Legal data",
   "legal.editor.docsTitle": "Legal documents",
   "legal.editor.localeEs": "Spanish (ES)",
