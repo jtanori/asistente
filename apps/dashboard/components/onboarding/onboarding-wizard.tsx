@@ -741,7 +741,7 @@ function BehaviorStep({
         <p className="text-xs text-muted-foreground">
           {t("onboarding.behavior.handoffWebhookNote")}{" "}
           <Link
-            href="/asistente?tab=configuracion"
+            href="/settings#integraciones"
             className="font-medium text-primary underline underline-offset-2"
           >
             {t("preview.goToSettings")}

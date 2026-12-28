@@ -323,6 +323,9 @@ test("new tenant completes guided steps and publishes", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Cómo responderá" }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Ir a Configuración" }),
+  ).toHaveAttribute("href", "/settings#integraciones");
   await page.getByRole("button", { name: "Siguiente" }).click();
 
   await expect(page.getByText("Paso 6 de 7")).toBeVisible();

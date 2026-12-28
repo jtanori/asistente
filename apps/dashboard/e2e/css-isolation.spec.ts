@@ -114,6 +114,14 @@ test("legacy app to change-password navigation swaps to ACME layout cleanly", as
     else if (pathname.endsWith("/dashboard/summary")) body = SUMMARY;
     else if (pathname.endsWith("/conversations")) body = { conversations: [] };
     else if (pathname.endsWith("/leads")) body = { leads: [] };
+    else if (pathname.endsWith("/settings")) {
+      body = {
+        published: null,
+        publishedVersion: null,
+        draft: null,
+        draftVersion: null,
+      };
+    }
     return route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -128,7 +136,10 @@ test("legacy app to change-password navigation swaps to ACME layout cleanly", as
   expect(legacyTokens.legacyAccent).toBe("#c8103e");
 
   await page.getByRole("button", { name: "Cuenta" }).click();
-  await page.getByRole("menuitem", { name: "Cambiar contraseña" }).click();
+  await page.getByRole("menuitem", { name: "Ajustes" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/settings#cuenta`);
+  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+  await page.getByRole("link", { name: "Cambiar contraseña" }).click();
   await expect(page).toHaveURL(`${BASE_URL}/cambiar-password?email=owner%40demo.local`);
   await expect(page.getByRole("heading", { name: "Cambiar contraseña" })).toBeVisible();
   const acmeTokens = await routeTokens(page);

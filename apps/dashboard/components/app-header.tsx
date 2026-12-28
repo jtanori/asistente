@@ -5,11 +5,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n-provider";
 import type { MessageKey } from "@/lib/i18n";
-import { clearAllKnowledgeDrafts } from "@/lib/knowledge-draft";
-import { hardNavigate } from "@/lib/navigation";
 import { useAppShell } from "./app-shell-provider";
 import { HealthIndicator } from "./health-indicator";
-import { useUnsavedChanges } from "./unsaved-changes-provider";
 
 const DESTINATIONS: ReadonlyArray<{ href: string; labelKey: MessageKey }> = [
   { href: "/inbox", labelKey: "nav.inbox" },
@@ -23,18 +20,13 @@ function isActive(pathname: string, href: string): boolean {
 
 export function AppHeader() {
   const pathname = usePathname();
-  const { locale, setLocale, t } = useI18n();
+  const { t } = useI18n();
   const { user } = useAppShell();
-  const { confirmDiscard } = useUnsavedChanges();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   const wordmark = user?.tenantName?.trim() || "Wasistant";
-  const passwordHref = user?.email
-    ? `/cambiar-password?email=${encodeURIComponent(user.email)}`
-    : "/cambiar-password";
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -56,26 +48,6 @@ export function AppHeader() {
       document.removeEventListener("mousedown", onPointerDown);
     };
   }, [menuOpen]);
-
-  async function performLogout() {
-    clearAllKnowledgeDrafts();
-    setLoggingOut(true);
-    try {
-      await fetch("/api/logout", { method: "POST" });
-    } finally {
-      // The form stays editable while /api/logout is pending; clear any draft
-      // written during that window immediately before leaving.
-      clearAllKnowledgeDrafts();
-      hardNavigate("/login");
-    }
-  }
-
-  function logout() {
-    setMenuOpen(false);
-    confirmDiscard(() => {
-      void performLogout();
-    });
-  }
 
   return (
     <>
@@ -124,86 +96,14 @@ export function AppHeader() {
                     <div className="account-email">{user.email}</div>
                   </div>
                 ) : null}
-
-                <div
-                  className="account-language"
-                  role="group"
-                  aria-label={t("header.language")}
-                >
-                  <span className="account-language-label">{t("header.language")}</span>
-                  <div className="account-language-options">
-                    <button
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={locale === "es"}
-                      className="account-item account-language-option"
-                      onClick={() => setLocale("es")}
-                    >
-                      {t("language.es")}
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={locale === "en"}
-                      className="account-item account-language-option"
-                      onClick={() => setLocale("en")}
-                    >
-                      {t("language.en")}
-                    </button>
-                  </div>
-                </div>
-
                 <Link
-                  href={passwordHref}
+                  href="/settings#cuenta"
                   role="menuitem"
                   className="account-item"
                   onClick={() => setMenuOpen(false)}
                 >
-                  {t("header.menu.password")}
+                  {t("header.menu.settings")}
                 </Link>
-                <Link
-                  href="/privacy-policy"
-                  role="menuitem"
-                  className="account-item"
-                  onClick={() => setMenuOpen(false)}
-                >
-                  {t("link.privacy")}
-                </Link>
-                <Link
-                  href="/terms"
-                  role="menuitem"
-                  className="account-item"
-                  onClick={() => setMenuOpen(false)}
-                >
-                  {t("link.terms")}
-                </Link>
-                <Link
-                  href="/data-rights"
-                  role="menuitem"
-                  className="account-item"
-                  onClick={() => setMenuOpen(false)}
-                >
-                  {t("header.menu.dataRights")}
-                </Link>
-                {user?.platformRole ? (
-                  <Link
-                    href="/settings/legal"
-                    role="menuitem"
-                    className="account-item"
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    {t("header.menu.legal")}
-                  </Link>
-                ) : null}
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="account-item account-logout"
-                  onClick={logout}
-                  disabled={loggingOut}
-                >
-                  {loggingOut ? t("header.menu.loggingOut") : t("header.menu.logout")}
-                </button>
               </div>
             ) : null}
           </div>

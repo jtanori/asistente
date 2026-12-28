@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { SettingsScreen } from "@/components/settings/settings-screen";
 
-export default function LegacySettingsPage() {
-  redirect("/asistente?tab=configuracion");
+export default function SettingsPage() {
+  return <SettingsScreen />;
 }
