@@ -1,15 +1,18 @@
 import type { ReactNode } from "react";
-import { AcmeAppShell } from "@/components/home/acme-app-shell";
+import { cookies } from "next/headers";
+import { WasistantShell } from "@/components/shell/wasistant-shell";
 import { AppShellProvider } from "@/components/app-shell-provider";
 import { SessionGuardProvider } from "@/components/session-guard-provider";
 import { UnsavedChangesProvider } from "@/components/unsaved-changes-provider";
 
-export default function AcmeAppLayout({ children }: { children: ReactNode }) {
+export default async function AcmeAppLayout({ children }: { children: ReactNode }) {
+  const cookieStore = await cookies();
+  const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
   return (
     <AppShellProvider>
       <SessionGuardProvider appearance="acme">
         <UnsavedChangesProvider appearance="acme">
-          <AcmeAppShell>{children}</AcmeAppShell>
+          <WasistantShell defaultOpen={defaultOpen}>{children}</WasistantShell>
         </UnsavedChangesProvider>
       </SessionGuardProvider>
     </AppShellProvider>

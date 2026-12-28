@@ -38,9 +38,15 @@ Next.js 15 companion app for the business owner (Spanish UI, phone-friendly).
   Estado del servicio, Cuenta and Avanzado sections. `/settings/legal` renders
   the ACME-UI legal editor in the settings shell (link only for platform
   admin/legal roles) with its own draft/approve workflow; account
-  language, password, legal links and logout live in Settings > Cuenta and the
-  header account menu links there. The former Clients tab is removed from
-  Bandeja and legacy `/conversations` routes are removed.
+  language, password, legal links and logout live in Settings > Cuenta.
+  Authenticated ACME routes use the Wasistant consumer shell around ACME
+  sidebar primitives: 248 px desktop sidebar with a collapsible state, 64 px
+  sticky top bar with health status and a compact account menu (profile/tenant,
+  Settings > Cuenta, change password, logout), mobile off-canvas drawer and
+  bottom navigation. Catalog is visible as a disabled “Próximamente” item
+  until its route and backend exist; there is no global search, notifications
+  or dead Help link. The former Clients tab is removed from Bandeja and legacy
+  `/conversations` routes are removed.
 - Styling: two isolated root layouts. `app/(acme)/layout.tsx` loads `app/acme.css` (canonical `@ab/ui/theme.css`) for ACME routes such as `/login`, `/cambiar-password`, the focused `/onboarding` flow, and public legal pages under `(acme)/(public)` using the unedited ACME `public-pages` block. `app/(legacy)/layout.tsx` loads legacy `app/globals.css` for remaining routes under `(legacy)/(app)`. Navigation between root layouts is a full document transition; remove the legacy layout/globals once all routes migrate (#160).
 - Polling: conversation thread polls every 5s and pauses while the tab is hidden.
 

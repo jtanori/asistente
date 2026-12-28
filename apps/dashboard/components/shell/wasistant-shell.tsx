@@ -1,0 +1,338 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { GuardedLink as Link } from "@/components/guarded-link";
+import { useAppShell } from "@/components/app-shell-provider";
+import { useI18n } from "@/components/i18n-provider";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarTrigger,
+} from "@/components/ui/sidebar";
+import { cn } from "@/lib/utils";
+import type { MessageKey } from "@/lib/i18n";
+import {
+  BookOpen,
+  Home,
+  Inbox,
+  Settings,
+  Sparkles,
+  Users,
+  UtensilsCrossed,
+  type LucideIcon,
+} from "lucide-react";
+import { ShellAccountMenu } from "./shell-account-menu";
+import { ShellHealthIndicator } from "./shell-health-indicator";
+
+type ShellDestination = {
+  href: string;
+  labelKey: MessageKey;
+  icon: LucideIcon;
+};
+
+const PRIMARY_DESTINATIONS: readonly ShellDestination[] = [
+  { href: "/", labelKey: "nav.home", icon: Home },
+  { href: "/inbox", labelKey: "nav.inbox", icon: Inbox },
+  { href: "/leads", labelKey: "clients.title", icon: Users },
+  { href: "/knowledge", labelKey: "knowledge.title", icon: BookOpen },
+  { href: "/assistant", labelKey: "nav.assistant", icon: Sparkles },
+];
+
+const MOBILE_DESTINATIONS = [...PRIMARY_DESTINATIONS];
+const SETTINGS_DESTINATION: ShellDestination = {
+  href: "/settings",
+  labelKey: "settings.title",
+  icon: Settings,
+};
+
+function isActive(pathname: string, href: string): boolean {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function WasistantShell({
+  children,
+  defaultOpen = true,
+}: {
+  children: ReactNode;
+  defaultOpen?: boolean;
+}) {
+  const pathname = usePathname();
+  const { t } = useI18n();
+  const { user, loading, error, refresh } = useAppShell();
+  const wordmark = user?.tenantName?.trim() || "Wasistant";
+  const activeDestination =
+    [...PRIMARY_DESTINATIONS, SETTINGS_DESTINATION].find((destination) =>
+      isActive(pathname, destination.href),
+    ) ?? null;
+
+  return (
+    <SidebarProvider defaultOpen={defaultOpen}>
+      <a
+        href="#contenido"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-(--z-modal) focus:rounded-lg focus:border focus:border-border focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background"
+      >
+        {t("app.skipLink")}
+      </a>
+      <div className="flex h-svh w-full overflow-hidden bg-background text-foreground">
+        <Sidebar>
+          <SidebarHeader>
+            <Link
+              href="/"
+              aria-label={t("header.wordmarkAria", { name: wordmark })}
+              aria-busy={loading || undefined}
+              className="flex min-w-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+            >
+              <span
+                aria-hidden="true"
+                className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary text-xs font-semibold text-primary-foreground"
+              >
+                W
+              </span>
+              <span className="grid min-w-0 group-data-[state=collapsed]:hidden">
+                <span className="truncate text-sm font-semibold leading-tight text-sidebar-foreground">
+                  {wordmark}
+                </span>
+                <span className="truncate text-xs leading-tight text-muted-foreground">
+                  Wasistant
+                </span>
+              </span>
+            </Link>
+            {loading && !user ? (
+              <span role="status" className="sr-only">
+                {t("common.loading")}
+              </span>
+            ) : null}
+          </SidebarHeader>
+          <SidebarContent>
+            {error && !user ? (
+              <div
+                role="alert"
+                className="mx-2 grid gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive group-data-[state=collapsed]:hidden"
+              >
+                <span>{t("shell.error.userLoad")}</span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 w-fit"
+                  onClick={() => {
+                    void refresh();
+                  }}
+                >
+                  {t("common.retry")}
+                </Button>
+              </div>
+            ) : null}
+            <SidebarGroup>
+              <SidebarGroupLabel>{t("nav.sections")}</SidebarGroupLabel>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={isActive(pathname, "/")}
+                    tooltip={t("nav.home")}
+                  >
+                    <Link
+                      href="/"
+                      aria-current={isActive(pathname, "/") ? "page" : undefined}
+                      className="flex items-center gap-2"
+                    >
+                      <Home aria-hidden="true" />
+                      <span className="truncate group-data-[state=collapsed]:hidden">
+                        {t("nav.home")}
+                      </span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={isActive(pathname, "/inbox")}
+                    tooltip={t("nav.inbox")}
+                  >
+                    <Link
+                      href="/inbox"
+                      aria-current={isActive(pathname, "/inbox") ? "page" : undefined}
+                      className="flex items-center gap-2"
+                    >
+                      <Inbox aria-hidden="true" />
+                      <span className="truncate group-data-[state=collapsed]:hidden">
+                        {t("nav.inbox")}
+                      </span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={isActive(pathname, "/leads")}
+                    tooltip={t("clients.title")}
+                  >
+                    <Link
+                      href="/leads"
+                      aria-current={isActive(pathname, "/leads") ? "page" : undefined}
+                      className="flex items-center gap-2"
+                    >
+                      <Users aria-hidden="true" />
+                      <span className="truncate group-data-[state=collapsed]:hidden">
+                        {t("clients.title")}
+                      </span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    type="button"
+                    disabled
+                    tooltip={`${t("nav.catalog")} · ${t("onboarding.status.unavailable")}`}
+                    className="cursor-not-allowed opacity-60"
+                  >
+                    <UtensilsCrossed aria-hidden="true" />
+                    <span className="truncate group-data-[state=collapsed]:hidden">
+                      {t("nav.catalog")}
+                    </span>
+                    <Badge
+                      variant="outline"
+                      className="ml-auto rounded-md group-data-[state=collapsed]:hidden"
+                    >
+                      {t("onboarding.status.unavailable")}
+                    </Badge>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={isActive(pathname, "/knowledge")}
+                    tooltip={t("knowledge.title")}
+                  >
+                    <Link
+                      href="/knowledge"
+                      aria-current={isActive(pathname, "/knowledge") ? "page" : undefined}
+                      className="flex items-center gap-2"
+                    >
+                      <BookOpen aria-hidden="true" />
+                      <span className="truncate group-data-[state=collapsed]:hidden">
+                        {t("knowledge.title")}
+                      </span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={isActive(pathname, "/assistant")}
+                    tooltip={t("nav.assistant")}
+                  >
+                    <Link
+                      href="/assistant"
+                      aria-current={isActive(pathname, "/assistant") ? "page" : undefined}
+                      className="flex items-center gap-2"
+                    >
+                      <Sparkles aria-hidden="true" />
+                      <span className="truncate group-data-[state=collapsed]:hidden">
+                        {t("nav.assistant")}
+                      </span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroup>
+            <SidebarGroup>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={isActive(pathname, "/settings")}
+                    tooltip={t("settings.title")}
+                  >
+                    <Link
+                      href="/settings"
+                      aria-current={
+                        isActive(pathname, "/settings") ? "page" : undefined
+                      }
+                      className="flex items-center gap-2"
+                    >
+                      <Settings aria-hidden="true" />
+                      <span className="truncate group-data-[state=collapsed]:hidden">
+                        {t("settings.title")}
+                      </span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroup>
+          </SidebarContent>
+        </Sidebar>
+        <SidebarInset>
+          <header className="sticky top-0 z-(--z-header) flex h-16 shrink-0 items-center gap-2 border-b border-border bg-background/85 px-4 backdrop-blur-sm">
+            <SidebarTrigger
+              className="shrink-0"
+              messages={{
+                toggleLabel: t("nav.toggleSidebar"),
+                toggleTitle: t("nav.toggleSidebarTitle"),
+              }}
+            />
+            <Separator orientation="vertical" className="h-5" />
+            <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+              {activeDestination ? t(activeDestination.labelKey) : ""}
+            </span>
+            <div className="flex shrink-0 items-center gap-2">
+              <ShellHealthIndicator />
+              <ShellAccountMenu />
+            </div>
+          </header>
+          <main
+            id="contenido"
+            tabIndex={-1}
+            className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto pb-[calc(4rem+env(safe-area-inset-bottom))] outline-none md:pb-0"
+          >
+            {children}
+          </main>
+          <nav
+            aria-label={t("nav.main")}
+            className="fixed inset-x-0 bottom-0 z-(--z-sticky) border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm md:hidden"
+          >
+            <ul className="grid grid-cols-5">
+              {MOBILE_DESTINATIONS.map((destination) => {
+                const active = isActive(pathname, destination.href);
+                const Icon = destination.icon;
+                return (
+                  <li key={destination.href} className="min-w-0">
+                    <Link
+                      href={destination.href}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 px-1 py-2 text-[11px] leading-none transition-colors motion-reduce:transition-none",
+                        active
+                          ? "font-medium text-primary"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      <Icon aria-hidden="true" className="size-4 shrink-0" />
+                      <span className="max-w-full truncate">
+                        {t(destination.labelKey)}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        </SidebarInset>
+      </div>
+    </SidebarProvider>
+  );
+}

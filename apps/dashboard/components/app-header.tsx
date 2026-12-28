@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n-provider";
 import type { MessageKey } from "@/lib/i18n";
 import { useAppShell } from "./app-shell-provider";
+import { useUnsavedChanges } from "./unsaved-changes-provider";
+import { logoutAndRedirect } from "@/lib/logout";
 import { HealthIndicator } from "./health-indicator";
 
 const DESTINATIONS: ReadonlyArray<{ href: string; labelKey: MessageKey }> = [
@@ -24,10 +26,24 @@ export function AppHeader() {
   const { t } = useI18n();
   const { user } = useAppShell();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const { confirmDiscard } = useUnsavedChanges();
   const menuContainerRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   const wordmark = user?.tenantName?.trim() || "Wasistant";
+  const passwordHref = user?.email
+    ? `/cambiar-password?email=${encodeURIComponent(user.email)}`
+    : "/cambiar-password";
+
+  function logout() {
+    if (loggingOut) return;
+    setMenuOpen(false);
+    confirmDiscard(() => {
+      setLoggingOut(true);
+      void logoutAndRedirect();
+    });
+  }
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -105,6 +121,23 @@ export function AppHeader() {
                 >
                   {t("header.menu.settings")}
                 </Link>
+                <Link
+                  href={passwordHref}
+                  role="menuitem"
+                  className="account-item"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {t("header.menu.password")}
+                </Link>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="account-item account-logout"
+                  disabled={loggingOut}
+                  onClick={logout}
+                >
+                  {loggingOut ? t("header.menu.loggingOut") : t("header.menu.logout")}
+                </button>
               </div>
             ) : null}
           </div>

@@ -5,8 +5,16 @@ import { usePathname } from "next/navigation";
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useAppShell } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
+import { WasistantShell } from "@/components/shell/wasistant-shell";
+import { cn } from "@/lib/utils";
 
-export function AcmeSettingsShell({ children }: { children: ReactNode }) {
+export function AcmeSettingsShell({
+  children,
+  defaultOpen = true,
+}: {
+  children: ReactNode;
+  defaultOpen?: boolean;
+}) {
   const pathname = usePathname();
   const { user } = useAppShell();
   const { t } = useI18n();
@@ -14,57 +22,41 @@ export function AcmeSettingsShell({ children }: { children: ReactNode }) {
     pathname === "/settings/legal" || pathname.startsWith("/settings/legal/");
   const canSeeLegal =
     user?.platformRole === "admin" || user?.platformRole === "legal";
-  const wordmark = user?.tenantName?.trim() || "Wasistant";
+
+  const navLinkClass = (active: boolean) =>
+    cn(
+      "rounded-md px-3 py-2 text-sm transition-colors motion-reduce:transition-none",
+      active
+        ? "bg-accent font-medium text-foreground"
+        : "text-muted-foreground hover:bg-accent hover:text-foreground",
+    );
 
   return (
-    <div className="min-h-svh bg-background text-foreground">
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+    <WasistantShell defaultOpen={defaultOpen}>
+      <div className="mx-auto w-full max-w-5xl px-4 py-8">
+        <nav
+          aria-label={t("settings.shell.label")}
+          className="mb-6 flex flex-wrap items-center gap-1 border-b border-border pb-3"
+        >
           <Link
-            href="/inbox"
-            className="text-sm font-semibold text-foreground"
-            aria-label={t("header.wordmarkAria", { name: wordmark })}
+            href="/settings"
+            aria-current={!isLegal ? "page" : undefined}
+            className={navLinkClass(!isLegal)}
           >
-            {wordmark}
+            {t("settings.title")}
           </Link>
-          <nav
-            aria-label={t("settings.shell.label")}
-            className="flex items-center gap-1"
-          >
+          {canSeeLegal ? (
             <Link
-              href="/settings"
-              aria-current={!isLegal ? "page" : undefined}
-              className={
-                !isLegal
-                  ? "rounded-md bg-accent px-3 py-2 text-sm font-medium text-foreground"
-                  : "rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
-              }
+              href="/settings/legal"
+              aria-current={isLegal ? "page" : undefined}
+              className={navLinkClass(isLegal)}
             >
-              {t("settings.title")}
+              {t("header.menu.legal")}
             </Link>
-            {canSeeLegal ? (
-              <Link
-                href="/settings/legal"
-                aria-current={isLegal ? "page" : undefined}
-                className={
-                  isLegal
-                    ? "rounded-md bg-accent px-3 py-2 text-sm font-medium text-foreground"
-                    : "rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
-                }
-              >
-                {t("header.menu.legal")}
-              </Link>
-            ) : null}
-          </nav>
-        </div>
-      </header>
-      <main
-        id="contenido"
-        tabIndex={-1}
-        className="mx-auto w-full max-w-5xl px-4 py-8"
-      >
+          ) : null}
+        </nav>
         {children}
-      </main>
-    </div>
+      </div>
+    </WasistantShell>
   );
 }

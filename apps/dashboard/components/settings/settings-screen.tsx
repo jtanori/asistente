@@ -5,6 +5,7 @@ import { GuardedLink as Link } from "@/components/guarded-link";
 import { useAppShell, useShellHealth } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
 import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
+import { logoutAndRedirect } from "@/lib/logout";
 import { HealthSummaryCard } from "@/components/assistant/health-summary-card";
 import {
   EmptyState,
@@ -13,8 +14,6 @@ import {
   InlineNotice,
   LoadingState,
 } from "@/components/ui";
-import { clearAllKnowledgeDrafts } from "@/lib/knowledge-draft";
-import { hardNavigate } from "@/lib/navigation";
 import {
   CONFIG_LOCALES,
   issueLabel,
@@ -96,20 +95,11 @@ function AccountSection() {
     ? `/cambiar-password?email=${encodeURIComponent(user.email)}`
     : "/cambiar-password";
 
-  async function performLogout() {
-    clearAllKnowledgeDrafts();
-    setLoggingOut(true);
-    try {
-      await fetch("/api/logout", { method: "POST" });
-    } finally {
-      clearAllKnowledgeDrafts();
-      hardNavigate("/login");
-    }
-  }
-
   function logout() {
+    if (loggingOut) return;
     confirmDiscard(() => {
-      void performLogout();
+      setLoggingOut(true);
+      void logoutAndRedirect();
     });
   }
 
