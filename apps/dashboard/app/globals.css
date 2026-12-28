@@ -2004,6 +2004,12 @@ a:hover {
   }
 }
 
+@media (max-width: 640px) {
+  .settings-savebar {
+    bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+}
+
 .input:disabled,
 .select:disabled,
 .textarea:disabled {

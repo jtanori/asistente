@@ -73,7 +73,15 @@ export function SettingsLayout({
       const element = document.getElementById(id);
       if (element) observer.observe(element);
     }
-    return () => observer.disconnect();
+    const frame = window.requestAnimationFrame(() => {
+      const hash = window.location.hash.slice(1);
+      if (!hash || !ids.includes(hash)) return;
+      document.getElementById(hash)?.scrollIntoView({ block: "start" });
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, [sectionIdsKey]);
 
   return (

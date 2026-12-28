@@ -113,33 +113,31 @@ function AccountSection() {
     });
   }
 
-  if (!user) {
-    return loading ? (
-      <LoadingState label={t("common.loading")} />
-    ) : (
-      <ErrorState
-        message={error ?? t("settings.account.loadError")}
-        onRetry={() => {
-          void refresh();
-        }}
-      />
-    );
-  }
-
   return (
     <div className="stack">
       <section className="settings-account-block">
         <h3 className="context-title">{t("settings.account.profile")}</h3>
-        <dl className="context-facts context-facts-compact">
-          <div>
-            <dt>{t("settings.account.name")}</dt>
-            <dd>{user.fullName}</dd>
-          </div>
-          <div>
-            <dt>{t("settings.account.email")}</dt>
-            <dd>{user.email}</dd>
-          </div>
-        </dl>
+        {user ? (
+          <dl className="context-facts context-facts-compact">
+            <div>
+              <dt>{t("settings.account.name")}</dt>
+              <dd>{user.fullName}</dd>
+            </div>
+            <div>
+              <dt>{t("settings.account.email")}</dt>
+              <dd>{user.email}</dd>
+            </div>
+          </dl>
+        ) : loading ? (
+          <LoadingState label={t("common.loading")} />
+        ) : (
+          <ErrorState
+            message={error ?? t("settings.account.loadError")}
+            onRetry={() => {
+              void refresh();
+            }}
+          />
+        )}
       </section>
 
       <section className="settings-account-block">
@@ -253,23 +251,9 @@ export function SettingsScreen() {
     });
   }
 
-  if (error && !config) {
-    return (
-      <div className="stack">
-        <ErrorState message={error} onRetry={retrySettings} />
-      </div>
-    );
-  }
-
-  if (!config) {
-    return loading ? (
-      <LoadingState label={t("settings.loading")} variant="block" />
-    ) : (
-      <EmptyState description={t("settings.empty")} />
-    );
-  }
-
-  const sections: SettingsLayoutSection[] = [
+  const sections: SettingsLayoutSection[] = [];
+  if (config) {
+    sections.push(
     {
       id: "negocio",
       label: t("settings.nav.business"),
@@ -650,12 +634,18 @@ export function SettingsScreen() {
       label: t("settings.nav.status"),
       content: <HealthSummaryCard />,
     },
+    );
+  }
+  sections.push(
     {
       id: "cuenta",
       label: t("settings.nav.account"),
       description: t("settings.section.accountDescription"),
       content: <AccountSection />,
-    },
+    }
+  );
+  if (config) {
+    sections.push(
     {
       id: "avanzado",
       label: t("settings.nav.advanced"),
@@ -696,8 +686,9 @@ export function SettingsScreen() {
           ) : null}
         </div>
       ),
-    },
-  ];
+    }
+    );
+  }
 
   return (
     <SettingsLayout
@@ -720,7 +711,8 @@ export function SettingsScreen() {
       dirtyLabel={t("settings.status.unsaved")}
       navLabel={t("settings.nav.label")}
       headerAside={
-        <>
+        config ? (
+          <>
           <p className="config-status flush" aria-live="polite">
             {settings?.publishedVersion ? (
               <span className="badge badge-published">
@@ -754,11 +746,18 @@ export function SettingsScreen() {
               ? t("settings.actions.publishing")
               : t("settings.actions.publish")}
           </button>
-        </>
+          </>
+        ) : undefined
       }
       feedback={
         <>
-          {error ? <ErrorState message={error} /> : null}
+          {!config && loading && !error ? (
+            <LoadingState label={t("settings.loading")} variant="block" />
+          ) : null}
+          {!config && !loading && !error ? (
+            <EmptyState description={t("settings.empty")} />
+          ) : null}
+          {error ? <ErrorState message={error} onRetry={!config ? retrySettings : undefined} /> : null}
           {jsonError ? <ErrorState message={t("settings.jsonErrorBanner")} /> : null}
           <FormErrorSummary
             ref={errorSummaryRef}

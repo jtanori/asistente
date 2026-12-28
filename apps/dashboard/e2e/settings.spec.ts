@@ -64,6 +64,8 @@ interface SettingsMockState {
   publishValidation?: Array<{ path: string; message: string }>;
   lastDraftPut?: unknown;
   lastPublishPost?: unknown;
+  settingsFailRemaining?: number;
+  meFailRemaining?: number;
 }
 
 function initialState(): SettingsMockState {
@@ -94,6 +96,10 @@ async function mockApi(page: Page, state: SettingsMockState): Promise<void> {
     };
 
     if (path === "me") {
+      if ((state.meFailRemaining ?? 0) > 0) {
+        state.meFailRemaining = (state.meFailRemaining ?? 0) - 1;
+        return json(503, { error: "unavailable" });
+      }
       return json(200, {
         user: {
           id: "user-1",
@@ -122,7 +128,13 @@ async function mockApi(page: Page, state: SettingsMockState): Promise<void> {
       return json(200, { conversations: [] });
     }
     if (path === "leads" && method === "GET") return json(200, { leads: [] });
-    if (path === "settings" && method === "GET") return json(200, state.settings);
+    if (path === "settings" && method === "GET") {
+      if ((state.settingsFailRemaining ?? 0) > 0) {
+        state.settingsFailRemaining = (state.settingsFailRemaining ?? 0) - 1;
+        return json(503, { error: "unavailable" });
+      }
+      return json(200, state.settings);
+    }
     if (path === "settings/draft" && method === "PUT") {
       const body = request.postDataJSON() as { config: Record<string, unknown> };
       state.lastDraftPut = body;
@@ -444,8 +456,17 @@ test("settings form discards, saves draft and guards unsaved changes on navigati
 test("account section switches language, opens legal shell and logs out", async ({ page }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/settings");
+  await page.goto("/settings#cuenta");
 
+  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const el = document.getElementById("cuenta");
+        return el ? el.getBoundingClientRect().top : 9999;
+      }),
+    )
+    .toBeLessThan(200);
   const account = page.locator("#cuenta");
   await account.getByRole("group", { name: "Idioma", exact: true }).getByRole("button", { name: "English" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
@@ -480,6 +501,51 @@ test("account section switches language, opens legal shell and logs out", async 
   await page.locator("#cuenta").getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(`${BASE_URL}/login`);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+});
+
+test("account controls remain available when settings and profile fail to load", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.settingsFailRemaining = 1;
+  state.meFailRemaining = 1;
+  await mockApi(page, state);
+  await page.goto("/settings");
+
+  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "No se pudo cargar la configuración." }),
+  ).toBeVisible();
+  const languageGroup = page.getByRole("group", { name: "Idioma", exact: true });
+  await expect(languageGroup).toBeVisible();
+  await expect(page.getByRole("button", { name: "Salir" })).toBeVisible();
+  await languageGroup.getByRole("button", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+});
+
+test("settings mobile savebar stays above bottom navigation", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/settings");
+
+  await page.getByLabel("Nombre del negocio").fill("Casa Móvil");
+  const savebar = page.locator('[data-slot="settings-layout-savebar"]');
+  await expect(savebar).toBeVisible();
+  const overlaps = await page.evaluate(() => {
+    const save = document
+      .querySelector('[data-slot="settings-layout-savebar"]')
+      ?.getBoundingClientRect();
+    const nav = document.querySelector(".bottom-nav")?.getBoundingClientRect();
+    if (!save || !nav) return false;
+    return save.bottom > nav.top;
+  });
+  expect(overlaps).toBe(false);
+  const noOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  );
+  expect(noOverflow).toBe(true);
 });
 
 test("legal content links stay hidden for non-platform roles", async ({ page }) => {
