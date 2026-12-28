@@ -114,6 +114,29 @@ async function mockApi(page: Page, state: PreviewMockState): Promise<void> {
       });
       return;
     }
+    if (path === "dashboard/summary") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          openConversations: 0,
+          automatedConversations: 0,
+          activeHandoffs: 0,
+          newLeads: 0,
+          failedMessages: 0,
+          lastEventAt: null,
+        }),
+      });
+      return;
+    }
+    if (path === "knowledge" && method === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ items: [] }),
+      });
+      return;
+    }
     if (path === "settings" && method === "GET") {
       await route.fulfill({
         status: 200,
@@ -164,6 +187,11 @@ test.beforeEach(async ({ page }) => {
     { name: "ab_token", value: "e2e-session", url: BASE_URL },
   ]);
 });
+
+async function openPreviewRoute(page: Page) {
+  await page.goto("/assistant?preview=1");
+  await expect(page.getByRole("dialog")).toBeVisible();
+}
 
 test("preview tab sends questions with history, shows metadata and resets", async ({ page }) => {
   const state = initialState();
@@ -217,18 +245,17 @@ test("preview tab sends questions with history, shows metadata and resets", asyn
     },
   ];
   await mockApi(page, state);
-  await page.goto("/asistente?tab=probar");
+  await page.goto("/assistant");
+  await page.getByRole("button", { name: "Probar asistente" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
 
-  await expect(page.getByRole("link", { name: "Probar" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-  await expect(page.getByRole("heading", { name: "Probar asistente" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Probar asistente" })).toBeVisible();
   await expect(
-    page.getByText("Simulación local: no se envía por WhatsApp ni se guarda la conversación."),
+    dialog.getByText("Simulación local: no se envía por WhatsApp ni se guarda la conversación."),
   ).toBeVisible();
   await expect(
-    page.getByText("Para probar cambios sin guardar, guarda primero un borrador en Configuración."),
+    dialog.getByText("Para probar cambios sin guardar, guarda primero un borrador en Asistente."),
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Hola", exact: true }).click();
@@ -304,19 +331,20 @@ test("preview shows a clear notice instead of a fake reply when assistant is dis
     },
   ];
   await mockApi(page, state);
-  await page.goto("/asistente?tab=probar");
+  await openPreviewRoute(page);
 
   await page.getByLabel("Pregunta de prueba").fill("Hola");
   await page.getByRole("button", { name: "Enviar" }).click();
 
   const notice = page.locator('[data-preview-role="notice"]');
   await expect(notice).toContainText("El asistente está desactivado en la configuración.");
-  await expect(notice.getByRole("link", { name: "Ir a Configuración" })).toHaveAttribute(
-    "href",
-    "/asistente?tab=configuracion",
-  );
+  const settingsLink = notice.getByRole("link", { name: "Ir a Asistente" });
+  await expect(settingsLink).toHaveAttribute("href", "/assistant?tab=personalidad");
   await expect(page.locator('[data-preview-role="assistant"]')).toHaveCount(0);
   await expect(page.getByText("Usando configuración publicada")).toBeVisible();
+  await settingsLink.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=personalidad`);
 });
 
 test("preview maps 500/429/409 errors and retries the last attempt", async ({ page }) => {
@@ -328,7 +356,7 @@ test("preview maps 500/429/409 errors and retries the last attempt", async ({ pa
     { status: 409, body: { error: "config_unavailable" } },
   ];
   await mockApi(page, state);
-  await page.goto("/asistente?tab=probar");
+  await openPreviewRoute(page);
 
   await page.getByLabel("Pregunta de prueba").fill("¿Hay kayaks?");
   await page.getByRole("button", { name: "Enviar" }).click();
@@ -369,7 +397,7 @@ test("preview disables sending while pending", async ({ page }) => {
     },
   ];
   await mockApi(page, state);
-  await page.goto("/asistente?tab=probar");
+  await openPreviewRoute(page);
 
   await page.getByLabel("Pregunta de prueba").fill("Hola");
   await page.getByRole("button", { name: "Enviar" }).click();
@@ -401,7 +429,7 @@ test("preview is usable on mobile without horizontal overflow", async ({ page })
     },
   ];
   await mockApi(page, state);
-  await page.goto("/asistente?tab=probar");
+  await openPreviewRoute(page);
 
   await page.getByLabel("Pregunta de prueba").fill("¿A qué hora es el check-in?");
   await page.getByRole("button", { name: "Enviar" }).click();
@@ -413,26 +441,72 @@ test("preview is usable on mobile without horizontal overflow", async ({ page })
   expect(noOverflow).toBe(true);
 });
 
-test("settings unsaved guard offers save draft and test for the Probar destination", async ({
+test("preview overlay opens from home and assistant and closes with Escape or close button", async ({
   page,
 }) => {
   const state = initialState();
   await mockApi(page, state);
-  await page.goto("/asistente?tab=configuracion");
+  await page.goto("/");
 
-  await page.getByLabel("Tono").selectOption("formal");
-  await page.getByRole("link", { name: "Probar" }).click();
-  const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
+  const homeTrigger = page.getByRole("button", { name: "Probar asistente" });
+  await expect(homeTrigger).toBeVisible();
+  await homeTrigger.click();
+  const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  await expect(
-    dialog.getByRole("button", { name: "Guardar borrador y probar" }),
-  ).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Descartar y probar" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Probar asistente" })).toBeVisible();
+  await expect(dialog.getByLabel("Pregunta de prueba")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(homeTrigger).toBeFocused();
 
-  await dialog.getByRole("button", { name: "Guardar borrador y probar" }).click();
+  await page.goto("/assistant");
+  const assistantTrigger = page.getByRole("button", { name: "Probar asistente" });
+  await assistantTrigger.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("button", { name: "Cerrar" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(assistantTrigger).toBeFocused();
+});
+
+test("assistant preview overlay asks to save draft before testing dirty edits", async ({
+  page,
+}) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/assistant?tab=personalidad");
+
+  await expect(page.getByLabel("Tono")).toBeVisible();
+  await page.getByLabel("Tono").selectOption("formal");
+  await page.getByRole("button", { name: "Probar asistente" }).click();
+  const discardDialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
+  await expect(discardDialog).toBeVisible();
+  await expect(
+    discardDialog.getByRole("button", { name: "Guardar borrador y probar" }),
+  ).toBeVisible();
+  await expect(
+    discardDialog.getByRole("button", { name: "Descartar y probar" }),
+  ).toBeVisible();
+
+  await discardDialog.getByRole("button", { name: "Seguir editando" }).click();
+  await expect(discardDialog).toHaveCount(0);
+  await expect(page.getByLabel("Pregunta de prueba")).toHaveCount(0);
+  await expect(page.getByLabel("Tono")).toHaveValue("formal");
+  expect(state.lastDraftPut).toBeUndefined();
+
+  await page.getByRole("button", { name: "Probar asistente" }).click();
+  await discardDialog.getByRole("button", { name: "Guardar borrador y probar" }).click();
   await expect.poll(() => state.lastDraftPut).toBeTruthy();
   const draftBody = state.lastDraftPut as { config: Record<string, unknown> };
   expect(draftBody.config.assistant).toMatchObject({ tone: "formal" });
-  await expect(page).toHaveURL(/\/asistente\?tab=probar/);
-  await expect(page.getByRole("heading", { name: "Probar asistente" })).toBeVisible();
+
+  const sheet = page.getByRole("dialog", { name: "Probar asistente" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByLabel("Pregunta de prueba").fill("Hola");
+  await sheet.getByRole("button", { name: "Enviar" }).click();
+  await expect(sheet.locator('[data-preview-role="assistant"]')).toContainText(
+    "Respuesta de prueba",
+  );
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByLabel("Tono")).toHaveValue("formal");
 });

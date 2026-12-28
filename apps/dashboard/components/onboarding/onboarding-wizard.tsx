@@ -371,7 +371,7 @@ function KnowledgeStep({
               href="/knowledge"
               className="font-medium text-primary underline underline-offset-2"
             >
-              {t("assistant.tabs.knowledge")}
+              {t("knowledge.title")}
             </Link>
             .
           </p>
@@ -1035,7 +1035,7 @@ export function OnboardingWizard({
       router.replace("/");
       return;
     }
-    router.push("/asistente?tab=resumen");
+    router.push("/");
   }
 
   async function createFaq(event: React.FormEvent): Promise<void> {
@@ -1313,7 +1313,7 @@ export function OnboardingWizard({
               </Button>
             ) : (
               <Link
-                href="/asistente?tab=resumen"
+                href="/"
                 className={buttonVariants({ variant: "ghost", size: "sm" })}
               >
                 {t("onboarding.backToSummary")}
@@ -1738,7 +1738,7 @@ export function OnboardingWizard({
                             {t("onboarding.publish.goToInbox")}
                           </a>
                           <a
-                            href="/asistente?tab=probar"
+                            href="/assistant?preview=1"
                             className={buttonVariants({ variant: "secondary" })}
                           >
                             {t("onboarding.publish.testAssistant")}

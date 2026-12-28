@@ -237,7 +237,7 @@ export function UnsavedChangesProvider({
 
   const saveDraft = pending?.saveDraft;
   const targetIsProbar = Boolean(
-    pending?.target && /(?:^|[?&])tab=probar(?:&|$)/.test(pending.target),
+    pending?.target && /(?:^|[?&])preview=1(?:&|$)/.test(pending.target),
   );
 
   async function saveAndContinue() {

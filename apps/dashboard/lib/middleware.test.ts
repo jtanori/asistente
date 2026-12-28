@@ -107,7 +107,7 @@ describe("dashboard middleware onboarding gate", () => {
     mockOnboardingStatus(false);
     for (const path of [
       "/onboarding?step=4",
-      "/asistente?tab=resumen",
+      "/assistant",
       "/settings",
       "/settings/legal",
       "/inbox",
@@ -140,7 +140,7 @@ describe("dashboard middleware onboarding gate", () => {
 
   it("allows protected pages when onboarding is complete", async () => {
     const fetchMock = mockOnboardingStatus(true);
-    for (const path of ["/", "/inbox", "/onboarding?step=4", "/asistente", "/knowledge", "/settings"]) {
+    for (const path of ["/", "/inbox", "/onboarding?step=4", "/assistant", "/knowledge", "/settings"]) {
       const response = await middleware(request(path, "token"));
       expect(response.status, path).toBe(200);
       expect(response.headers.get("location"), path).toBeNull();
@@ -165,7 +165,7 @@ describe("dashboard middleware onboarding gate", () => {
       ),
     ).toBe(ONBOARDING_ROOT_HEADER_VALUE);
 
-    const other = await middleware(request("/asistente", "token"));
+    const other = await middleware(request("/assistant", "token"));
     expect(other.status).toBe(307);
     expect(other.headers.get("location")).toBe("http://localhost/");
   });
@@ -175,7 +175,7 @@ describe("dashboard middleware onboarding gate", () => {
       "fetch",
       vi.fn(async () => ({ ok: false, json: async () => null })),
     );
-    const nonOk = await middleware(request("/asistente", "token"));
+    const nonOk = await middleware(request("/assistant", "token"));
     expect(nonOk.status).toBe(307);
     expect(nonOk.headers.get("location")).toBe("http://localhost/");
 
@@ -183,7 +183,7 @@ describe("dashboard middleware onboarding gate", () => {
       "fetch",
       vi.fn(async () => ({ ok: true, json: async () => ({ complete: "yes" }) })),
     );
-    const malformed = await middleware(request("/asistente", "token"));
+    const malformed = await middleware(request("/assistant", "token"));
     expect(malformed.status).toBe(307);
     expect(malformed.headers.get("location")).toBe("http://localhost/");
   });

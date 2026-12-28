@@ -24,10 +24,13 @@ Next.js 15 companion app for the business owner (Spanish UI, phone-friendly).
   Deploy the API before the dashboard so the status endpoint exists first.
 - Screens: `/login`, `/cambiar-password`, `/onboarding`, `/privacy-policy`,
   `/terms`, `/data-rights`, `/` (Inicio), `/inbox` (Bandeja),
-  `/leads`, `/knowledge`, `/settings`. `/` is the ACME Home/Inicio page with
+  `/leads`, `/knowledge`, `/settings`, `/assistant`. `/` is the ACME Home/Inicio page with
   real summary/health/onboarding data and `/inbox` quick links; `/inbox` is the
   canonical Bandeja route;
-  `/leads` is a real page rendering the current clients/leads view (list,
+  `/assistant` is the ACME behavior configuration page with Personalidad,
+  Reservas, Atención humana and Si no sabe tabs plus the shared Probar
+  asistente sheet overlay (also available from `/`). `/leads` is a real page
+  rendering the current clients/leads view (list,
   detail, status updates, and conversation linking); `/knowledge` is a real
   page with `Preguntas` and `Por enseñar` views while `Información y políticas`
   and ES/EN translation review are marked coming soon; `/settings` is a real

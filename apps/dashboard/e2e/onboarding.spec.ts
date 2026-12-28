@@ -365,7 +365,7 @@ test("new tenant completes guided steps and publishes", async ({ page }) => {
   );
   await expect(
     page.getByRole("link", { name: "Probar asistente" }),
-  ).toHaveAttribute("href", "/asistente?tab=probar");
+  ).toHaveAttribute("href", "/assistant?preview=1");
   const publishRequest = state.requests.find(
     (entry) => entry.method === "POST" && entry.path === "settings/publish",
   );
@@ -436,12 +436,12 @@ test("step navigation saves a dirty draft and resumes it after reload", async ({
   );
 });
 
-test("summary banner shows onboarding progress and links to next step", async ({
+test("home banner shows onboarding progress and links to next step", async ({
   page,
 }) => {
   const state = seededState();
   await mockApi(page, state);
-  await page.goto("/asistente");
+  await page.goto("/");
 
   await expect(page.getByText("Puesta en marcha · 6/7 pasos")).toBeVisible();
   await expect(
@@ -457,14 +457,15 @@ test("dirty wizard asks to save draft before leaving via focused shell link", as
   await page.goto("/onboarding?step=1");
 
   await page.getByLabel("Nombre del negocio").fill("Casa Sin Guardar");
-  await page.getByRole("link", { name: "Volver a Resumen" }).click();
+  await page.getByRole("link", { name: "Volver a Inicio" }).click();
   const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Guardar borrador y salir" }).click();
   await expect.poll(() =>
     state.requests.some((entry) => entry.path === "settings/draft"),
   ).toBe(true);
-  await expect(page).toHaveURL(/\/asistente(?:\?tab=resumen)?$/);
+  await expect(page).toHaveURL(`${BASE_URL}/`);
+  await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
 });
 
 test("review step derives saved-incomplete, ready-not-connected and live states from real data", async ({

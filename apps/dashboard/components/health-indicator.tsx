@@ -29,7 +29,7 @@ export function HealthIndicator() {
 
   return (
     <Link
-      href="/asistente?tab=resumen#salud"
+      href="/#salud"
       className={`health-indicator health-${tone}`}
       aria-label={ariaLabel}
     >

@@ -1,0 +1,454 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { GuardedLink as Link } from "@/components/guarded-link";
+import { useI18n } from "@/components/i18n-provider";
+import {
+  OnboardingErrorState,
+  OnboardingErrorSummary,
+  OnboardingLoading,
+  UnsupportedBlock,
+} from "@/components/onboarding/onboarding-ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FormField } from "@/components/ui/form-field";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
+import { useTenantConfigDraft } from "@/components/settings/use-tenant-config";
+import {
+  issueLabel,
+  type AssistantFallback,
+  type AssistantTone,
+  type LeadField,
+  type TenantConfig,
+} from "@/lib/config-model";
+import { ASSISTANT_TABS, type AssistantTab } from "@/lib/assistant-tabs";
+import type { MessageKey } from "@/lib/i18n";
+
+const TONE_OPTIONS: Array<{ value: AssistantTone; labelKey: MessageKey }> = [
+  { value: "friendly", labelKey: "config.tone.friendly" },
+  { value: "formal", labelKey: "config.tone.formal" },
+  { value: "concise", labelKey: "config.tone.concise" },
+];
+
+const FALLBACK_OPTIONS: Array<{ value: AssistantFallback; labelKey: MessageKey }> = [
+  { value: "human_handoff", labelKey: "config.fallback.humanHandoff" },
+  { value: "polite_decline", labelKey: "config.fallback.politeDecline" },
+];
+
+const SUPPORTED_MODULE_OPTIONS: Array<{
+  key: keyof TenantConfig["modules"];
+  labelKey: MessageKey;
+}> = [
+  { key: "faq", labelKey: "config.module.faq" },
+  { key: "leadCapture", labelKey: "config.module.leadCapture" },
+  { key: "humanHandoff", labelKey: "config.module.humanHandoff" },
+];
+
+const LEAD_FIELD_OPTIONS: Array<{ key: LeadField; labelKey: MessageKey }> = [
+  { key: "name", labelKey: "leadField.name" },
+  { key: "service", labelKey: "leadField.service" },
+  { key: "date", labelKey: "leadField.date" },
+  { key: "partySize", labelKey: "leadField.partySize" },
+];
+
+export function AssistantConfig({
+  activeTab,
+  onTabChange,
+}: {
+  activeTab: AssistantTab;
+  onTabChange: (tab: AssistantTab) => void;
+}) {
+  const { t } = useI18n();
+  const {
+    settings,
+    config,
+    issues,
+    notice,
+    error,
+    loading,
+    pending,
+    dirty,
+    disabled,
+    errorFor,
+    updateConfig,
+    retrySettings,
+    save,
+  } = useTenantConfigDraft();
+  const errorSummaryRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (issues.length > 0) errorSummaryRef.current?.focus();
+  }, [issues]);
+
+  if (error && !config) {
+    return <OnboardingErrorState message={error} onRetry={retrySettings} />;
+  }
+
+  if (!config) {
+    return <OnboardingLoading label={loading ? t("settings.loading") : t("settings.empty")} />;
+  }
+
+  function toggleLeadField(field: LeadField, checked: boolean) {
+    updateConfig((draft) => {
+      const current = draft.lead.requiredFields;
+      if (checked) {
+        if (!current.includes(field)) draft.lead.requiredFields = [...current, field];
+      } else {
+        draft.lead.requiredFields = current.filter((value) => value !== field);
+      }
+    });
+  }
+
+  return (
+    <div className="grid min-w-0 gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="grid gap-2">
+          <p className="text-sm text-muted-foreground">{t("settings.description")}</p>
+          <div className="flex flex-wrap items-center gap-2" aria-live="polite">
+            {settings?.publishedVersion ? (
+              <Badge variant="success">
+                {t("settings.status.publishedVersion", {
+                  version: settings.publishedVersion,
+                })}
+              </Badge>
+            ) : (
+              <Badge variant="secondary">{t("settings.status.unpublished")}</Badge>
+            )}
+            {settings?.draftVersion ? (
+              <Badge variant="warning">
+                {t("settings.status.draftVersion", {
+                  version: settings.draftVersion,
+                })}
+              </Badge>
+            ) : null}
+            {dirty ? <Badge variant="warning">{t("settings.status.unsaved")}</Badge> : null}
+          </div>
+        </div>
+      </div>
+
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <OnboardingErrorSummary
+        ref={errorSummaryRef}
+        issues={issues}
+        title={t("settings.issues.title")}
+        ariaLabel={t("settings.issues.aria")}
+        formatIssue={(issue) => issueLabel(issue, t)}
+      />
+
+      <Tabs
+        value={activeTab}
+        className="min-w-0"
+        onValueChange={(value) => onTabChange(value as AssistantTab)}
+      >
+        <TabsList
+          variant="underline"
+          className="w-full max-w-full overflow-x-auto"
+          aria-label={t("assistant.tabs.label")}
+        >
+          {ASSISTANT_TABS.map((tab) => (
+            <TabsTrigger key={tab.id} value={tab.id}>
+              {t(tab.labelKey)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        <TabsContent value="personalidad">
+          <Card className="min-w-0">
+            <CardContent className="grid min-w-0 gap-4 pt-6">
+              <div className="grid gap-2">
+                <label
+                  htmlFor="assistant-enabled"
+                  className="flex cursor-pointer items-center gap-2 text-sm"
+                >
+                  <Checkbox
+                    id="assistant-enabled"
+                    checked={config.assistant.enabled}
+                    disabled={disabled}
+                    onCheckedChange={(value) => {
+                      const checked = value === true;
+                      updateConfig((draft) => {
+                        draft.assistant.enabled = checked;
+                      });
+                    }}
+                  />
+                  <span>{t("settings.assistant.enabled")}</span>
+                </label>
+                <label
+                  htmlFor="assistant-auto-reply"
+                  className="flex cursor-pointer items-center gap-2 text-sm"
+                >
+                  <Checkbox
+                    id="assistant-auto-reply"
+                    checked={config.assistant.autoReplyEnabled}
+                    disabled={disabled}
+                    onCheckedChange={(value) => {
+                      const checked = value === true;
+                      updateConfig((draft) => {
+                        draft.assistant.autoReplyEnabled = checked;
+                      });
+                    }}
+                  />
+                  <span>{t("settings.assistant.autoReply")}</span>
+                </label>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField label={t("settings.assistant.tone")}>
+                  <Select
+                    value={config.assistant.tone}
+                    disabled={disabled}
+                    onChange={(event) => {
+                      const value = event.target.value as AssistantTone;
+                      updateConfig((draft) => {
+                        draft.assistant.tone = value;
+                      });
+                    }}
+                  >
+                    {TONE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {t(option.labelKey)}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+
+                <FormField
+                  label={t("settings.assistant.maxReplyLength")}
+                  error={errorFor("assistant.maxReplyLength")}
+                >
+                  <Input
+                    type="number"
+                    min={100}
+                    max={4000}
+                    value={
+                      Number.isFinite(config.assistant.maxReplyLength)
+                        ? config.assistant.maxReplyLength
+                        : ""
+                    }
+                    disabled={disabled}
+                    onChange={(event) => {
+                      const value = Number(event.target.value);
+                      updateConfig((draft) => {
+                        draft.assistant.maxReplyLength = Number.isFinite(value)
+                          ? value
+                          : Number.NaN;
+                      });
+                    }}
+                  />
+                </FormField>
+              </div>
+
+              <div className="grid gap-2">
+                <p className="text-sm font-medium">{t("settings.section.capabilities")}</p>
+                {SUPPORTED_MODULE_OPTIONS.map((option) => {
+                  const inputId = `assistant-module-${option.key}`;
+                  return (
+                    <label
+                      key={option.key}
+                      htmlFor={inputId}
+                      className="flex cursor-pointer items-center gap-2 text-sm"
+                    >
+                      <Checkbox
+                        id={inputId}
+                        checked={config.modules[option.key]}
+                        disabled={disabled}
+                        aria-invalid={errorFor(`modules.${option.key}`) ? true : undefined}
+                        onCheckedChange={(value) => {
+                          const checked = value === true;
+                          updateConfig((draft) => {
+                            draft.modules[option.key] = checked;
+                          });
+                        }}
+                      />
+                      <span>{t(option.labelKey)}</span>
+                    </label>
+                  );
+                })}
+                <p className="text-xs text-muted-foreground">
+                  {t("onboarding.behavior.verticalModulesNote")}
+                </p>
+                <UnsupportedBlock
+                  title={t("assistant.unsupported.restaurantFieldsTitle")}
+                  description={t("assistant.unsupported.restaurantFieldsDescription")}
+                  badgeLabel={t("onboarding.status.unavailable")}
+                />
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="reservas">
+          <Card className="min-w-0">
+            <CardContent className="grid min-w-0 gap-4 pt-6">
+              <p className="text-sm font-medium">{t("settings.leadFieldsLegend")}</p>
+              <div className="flex flex-wrap gap-x-6 gap-y-2">
+                {LEAD_FIELD_OPTIONS.map((option) => {
+                  const inputId = `assistant-lead-field-${option.key}`;
+                  return (
+                    <label
+                      key={option.key}
+                      htmlFor={inputId}
+                      className="flex cursor-pointer items-center gap-2 text-sm"
+                    >
+                      <Checkbox
+                        id={inputId}
+                        checked={config.lead.requiredFields.includes(option.key)}
+                        disabled={disabled}
+                        onCheckedChange={(value) =>
+                          toggleLeadField(option.key, value === true)
+                        }
+                      />
+                      <span>{t(option.labelKey)}</span>
+                    </label>
+                  );
+                })}
+              </div>
+              {errorFor("lead.requiredFields") ? (
+                <p className="text-xs text-destructive">
+                  {errorFor("lead.requiredFields")}
+                </p>
+              ) : null}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="atencion-humana">
+          <Card className="min-w-0">
+            <CardContent className="grid min-w-0 gap-4 pt-6">
+              <div className="grid gap-2">
+                <label
+                  htmlFor="assistant-handoff-enabled"
+                  className="flex cursor-pointer items-center gap-2 text-sm"
+                >
+                  <Checkbox
+                    id="assistant-handoff-enabled"
+                    checked={config.handoff.enabled}
+                    disabled={disabled}
+                    onCheckedChange={(value) => {
+                      const checked = value === true;
+                      updateConfig((draft) => {
+                        draft.handoff.enabled = checked;
+                      });
+                    }}
+                  />
+                  <span>{t("settings.handoff.enabled")}</span>
+                </label>
+                <label
+                  htmlFor="assistant-handoff-hours"
+                  className="flex cursor-pointer items-center gap-2 text-sm"
+                >
+                  <Checkbox
+                    id="assistant-handoff-hours"
+                    checked={config.handoff.businessHoursOnly}
+                    disabled={disabled}
+                    onCheckedChange={(value) => {
+                      const checked = value === true;
+                      updateConfig((draft) => {
+                        draft.handoff.businessHoursOnly = checked;
+                      });
+                    }}
+                  />
+                  <span>{t("settings.handoff.businessHoursOnly")}</span>
+                </label>
+                {errorFor("handoff.enabled") ? (
+                  <p className="text-xs text-destructive">
+                    {errorFor("handoff.enabled")}
+                  </p>
+                ) : null}
+              </div>
+
+              <p className="text-xs text-muted-foreground">
+                {t("settings.handoff.help")}{" "}
+                <Link
+                  href="/settings#integraciones"
+                  className="font-medium text-primary underline underline-offset-2"
+                >
+                  {t("settings.nav.integrations")}
+                </Link>
+                .
+              </p>
+
+              <UnsupportedBlock
+                title={t("assistant.unsupported.safetyTitle")}
+                description={t("assistant.unsupported.safetyDescription")}
+                badgeLabel={t("onboarding.status.unavailable")}
+              />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="si-no-sabe">
+          <Card className="min-w-0">
+            <CardContent className="grid min-w-0 gap-4 pt-6">
+              <FormField
+                label={t("settings.assistant.fallback")}
+                hint={t("assistant.fallbackHelp")}
+                error={errorFor("assistant.fallback")}
+              >
+                <Select
+                  value={config.assistant.fallback}
+                  disabled={disabled}
+                  onChange={(event) => {
+                    const value = event.target.value as AssistantFallback;
+                    updateConfig((draft) => {
+                      draft.assistant.fallback = value;
+                    });
+                  }}
+                >
+                  {FALLBACK_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {t(option.labelKey)}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      {notice ? (
+        <Alert variant="success">
+          <AlertDescription>{notice}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={disabled}
+          onClick={() => {
+            void save(false);
+          }}
+        >
+          {pending === "draft" ? t("settings.actions.savingDraft") : t("settings.actions.saveDraft")}
+        </Button>
+        <Button
+          type="button"
+          disabled={disabled}
+          onClick={() => {
+            void save(true);
+          }}
+        >
+          {pending === "publish" ? t("settings.actions.publishing") : t("settings.actions.publish")}
+        </Button>
+      </div>
+    </div>
+  );
+}

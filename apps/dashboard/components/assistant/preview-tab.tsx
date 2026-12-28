@@ -181,10 +181,12 @@ function ResponseMeta({
 
 export function PreviewTab({
   embedded = false,
+  hideSubtitle = false,
   onPreviewSuccess,
   variant = "legacy",
 }: {
   embedded?: boolean;
+  hideSubtitle?: boolean;
   onPreviewSuccess?: () => void;
   variant?: "legacy" | "acme";
 } = {}) {
@@ -330,9 +332,11 @@ export function PreviewTab({
             {embedded ? null : (
               <h2 className="text-base font-semibold">{t("preview.title")}</h2>
             )}
-            <p className="text-xs text-muted-foreground">
-              {t("preview.subtitle")}
-            </p>
+            {hideSubtitle ? null : (
+              <p className="text-xs text-muted-foreground">
+                {t("preview.subtitle")}
+              </p>
+            )}
           </div>
           <Button
             type="button"
@@ -469,14 +473,14 @@ export function PreviewTab({
                       {skipNoticeText(entry.skipReason, t)}
                     </AlertDescription>
                     <Link
-                      href="/asistente?tab=configuracion"
+                      href="/assistant?tab=personalidad"
                       className={buttonVariants({
                         variant: "secondary",
                         size: "sm",
                         className: "mt-2 w-fit",
                       })}
                     >
-                      {t("preview.goToSettings")}
+                      {t("preview.goToAssistant")}
                     </Link>
                   </Alert>
                 </div>
@@ -685,10 +689,10 @@ export function PreviewTab({
                 <div className="preview-skip-box">
                   <p className="flush">{skipNoticeText(entry.skipReason, t)}</p>
                   <Link
-                    href="/asistente?tab=configuracion"
+                    href="/assistant?tab=personalidad"
                     className="btn btn-secondary mt-8"
                   >
-                    {t("preview.goToSettings")}
+                    {t("preview.goToAssistant")}
                   </Link>
                 </div>
               </div>
