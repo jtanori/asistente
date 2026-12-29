@@ -34,8 +34,9 @@ Next.js 15 companion app for the business owner (Spanish UI, phone-friendly).
   single-locale pairs), exposes ES/EN pair editing with missing-translation
   states, and enables `Información y políticas` over the structured
   TenantConfig hours/policies contract. `/leads` is a real page
-  rendering the current clients/leads view (list,
-  detail, status updates, and conversation linking); `/knowledge` is a real
+  rendering reservation requests with list/board views, complete vs
+  incomplete separation, reservation detail, status updates and staff actions
+  (confirm/propose time/no place with audit history); `/knowledge` is a real
   page with `Preguntas` and `Por enseñar` views while `Información y políticas`
   and ES/EN translation review are marked coming soon; `/settings` is a real
   controlled SettingsLayout with Negocio, WhatsApp, Avisos, Integraciones,
