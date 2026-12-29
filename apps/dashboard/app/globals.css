@@ -1,5 +1,23 @@
 @layer theme, base, components, legacy, utilities;
 @layer legacy {
+
+.clients-list-column {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.clients-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+  overflow-x: auto;
+}
+.client-column {
+  min-width: 200px;
+}
+@media (max-width: 767px) {
+  .clients-board { grid-template-columns: 1fr; }
+}
 /* Asistente — Casa Pelícano · single stylesheet
    All visual styling lives here. Tokens first, then layout, then components. */
 

@@ -66,7 +66,11 @@ const staffMessageSchema = z.object({
   text: z.string().trim().min(1).max(2000),
 });
 
-const leadStatusSchema = z.object({ status: z.enum(leadStatusValues) });
+const leadStatusSchema = z.object({
+  status: z.enum(leadStatusValues).optional(),
+  action: z.enum(["confirm", "propose_time", "decline"]).optional(),
+  proposedTime: z.string().trim().min(1).max(16).optional(),
+});
 
 const createKnowledgeSchema = z.object({
   locale: z.enum(["es", "en"]),
@@ -131,6 +135,62 @@ function serializeKnowledgeItem(row: typeof knowledgeItems.$inferSelect) {
     answer: row.answer,
     status: row.status,
     updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+function reservationFromLead(
+  payload: Record<string, unknown>,
+  reservation: Record<string, unknown>,
+  contactName: string | null,
+) {
+  const str = (value: unknown): string | null =>
+    typeof value === "string" && value.trim() ? value.trim() : null;
+  const num = (value: unknown): number | null =>
+    typeof value === "number" && Number.isFinite(value)
+      ? value
+      : typeof value === "string" && value.trim() && Number.isFinite(Number(value))
+        ? Number(value)
+        : null;
+  const merged = { ...payload, ...reservation };
+  const date = str(merged.date);
+  const time = str(merged.time ?? merged.datetime);
+  const partySize = num(merged.partySize ?? merged.party_size);
+  const name = str(merged.name) ?? contactName;
+  return {
+    name,
+    date,
+    time,
+    partySize,
+    service: str(merged.service),
+    area: str(merged.area ?? merged.seating),
+    notes: str(merged.notes),
+    proposedTime: str(merged.proposedTime),
+    complete: Boolean(name && date && time && partySize),
+  };
+}
+
+function serializeLead(
+  row: {
+    id: string;
+    status: string;
+    payload: Record<string, unknown>;
+    reservation: Record<string, unknown>;
+    statusHistory: Array<Record<string, unknown>>;
+    createdAt: Date;
+    contactName: string | null;
+    phone: string;
+  },
+) {
+  return {
+    id: row.id,
+    status: row.status,
+    payload: row.payload,
+    reservation: reservationFromLead(row.payload, row.reservation, row.contactName),
+    complete: reservationFromLead(row.payload, row.reservation, row.contactName).complete,
+    statusHistory: row.statusHistory,
+    createdAt: row.createdAt.toISOString(),
+    contactName: row.contactName,
+    phone: row.phone,
   };
 }
 
@@ -614,6 +674,8 @@ export function registerApiRoutes(
             id: leads.id,
             status: leads.status,
             payload: leads.payload,
+            reservation: leads.reservation,
+            statusHistory: leads.statusHistory,
             createdAt: leads.createdAt,
             contactName: contacts.name,
             phone: contacts.phone,
@@ -629,35 +691,86 @@ export function registerApiRoutes(
           .orderBy(desc(leads.createdAt))
           .limit(200);
 
-        return {
-          leads: rows.map((row) => ({
-            id: row.id,
-            status: row.status,
-            payload: row.payload,
-            createdAt: row.createdAt.toISOString(),
-            contactName: row.contactName,
-            phone: row.phone,
-          })),
-        };
+        return { leads: rows.map(serializeLead) };
       });
 
       api.patch("/leads/:id", async (request, reply) => {
-        const { tenantId } = authOf(request);
+        const auth = authOf(request);
+        const { tenantId } = auth;
         const { id } = request.params as { id: string };
         const parsed = leadStatusSchema.safeParse(request.body ?? {});
 
         if (!parsed.success) {
           return reply.code(400).send({ error: "invalid_body", issues: parsed.error.issues });
         }
+        if (!uuidPattern.test(id)) return notFound(reply);
+        const action = parsed.data.action;
+        const nextStatus =
+          action === "confirm"
+            ? "converted"
+            : action === "decline"
+              ? "lost"
+              : action === "propose_time"
+                ? "contacted"
+                : parsed.data.status;
+        if (!nextStatus) {
+          return reply.code(400).send({ error: "invalid_body", issues: [{ path: "status", message: "required" }] });
+        }
 
-        const updated = await db
-          .update(leads)
-          .set({ status: parsed.data.status, updatedAt: new Date() })
+        const existingRows = await db
+          .select({
+            id: leads.id,
+            payload: leads.payload,
+            reservation: leads.reservation,
+            statusHistory: leads.statusHistory,
+          })
+          .from(leads)
           .where(and(eq(leads.id, id), eq(leads.tenantId, tenantId)))
-          .returning({ id: leads.id });
+          .limit(1);
+        const existing = existingRows[0];
+        if (!existing) return notFound(reply);
 
-        if (updated.length === 0) return notFound(reply);
-        return { ok: true, status: parsed.data.status };
+        const now = new Date();
+        const nextReservation = { ...existing.reservation };
+        if (action === "propose_time" && parsed.data.proposedTime) {
+          nextReservation.proposedTime = parsed.data.proposedTime;
+        }
+        const history = Array.isArray(existing.statusHistory) ? existing.statusHistory : [];
+        const nextHistory = [
+          ...history,
+          {
+            status: nextStatus,
+            action: action ?? "status",
+            at: now.toISOString(),
+            by: auth.userId,
+            ...(parsed.data.proposedTime ? { proposedTime: parsed.data.proposedTime } : {}),
+          },
+        ];
+
+        await db.transaction(async (tx) => {
+          await tx
+            .update(leads)
+            .set({
+              status: nextStatus,
+              reservation: nextReservation,
+              statusHistory: nextHistory,
+              updatedAt: now,
+            })
+            .where(and(eq(leads.id, id), eq(leads.tenantId, tenantId)));
+          await writeAudit(tx, {
+            tenantId,
+            actorUserId: auth.userId,
+            action: action ? `lead.${action}` : "lead.status_changed",
+            entityType: "lead",
+            entityId: id,
+            details: {
+              status: nextStatus,
+              ...(action ? { action } : {}),
+              ...(parsed.data.proposedTime ? { proposedTime: parsed.data.proposedTime } : {}),
+            },
+          });
+        });
+        return { ok: true, status: nextStatus, statusHistory: nextHistory };
       });
 
       /* ---------------------------------------------------------- knowledge */

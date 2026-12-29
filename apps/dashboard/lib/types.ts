@@ -87,10 +87,25 @@ export interface ConversationDetail {
   messages: MessageItem[];
 }
 
+export interface LeadReservation {
+  name: string | null;
+  date: string | null;
+  time: string | null;
+  partySize: number | null;
+  service: string | null;
+  area: string | null;
+  notes: string | null;
+  proposedTime: string | null;
+  complete: boolean;
+}
+
 export interface Lead {
   id: string;
   status: string;
   payload: Record<string, unknown>;
+  reservation?: LeadReservation;
+  complete?: boolean;
+  statusHistory?: Array<Record<string, unknown>>;
   createdAt: string;
   contactName: string | null;
   phone: string;

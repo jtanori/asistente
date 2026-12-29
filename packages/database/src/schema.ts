@@ -245,6 +245,11 @@ export const leads = pgTable(
     contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "set null" }),
     status: leadStatusEnum("status").notNull().default("new"),
     payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+    reservation: jsonb("reservation").$type<Record<string, unknown>>().notNull().default({}),
+    statusHistory: jsonb("status_history")
+      .$type<Array<Record<string, unknown>>>()
+      .notNull()
+      .default([]),
     sourceMessageId: uuid("source_message_id"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
