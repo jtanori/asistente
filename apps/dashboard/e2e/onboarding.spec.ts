@@ -562,11 +562,8 @@ test("unsupported onboarding sections are visibly disabled without fake controls
   await expect(page.getByRole("button", { name: /platillo/i })).toHaveCount(0);
 
   await page.goto("/onboarding?step=4");
-  await expect(
-    page.getByText(
-      "La revisión lado a lado de traducciones ES/EN y la información estructurada estarán disponibles próximamente.",
-    ),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Traducciones ES/EN" })).toBeVisible();
+  await expect(page.getByText(/pares de preguntas/)).toBeVisible();
   await expect(
     page
       .getByRole("list", { name: "Conocimiento guardado" })

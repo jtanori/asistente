@@ -545,11 +545,9 @@ test("knowledge route exposes active FAQ/gaps views and disabled upcoming sectio
     "false",
   );
   const infoTab = tabs.getByRole("tab", { name: /Información y políticas/ });
-  await expect(infoTab).toBeDisabled();
-  await expect(infoTab.getByText("Próximamente", { exact: true })).toBeVisible();
-  const translation = page.locator('[data-disabled="true"]');
-  await expect(translation).toContainText("Traducción ES/EN");
-  await expect(translation.getByText("Próximamente", { exact: true })).toBeVisible();
+  await expect(infoTab).toBeEnabled();
+  await expect(page.getByRole("heading", { name: "Traducciones ES/EN" })).toBeVisible();
+  await expect(page.getByText("Falta traducción al inglés").first()).toBeVisible();
   await expect(page.locator('a[href^="/asistente"]')).toHaveCount(0);
 
   await tabs.getByRole("tab", { name: "Por enseñar" }).click();

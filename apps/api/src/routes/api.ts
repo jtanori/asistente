@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { InvalidTransitionError } from "@ab/core";
@@ -73,6 +74,7 @@ const createKnowledgeSchema = z.object({
   question: z.string().trim().min(1).max(500),
   answer: z.string().trim().min(1).max(4000),
   status: z.enum(["draft", "published"]).optional(),
+  pairId: z.string().uuid().optional(),
 });
 
 const patchKnowledgeSchema = createKnowledgeSchema.partial().extend({
@@ -122,6 +124,7 @@ const uuidPattern =
 function serializeKnowledgeItem(row: typeof knowledgeItems.$inferSelect) {
   return {
     id: row.id,
+    pairId: row.pairId,
     locale: row.locale,
     category: row.category,
     question: row.question,
@@ -705,12 +708,42 @@ export function registerApiRoutes(
           return reply.code(422).send({ error: "validation_failed", issues: parsed.error.issues });
         }
 
+        if (parsed.data.pairId) {
+          const pairRows = await db
+            .select({ id: knowledgeItems.id, locale: knowledgeItems.locale })
+            .from(knowledgeItems)
+            .where(
+              and(
+                eq(knowledgeItems.tenantId, auth.tenantId),
+                eq(knowledgeItems.pairId, parsed.data.pairId),
+              ),
+            )
+            .limit(20);
+          if (pairRows.length === 0) {
+            return reply.code(422).send({
+              error: "validation_failed",
+              issues: [{ path: "pairId", message: "unknown pair" }],
+            });
+          }
+          if (pairRows.some((row) => row.locale === parsed.data.locale)) {
+            return reply.code(409).send({
+              error: "conflict",
+              message: "locale already exists in pair",
+            });
+          }
+        }
+
         let id: string;
+        let pairId: string;
         try {
-          id = await db.transaction(async (tx) => {
+          const result = await db.transaction(async (tx) => {
+            const newId = randomUUID();
+            const nextPairId = parsed.data.pairId ?? newId;
             const inserted = await tx
               .insert(knowledgeItems)
               .values({
+                id: newId,
+                pairId: nextPairId,
                 tenantId: auth.tenantId,
                 locale: parsed.data.locale,
                 category: parsed.data.category,
@@ -718,7 +751,7 @@ export function registerApiRoutes(
                 answer: parsed.data.answer,
                 status: parsed.data.status ?? "published",
               })
-              .returning({ id: knowledgeItems.id });
+              .returning({ id: knowledgeItems.id, pairId: knowledgeItems.pairId });
 
             const insertedId = inserted[0]?.id;
             if (!insertedId) throw new Error("knowledge insert failed");
@@ -747,14 +780,16 @@ export function registerApiRoutes(
               );
             }
 
-            return insertedId;
+            return { id: insertedId, pairId: nextPairId };
           });
+          id = result.id;
+          pairId = result.pairId;
         } catch (error) {
           if (error instanceof AuditWriteError) logAuditFailure(deps.logger, error.failure);
           throw error;
         }
 
-        return reply.code(201).send({ id });
+        return reply.code(201).send({ id, pairId });
       });
 
       api.patch("/knowledge/:id", async (request, reply) => {

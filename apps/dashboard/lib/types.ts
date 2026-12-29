@@ -98,6 +98,7 @@ export interface Lead {
 
 export interface KnowledgeItem {
   id: string;
+  pairId?: string;
   locale: string;
   category: string;
   question: string;

@@ -29,7 +29,11 @@ Next.js 15 companion app for the business owner (Spanish UI, phone-friendly).
   canonical Bandeja route;
   `/assistant` is the ACME behavior configuration page with Personalidad,
   Reservas, Atención humana and Si no sabe tabs plus the shared Probar
-  asistente sheet overlay (also available from `/`). `/leads` is a real page
+  asistente sheet overlay (also available from `/`). `/knowledge` pairs
+  translations through `knowledge_items.pair_id` (existing rows backfilled to
+  single-locale pairs), exposes ES/EN pair editing with missing-translation
+  states, and enables `Información y políticas` over the structured
+  TenantConfig hours/policies contract. `/leads` is a real page
   rendering the current clients/leads view (list,
   detail, status updates, and conversation linking); `/knowledge` is a real
   page with `Preguntas` and `Por enseñar` views while `Información y políticas`
