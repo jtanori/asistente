@@ -100,6 +100,7 @@ test("desktop shell exposes sidebar navigation, health, disabled catalog and com
     ["Clientes", "/leads"],
     ["Conocimiento", "/knowledge"],
     ["Asistente", "/assistant"],
+    ["Ayuda", "/help"],
     ["Ajustes", "/settings"],
   ] as const) {
     await expect(nav.getByRole("link", { name })).toHaveAttribute("href", href);
@@ -110,7 +111,6 @@ test("desktop shell exposes sidebar navigation, health, disabled catalog and com
 
   await expect(page.getByRole("searchbox")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /buscar/i })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /Ayuda/ })).toHaveCount(0);
 
   const health = page.getByRole("link", { name: /Asistente activo/ });
   await expect(health).toHaveAttribute("href", "/#salud");
@@ -122,6 +122,10 @@ test("desktop shell exposes sidebar navigation, health, disabled catalog and com
   await expect(menu).toContainText("Dueño Demo");
   await expect(menu).toContainText("owner@demo.local");
   await expect(menu).toContainText("Casa Prueba");
+  await expect(menu.getByRole("menuitem", { name: "Ayuda" })).toHaveAttribute(
+    "href",
+    "/help",
+  );
   await expect(menu.getByRole("menuitem", { name: "Ajustes" })).toHaveAttribute(
     "href",
     "/settings#cuenta",
@@ -243,6 +247,10 @@ test("mobile shell exposes bottom navigation and accessible off-canvas drawer", 
   await page.getByRole("button", { name: "Alternar navegación" }).click();
   await expect(drawer).toHaveAttribute("data-state", "open");
   await expect(drawer.getByRole("link", { name: "Bandeja" })).toBeVisible();
+  await expect(drawer.getByRole("link", { name: "Ayuda" })).toHaveAttribute(
+    "href",
+    "/help",
+  );
   await page.keyboard.press("Escape");
   await expect(drawer).toHaveAttribute("data-state", "closed");
 

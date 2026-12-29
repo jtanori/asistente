@@ -178,6 +178,13 @@ test("locked tenant sees onboarding at / and other auth pages redirect to /", as
   await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
   await expect(page.getByLabel("URL del webhook de traspaso")).toBeVisible();
 
+  await page.goto("/help");
+  await expect(page).toHaveURL(`${BASE_URL}/help`);
+  await expect(page.getByRole("heading", { name: "Ayuda" })).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Secciones de ayuda" }),
+  ).toBeVisible();
+
   await page.goto("/cambiar-password?email=owner%40demo.local");
   await expect(page).toHaveURL(/\/cambiar-password/);
   await expect(

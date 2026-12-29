@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import type { MessageKey } from "@/lib/i18n";
 import {
   BookOpen,
+  CircleHelp,
   Home,
   Inbox,
   Settings,
@@ -56,6 +57,11 @@ const SETTINGS_DESTINATION: ShellDestination = {
   labelKey: "settings.title",
   icon: Settings,
 };
+const HELP_DESTINATION: ShellDestination = {
+  href: "/help",
+  labelKey: "nav.help",
+  icon: CircleHelp,
+};
 
 function isActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
@@ -74,8 +80,8 @@ export function WasistantShell({
   const { user, loading, error, refresh } = useAppShell();
   const wordmark = user?.tenantName?.trim() || "Wasistant";
   const activeDestination =
-    [...PRIMARY_DESTINATIONS, SETTINGS_DESTINATION].find((destination) =>
-      isActive(pathname, destination.href),
+    [...PRIMARY_DESTINATIONS, HELP_DESTINATION, SETTINGS_DESTINATION].find(
+      (destination) => isActive(pathname, destination.href),
     ) ?? null;
 
   return (
@@ -256,6 +262,26 @@ export function WasistantShell({
             </SidebarGroup>
             <SidebarGroup>
               <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={isActive(pathname, "/help")}
+                    tooltip={t("nav.help")}
+                  >
+                    <Link
+                      href="/help"
+                      aria-current={
+                        isActive(pathname, "/help") ? "page" : undefined
+                      }
+                      className="flex items-center gap-2"
+                    >
+                      <CircleHelp aria-hidden="true" />
+                      <span className="truncate group-data-[state=collapsed]:hidden">
+                        {t("nav.help")}
+                      </span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
                 <SidebarMenuItem>
                   <SidebarMenuButton
                     asChild
