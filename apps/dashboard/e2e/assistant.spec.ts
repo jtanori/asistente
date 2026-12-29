@@ -1180,22 +1180,22 @@ test("#201 handoff enablement guides requirements in place and publishes", async
   await mockApi(page, state);
   await page.goto("/assistant?tab=atencion-humana");
 
-  // Enable handoff — the requirements checklist appears immediately.
+  // Enable handoff — the requirements checklist appears immediately. The
+  // module prerequisite is auto-enabled; only the webhook stays pending.
   await page.getByLabel("Activar traspaso a una persona").check();
   await expect(
     page.getByText("Requisitos para publicar con el traspaso activo"),
   ).toBeVisible();
+  await expect(page.getByText("Listo").first()).toBeVisible();
   await expect(page.getByText("Pendiente").first()).toBeVisible();
 
-  // Publishing with both requirements missing shows inline errors, not a dead end.
-  await page.getByRole("button", { name: "Publicar" }).click();
+  // The missing webhook blocks publish with a clear warning, not a dead end.
   await expect(
-    page.getByText("Actívalo para poder publicar con el traspaso a una persona encendido."),
+    page
+      .getByRole("alert")
+      .filter({ hasText: "El traspaso está activo, pero falta la URL del webhook" }),
   ).toBeVisible();
-  await expect(
-    page.getByText("Configura la URL del webhook para publicar con el traspaso activo."),
-  ).toBeVisible();
-  expect(state.lastPublishPost).toBeUndefined();
+  await expect(page.getByRole("button", { name: "Publicar" })).toBeDisabled();
 
   // The webhook is Settings-owned: the actionable link navigates there and
   // the unsaved-changes guard offers to save the draft first.
@@ -1217,22 +1217,12 @@ test("#201 handoff enablement guides requirements in place and publishes", async
   await expect.poll(() => state.lastDraftPut).toBeTruthy();
   await expect(page.getByRole("status")).toContainText("Borrador guardado");
 
-  // Back in Assistant, the webhook row is ready but the module is still off.
+  // Back in Assistant both requirements are ready: publish succeeds.
   await page.goto("/assistant?tab=atencion-humana");
-  await page.getByRole("button", { name: "Publicar" }).click();
-  await expect(
-    page.getByText("Actívalo para poder publicar con el traspaso a una persona encendido."),
-  ).toBeVisible();
   await expect(
     page.getByText("Configura la URL del webhook para publicar con el traspaso activo."),
   ).toHaveCount(0);
-
-  // The module toggle lives in the same Assistant page (Personalidad tab):
-  // the checklist links to it and completing it in place publishes.
-  await page
-    .getByRole("link", { name: "Activar en Personalidad" })
-    .click();
-  await page.getByLabel("Ofrecer traspaso a una persona").check();
+  await expect(page.getByRole("button", { name: "Publicar" })).toBeEnabled();
   await page.getByRole("button", { name: "Publicar" }).click();
   await expect.poll(() => state.lastPublishPost).toBeTruthy();
   const publishBody = state.lastPublishPost as { config: Record<string, unknown> };
@@ -1244,19 +1234,53 @@ test("#201 handoff enablement guides requirements in place and publishes", async
   await expect(page.getByRole("status")).toContainText("Configuración publicada");
 });
 
-test("#201 human_handoff fallback without handoff shows its error in Si no sabe", async ({
+test("#201 human_handoff fallback auto-resolves prerequisites and publishes", async ({
   page,
 }) => {
   const state = initialState();
   await mockApi(page, state);
   await page.goto("/assistant?tab=si-no-sabe");
 
+  // Selecting the human_handoff fallback auto-enables handoff and the module,
+  // so the missing webhook is the only blocker — no manual prerequisite edits.
   await page.getByLabel("Si no sabe responder").selectOption("human_handoff");
-  await page.getByRole("button", { name: "Publicar" }).click();
   await expect(
-    page.getByText("Para pasar a una persona primero activa el traspaso a una persona."),
+    page
+      .getByRole("alert")
+      .filter({ hasText: "El traspaso está activo, pero falta la URL del webhook" }),
   ).toBeVisible();
-  expect(state.lastPublishPost).toBeUndefined();
+  await expect(page.getByRole("button", { name: "Publicar" })).toBeDisabled();
+  await page.getByRole("tab", { name: "Personalidad" }).click();
+  await expect(page.getByLabel("Ofrecer traspaso a una persona")).toBeChecked();
+  await page.getByRole("tab", { name: "Atención humana" }).click();
+  await expect(page.getByLabel("Activar traspaso a una persona")).toBeChecked();
+
+  // Complete the webhook in Settings and publish from Assistant.
+  await page
+    .getByRole("link", { name: "Configurar en Integraciones" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Guardar borrador y salir" }).click();
+  await page.getByLabel("URL del webhook de traspaso").fill(
+    "https://hooks.example.com/handoff",
+  );
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await expect.poll(() => state.lastDraftPut).toBeTruthy();
+
+  await page.goto("/assistant?tab=si-no-sabe");
+  await expect(page.getByRole("button", { name: "Publicar" })).toBeEnabled();
+  await page.getByRole("button", { name: "Publicar" }).click();
+  await expect.poll(() => state.lastPublishPost).toBeTruthy();
+  const publishBody = state.lastPublishPost as { config: Record<string, unknown> };
+  expect(publishBody.config.assistant).toMatchObject({
+    fallback: "human_handoff",
+  });
+  expect(publishBody.config.handoff).toMatchObject({
+    enabled: true,
+    notifyWebhookUrl: "https://hooks.example.com/handoff",
+  });
+  await expect(page.getByRole("status")).toContainText("Configuración publicada");
 });
 
 test("assistant tabs are usable on mobile without horizontal overflow", async ({ page }) => {
