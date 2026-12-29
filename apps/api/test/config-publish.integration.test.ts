@@ -101,3 +101,164 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("config publish concurrency (T-1
     expect(published[0]?.version).toBeGreaterThanOrEqual(2);
   });
 });
+
+/**
+ * #201: enabling handoff is a coherent draft/publish flow. Draft saves stay
+ * permissive (draft rules), publish enforces the two dependencies
+ * (modules.humanHandoff, handoff.notifyWebhookUrl), and a complete handoff
+ * config publishes cleanly. Server validation is the source of truth.
+ */
+describe.skipIf(!process.env.DATABASE_URL_TEST)(
+  "handoff enablement publish flow (#201)",
+  () => {
+    let db: Db;
+    let app: Awaited<ReturnType<typeof buildApp>>;
+    let token = "";
+    const slug = "itest-handoff";
+
+    beforeAll(async () => {
+      const url = process.env.DATABASE_URL_TEST;
+      if (!url) throw new Error("DATABASE_URL_TEST is not set");
+
+      db = createDb(url);
+      await runMigrations(url);
+      const env = loadEnv();
+
+      const { createTenantFixture } = await import("./factories.ts");
+      const fixture = await createTenantFixture(db, {
+        slug,
+        phoneNumberId: "HANDOFF_PNID",
+      });
+
+      token = await signToken(
+        { sub: fixture.ownerUserId, tid: fixture.tenantId, role: "owner" },
+        env.JWT_SECRET,
+      );
+
+      app = await buildApp({ env, db });
+      await app.ready();
+    });
+
+    afterAll(async () => {
+      if (app) await app.close();
+      if (db) {
+        await db.delete(tenants).where(eq(tenants.slug, slug));
+        const client = (
+          db as unknown as { $client?: { end: (options?: { timeout?: number }) => Promise<void> } }
+        ).$client;
+        await client?.end({ timeout: 5 });
+      }
+    });
+
+    function handoffConfig(overrides: {
+      handoff?: Record<string, unknown>;
+      modules?: Record<string, unknown>;
+      fallback?: string;
+    }) {
+      const base = publishedConfigFixture();
+      return {
+        ...base,
+        assistant: { ...base.assistant, fallback: overrides.fallback ?? base.assistant.fallback },
+        modules: { ...base.modules, ...overrides.modules },
+        handoff: { ...base.handoff, ...overrides.handoff },
+      };
+    }
+
+    const putDraft = (config: unknown) =>
+      app.inject({
+        method: "PUT",
+        url: "/api/settings/draft",
+        headers: { authorization: `Bearer ${token}` },
+        payload: { config },
+      });
+
+    const postPublish = (config: unknown) =>
+      app.inject({
+        method: "POST",
+        url: "/api/settings/publish",
+        headers: { authorization: `Bearer ${token}` },
+        payload: { config },
+      });
+
+    it("saves a draft with handoff enabled but the webhook still missing", async () => {
+      const draft = await putDraft(
+        handoffConfig({ handoff: { enabled: true, businessHoursOnly: false } }),
+      );
+      expect(draft.statusCode, draft.body).toBe(200);
+      expect(draft.json()).toMatchObject({ ok: true });
+    });
+
+    it("rejects publish when handoff is enabled without module and webhook", async () => {
+      const publish = await postPublish(
+        handoffConfig({ handoff: { enabled: true, businessHoursOnly: false } }),
+      );
+      expect(publish.statusCode).toBe(422);
+      const issues = publish.json().issues as Array<{ path: string; message: string }>;
+      expect(issues.map((issue) => issue.path).sort()).toEqual([
+        "handoff.notifyWebhookUrl",
+        "modules.humanHandoff",
+      ]);
+    });
+
+    it("rejects publish when the module is off even if the webhook is set", async () => {
+      const publish = await postPublish(
+        handoffConfig({
+          handoff: {
+            enabled: true,
+            businessHoursOnly: false,
+            notifyWebhookUrl: "https://hooks.example.com/handoff",
+          },
+          modules: { humanHandoff: false },
+        }),
+      );
+      expect(publish.statusCode).toBe(422);
+      const issues = publish.json().issues as Array<{ path: string }>;
+      expect(issues.map((issue) => issue.path)).toEqual(["modules.humanHandoff"]);
+    });
+
+    it("rejects publish when fallback is human_handoff but handoff is off", async () => {
+      const publish = await postPublish(
+        handoffConfig({ fallback: "human_handoff" }),
+      );
+      expect(publish.statusCode).toBe(422);
+      const issues = publish.json().issues as Array<{ path: string }>;
+      expect(issues.map((issue) => issue.path)).toEqual(["assistant.fallback"]);
+    });
+
+    it("publishes a complete handoff configuration", async () => {
+      const publish = await postPublish(
+        handoffConfig({
+          fallback: "human_handoff",
+          handoff: {
+            enabled: true,
+            businessHoursOnly: false,
+            notifyWebhookUrl: "https://hooks.example.com/handoff",
+          },
+          modules: { humanHandoff: true },
+        }),
+      );
+      expect(publish.statusCode, publish.body).toBe(200);
+      expect(publish.json()).toMatchObject({ ok: true });
+
+      const stored = await db
+        .select({ config: configVersions.config })
+        .from(configVersions)
+        .where(and(eq(configVersions.tenantId, (await tenantId()) as string), eq(configVersions.status, "published")));
+      const storedConfig = stored[0]?.config as Record<string, unknown>;
+      const storedHandoff = storedConfig.handoff as Record<string, unknown>;
+      expect(storedHandoff.enabled).toBe(true);
+      expect(storedHandoff.notifyWebhookUrl).toBe(
+        "https://hooks.example.com/handoff",
+      );
+    });
+
+    async function tenantId(): Promise<string | undefined> {
+      const rows = await db
+        .select({ id: tenants.id })
+        .from(tenants)
+        .where(eq(tenants.slug, slug))
+        .limit(1);
+      return rows[0]?.id;
+    }
+  },
+);

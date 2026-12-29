@@ -1125,6 +1125,92 @@ test("assistant config confirms before discarding unsaved changes and saves befo
   await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
 });
 
+test("#201 handoff enablement guides requirements in place and publishes", async ({
+  page,
+}) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/assistant?tab=atencion-humana");
+
+  // Enable handoff — the requirements checklist appears immediately.
+  await page.getByLabel("Activar traspaso a una persona").check();
+  await expect(
+    page.getByText("Requisitos para publicar con el traspaso activo"),
+  ).toBeVisible();
+  await expect(page.getByText("Pendiente").first()).toBeVisible();
+
+  // Publishing with both requirements missing shows inline errors, not a dead end.
+  await page.getByRole("button", { name: "Publicar" }).click();
+  await expect(
+    page.getByText("Actívalo para poder publicar con el traspaso a una persona encendido."),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Configura la URL del webhook para publicar con el traspaso activo."),
+  ).toBeVisible();
+  expect(state.lastPublishPost).toBeUndefined();
+
+  // The webhook is Settings-owned: the actionable link navigates there and
+  // the unsaved-changes guard offers to save the draft first.
+  await page
+    .getByRole("link", { name: "Configurar en Integraciones" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Guardar borrador y salir" }).click();
+  await expect(page).toHaveURL(/#integraciones/);
+  await expect(page.getByLabel("URL del webhook de traspaso")).toBeVisible();
+  await expect(state.lastDraftPut).toBeTruthy();
+
+  // Complete the Settings-owned webhook requirement and save the draft.
+  await page.getByLabel("URL del webhook de traspaso").fill(
+    "https://hooks.example.com/handoff",
+  );
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await expect.poll(() => state.lastDraftPut).toBeTruthy();
+  await expect(page.getByRole("status")).toContainText("Borrador guardado");
+
+  // Back in Assistant, the webhook row is ready but the module is still off.
+  await page.goto("/assistant?tab=atencion-humana");
+  await page.getByRole("button", { name: "Publicar" }).click();
+  await expect(
+    page.getByText("Actívalo para poder publicar con el traspaso a una persona encendido."),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Configura la URL del webhook para publicar con el traspaso activo."),
+  ).toHaveCount(0);
+
+  // The module toggle lives in the same Assistant page (Personalidad tab):
+  // the checklist links to it and completing it in place publishes.
+  await page
+    .getByRole("link", { name: "Activar en Personalidad" })
+    .click();
+  await page.getByLabel("Ofrecer traspaso a una persona").check();
+  await page.getByRole("button", { name: "Publicar" }).click();
+  await expect.poll(() => state.lastPublishPost).toBeTruthy();
+  const publishBody = state.lastPublishPost as { config: Record<string, unknown> };
+  expect(publishBody.config.modules).toMatchObject({ humanHandoff: true });
+  expect(publishBody.config.handoff).toMatchObject({
+    enabled: true,
+    notifyWebhookUrl: "https://hooks.example.com/handoff",
+  });
+  await expect(page.getByRole("status")).toContainText("Configuración publicada");
+});
+
+test("#201 human_handoff fallback without handoff shows its error in Si no sabe", async ({
+  page,
+}) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/assistant?tab=si-no-sabe");
+
+  await page.getByLabel("Si no sabe responder").selectOption("human_handoff");
+  await page.getByRole("button", { name: "Publicar" }).click();
+  await expect(
+    page.getByText("Para pasar a una persona primero activa el traspaso a una persona."),
+  ).toBeVisible();
+  expect(state.lastPublishPost).toBeUndefined();
+});
+
 test("assistant tabs are usable on mobile without horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   const state = initialState();
