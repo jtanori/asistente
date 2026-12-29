@@ -35,6 +35,7 @@
 - Added Help destinations to sidebar secondary nav (desktop + mobile drawer) and account menu; mobile bottom nav remains 5 items.
 - Applied HelpTip to Assistant tabs, Settings sections (via new `help` slot on SettingsLayoutSection), Knowledge Information/policies, and onboarding schedule/behavior steps; all tips link to real `/help#...` anchors.
 - Added ES/EN copy (901 keys) and updated shell/i18n E2E plus new `e2e/help.spec.ts` covering navigation, mobile drawer/account menu, no overflow, external-link/button checks, and HelpTip focus/Escape/aria behavior.
+- Middleware permits authenticated `/help` access while onboarding is locked so onboarding HelpTips do not dead-end; unauth `/help` still redirects to login.
 
 ## Verification
 - Local: `pnpm --filter @ab/dashboard typecheck`; dashboard unit tests (10 files / 53 tests); `pnpm i18n:check` (901 keys); ESLint changed files; `git diff --check`.

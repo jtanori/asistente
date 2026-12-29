@@ -121,12 +121,13 @@ describe("dashboard middleware onboarding gate", () => {
     }
   });
 
-  it("allows password change, settings prerequisite and public legal routes while locked", async () => {
+  it("allows password change, settings prerequisite, help and public legal routes while locked", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     for (const path of [
       "/cambiar-password?email=owner%40demo.local",
       "/settings",
+      "/help",
       "/privacy-policy",
       "/terms",
       "/data-rights",
@@ -137,11 +138,16 @@ describe("dashboard middleware onboarding gate", () => {
     }
     expect(fetchMock).not.toHaveBeenCalled();
 
-    const settingsWithoutToken = await middleware(request("/settings"));
-    expect(settingsWithoutToken.status).toBe(307);
-    expect(settingsWithoutToken.headers.get("location")).toBe(
-      "http://localhost/login?next=%2Fsettings",
-    );
+    for (const [path, next] of [
+      ["/settings", "%2Fsettings"],
+      ["/help", "%2Fhelp"],
+    ] as const) {
+      const withoutToken = await middleware(request(path));
+      expect(withoutToken.status, path).toBe(307);
+      expect(withoutToken.headers.get("location"), path).toBe(
+        `http://localhost/login?next=${next}`,
+      );
+    }
   });
 
   it("allows protected pages when onboarding is complete", async () => {

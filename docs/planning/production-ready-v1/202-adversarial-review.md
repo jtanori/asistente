@@ -15,3 +15,8 @@
 ## Implementation log
 - All planned surfaces implemented; no external URLs, chat/ticket controls, or fake support added.
 - Shell test updated from "no Ayuda link" expectation to real nav/account/drawer Help links.
+
+## Round 1 review fixes
+- Allowed authenticated `/help` during locked onboarding alongside `/settings` (unauthenticated still redirects to login; other auth pages remain locked). Added middleware unit and onboarding-gate E2E coverage. **Fixed.**
+- Updated HelpTip E2E to focus the panel link before pressing Escape, proving focus returns to the trigger. **Fixed.**
+- Adjusted existing E2E strict selectors/counts for new Help navigation and settings help tips (account button exact match, sidebar link count 7). **Fixed.**

@@ -199,6 +199,9 @@ test("contextual help tips support keyboard, focus, Escape and real links", asyn
   ).toHaveAttribute("href", "/help#assistant");
   const controlsId = await personalityTrigger.getAttribute("aria-controls");
   expect(controlsId).toBe(await personalityPanel.getAttribute("id"));
+  const moreLink = personalityPanel.getByRole("link", { name: "Más en Ayuda" });
+  await moreLink.focus();
+  await expect(moreLink).toBeFocused();
 
   await page.keyboard.press("Escape");
   await expect(personalityPanel).toHaveCount(0);
