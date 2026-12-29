@@ -19,7 +19,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <SessionGuardProvider>
         <UnsavedChangesProvider>
           <WasistantShell defaultOpen={defaultOpen}>
-            <div className="container page app-main">{children}</div>
+            {children}
           </WasistantShell>
         </UnsavedChangesProvider>
       </SessionGuardProvider>
