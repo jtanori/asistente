@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ApiError, api, issuesFromBody, messageFromBody } from "@/lib/api";
 import { useI18n } from "@/components/i18n-provider";
 import { useSessionGuard } from "@/components/session-guard-provider";
-import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
+import { useUnsavedChanges, useUnsavedChangesGuard } from "@/components/unsaved-changes-provider";
 import type { MessageKey, Translator } from "@/lib/i18n";
 import type { ApiIssue, KnowledgeItem } from "@/lib/types";
 
@@ -63,7 +63,6 @@ export function KnowledgePairEditor({
       { pairId: string; es?: KnowledgeItem; en?: KnowledgeItem; category: string; any: KnowledgeItem }
     >();
     for (const item of items ?? []) {
-      if (item.status === "archived") continue;
       const key = item.pairId ?? item.id;
       const entry = map.get(key) ?? {
         pairId: key,
@@ -82,6 +81,8 @@ export function KnowledgePairEditor({
     draft.esAnswer.trim() !== "" ||
     draft.enQuestion.trim() !== "" ||
     draft.enAnswer.trim() !== "";
+  const discardPair = useCallback(() => setDraft(EMPTY_PAIR), []);
+  useUnsavedChangesGuard(dirty, discardPair);
 
   function loadPair(pairId: string) {
     const pair = pairs.find((entry) => entry.pairId === pairId);
@@ -109,76 +110,88 @@ export function KnowledgePairEditor({
 
   async function savePair(publish: boolean) {
     if (pending) return;
+    const esTouched =
+      draft.esQuestion.trim() !== "" || draft.esAnswer.trim() !== "";
+    const enTouched =
+      draft.enQuestion.trim() !== "" || draft.enAnswer.trim() !== "";
     const hasEs = draft.esQuestion.trim() !== "" && draft.esAnswer.trim() !== "";
     const hasEn = draft.enQuestion.trim() !== "" && draft.enAnswer.trim() !== "";
     if (!hasEs && !hasEn) {
       setError(t("knowledge.pair.needTranslation"));
       return;
     }
+    if ((esTouched && !hasEs) || (enTouched && !hasEn)) {
+      setError(t("knowledge.pair.incompleteTranslation"));
+      return;
+    }
+    const working: PairDraft = { ...draft };
     setPending(true);
     setError(null);
     setNotice(null);
     setIssues([]);
     try {
       if (!(await verifySessionBeforeWrite())) return;
-      let pairId = draft.pairId;
       const status = publish ? "published" : "draft";
-      const category = draft.category.trim() || "general";
-      let esId = draft.esId;
-      let enId = draft.enId;
+      const category = working.category.trim() || "general";
 
       if (hasEs) {
         const body: Record<string, unknown> = {
           locale: "es",
           category,
-          question: draft.esQuestion.trim(),
-          answer: draft.esAnswer.trim(),
+          question: working.esQuestion.trim(),
+          answer: working.esAnswer.trim(),
           status,
         };
-        if (esId) {
-          if (draft.esUpdatedAt) body.expectedUpdatedAt = draft.esUpdatedAt;
-          await api(`knowledge/${esId}`, { method: "PATCH", body });
+        if (working.esId) {
+          if (working.esUpdatedAt) body.expectedUpdatedAt = working.esUpdatedAt;
+          const patched = await api<{ updatedAt?: string }>(`knowledge/${working.esId}`, {
+            method: "PATCH",
+            body,
+          });
+          working.esUpdatedAt = patched.updatedAt ?? working.esUpdatedAt;
         } else {
-          if (pairId) body.pairId = pairId;
+          if (working.pairId) body.pairId = working.pairId;
           const created = await api<{ id: string; pairId: string }>("knowledge", {
             method: "POST",
             body,
           });
-          esId = created.id;
-          pairId = created.pairId;
+          working.esId = created.id;
+          working.pairId = created.pairId;
+          setDraft({ ...working });
         }
       }
       if (hasEn) {
         const body: Record<string, unknown> = {
           locale: "en",
           category,
-          question: draft.enQuestion.trim(),
-          answer: draft.enAnswer.trim(),
+          question: working.enQuestion.trim(),
+          answer: working.enAnswer.trim(),
           status,
         };
-        if (enId) {
-          if (draft.enUpdatedAt) body.expectedUpdatedAt = draft.enUpdatedAt;
-          await api(`knowledge/${enId}`, { method: "PATCH", body });
+        if (working.enId) {
+          if (working.enUpdatedAt) body.expectedUpdatedAt = working.enUpdatedAt;
+          const patched = await api<{ updatedAt?: string }>(`knowledge/${working.enId}`, {
+            method: "PATCH",
+            body,
+          });
+          working.enUpdatedAt = patched.updatedAt ?? working.enUpdatedAt;
         } else {
-          if (pairId) body.pairId = pairId;
+          if (working.pairId) body.pairId = working.pairId;
           const created = await api<{ id: string; pairId: string }>("knowledge", {
             method: "POST",
             body,
           });
-          enId = created.id;
-          pairId = created.pairId;
+          working.enId = created.id;
+          working.pairId = created.pairId;
+          setDraft({ ...working });
         }
       }
+      working.category = category;
       setNotice(t("knowledge.pair.saved"));
-      setDraft({
-        ...draft,
-        pairId: pairId ?? esId ?? enId,
-        esId,
-        enId,
-        category,
-      });
+      setDraft(working);
       onChanged();
     } catch (cause) {
+      setDraft({ ...working });
       const found = issuesFromBody(cause);
       if (found.length > 0) setIssues(found);
       else if (cause instanceof ApiError && cause.status === 409) {
@@ -201,6 +214,7 @@ export function KnowledgePairEditor({
         <button
           type="button"
           className="btn-link"
+          disabled={pending}
           onClick={() => confirmDiscard(() => setDraft(EMPTY_PAIR))}
         >
           {t("knowledge.pair.new")}

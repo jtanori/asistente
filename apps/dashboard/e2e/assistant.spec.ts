@@ -547,7 +547,7 @@ test("knowledge route exposes active FAQ/gaps views and disabled upcoming sectio
   const infoTab = tabs.getByRole("tab", { name: /Información y políticas/ });
   await expect(infoTab).toBeEnabled();
   await expect(page.getByRole("heading", { name: "Traducciones ES/EN" })).toBeVisible();
-  await expect(page.getByText("Falta traducción al inglés").first()).toBeVisible();
+  await expect(page.getByText("Falta una traducción").first()).toBeVisible();
   await expect(page.locator('a[href^="/asistente"]')).toHaveCount(0);
 
   await tabs.getByRole("tab", { name: "Por enseñar" }).click();

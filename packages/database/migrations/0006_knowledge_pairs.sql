@@ -4,4 +4,4 @@ UPDATE "knowledge_items" SET "pair_id" = "id" WHERE "pair_id" IS NULL;
 --> statement-breakpoint
 ALTER TABLE "knowledge_items" ALTER COLUMN "pair_id" SET NOT NULL;
 --> statement-breakpoint
-CREATE INDEX "knowledge_items_tenant_pair_idx" ON "knowledge_items" ("tenant_id", "pair_id");
+CREATE UNIQUE INDEX "knowledge_items_tenant_pair_locale_unique" ON "knowledge_items" ("tenant_id", "pair_id", "locale");

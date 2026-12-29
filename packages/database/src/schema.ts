@@ -155,7 +155,11 @@ export const knowledgeItems = pgTable(
       table.locale,
       table.status,
     ),
-    index("knowledge_items_tenant_pair_idx").on(table.tenantId, table.pairId),
+    uniqueIndex("knowledge_items_tenant_pair_locale_unique").on(
+      table.tenantId,
+      table.pairId,
+      table.locale,
+    ),
   ],
 );
 

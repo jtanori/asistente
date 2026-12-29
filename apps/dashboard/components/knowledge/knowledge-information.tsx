@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import { useI18n } from "@/components/i18n-provider";
 import { useTenantConfigDraft } from "@/components/settings/use-tenant-config";
 import { ensurePackHours, type ConfigLocale } from "@/lib/config-model";
@@ -31,6 +31,7 @@ const POLICY_FIELDS: Array<{
 export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
   const { t } = useI18n();
   const formId = useId();
+  const [holidaysText, setHolidaysText] = useState<string | null>(null);
   const {
     settings,
     config,
@@ -71,6 +72,11 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
               : t("knowledge.information.help")}
         </p>
       </div>
+      {error ? (
+        <p role="alert" className="error-text">
+          {error}
+        </p>
+      ) : null}
       {issues.length > 0 ? (
         <div role="alert" className="error-box">
           {issues.map((issue) => (
@@ -138,6 +144,33 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
                 />
               </label>
             </div>
+            <div className="row" role="group" aria-label={`${block.key} ${t("onboarding.schedule.days")}`}>
+              {["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((day) => (
+                <label key={day} className="label">
+                  <input
+                    type="checkbox"
+                    checked={block.days.includes(day as never)}
+                    disabled={disabled}
+                    onChange={(event) =>
+                      updateConfig((draft) => {
+                        const nextHours = ensurePackHours(draft);
+                        const target = nextHours.blocks[index];
+                        if (!target) return;
+                        if (event.target.checked) {
+                          if (!target.days.includes(day as never)) {
+                            target.days = [...target.days, day as never];
+                          }
+                        } else {
+                          target.days = target.days.filter((value) => value !== day);
+                        }
+                        draft.hours = nextHours;
+                      })
+                    }
+                  />
+                  {day}
+                </label>
+              ))}
+            </div>
             {errorFor("hours.blocks") ? (
               <p className="error-text">{errorFor("hours.blocks")}</p>
             ) : null}
@@ -171,19 +204,23 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
           <textarea
             id={`${formId}-holidays`}
             className="textarea"
-            value={hours.holidayClosures.join("\n")}
+            value={holidaysText ?? hours.holidayClosures.join("\n")}
             disabled={disabled}
             placeholder="2026-12-25"
-            onChange={(event) =>
+            onChange={(event) => setHolidaysText(event.target.value)}
+            onBlur={() => {
+              if (holidaysText === null) return;
+              const text = holidaysText;
+              setHolidaysText(null);
               updateConfig((draft) => {
                 const nextHours = ensurePackHours(draft);
-                nextHours.holidayClosures = event.target.value
+                nextHours.holidayClosures = text
                   .split(/\r?\n/)
                   .map((value) => value.trim())
                   .filter(Boolean);
                 draft.hours = nextHours;
-              })
-            }
+              });
+            }}
           />
         </div>
       </fieldset>

@@ -643,9 +643,15 @@ function KnowledgeStep({
     else entry.es = true;
     pairMap.set(key, entry);
   }
-  const missingTranslations = Array.from(pairMap.values()).filter(
+  const pairEntries = Array.from(pairMap.values());
+  const missingTranslations = pairEntries.filter(
     (pair) => !pair.es || !pair.en,
   ).length;
+  const allPairsPublished =
+    pairEntries.length > 0 &&
+    knowledge
+      .filter((item) => item.status !== "archived")
+      .every((item) => item.status === "published");
   const enabledBlocks = config.hours?.blocks.filter((block) => block.enabled).length ?? 0;
   const policy = config.policies?.reservations;
 
@@ -792,7 +798,9 @@ function KnowledgeStep({
         {missingTranslations > 0 ? (
           <Badge variant="warning">{t("knowledge.pair.missingTranslation")}</Badge>
         ) : pairMap.size > 0 ? (
-          <Badge variant="success">{t("knowledge.status.published")}</Badge>
+          <Badge variant={allPairsPublished ? "success" : "warning"}>
+            {allPairsPublished ? t("knowledge.status.published") : t("knowledge.status.draft")}
+          </Badge>
         ) : null}
         <p className="meta flush">
           {t("onboarding.knowledge.policiesSummary", {

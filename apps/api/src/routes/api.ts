@@ -77,7 +77,7 @@ const createKnowledgeSchema = z.object({
   pairId: z.string().uuid().optional(),
 });
 
-const patchKnowledgeSchema = createKnowledgeSchema.partial().extend({
+const patchKnowledgeSchema = createKnowledgeSchema.omit({ pairId: true }).partial().extend({
   expectedUpdatedAt: z.string().datetime().optional(),
 });
 
@@ -930,7 +930,7 @@ export function registerApiRoutes(
               : {}),
           });
         }
-        return { ok: true };
+        return { ok: true, updatedAt: now.toISOString() };
       });
 
       api.get("/knowledge-gaps", async (request, reply) => {

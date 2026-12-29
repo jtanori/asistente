@@ -245,6 +245,15 @@ export function KnowledgeScreen() {
     loadGaps();
   }, [loadGaps]);
 
+  function changeView(next: KnowledgeView) {
+    if (next === activeView) return;
+    if (activeView === "information" && next !== "information") {
+      confirmDiscard(() => setActiveView(next));
+      return;
+    }
+    setActiveView(next);
+  }
+
   function clearFeedback() {
     setError(null);
     setIssues([]);
@@ -542,7 +551,7 @@ export function KnowledgeScreen() {
           aria-selected={activeView === "questions"}
           aria-controls="knowledge-panel-questions"
           className={`assistant-tab knowledge-tab${activeView === "questions" ? " active" : ""}`}
-          onClick={() => setActiveView("questions")}
+          onClick={() => changeView("questions")}
         >
           {t("knowledge.tabs.questions")}
         </button>
@@ -553,7 +562,7 @@ export function KnowledgeScreen() {
           aria-selected={activeView === "gaps"}
           aria-controls="knowledge-panel-gaps"
           className={`assistant-tab knowledge-tab${activeView === "gaps" ? " active" : ""}`}
-          onClick={() => setActiveView("gaps")}
+          onClick={() => changeView("gaps")}
         >
           {t("knowledge.tabs.gaps")}
         </button>
@@ -564,7 +573,7 @@ export function KnowledgeScreen() {
           aria-selected={activeView === "information"}
           aria-controls="knowledge-panel-information"
           className={`assistant-tab knowledge-tab${activeView === "information" ? " active" : ""}`}
-          onClick={() => setActiveView("information")}
+          onClick={() => changeView("information")}
         >
           {t("knowledge.tabs.information")}
         </button>

@@ -769,7 +769,7 @@
   "knowledge.pair.listAria": "Parejas de traducción",
   "knowledge.pair.edit": "Editar par ES/EN",
   "knowledge.pair.missing": "Falta",
-  "knowledge.pair.missingTranslation": "Falta traducción al inglés",
+  "knowledge.pair.missingTranslation": "Falta una traducción",
   "knowledge.pair.needTranslation": "Escribe al menos una pregunta y respuesta.",
   "knowledge.pair.saved": "Par de traducciones guardado.",
   "knowledge.pair.questionEs": "Pregunta (ES)",
@@ -797,5 +797,6 @@
   "knowledge.information.policy.accessibility": "Accesibilidad",
   "onboarding.knowledge.pairsSummary": "{pairs} pares de preguntas · {missing} sin traducción EN",
   "onboarding.knowledge.policiesSummary": "Horarios activos: {blocks} · Política de reservas: {policy}",
-  "knowledge.pair.category": "Tema del par"
+  "knowledge.pair.category": "Tema del par",
+  "knowledge.pair.incompleteTranslation": "Completa pregunta y respuesta en cada idioma o deja el idioma vacío."
 }
