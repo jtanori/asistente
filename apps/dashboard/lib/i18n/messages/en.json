@@ -797,5 +797,5 @@
   "knowledge.information.policy.accessibility": "Accessibility",
   "onboarding.knowledge.pairsSummary": "{pairs} question pairs · {missing} missing EN translation",
   "onboarding.knowledge.policiesSummary": "Enabled hours blocks: {blocks} · Reservation policy: {policy}",
-  "knowledge.pair.category": "Pair category"
+  "knowledge.pair.category": "Pair topic"
 }
