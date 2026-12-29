@@ -357,6 +357,33 @@ export function registerApiRoutes(
             (select count(*)::int from messages m
               join conversations c on c.id = m.conversation_id
               where c.tenant_id = ${tenantId} and m.status = 'failed') as failed_messages,
+            (select count(*)::int from leads l
+              left join contacts lc on lc.id = l.contact_id
+              where l.tenant_id = ${tenantId}
+                and l.status in ('new', 'contacted')
+                and coalesce(
+                  nullif(btrim(l.reservation->>'name'), ''),
+                  nullif(btrim(l.payload->>'name'), ''),
+                  nullif(btrim(lc.name), '')
+                ) is not null
+                and nullif(btrim((l.payload || l.reservation)->>'date'), '') is not null
+                and coalesce(
+                  nullif(btrim((l.payload || l.reservation)->>'time'), ''),
+                  nullif(btrim((l.payload || l.reservation)->>'datetime'), '')
+                ) is not null
+                and coalesce(
+                  nullif(btrim((l.payload || l.reservation)->>'partySize'), ''),
+                  nullif(btrim((l.payload || l.reservation)->>'party_size'), '')
+                ) ~ '^[0-9]+([.][0-9]+)?$') as pending_reservations,
+            (select count(*)::int from (
+              select 1 from events e
+              where e.tenant_id = ${tenantId}
+                and e.type = 'knowledge.gap'
+                and e.occurred_at >= now() - interval '30 days'
+              group by e.payload->>'normalizedQuestion', e.payload->>'locale'
+            ) gap_rows) as knowledge_gaps,
+            (select count(*)::int from knowledge_items k
+              where k.tenant_id = ${tenantId} and k.status = 'draft') as knowledge_drafts,
             (select extract(epoch from max(e.created_at)) * 1000 from events e
               where e.tenant_id = ${tenantId}) as last_event_ms
         `);
@@ -372,6 +399,9 @@ export function registerApiRoutes(
           activeHandoffs: Number(row.active_handoffs ?? 0),
           newLeads: Number(row.new_leads ?? 0),
           failedMessages: Number(row.failed_messages ?? 0),
+          pendingReservations: Number(row.pending_reservations ?? 0),
+          knowledgeGaps: Number(row.knowledge_gaps ?? 0),
+          knowledgeDrafts: Number(row.knowledge_drafts ?? 0),
           lastEventAt: lastEventMs ? new Date(lastEventMs).toISOString() : null,
         };
       });

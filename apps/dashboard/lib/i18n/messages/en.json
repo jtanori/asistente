@@ -899,5 +899,14 @@
   "onboarding.help.schedule.body": "Enable service blocks, their days and times, and define the reservations policy. This data is saved in the configuration you publish at the end.",
   "onboarding.help.behavior.label": "Help about how it will reply",
   "onboarding.help.behavior.title": "How the assistant will reply",
-  "onboarding.help.behavior.body": "Adjust tone, fallback behavior and handoff to a person. If you choose handoff, its module is enabled; configure the webhook in Settings › Integrations before publishing."
+  "onboarding.help.behavior.body": "Adjust tone, fallback behavior and handoff to a person. If you choose handoff, its module is enabled; configure the webhook in Settings › Integrations before publishing.",
+  "summary.cards.pendingReservations": "Reservations awaiting confirmation",
+  "summary.cards.knowledgeImprovement": "Knowledge improvement",
+  "summary.viewKnowledge": "Open Knowledge",
+  "home.metrics.pendingReservations.definition": "Complete requests with date, time, guests and name in new or contacted status.",
+  "home.metrics.pendingReservations.empty": "No reservation requests awaiting confirmation.",
+  "home.metrics.knowledgeGaps.label": "Unanswered questions (30 days)",
+  "home.metrics.knowledgeDrafts.label": "Drafts to publish",
+  "home.metrics.knowledgeImprovement.definition": "Knowledge gaps from the last 30 days and draft items.",
+  "home.metrics.knowledgeImprovement.empty": "No pending gaps or drafts."
 }
