@@ -521,7 +521,7 @@
   "settings.handoff.businessHoursOnly": "Solo en horario laboral",
   "settings.handoff.webhook": "URL del webhook de traspaso",
   "settings.handoff.webhookPlaceholder": "https://ejemplo.com/webhook",
-  "settings.handoff.help": "Se requiere al publicar si el traspaso está activo; también debes activar “Ofrecer traspaso a una persona” en Qué puede hacer.",
+  "settings.handoff.help": "Se requiere al publicar cuando el traspaso está activo (se activa en Asistente › Atención humana).",
   "settings.section.notifications": "Avisos y webhooks",
   "settings.notifications.leadWebhook": "URL de webhook para nuevos clientes (opcional)",
   "settings.notifications.leadWebhookPlaceholder": "https://ejemplo.com/leads",
@@ -817,5 +817,7 @@
   "clients.action.proposeTime": "Proponer otra hora",
   "clients.action.decline": "Sin lugar",
   "clients.action.sendProposal": "Enviar propuesta",
-  "clients.history.count": "{count} cambios registrados"
+  "clients.history.count": "{count} cambios registrados",
+  "settings.handoff.webhookMissing": "El traspaso está activo, pero falta la URL del webhook. Puedes guardar el borrador; configura la URL en Configuración › Integraciones para poder publicar.",
+  "settings.handoff.webhookRequiredActive": "El traspaso está activo: esta URL es obligatoria para publicar."
 }

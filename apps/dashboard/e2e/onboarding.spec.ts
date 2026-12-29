@@ -507,6 +507,38 @@ test("review step derives saved-incomplete, ready-not-connected and live states 
   await expect(page.getByText("Tu configuración está lista.")).toHaveCount(0);
 });
 
+test("handoff selection prepares prerequisites and blocks publish without webhook", async ({
+  page,
+}) => {
+  const state = newTenantState();
+  await mockApi(page, state);
+  await page.goto("/onboarding?step=5");
+
+  await page.getByLabel("Activar traspaso a una persona").check();
+  await expect(page.getByLabel("Ofrecer traspaso a una persona")).toBeChecked();
+  await expect(
+    page.getByText(
+      "Para publicar con el traspaso activo, configura la URL del webhook en Configuración.",
+    ),
+  ).toBeVisible();
+  await page.getByLabel("Si no sabe responder").selectOption("polite_decline");
+  await page.getByLabel("Si no sabe responder").selectOption("human_handoff");
+  await expect(page.getByLabel("Activar traspaso a una persona")).toBeChecked();
+
+  await page.getByRole("button", { name: "Siguiente" }).click();
+  await expect(page.getByText("Paso 6 de 7")).toBeVisible();
+  await page.goto("/onboarding?step=7");
+  const publish = page.getByRole("button", { name: "Publicar configuración" });
+  await expect(publish).toBeDisabled();
+  const warning = page
+    .getByRole("alert")
+    .filter({ hasText: "Para publicar con el traspaso activo" });
+  await expect(warning).toBeVisible();
+  await expect(
+    warning.getByRole("link", { name: "Ir a Configuración" }),
+  ).toHaveAttribute("href", "/settings#integraciones");
+});
+
 test("publish 422 errors are shown on the publish step", async ({ page }) => {
   const state = seededState();
   state.settings.draft = fullConfig("Casa Borrador");
