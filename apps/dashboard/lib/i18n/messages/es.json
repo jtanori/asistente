@@ -776,8 +776,8 @@
   "knowledge.pair.answerEs": "Respuesta (ES)",
   "knowledge.pair.questionEn": "Pregunta (EN)",
   "knowledge.pair.answerEn": "Respuesta (EN)",
-  "knowledge.pair.saveDraft": "Guardar borrador del par",
-  "knowledge.pair.publish": "Publicar par",
+  "knowledge.pair.saveDraft": "Borrador ES/EN",
+  "knowledge.pair.publish": "Aprobar ES/EN",
   "knowledge.information.title": "Información y políticas",
   "knowledge.information.help": "Horarios y políticas se editan solo aquí y alimentan al asistente.",
   "knowledge.information.hours": "Horarios de servicio",
@@ -796,5 +796,6 @@
   "knowledge.information.policy.parking": "Estacionamiento",
   "knowledge.information.policy.accessibility": "Accesibilidad",
   "onboarding.knowledge.pairsSummary": "{pairs} pares de preguntas · {missing} sin traducción EN",
-  "onboarding.knowledge.policiesSummary": "Horarios activos: {blocks} · Política de reservas: {policy}"
+  "onboarding.knowledge.policiesSummary": "Horarios activos: {blocks} · Política de reservas: {policy}",
+  "knowledge.pair.category": "Categoría del par"
 }

@@ -250,7 +250,7 @@ export function KnowledgePairEditor({
       <form className="stack" onSubmit={(event) => event.preventDefault()}>
         <div className="field">
           <label className="label" htmlFor="pair-category">
-            {t("knowledge.form.category")}
+            {t("knowledge.pair.category")}
           </label>
           <input
             id="pair-category"

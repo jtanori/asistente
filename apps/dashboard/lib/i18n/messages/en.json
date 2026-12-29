@@ -776,8 +776,8 @@
   "knowledge.pair.answerEs": "Answer (ES)",
   "knowledge.pair.questionEn": "Question (EN)",
   "knowledge.pair.answerEn": "Answer (EN)",
-  "knowledge.pair.saveDraft": "Save pair draft",
-  "knowledge.pair.publish": "Publish pair",
+  "knowledge.pair.saveDraft": "Draft ES/EN",
+  "knowledge.pair.publish": "Approve ES/EN",
   "knowledge.information.title": "Information and policies",
   "knowledge.information.help": "Hours and policies are edited only here and feed the assistant.",
   "knowledge.information.hours": "Service hours",
@@ -796,5 +796,6 @@
   "knowledge.information.policy.parking": "Parking",
   "knowledge.information.policy.accessibility": "Accessibility",
   "onboarding.knowledge.pairsSummary": "{pairs} question pairs · {missing} missing EN translation",
-  "onboarding.knowledge.policiesSummary": "Enabled hours blocks: {blocks} · Reservation policy: {policy}"
+  "onboarding.knowledge.policiesSummary": "Enabled hours blocks: {blocks} · Reservation policy: {policy}",
+  "knowledge.pair.category": "Pair category"
 }

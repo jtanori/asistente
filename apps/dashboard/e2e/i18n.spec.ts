@@ -285,7 +285,7 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
   await expect(page.getByRole("tab", { name: "Questions" })).toBeVisible();
   await expect(
     page.getByRole("tab", { name: /Information and policies/ }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await expect(page.getByLabel("Category")).toBeVisible();
   await expect(page.getByLabel("Question", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Approved answer")).toBeVisible();
