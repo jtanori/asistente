@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n-provider";
 import { ApiError, api, messageFromBody } from "@/lib/api";
 import { EmptyState } from "@/components/ui";
+import { PageLayout } from "@/components/acme/page";
 import {
   inboxHref,
   parseConversationParam,
@@ -234,11 +235,12 @@ export function InboxScreen() {
     detail && selectedId && detail.conversation.id === selectedId ? detail : null;
 
   return (
-    <div className="inbox-page">
-      <div className="inbox-toolbar">
-        <h1 className="page-title">{t("inbox.title")}</h1>
-      </div>
-
+    <PageLayout
+      title={t("inbox.title")}
+      description={t("inbox.description")}
+      contentClassName="gap-4"
+    >
+      <div className="inbox-page">
       <div className="inbox-grid" data-has-selection={selectedId ? "true" : "false"}>
         <ConversationList
           owner={owner}
@@ -319,6 +321,7 @@ export function InboxScreen() {
           />
         </dialog>
       ) : null}
-    </div>
+      </div>
+    </PageLayout>
   );
 }

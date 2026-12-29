@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
-import { AcmeSettingsShell } from "@/components/settings/acme-settings-shell";
+import { WasistantShell } from "@/components/shell/wasistant-shell";
 import {
   parseSidebarOpen,
   SIDEBAR_STATE_COOKIE,
@@ -18,7 +18,7 @@ export default async function LegalSettingsLayout({ children }: { children: Reac
     <AppShellProvider>
       <SessionGuardProvider appearance="acme">
         <UnsavedChangesProvider appearance="acme">
-          <AcmeSettingsShell defaultOpen={defaultOpen}>{children}</AcmeSettingsShell>
+          <WasistantShell defaultOpen={defaultOpen}>{children}</WasistantShell>
         </UnsavedChangesProvider>
       </SessionGuardProvider>
     </AppShellProvider>

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTenantTimezone } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
 import { EmptyState, ErrorState, InlineNotice, LoadingState } from "@/components/ui";
+import { PageLayout } from "@/components/acme/page";
 import { ApiError, api, messageFromBody } from "@/lib/api";
 import { formatDateTime, formatNumber, intentLabel, LEAD_STATUS_OPTIONS } from "@/lib/format";
 import { formatLeadPayload, inboxHref } from "@/lib/inbox";
@@ -193,20 +194,18 @@ export function LeadsScreen() {
     }
   }
 
+  const leadsDescription = leads
+    ? leads.length === 1
+      ? t("clients.countOne", { count: formatNumber(leads.length, locale) })
+      : t("clients.countMany", { count: formatNumber(leads.length, locale) })
+    : "—";
+
   return (
-    <section className="clients-view" aria-label={t("clients.aria")}>
-      <div className="row-between">
-        <div>
-          <h1 className="page-title">{t("clients.title")}</h1>
-          <p className="meta mt-4">
-            {leads
-              ? leads.length === 1
-                ? t("clients.countOne", { count: formatNumber(leads.length, locale) })
-                : t("clients.countMany", { count: formatNumber(leads.length, locale) })
-              : "—"}
-          </p>
-        </div>
-        <div className="row" role="tablist" aria-label={t("clients.viewsAria")}>
+    <PageLayout
+      title={t("clients.title")}
+      description={leadsDescription}
+      actions={
+        <div className="flex items-center gap-1" role="tablist" aria-label={t("clients.viewsAria")}>
           <button
             type="button"
             role="tab"
@@ -226,8 +225,10 @@ export function LeadsScreen() {
             {t("clients.view.board")}
           </button>
         </div>
-      </div>
-
+      }
+      contentClassName="gap-4"
+    >
+    <section className="clients-view" aria-label={t("clients.aria")}>
       {actionError ? <InlineNotice tone="error">{actionError}</InlineNotice> : null}
       {notice ? <InlineNotice tone="success">{notice}</InlineNotice> : null}
 
@@ -482,5 +483,6 @@ export function LeadsScreen() {
         </div>
       ) : null}
     </section>
+    </PageLayout>
   );
 }

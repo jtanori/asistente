@@ -819,5 +819,8 @@
   "clients.action.sendProposal": "Send proposal",
   "clients.history.count": "{count} recorded changes",
   "settings.handoff.webhookMissing": "Handoff is active, but the webhook URL is missing. You can save the draft; configure the URL in Settings › Integrations before publishing.",
-  "settings.handoff.webhookRequiredActive": "Handoff is active: this URL is required to publish."
+  "settings.handoff.webhookRequiredActive": "Handoff is active: this URL is required to publish.",
+  "inbox.description": "Handle conversations and review each customer’s context.",
+  "legal.editor.pageDescription": "Manage legal data, public documents, and their approval.",
+  "legal.editor.sectionsLabel": "Legal sections"
 }

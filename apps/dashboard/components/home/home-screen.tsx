@@ -21,13 +21,7 @@ import {
   EmptyDescription,
   EmptyTitle,
 } from "@/components/acme/empty";
-import {
-  PageActions,
-  PageContainer,
-  PageDescription,
-  PageHeader,
-  PageTitle,
-} from "@/components/acme/page";
+import { PageLayout } from "@/components/acme/page";
 import { Skeleton } from "@/components/acme/skeleton";
 import { DataState } from "@/components/acme/data-state";
 import { ApiError, api, messageFromBody } from "@/lib/api";
@@ -95,17 +89,15 @@ export function HomeScreen() {
         : "info";
 
   return (
-    <PageContainer className="px-4 py-6 sm:p-6">
-      <PageHeader>
-        <div>
-          <PageTitle>{t("home.title")}</PageTitle>
-          <PageDescription>
-            {user
-              ? `${t("home.greeting", { name: user.fullName })} · ${t("home.description")}`
-              : t("home.description")}
-          </PageDescription>
-        </div>
-        <PageActions>
+    <PageLayout
+      title={t("home.title")}
+      description={
+        user
+          ? `${t("home.greeting", { name: user.fullName })} · ${t("home.description")}`
+          : t("home.description")
+      }
+      actions={
+        <>
           <PreviewSheet
             open={previewOpen}
             onOpenChange={setPreviewOpen}
@@ -125,8 +117,9 @@ export function HomeScreen() {
           >
             {loading && summary ? t("common.refreshing") : t("home.refreshSummary")}
           </Button>
-        </PageActions>
-      </PageHeader>
+        </>
+      }
+    >
 
       {health && health.status !== "operational" ? (
         <Alert variant={healthTone} data-slot="home-health-alert">
@@ -366,6 +359,6 @@ export function HomeScreen() {
         </CardContent>
       </Card>
 
-    </PageContainer>
+    </PageLayout>
   );
 }

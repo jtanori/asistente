@@ -185,6 +185,16 @@ test("legal editor renders ACME shell, fields, document/locale tabs, placeholder
   await page.goto("/settings/legal");
 
   await expect(page.getByRole("heading", { name: "Contenido legal" })).toBeVisible();
+  await expect(page.locator('[data-slot="page-layout"]')).toBeVisible();
+  await expect(page.locator('[data-slot="page-card"]')).toHaveCount(2);
+  const legalSections = page.getByRole("navigation", { name: "Secciones legales" });
+  await expect(legalSections.getByRole("link", { name: "Datos legales" })).toHaveAttribute(
+    "href",
+    "#legal-data",
+  );
+  await expect(
+    legalSections.getByRole("link", { name: "Documentos legales" }),
+  ).toHaveAttribute("href", "#legal-documents");
   const shellNav = page.getByRole("navigation", { name: "Navegación de ajustes" });
   await expect(shellNav.getByRole("link", { name: "Ajustes" })).toHaveAttribute(
     "href",
@@ -477,4 +487,62 @@ test("legal editor session guard blocks saving after a session switch", async ({
   ).toBeVisible();
   expect(state.lastPut).toBeUndefined();
   await expect(page.getByRole("button", { name: "Recargar página" })).toBeVisible();
+});
+
+test("settings and legal settings share page layout width and section navigation", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const state = initialState();
+  await mockApi(page, state);
+
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+  const rootLayout = page.locator('[data-slot="page-layout"]');
+  await expect(rootLayout).toBeVisible();
+  const rootBox = await rootLayout.boundingBox();
+  const rootTabs = page.getByRole("navigation", { name: "Navegación de ajustes" });
+  await expect(rootTabs.getByRole("link", { name: "Ajustes" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(
+    rootTabs.getByRole("link", { name: "Contenido legal" }),
+  ).toHaveAttribute("href", "/settings/legal");
+
+  await page.goto("/settings/legal");
+  await expect(page.getByRole("heading", { name: "Contenido legal" })).toBeVisible();
+  const legalLayout = page.locator('[data-slot="page-layout"]');
+  await expect(legalLayout).toBeVisible();
+  const legalBox = await legalLayout.boundingBox();
+  expect(Math.round(legalBox?.width ?? 0)).toBe(Math.round(rootBox?.width ?? 0));
+
+  const legalTabs = page.getByRole("navigation", { name: "Navegación de ajustes" });
+  await expect(
+    legalTabs.getByRole("link", { name: "Contenido legal" }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(legalTabs.getByRole("link", { name: "Ajustes" })).toHaveAttribute(
+    "href",
+    "/settings",
+  );
+  await expect(page.locator('[data-slot="page-card"]')).toHaveCount(2);
+});
+
+test("legal editor does not overflow on mobile", async ({ page }) => {
+  const state = initialState();
+  await mockApi(page, state);
+
+  for (const viewport of [
+    { width: 360, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/settings/legal");
+    await expect(page.getByRole("heading", { name: "Contenido legal" })).toBeVisible();
+    await expect(page.getByLabel("Razón social completa")).toBeVisible();
+    const noOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    );
+    expect(noOverflow, `${viewport.width}px legal editor`).toBe(true);
+  }
 });

@@ -819,5 +819,8 @@
   "clients.action.sendProposal": "Enviar propuesta",
   "clients.history.count": "{count} cambios registrados",
   "settings.handoff.webhookMissing": "El traspaso está activo, pero falta la URL del webhook. Puedes guardar el borrador; configura la URL en Configuración › Integraciones para poder publicar.",
-  "settings.handoff.webhookRequiredActive": "El traspaso está activo: esta URL es obligatoria para publicar."
+  "settings.handoff.webhookRequiredActive": "El traspaso está activo: esta URL es obligatoria para publicar.",
+  "inbox.description": "Atiende conversaciones y revisa el contexto de cada cliente.",
+  "legal.editor.pageDescription": "Administra los datos legales, los documentos públicos y su aprobación.",
+  "legal.editor.sectionsLabel": "Secciones legales"
 }

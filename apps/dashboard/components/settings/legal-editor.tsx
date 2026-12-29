@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PageLayout } from "@/components/acme/page";
 import { LegalBody } from "@/components/legal-body";
+import { SettingsLayout, type SettingsLayoutSection } from "./settings-layout";
+import { SettingsTabsNav } from "./settings-tabs-nav";
 import { useI18n } from "@/components/i18n-provider";
 import { useSessionGuard } from "@/components/session-guard-provider";
 import { useUnsavedChangesGuard } from "@/components/unsaved-changes-provider";
@@ -18,12 +21,6 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import {
@@ -308,57 +305,52 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
     () => save(),
   );
 
+  const settingsSubNav = <SettingsTabsNav />;
+
   if (loading) {
     return (
-      <p role="status" className="text-sm text-muted-foreground">
-        {t("legal.editor.loading")}
-      </p>
+      <PageLayout
+        title={t("legal.editor.title")}
+        description={t("legal.editor.pageDescription")}
+        subNav={settingsSubNav}
+      >
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("legal.editor.loading")}
+        </p>
+      </PageLayout>
     );
   }
 
   if (forbidden) {
     return (
-      <div className="grid gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {t("legal.editor.title")}
-        </h1>
+      <PageLayout
+        title={t("legal.editor.title")}
+        description={t("legal.editor.pageDescription")}
+        subNav={settingsSubNav}
+      >
         <Alert variant="destructive">
           <AlertDescription>{t("legal.editor.forbidden")}</AlertDescription>
         </Alert>
-      </div>
+      </PageLayout>
     );
   }
 
   if (error && !platformRole) {
     return (
-      <div className="grid gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {t("legal.editor.title")}
-        </h1>
+      <PageLayout
+        title={t("legal.editor.title")}
+        description={t("legal.editor.pageDescription")}
+        subNav={settingsSubNav}
+      >
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
-      </div>
+      </PageLayout>
     );
   }
 
-  return (
-    <div className="grid gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="grid gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {t("legal.editor.title")}
-          </h1>
-        </div>
-        <Badge variant={status === "approved" ? "success" : "warning"}>
-          {status === "approved"
-            ? approvalMode === "self_approved"
-              ? t("legal.editor.status.approvedSelf")
-              : t("legal.editor.status.approvedLegal")
-            : t("legal.editor.status.draft")}
-        </Badge>
-      </header>
-
+  const feedback = (
+    <>
       <Alert variant="info">
         <AlertTitle>{t("legal.editor.controlTitle")}</AlertTitle>
         <AlertDescription>{t("legal.editor.controlText")}</AlertDescription>
@@ -431,48 +423,45 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
           </AlertDescription>
         </Alert>
       ) : null}
+    </>
+  );
 
-      <Card>
-        <CardHeader>
-          <CardTitle role="heading" aria-level={2} className="text-base">
-            {t("legal.editor.dataTitle")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 md:grid-cols-2">
-            {LEGAL_SETTING_FIELDS.map((field) => (
-              <FormField
-                key={field.key}
-                label={t(field.labelKey)}
-                className={field.type === "textarea" ? "md:col-span-2" : undefined}
-              >
-                {field.type === "textarea" ? (
-                  <Textarea
-                    value={settings[field.key] ?? ""}
-                    disabled={pending !== null}
-                    onChange={(event) => updateSetting(field.key, event.target.value)}
-                  />
-                ) : (
-                  <Input
-                    type={field.type === "date" ? "date" : "text"}
-                    value={settings[field.key] ?? ""}
-                    disabled={pending !== null}
-                    onChange={(event) => updateSetting(field.key, event.target.value)}
-                  />
-                )}
-              </FormField>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle role="heading" aria-level={2} className="text-base">
-            {t("legal.editor.docsTitle")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4">
+  const sections: SettingsLayoutSection[] = [
+    {
+      id: "legal-data",
+      label: t("legal.editor.dataTitle"),
+      content: (
+        <div className="grid gap-4 md:grid-cols-2">
+          {LEGAL_SETTING_FIELDS.map((field) => (
+            <FormField
+              key={field.key}
+              label={t(field.labelKey)}
+              className={field.type === "textarea" ? "md:col-span-2" : undefined}
+            >
+              {field.type === "textarea" ? (
+                <Textarea
+                  value={settings[field.key] ?? ""}
+                  disabled={pending !== null}
+                  onChange={(event) => updateSetting(field.key, event.target.value)}
+                />
+              ) : (
+                <Input
+                  type={field.type === "date" ? "date" : "text"}
+                  value={settings[field.key] ?? ""}
+                  disabled={pending !== null}
+                  onChange={(event) => updateSetting(field.key, event.target.value)}
+                />
+              )}
+            </FormField>
+          ))}
+        </div>
+      ),
+    },
+    {
+      id: "legal-documents",
+      label: t("legal.editor.docsTitle"),
+      content: (
+        <div className="grid gap-4">
           <Tabs
             value={slug}
             onValueChange={(value) => {
@@ -562,26 +551,44 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
           </div>
 
           <div className="grid gap-3">
-            <h2 className="text-base font-semibold">{t("legal.editor.preview")}</h2>
+            <h3 className="text-base font-semibold">{t("legal.editor.preview")}</h3>
             <div
               data-slot="legal-preview"
               className="grid gap-3 rounded-xl border border-border bg-muted/30 p-4"
             >
-              <h3 className="text-sm font-semibold">
+              <h4 className="text-sm font-semibold">
                 {locale === "es"
                   ? t("legal.spanishSection")
                   : t("legal.englishSection")}
-              </h3>
+              </h4>
               <LegalBody
                 body={renderLegalTokens(activeBody, settings, locale)}
                 variant="acme"
               />
             </div>
           </div>
+        </div>
+      ),
+    },
+  ];
 
-          <div className="flex flex-wrap gap-2">
+  return (
+    <>
+      <SettingsLayout
+        title={t("legal.editor.title")}
+        description={t("legal.editor.pageDescription")}
+        headerAside={
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant={status === "approved" ? "success" : "warning"}>
+              {status === "approved"
+                ? approvalMode === "self_approved"
+                  ? t("legal.editor.status.approvedSelf")
+                  : t("legal.editor.status.approvedLegal")
+                : t("legal.editor.status.draft")}
+            </Badge>
             <Button
               type="button"
+              size="sm"
               loading={pending === "save"}
               disabled={pending !== null}
               onClick={() => {
@@ -592,6 +599,7 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
             </Button>
             <Button
               type="button"
+              size="sm"
               variant="secondary"
               disabled={!canApprove}
               title={
@@ -608,8 +616,12 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
                 : t("legal.editor.approve")}
             </Button>
           </div>
-        </CardContent>
-      </Card>
+        }
+        sections={sections}
+        feedback={feedback}
+        navLabel={t("legal.editor.sectionsLabel")}
+        scrollKey={`${slug}-${locale}`}
+      />
 
       <AlertDialog open={approveDialogOpen} onOpenChange={setApproveDialogOpen}>
         <AlertDialogContent>
@@ -634,6 +646,6 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </>
   );
 }
