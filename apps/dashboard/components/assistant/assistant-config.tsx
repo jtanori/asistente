@@ -398,15 +398,82 @@ export function AssistantConfig({
                 ) : null}
               </div>
 
+              {config.handoff.enabled ? (
+                <div className="grid gap-2 rounded-md border border-border p-3">
+                  <p className="text-sm font-medium">
+                    {t("settings.handoff.requirementsTitle")}
+                  </p>
+                  <ul className="grid gap-2">
+                    <li className="flex flex-wrap items-center gap-2 text-sm">
+                      <span>{t("config.module.humanHandoff")}</span>
+                      <Badge
+                        variant={config.modules.humanHandoff ? "success" : "secondary"}
+                      >
+                        {t(
+                          config.modules.humanHandoff
+                            ? "settings.handoff.requirementDone"
+                            : "settings.handoff.requirementMissing",
+                        )}
+                      </Badge>
+                      {errorFor("modules.humanHandoff") ? (
+                        <p className="w-full text-xs text-destructive">
+                          {errorFor("modules.humanHandoff")}
+                        </p>
+                      ) : null}
+                      {!config.modules.humanHandoff ? (
+                        <Link
+                          href="/assistant?tab=personalidad"
+                          className="font-medium text-primary underline underline-offset-2"
+                        >
+                          {t("settings.handoff.actionEnableModule")}
+                        </Link>
+                      ) : null}
+                    </li>
+                    <li className="flex flex-wrap items-center gap-2 text-sm">
+                      <span>{t("config.field.handoff.notifyWebhookUrl")}</span>
+                      <Badge
+                        variant={config.handoff.notifyWebhookUrl ? "success" : "secondary"}
+                      >
+                        {t(
+                          config.handoff.notifyWebhookUrl
+                            ? "settings.handoff.requirementDone"
+                            : "settings.handoff.requirementMissing",
+                        )}
+                      </Badge>
+                      {errorFor("handoff.notifyWebhookUrl") ? (
+                        <p className="w-full text-xs text-destructive">
+                          {errorFor("handoff.notifyWebhookUrl")}
+                        </p>
+                      ) : null}
+                      {!config.handoff.notifyWebhookUrl ? (
+                        <Link
+                          href="/settings#integraciones"
+                          className="font-medium text-primary underline underline-offset-2"
+                        >
+                          {t("settings.handoff.actionSetWebhook")}
+                        </Link>
+                      ) : null}
+                    </li>
+                  </ul>
+                </div>
+              ) : null}
+
               <p className="text-xs text-muted-foreground">
-                {t("settings.handoff.help")}{" "}
-                <Link
-                  href="/settings#integraciones"
-                  className="font-medium text-primary underline underline-offset-2"
-                >
-                  {t("settings.nav.integrations")}
-                </Link>
-                .
+                {config.handoff.enabled
+                  ? t("settings.handoff.helpEnabled")
+                  : t("settings.handoff.help")}
+                {!config.handoff.enabled ? (
+                  <>
+                    {" "}
+                    <Link
+                      href="/settings#integraciones"
+                      className="font-medium text-primary underline underline-offset-2"
+                    >
+                      {t("settings.nav.integrations")}
+                    </Link>
+                    .
+                  </>
+                ) : null}
               </p>
 
               <UnsupportedBlock
