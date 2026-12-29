@@ -899,5 +899,14 @@
   "onboarding.help.schedule.body": "Marca los bloques de servicio, sus días y horas, y define la política de reservas. Estos datos se guardan en la configuración que publicarás al finalizar.",
   "onboarding.help.behavior.label": "Ayuda sobre cómo responderá",
   "onboarding.help.behavior.title": "Cómo responderá el asistente",
-  "onboarding.help.behavior.body": "Ajusta tono, respuesta cuando no sabe y traspaso a una persona. Si eliges traspaso, el módulo correspondiente se activa; el webhook se configura en Ajustes › Integraciones antes de publicar."
+  "onboarding.help.behavior.body": "Ajusta tono, respuesta cuando no sabe y traspaso a una persona. Si eliges traspaso, el módulo correspondiente se activa; el webhook se configura en Ajustes › Integraciones antes de publicar.",
+  "summary.cards.pendingReservations": "Reservas por confirmar",
+  "summary.cards.knowledgeImprovement": "Mejora de conocimiento",
+  "summary.viewKnowledge": "Abrir Conocimiento",
+  "home.metrics.pendingReservations.definition": "Solicitudes completas con fecha, hora, personas y nombre en estado nuevo o contactado.",
+  "home.metrics.pendingReservations.empty": "No hay solicitudes de reserva pendientes por confirmar.",
+  "home.metrics.knowledgeGaps.label": "Preguntas sin respuesta (30 días)",
+  "home.metrics.knowledgeDrafts.label": "Borradores por publicar",
+  "home.metrics.knowledgeImprovement.definition": "Brechas de conocimiento de los últimos 30 días y elementos en borrador.",
+  "home.metrics.knowledgeImprovement.empty": "Sin brechas ni borradores pendientes."
 }
