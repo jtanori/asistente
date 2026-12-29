@@ -4,6 +4,11 @@ import { Slot } from "@radix-ui/react-slot";
 import { cva } from "class-variance-authority";
 import { PanelLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  SIDEBAR_STATE_COOKIE,
+  SIDEBAR_STATE_MAX_AGE_SECONDS,
+  sidebarCookieValue,
+} from "@/lib/sidebar-state";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -163,7 +168,7 @@ function SidebarProvider({
   React.useEffect(() => {
     if (openProp !== undefined) return;
     try {
-      document.cookie = `sidebar_state=${open}; path=/; max-age=604800; SameSite=Lax`;
+      document.cookie = `${SIDEBAR_STATE_COOKIE}=${sidebarCookieValue(open)}; path=/; max-age=${SIDEBAR_STATE_MAX_AGE_SECONDS}; SameSite=Lax`;
     } catch {
       // Storage unavailable: the sidebar keeps working, it just forgets.
     }
@@ -297,7 +302,13 @@ function SidebarMenuButton({
   const Comp = asChild ? Slot : "button";
   const { state, isMobile } = useSidebar();
   const button = (
-    <Comp data-slot="sidebar-menu-button" data-active={isActive || undefined} className={cn(sidebarMenuButtonVariants(), className)} {...props} />
+    <Comp
+      data-slot="sidebar-menu-button"
+      data-active={isActive || undefined}
+      aria-label={tooltip}
+      className={cn(sidebarMenuButtonVariants(), className)}
+      {...props}
+    />
   );
   if (tooltip && state === "collapsed" && !isMobile) {
     return (
