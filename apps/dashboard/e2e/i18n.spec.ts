@@ -211,7 +211,7 @@ test("defaults to Spanish, switches to English, persists and keeps unsaved forms
 
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
   await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Cuenta" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cuenta", exact: true })).toBeVisible();
   await page.getByLabel("Nombre del negocio").fill("Casa Bilingüe");
 
   const languageGroup = page.getByRole("group", { name: "Idioma", exact: true });
@@ -221,7 +221,7 @@ test("defaults to Spanish, switches to English, persists and keeps unsaved forms
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await expect(page.getByLabel("Business name")).toHaveValue("Casa Bilingüe");
-  await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Account", exact: true })).toBeVisible();
 
   await page
     .getByRole("navigation", { name: "Sections" })
@@ -236,7 +236,7 @@ test("defaults to Spanish, switches to English, persists and keeps unsaved forms
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Account", exact: true })).toBeVisible();
 
   const englishLanguageGroup = page.getByRole("group", { name: "Language", exact: true });
   await englishLanguageGroup.getByRole("button", { name: "Español" }).click();
@@ -289,7 +289,7 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
   await expect(page.getByLabel("Category")).toBeVisible();
   await expect(page.getByLabel("Question", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Approved answer")).toBeVisible();
-  await page.getByRole("button", { name: "Account" }).click();
+  await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByRole("menuitem", { name: "Settings" }).click();
   await expect(page).toHaveURL(`${BASE_URL}/settings#cuenta`);
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
@@ -307,6 +307,10 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Test assistant" })).toBeVisible();
   await expect(page.getByLabel("Test question")).toBeVisible();
+
+  await page.goto("/help");
+  await expect(page.getByRole("heading", { name: "Help" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open Assistant" })).toBeVisible();
 
   await page.goto("/onboarding?step=1");
   await expect(page.getByRole("heading", { name: "Setup" })).toBeVisible();

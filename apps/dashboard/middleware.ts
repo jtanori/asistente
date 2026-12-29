@@ -63,6 +63,8 @@ export async function middleware(request: NextRequest) {
 
   if (
     normalizedPath === ONBOARDING_PASSWORD_CHANGE_PATH ||
+    normalizedPath === "/settings" ||
+    normalizedPath === "/help" ||
     PUBLIC_PATHS.has(normalizedPath)
   ) {
     return NextResponse.next();

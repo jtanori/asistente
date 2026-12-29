@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api, issuesFromBody, messageFromBody } from "@/lib/api";
+import { PageLayout } from "@/components/acme/page";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import {
   clearKnowledgeDraft,
@@ -533,12 +534,12 @@ export function KnowledgeScreen() {
   }
 
   return (
-    <div className="assistant-page knowledge-page">
-      <div>
-        <h1 className="page-title">{t("knowledge.title")}</h1>
-        <p className="muted mt-4 flush">{t("knowledge.publishedOnly")}</p>
-      </div>
-
+    <PageLayout
+      title={t("knowledge.title")}
+      description={t("knowledge.publishedOnly")}
+      contentClassName="gap-4"
+    >
+      <div className="assistant-page knowledge-page">
       <div
         className="assistant-tabs knowledge-tabs"
         role="tablist"
@@ -926,6 +927,7 @@ export function KnowledgeScreen() {
           </div>
         </section>
       )}
-    </div>
+      </div>
+    </PageLayout>
   );
 }

@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { PageCard, PageLayout } from "@/components/acme/page";
 import { cn } from "@/lib/utils";
+import { SettingsTabsNav } from "./settings-tabs-nav";
 
 export interface SettingsLayoutSection {
   id: string;
   label: string;
   description?: string;
+  help?: ReactNode;
   content: ReactNode;
 }
 
@@ -31,9 +34,9 @@ export interface SettingsLayoutProps {
 }
 
 /**
- * Controlled settings layout modelled after the ACME-UI settings-layout
- * contract: anchor navigation with scrollspy, one card per consumer section,
- * sticky SaveBar controlled by `dirty`/`saving`, and no owned business state.
+ * Shared Settings/Legal page distribution: Settings section tabs + page
+ * heading/actions, optional local section nav, card sections and sticky
+ * SaveBar, all built on the shared PageLayout/PageCard contract.
  */
 export function SettingsLayout({
   title,
@@ -88,19 +91,29 @@ export function SettingsLayout({
   }, [sectionIdsKey, scrollKey]);
 
   return (
-    <div className={cn("settings-layout-page", className)}>
-      <header className="settings-layout-header">
-        <div className="config-heading">
-          <h1 className="page-title">{title}</h1>
-          {description ? <p className="muted flush">{description}</p> : null}
+    <PageLayout
+      title={title}
+      description={description}
+      actions={headerAside}
+      subNav={<SettingsTabsNav />}
+      className={className}
+      contentClassName="gap-4"
+    >
+      {feedback ? (
+        <div data-slot="settings-feedback" className="grid gap-4">
+          {feedback}
         </div>
-        {headerAside ? <div className="settings-header-aside">{headerAside}</div> : null}
-      </header>
+      ) : null}
 
-      {feedback ? <div className="settings-feedback stack">{feedback}</div> : null}
-
-      <div className="settings-layout">
-        <nav aria-label={navLabel} className="settings-layout-nav">
+      <div
+        data-slot="settings-layout"
+        className="grid items-start gap-5 lg:grid-cols-[12rem_minmax(0,1fr)]"
+      >
+        <nav
+          aria-label={navLabel}
+          data-slot="settings-layout-nav"
+          className="flex gap-1 overflow-x-auto lg:sticky lg:top-4 lg:flex-col lg:overflow-visible"
+        >
           {sections.map((section) => {
             const active = activeSection === section.id;
             return (
@@ -109,11 +122,13 @@ export function SettingsLayout({
                 href={`#${section.id}`}
                 aria-current={active ? "true" : undefined}
                 onClick={() => setActiveSection(section.id)}
-                className={
+                data-slot="settings-layout-nav-link"
+                className={cn(
+                  "whitespace-nowrap rounded-md px-3 py-2 text-sm transition-colors motion-reduce:transition-none",
                   active
-                    ? "settings-layout-nav-link active"
-                    : "settings-layout-nav-link"
-                }
+                    ? "bg-accent font-semibold text-accent-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
               >
                 {section.label}
               </a>
@@ -121,35 +136,48 @@ export function SettingsLayout({
           })}
         </nav>
 
-        <div className="settings-layout-content">
+        <div
+          data-slot="settings-layout-content"
+          className="grid min-w-0 gap-4"
+        >
           {sections.map((section) => (
-            <section
+            <PageCard
               key={section.id}
               id={section.id}
-              className="settings-card"
               aria-labelledby={`${section.id}-title`}
             >
-              <div className="settings-card-header">
-                <h2 id={`${section.id}-title`} className="section-title flush">
-                  {section.label}
-                </h2>
-                {section.description ? (
-                  <p className="meta mt-4 flush">{section.description}</p>
-                ) : null}
+              <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                <div className="grid min-w-0 gap-1">
+                  <h2
+                    id={`${section.id}-title`}
+                    className="text-base font-semibold"
+                  >
+                    {section.label}
+                  </h2>
+                  {section.description ? (
+                    <p className="text-sm text-muted-foreground">
+                      {section.description}
+                    </p>
+                  ) : null}
+                </div>
+                {section.help}
               </div>
-              <div className="settings-card-content">{section.content}</div>
-            </section>
+              <div className="min-w-0">{section.content}</div>
+            </PageCard>
           ))}
         </div>
       </div>
 
       {dirty ? (
-        <div data-slot="settings-layout-savebar" className="settings-savebar">
-          <span className="meta">{dirtyLabel}</span>
-          <div className="row action-row">
+        <div
+          data-slot="settings-layout-savebar"
+          className="sticky bottom-[calc(72px+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-lg md:bottom-3"
+        >
+          <span className="text-sm text-muted-foreground">{dirtyLabel}</span>
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              className="btn btn-secondary"
+              className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-secondary px-4 text-sm font-medium text-secondary-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
               onClick={onDiscard}
               disabled={saving}
             >
@@ -157,7 +185,7 @@ export function SettingsLayout({
             </button>
             <button
               type="button"
-              className="btn btn-primary"
+              className="inline-flex min-h-10 items-center justify-center rounded-lg border border-transparent bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
               onClick={() => {
                 void onSave?.();
               }}
@@ -168,6 +196,6 @@ export function SettingsLayout({
           </div>
         </div>
       ) : null}
-    </div>
+    </PageLayout>
   );
 }

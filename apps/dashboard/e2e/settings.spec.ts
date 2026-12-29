@@ -619,3 +619,29 @@ test("assistant config no longer duplicates settings-owned fields", async ({ pag
     "/settings",
   );
 });
+
+test("settings warns when active handoff is missing its webhook", async ({ page }) => {
+  const state = initialState();
+  state.settings.published = {
+    ...fullConfig(),
+    assistant: {
+      ...(fullConfig().assistant as Record<string, unknown>),
+      fallback: "human_handoff",
+    },
+    modules: {
+      ...(fullConfig().modules as Record<string, unknown>),
+      humanHandoff: true,
+    },
+    handoff: { enabled: true, businessHoursOnly: false },
+  };
+  await mockApi(page, state);
+  await page.goto("/settings#integraciones");
+
+  const integrations = page.locator("#integraciones");
+  await expect(
+    integrations.getByText(
+      "El traspaso está activo: esta URL es obligatoria para publicar.",
+    ),
+  ).toBeVisible();
+  await expect(integrations.getByLabel("URL del webhook de traspaso")).toHaveValue("");
+});

@@ -64,6 +64,9 @@ interface SummaryFixture {
   activeHandoffs: number;
   newLeads: number;
   failedMessages: number;
+  pendingReservations: number;
+  knowledgeGaps: number;
+  knowledgeDrafts: number;
   lastEventAt: string | null;
 }
 
@@ -97,6 +100,9 @@ function initialState(): HomeState {
       activeHandoffs: 1,
       newLeads: 4,
       failedMessages: 1,
+      pendingReservations: 2,
+      knowledgeGaps: 3,
+      knowledgeDrafts: 1,
       lastEventAt: NOW,
     },
     summaryFailRemaining: 0,
@@ -220,6 +226,20 @@ test("home renders real summary, health, onboarding resume and canonical links",
   const leadsLink = page.getByRole("link", { name: /^Clientes nuevos 4/ });
   await expect(leadsLink).toHaveAttribute("href", "/leads");
   await expect(leadsLink).toContainText("4");
+  const pendingLink = page.getByRole("link", { name: /^Reservas por confirmar 2/ });
+  await expect(pendingLink).toHaveAttribute("href", "/leads");
+  await expect(pendingLink).toContainText(
+    "Solicitudes completas con fecha, hora, personas y nombre en estado nuevo o contactado.",
+  );
+  const knowledgeCard = page.locator('[data-slot="home-knowledge-card"]');
+  await expect(knowledgeCard.getByText("Mejora de conocimiento")).toBeVisible();
+  await expect(knowledgeCard.getByText("Preguntas sin respuesta (30 días)")).toBeVisible();
+  await expect(knowledgeCard.getByText("Borradores por publicar")).toBeVisible();
+  await expect(knowledgeCard).toContainText("3");
+  await expect(knowledgeCard).toContainText("1");
+  await expect(
+    knowledgeCard.getByRole("link", { name: "Abrir Conocimiento" }),
+  ).toHaveAttribute("href", "/knowledge");
   await expect(page.getByText("Fallos registrados (histórico)")).toBeVisible();
   await expect(
     page.getByText("Mensajes con estado fallido (histórico)."),
@@ -249,9 +269,13 @@ test("home renders real summary, health, onboarding resume and canonical links",
   ).toHaveAttribute("href", "/settings#estado");
 
   await expect(page.getByRole("heading", { name: "Próximamente" })).toBeVisible();
-  await expect(page.getByText("Reservas por confirmar")).toBeVisible();
-  await expect(page.getByText("Mejora de conocimiento")).toBeVisible();
   await expect(page.getByText("Métricas del restaurante")).toBeVisible();
+  await expect(page.locator('[data-disabled="true"]')).toHaveText(
+    "Métricas del restaurante",
+  );
+  await expect(
+    page.locator('[data-disabled="true"]').getByText("Reservas por confirmar"),
+  ).toHaveCount(0);
   await expect(page.getByText("86%")).toHaveCount(0);
 
   const tokens = await page.evaluate(() => {
@@ -314,6 +338,9 @@ test("home shows empty state when there is no activity", async ({ page }) => {
     activeHandoffs: 0,
     newLeads: 0,
     failedMessages: 0,
+    pendingReservations: 0,
+    knowledgeGaps: 0,
+    knowledgeDrafts: 0,
     lastEventAt: null,
   };
   await mockApi(page, state);
@@ -391,4 +418,51 @@ test("home surfaces an unhealthy service alert without fake connection data", as
   const healthCard = page.locator('[data-slot="home-health-card"]');
   await expect(healthCard.getByText("Inactivo", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /conectar/i })).toHaveCount(0);
+});
+
+test("home shows empty reservation and knowledge widgets without fake metrics", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.summary = {
+    ...state.summary,
+    pendingReservations: 0,
+    knowledgeGaps: 0,
+    knowledgeDrafts: 0,
+  };
+  await mockApi(page, state);
+  await page.goto("/");
+
+  const pending = page.getByRole("link", { name: /^Reservas por confirmar 0/ });
+  await expect(pending).toBeVisible();
+  await expect(pending).toContainText(
+    "No hay solicitudes de reserva pendientes por confirmar.",
+  );
+  const knowledgeCard = page.locator('[data-slot="home-knowledge-card"]');
+  await expect(knowledgeCard).toContainText("Sin brechas ni borradores pendientes.");
+  await expect(
+    knowledgeCard.getByRole("link", { name: "Abrir Conocimiento" }),
+  ).toHaveAttribute("href", "/knowledge");
+});
+
+test("home metrics stay usable on mobile without horizontal overflow", async ({
+  page,
+}) => {
+  const state = initialState();
+  await mockApi(page, state);
+
+  for (const viewport of [
+    { width: 360, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^Reservas por confirmar 2/ })).toBeVisible();
+    await expect(page.locator('[data-slot="home-knowledge-card"]')).toBeVisible();
+    const noOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    );
+    expect(noOverflow, `${viewport.width}px home`).toBe(true);
+  }
 });

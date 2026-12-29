@@ -21,13 +21,7 @@ import {
   EmptyDescription,
   EmptyTitle,
 } from "@/components/acme/empty";
-import {
-  PageActions,
-  PageContainer,
-  PageDescription,
-  PageHeader,
-  PageTitle,
-} from "@/components/acme/page";
+import { PageLayout } from "@/components/acme/page";
 import { Skeleton } from "@/components/acme/skeleton";
 import { DataState } from "@/components/acme/data-state";
 import { ApiError, api, messageFromBody } from "@/lib/api";
@@ -41,6 +35,15 @@ import {
 
 const SUMMARY_CARD_CLASS =
   "block h-full rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+
+function normalizeSummary(data: Summary): Summary {
+  return {
+    ...data,
+    pendingReservations: data.pendingReservations ?? 0,
+    knowledgeGaps: data.knowledgeGaps ?? 0,
+    knowledgeDrafts: data.knowledgeDrafts ?? 0,
+  };
+}
 
 export function HomeScreen() {
   const { locale, t } = useI18n();
@@ -58,7 +61,7 @@ export function HomeScreen() {
     api<Summary>("dashboard/summary")
       .then((data) => {
         if (seq !== summarySeq.current) return;
-        setSummary(data);
+        setSummary(normalizeSummary(data));
         setError(null);
       })
       .catch((cause: unknown) => {
@@ -95,17 +98,15 @@ export function HomeScreen() {
         : "info";
 
   return (
-    <PageContainer className="px-4 py-6 sm:p-6">
-      <PageHeader>
-        <div>
-          <PageTitle>{t("home.title")}</PageTitle>
-          <PageDescription>
-            {user
-              ? `${t("home.greeting", { name: user.fullName })} · ${t("home.description")}`
-              : t("home.description")}
-          </PageDescription>
-        </div>
-        <PageActions>
+    <PageLayout
+      title={t("home.title")}
+      description={
+        user
+          ? `${t("home.greeting", { name: user.fullName })} · ${t("home.description")}`
+          : t("home.description")
+      }
+      actions={
+        <>
           <PreviewSheet
             open={previewOpen}
             onOpenChange={setPreviewOpen}
@@ -125,8 +126,9 @@ export function HomeScreen() {
           >
             {loading && summary ? t("common.refreshing") : t("home.refreshSummary")}
           </Button>
-        </PageActions>
-      </PageHeader>
+        </>
+      }
+    >
 
       {health && health.status !== "operational" ? (
         <Alert variant={healthTone} data-slot="home-health-alert">
@@ -178,6 +180,9 @@ export function HomeScreen() {
             data.activeHandoffs === 0 &&
             data.newLeads === 0 &&
             data.failedMessages === 0 &&
+            data.pendingReservations === 0 &&
+            data.knowledgeGaps === 0 &&
+            data.knowledgeDrafts === 0 &&
             !data.lastEventAt
           }
           onRetry={refreshSummary}
@@ -318,6 +323,72 @@ export function HomeScreen() {
                   </Card>
                 </Link>
 
+                <Link href="/leads" className={SUMMARY_CARD_CLASS}>
+                  <Card variant="interactive" className="h-full">
+                    <CardHeader className="p-4 pb-2">
+                      <CardDescription>
+                        {t("summary.cards.pendingReservations")}
+                      </CardDescription>
+                      <CardTitle
+                        role="heading"
+                        aria-level={3}
+                        className="text-3xl font-semibold tabular-nums"
+                      >
+                        {formatNumber(data.pendingReservations, locale)}
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="grid gap-1 px-4 pb-4 pt-0">
+                      <p className="text-xs text-muted-foreground">
+                        {data.pendingReservations === 0
+                          ? t("home.metrics.pendingReservations.empty")
+                          : t("home.metrics.pendingReservations.definition")}
+                      </p>
+                      <span className="text-sm font-medium text-primary">
+                        {t("summary.viewLeads")}
+                      </span>
+                    </CardContent>
+                  </Card>
+                </Link>
+
+                <Card className="h-full" data-slot="home-knowledge-card">
+                  <CardHeader className="p-4 pb-2">
+                    <CardDescription>
+                      {t("summary.cards.knowledgeImprovement")}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="grid gap-2 px-4 pb-4 pt-0">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="grid gap-0.5">
+                        <span className="text-3xl font-semibold tabular-nums">
+                          {formatNumber(data.knowledgeGaps, locale)}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {t("home.metrics.knowledgeGaps.label")}
+                        </span>
+                      </div>
+                      <div className="grid gap-0.5">
+                        <span className="text-3xl font-semibold tabular-nums">
+                          {formatNumber(data.knowledgeDrafts, locale)}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {t("home.metrics.knowledgeDrafts.label")}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {data.knowledgeGaps === 0 && data.knowledgeDrafts === 0
+                        ? t("home.metrics.knowledgeImprovement.empty")
+                        : t("home.metrics.knowledgeImprovement.definition")}
+                    </p>
+                    <Link
+                      href="/knowledge"
+                      className="text-sm font-medium text-primary underline underline-offset-2"
+                    >
+                      {t("summary.viewKnowledge")}
+                    </Link>
+                  </CardContent>
+                </Card>
+
                 <Card className="h-full">
                   <CardHeader className="p-4 pb-2">
                     <CardDescription>{t("summary.cards.failed")}</CardDescription>
@@ -359,13 +430,11 @@ export function HomeScreen() {
         </CardHeader>
         <CardContent>
           <ul className="grid gap-2 text-sm text-muted-foreground sm:grid-cols-3">
-            <li>{t("home.planned.reservations")}</li>
-            <li>{t("home.planned.knowledge")}</li>
-            <li>{t("home.planned.metrics")}</li>
+            <li data-disabled="true" className="opacity-60">{t("home.planned.metrics")}</li>
           </ul>
         </CardContent>
       </Card>
 
-    </PageContainer>
+    </PageLayout>
   );
 }

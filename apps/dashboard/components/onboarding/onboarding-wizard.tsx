@@ -3,6 +3,7 @@
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useAppShell, useShellHealth } from "@/components/app-shell-provider";
 import { PreviewTab } from "@/components/assistant/preview-tab";
+import { HelpTip } from "@/components/help/help-tip";
 import { useI18n } from "@/components/i18n-provider";
 import { useSessionGuard } from "@/components/session-guard-provider";
 import {
@@ -41,8 +42,12 @@ import {
   buildPayload,
   configKey,
   ensurePackHours,
+  isHandoffWebhookMissing,
   issueLabel,
   normalizeLoadedConfig,
+  setAssistantFallback,
+  setHandoffEnabled,
+  setModuleEnabled,
   validateClient,
   type AssistantFallback,
   type AssistantTone,
@@ -441,6 +446,13 @@ function ScheduleStep({
   const reservations = config.policies?.reservations;
   return (
     <div className="grid gap-4">
+      <HelpTip
+        label={t("onboarding.help.schedule.label")}
+        title={t("onboarding.help.schedule.title")}
+        moreHref="/help#policies"
+      >
+        {t("onboarding.help.schedule.body")}
+      </HelpTip>
       <SectionCard title={t("onboarding.schedule.blocks")}>
         <div className="grid gap-3">
           {hours.blocks.map((block, index) => {
@@ -830,6 +842,13 @@ function BehaviorStep({
 }) {
   return (
     <div className="grid gap-4">
+      <HelpTip
+        label={t("onboarding.help.behavior.label")}
+        title={t("onboarding.help.behavior.title")}
+        moreHref="/help#assistant"
+      >
+        {t("onboarding.help.behavior.body")}
+      </HelpTip>
       <SectionCard title={t("settings.section.replies")}>
         <div className="grid gap-2">
           <label
@@ -897,7 +916,7 @@ function BehaviorStep({
               onChange={(event) => {
                 const value = event.target.value as AssistantFallback;
                 updateConfig((draft) => {
-                  draft.assistant.fallback = value;
+                  setAssistantFallback(draft, value);
                 });
               }}
             >
@@ -989,7 +1008,7 @@ function BehaviorStep({
                   onCheckedChange={(value) => {
                     const checked = toggleChecked(value);
                     updateConfig((draft) => {
-                      draft.modules[option.key] = checked;
+                      setModuleEnabled(draft, option.key, checked);
                     });
                   }}
                 />
@@ -1024,7 +1043,7 @@ function BehaviorStep({
               onCheckedChange={(value) => {
                 const checked = toggleChecked(value);
                 updateConfig((draft) => {
-                  draft.handoff.enabled = checked;
+                  setHandoffEnabled(draft, checked);
                 });
               }}
             />
@@ -1558,7 +1577,8 @@ export function OnboardingWizard({
   );
   const hasPublished = settings.published !== null;
   const hasDraft = settings.draft !== null;
-  const canPublish = hasDraft;
+  const handoffMissingWebhook = isHandoffWebhookMissing(config);
+  const canPublish = hasDraft && !handoffMissingWebhook;
   const stepNumber = onboardingStepNumber(stepId);
   const allComplete = progress.completed === progress.total;
   const tenantName = user?.tenantName?.trim() || t("common.businessFallback");
@@ -2009,7 +2029,19 @@ export function OnboardingWizard({
                       </OnboardingNotice>
                     ) : null}
 
-                    {!canPublish ? (
+                    {handoffMissingWebhook ? (
+                      <OnboardingNotice tone="warning">
+                        <p>{t("onboarding.behavior.handoffWebhookNeeded")}</p>
+                        <Link
+                          href="/settings#integraciones"
+                          className="font-medium text-primary underline underline-offset-2"
+                        >
+                          {t("preview.goToSettings")}
+                        </Link>
+                      </OnboardingNotice>
+                    ) : null}
+
+                    {!canPublish && !handoffMissingWebhook ? (
                       <p className="text-sm text-muted-foreground">
                         {hasPublished
                           ? t("onboarding.publish.noChanges")
@@ -2018,7 +2050,7 @@ export function OnboardingWizard({
                     ) : null}
 
                     <div className="flex flex-wrap gap-2">
-                      {!onboardingComplete && !canPublish && hasPublished ? (
+                      {!onboardingComplete && !canPublish && hasPublished && !handoffMissingWebhook ? (
                         <Button
                           type="button"
                           onClick={() => void completeOnboarding()}

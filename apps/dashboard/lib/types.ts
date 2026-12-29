@@ -21,6 +21,9 @@ export interface Summary {
   activeHandoffs: number;
   newLeads: number;
   failedMessages: number;
+  pendingReservations: number;
+  knowledgeGaps: number;
+  knowledgeDrafts: number;
   lastEventAt: string | null;
 }
 
