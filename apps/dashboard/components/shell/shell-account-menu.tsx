@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { logoutAndRedirect } from "@/lib/logout";
-import { ChevronDown, KeyRound, LogOut, Settings } from "lucide-react";
+import { ChevronDown, CircleHelp, KeyRound, LogOut, Settings } from "lucide-react";
 
 function initialsFor(name: string | undefined): string {
   const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
@@ -83,6 +83,12 @@ export function ShellAccountMenu() {
           ) : null}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link href="/help" className="flex items-center gap-2">
+            <CircleHelp aria-hidden="true" />
+            {t("nav.help")}
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/settings#cuenta" className="flex items-center gap-2">
             <Settings aria-hidden="true" />

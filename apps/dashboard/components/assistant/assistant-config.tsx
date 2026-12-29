@@ -23,6 +23,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
+import { HelpTip } from "@/components/help/help-tip";
 import { useTenantConfigDraft } from "@/components/settings/use-tenant-config";
 import {
   isHandoffWebhookMissing,
@@ -174,6 +175,13 @@ export function AssistantConfig({
         <TabsContent value="personalidad">
           <Card className="min-w-0">
             <CardContent className="grid min-w-0 gap-4 pt-6">
+          <HelpTip
+            label={t("assistant.help.personality.label")}
+            title={t("assistant.help.personality.title")}
+            moreHref="/help#assistant"
+          >
+            {t("assistant.help.personality.body")}
+          </HelpTip>
               <div className="grid gap-2">
                 <label
                   htmlFor="assistant-enabled"
@@ -299,6 +307,13 @@ export function AssistantConfig({
         <TabsContent value="reservas">
           <Card className="min-w-0">
             <CardContent className="grid min-w-0 gap-4 pt-6">
+          <HelpTip
+            label={t("assistant.help.reservations.label")}
+            title={t("assistant.help.reservations.title")}
+            moreHref="/help#assistant"
+          >
+            {t("assistant.help.reservations.body")}
+          </HelpTip>
               <p className="text-sm font-medium">{t("settings.leadFieldsLegend")}</p>
               <div className="flex flex-wrap gap-x-6 gap-y-2">
                 {LEAD_FIELD_OPTIONS.map((option) => {
@@ -334,6 +349,13 @@ export function AssistantConfig({
         <TabsContent value="atencion-humana">
           <Card className="min-w-0">
             <CardContent className="grid min-w-0 gap-4 pt-6">
+          <HelpTip
+            label={t("assistant.help.handoff.label")}
+            title={t("assistant.help.handoff.title")}
+            moreHref="/help#handoff"
+          >
+            {t("assistant.help.handoff.body")}
+          </HelpTip>
               <div className="grid gap-2">
                 <label
                   htmlFor="assistant-handoff-enabled"
@@ -399,6 +421,13 @@ export function AssistantConfig({
         <TabsContent value="si-no-sabe">
           <Card className="min-w-0">
             <CardContent className="grid min-w-0 gap-4 pt-6">
+          <HelpTip
+            label={t("assistant.help.fallback.label")}
+            title={t("assistant.help.fallback.title")}
+            moreHref="/help#assistant"
+          >
+            {t("assistant.help.fallback.body")}
+          </HelpTip>
               <FormField
                 label={t("settings.assistant.fallback")}
                 hint={t("assistant.fallbackHelp")}

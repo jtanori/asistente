@@ -6,6 +6,7 @@ import { useAppShell, useShellHealth } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
 import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 import { logoutAndRedirect } from "@/lib/logout";
+import { HelpTip } from "@/components/help/help-tip";
 import { HealthSummaryCard } from "@/components/assistant/health-summary-card";
 import {
   EmptyState,
@@ -260,6 +261,15 @@ export function SettingsScreen() {
     {
       id: "negocio",
       label: t("settings.nav.business"),
+      help: (
+        <HelpTip
+          label={t("settings.help.business.label")}
+          title={t("settings.help.business.title")}
+          moreHref="/help#setup"
+        >
+          {t("settings.help.business.body")}
+        </HelpTip>
+      ),
       content: (
         <fieldset className="config-fieldset settings-fieldset">
           <div className="field">
@@ -510,11 +520,29 @@ export function SettingsScreen() {
     {
       id: "whatsapp",
       label: t("settings.nav.whatsapp"),
+      help: (
+        <HelpTip
+          label={t("settings.help.whatsapp.label")}
+          title={t("settings.help.whatsapp.title")}
+          moreHref="/help#whatsapp"
+        >
+          {t("settings.help.whatsapp.body")}
+        </HelpTip>
+      ),
       content: <WhatsAppSection />,
     },
     {
       id: "avisos",
       label: t("settings.nav.notifications"),
+      help: (
+        <HelpTip
+          label={t("settings.help.notifications.label")}
+          title={t("settings.help.notifications.title")}
+          moreHref="/help#whatsapp"
+        >
+          {t("settings.help.notifications.body")}
+        </HelpTip>
+      ),
       description: t("settings.section.notificationsDescription"),
       content: (
         <fieldset className="config-fieldset settings-fieldset">
@@ -649,6 +677,15 @@ export function SettingsScreen() {
     {
       id: "integraciones",
       label: t("settings.nav.integrations"),
+      help: (
+        <HelpTip
+          label={t("settings.help.integrations.label")}
+          title={t("settings.help.integrations.title")}
+          moreHref="/help#handoff"
+        >
+          {t("settings.help.integrations.body")}
+        </HelpTip>
+      ),
       description: t("settings.section.integrationsDescription"),
       content: (
         <fieldset className="config-fieldset settings-fieldset">
@@ -748,6 +785,15 @@ export function SettingsScreen() {
     {
       id: "estado",
       label: t("settings.nav.status"),
+      help: (
+        <HelpTip
+          label={t("settings.help.status.label")}
+          title={t("settings.help.status.title")}
+          moreHref="/help#whatsapp"
+        >
+          {t("settings.help.status.body")}
+        </HelpTip>
+      ),
       content: <HealthSummaryCard />,
     },
     );
@@ -756,6 +802,15 @@ export function SettingsScreen() {
     {
       id: "cuenta",
       label: t("settings.nav.account"),
+      help: (
+        <HelpTip
+          label={t("settings.help.account.label")}
+          title={t("settings.help.account.title")}
+          moreHref="/help#account"
+        >
+          {t("settings.help.account.body")}
+        </HelpTip>
+      ),
       description: t("settings.section.accountDescription"),
       content: <AccountSection />,
     }
@@ -765,6 +820,15 @@ export function SettingsScreen() {
     {
       id: "avanzado",
       label: t("settings.nav.advanced"),
+      help: (
+        <HelpTip
+          label={t("settings.help.advanced.label")}
+          title={t("settings.help.advanced.title")}
+          moreHref="/help#setup"
+        >
+          {t("settings.help.advanced.body")}
+        </HelpTip>
+      ),
       content: (
         <div className="stack">
           <p className="meta flush">{t("settings.advanced.help")}</p>

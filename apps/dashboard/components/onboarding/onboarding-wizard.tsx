@@ -3,6 +3,7 @@
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useAppShell, useShellHealth } from "@/components/app-shell-provider";
 import { PreviewTab } from "@/components/assistant/preview-tab";
+import { HelpTip } from "@/components/help/help-tip";
 import { useI18n } from "@/components/i18n-provider";
 import { useSessionGuard } from "@/components/session-guard-provider";
 import {
@@ -445,6 +446,13 @@ function ScheduleStep({
   const reservations = config.policies?.reservations;
   return (
     <div className="grid gap-4">
+      <HelpTip
+        label={t("onboarding.help.schedule.label")}
+        title={t("onboarding.help.schedule.title")}
+        moreHref="/help#policies"
+      >
+        {t("onboarding.help.schedule.body")}
+      </HelpTip>
       <SectionCard title={t("onboarding.schedule.blocks")}>
         <div className="grid gap-3">
           {hours.blocks.map((block, index) => {
@@ -834,6 +842,13 @@ function BehaviorStep({
 }) {
   return (
     <div className="grid gap-4">
+      <HelpTip
+        label={t("onboarding.help.behavior.label")}
+        title={t("onboarding.help.behavior.title")}
+        moreHref="/help#assistant"
+      >
+        {t("onboarding.help.behavior.body")}
+      </HelpTip>
       <SectionCard title={t("settings.section.replies")}>
         <div className="grid gap-2">
           <label

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { HelpTip } from "@/components/help/help-tip";
 import { useI18n } from "@/components/i18n-provider";
 import { useTenantConfigDraft } from "@/components/settings/use-tenant-config";
 import { ensurePackHours, type ConfigLocale } from "@/lib/config-model";
@@ -71,6 +72,13 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
               ? t("preview.config.published")
               : t("knowledge.information.help")}
         </p>
+        <HelpTip
+          label={t("knowledge.help.information.label")}
+          title={t("knowledge.help.information.title")}
+          moreHref="/help#policies"
+        >
+          {t("knowledge.help.information.body")}
+        </HelpTip>
       </div>
       {error ? (
         <p role="alert" className="error-text">

@@ -308,6 +308,10 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
   await expect(page.getByRole("heading", { name: "Test assistant" })).toBeVisible();
   await expect(page.getByLabel("Test question")).toBeVisible();
 
+  await page.goto("/help");
+  await expect(page.getByRole("heading", { name: "Help" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open Assistant" })).toBeVisible();
+
   await page.goto("/onboarding?step=1");
   await expect(page.getByRole("heading", { name: "Setup" })).toBeVisible();
   await expect(page.getByText("Step 1 of 7")).toBeVisible();

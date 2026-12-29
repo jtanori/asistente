@@ -9,6 +9,7 @@ export interface SettingsLayoutSection {
   id: string;
   label: string;
   description?: string;
+  help?: ReactNode;
   content: ReactNode;
 }
 
@@ -145,18 +146,21 @@ export function SettingsLayout({
               id={section.id}
               aria-labelledby={`${section.id}-title`}
             >
-              <div className="mb-4 grid gap-1">
-                <h2
-                  id={`${section.id}-title`}
-                  className="text-base font-semibold"
-                >
-                  {section.label}
-                </h2>
-                {section.description ? (
-                  <p className="text-sm text-muted-foreground">
-                    {section.description}
-                  </p>
-                ) : null}
+              <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                <div className="grid min-w-0 gap-1">
+                  <h2
+                    id={`${section.id}-title`}
+                    className="text-base font-semibold"
+                  >
+                    {section.label}
+                  </h2>
+                  {section.description ? (
+                    <p className="text-sm text-muted-foreground">
+                      {section.description}
+                    </p>
+                  ) : null}
+                </div>
+                {section.help}
               </div>
               <div className="min-w-0">{section.content}</div>
             </PageCard>
