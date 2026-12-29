@@ -1089,6 +1089,54 @@ test("assistant configuration saves draft, publishes and maps validation errors"
   await expect(page).toHaveURL(/\/settings\/legal$/);
 });
 
+test("enabling handoff auto-enables the module, warns, disables publish, and saves draft", async ({
+  page,
+}) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/assistant?tab=atencion-humana");
+
+  await page.getByLabel("Activar traspaso a una persona").check();
+
+  const warning = page
+    .getByRole("alert")
+    .filter({ hasText: "El traspaso está activo, pero falta la URL del webhook" });
+  await expect(warning).toBeVisible();
+  await expect(
+    warning.getByRole("link", { name: "Ir a Configuración" }),
+  ).toHaveAttribute("href", "/settings#integraciones");
+  await expect(page.getByRole("button", { name: "Publicar" })).toBeDisabled();
+  await page.getByRole("tab", { name: "Personalidad" }).click();
+  await expect(page.getByLabel("Ofrecer traspaso a una persona")).toBeChecked();
+  await page.getByRole("tab", { name: "Atención humana" }).click();
+
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await expect.poll(() => state.lastDraftPut).toBeTruthy();
+  const draftBody = state.lastDraftPut as { config: Record<string, unknown> };
+  expect(draftBody.config.handoff).toMatchObject({ enabled: true });
+  expect(draftBody.config.modules).toMatchObject({ humanHandoff: true });
+  await expect(page.getByRole("status")).toContainText("Borrador guardado");
+});
+
+test("selecting human handoff fallback enables handoff prerequisites", async ({
+  page,
+}) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/assistant?tab=si-no-sabe");
+
+  await page.getByLabel("Si no sabe responder").selectOption("human_handoff");
+  await expect(
+    page
+      .getByRole("alert")
+      .filter({ hasText: "El traspaso está activo, pero falta la URL del webhook" }),
+  ).toBeVisible();
+  await page.getByRole("tab", { name: "Personalidad" }).click();
+  await expect(page.getByLabel("Ofrecer traspaso a una persona")).toBeChecked();
+  await page.getByRole("tab", { name: "Atención humana" }).click();
+  await expect(page.getByLabel("Activar traspaso a una persona")).toBeChecked();
+});
+
 test("assistant config confirms before discarding unsaved changes and saves before leaving", async ({
   page,
 }) => {

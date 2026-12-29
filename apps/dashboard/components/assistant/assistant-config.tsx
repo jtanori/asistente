@@ -25,7 +25,11 @@ import {
 } from "@/components/ui/tabs";
 import { useTenantConfigDraft } from "@/components/settings/use-tenant-config";
 import {
+  isHandoffWebhookMissing,
   issueLabel,
+  setAssistantFallback,
+  setHandoffEnabled,
+  setModuleEnabled,
   type AssistantFallback,
   type AssistantTone,
   type LeadField,
@@ -271,7 +275,7 @@ export function AssistantConfig({
                         onCheckedChange={(value) => {
                           const checked = value === true;
                           updateConfig((draft) => {
-                            draft.modules[option.key] = checked;
+                            setModuleEnabled(draft, option.key, checked);
                           });
                         }}
                       />
@@ -342,7 +346,7 @@ export function AssistantConfig({
                     onCheckedChange={(value) => {
                       const checked = value === true;
                       updateConfig((draft) => {
-                        draft.handoff.enabled = checked;
+                        setHandoffEnabled(draft, checked);
                       });
                     }}
                   />
@@ -406,7 +410,7 @@ export function AssistantConfig({
                   onChange={(event) => {
                     const value = event.target.value as AssistantFallback;
                     updateConfig((draft) => {
-                      draft.assistant.fallback = value;
+                      setAssistantFallback(draft, value);
                     });
                   }}
                 >
@@ -421,6 +425,20 @@ export function AssistantConfig({
           </Card>
         </TabsContent>
       </Tabs>
+
+      {isHandoffWebhookMissing(config) ? (
+        <Alert variant="warning">
+          <AlertDescription className="grid gap-1">
+            <p>{t("settings.handoff.webhookMissing")}</p>
+            <Link
+              href="/settings#integraciones"
+              className="font-medium text-primary underline underline-offset-2"
+            >
+              {t("preview.goToSettings")}
+            </Link>
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {notice ? (
         <Alert variant="success">
@@ -441,7 +459,7 @@ export function AssistantConfig({
         </Button>
         <Button
           type="button"
-          disabled={disabled}
+          disabled={disabled || isHandoffWebhookMissing(config)}
           onClick={() => {
             void save(true);
           }}

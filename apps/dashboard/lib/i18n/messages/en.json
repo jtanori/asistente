@@ -521,7 +521,7 @@
   "settings.handoff.businessHoursOnly": "Business hours only",
   "settings.handoff.webhook": "Handoff webhook URL",
   "settings.handoff.webhookPlaceholder": "https://example.com/webhook",
-  "settings.handoff.help": "Required to publish when handoff is active; you must also enable “Offer handoff to a person” in What it can do.",
+  "settings.handoff.help": "Required to publish when handoff is active (enabled in Assistant › Human attention).",
   "settings.section.notifications": "Notifications and webhooks",
   "settings.notifications.leadWebhook": "Webhook URL for new leads (optional)",
   "settings.notifications.leadWebhookPlaceholder": "https://example.com/leads",
@@ -817,5 +817,7 @@
   "clients.action.proposeTime": "Propose another time",
   "clients.action.decline": "No place",
   "clients.action.sendProposal": "Send proposal",
-  "clients.history.count": "{count} recorded changes"
+  "clients.history.count": "{count} recorded changes",
+  "settings.handoff.webhookMissing": "Handoff is active, but the webhook URL is missing. You can save the draft; configure the URL in Settings › Integrations before publishing.",
+  "settings.handoff.webhookRequiredActive": "Handoff is active: this URL is required to publish."
 }

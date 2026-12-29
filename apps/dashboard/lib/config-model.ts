@@ -199,6 +199,47 @@ export function defaultConfig(businessName = ""): TenantConfig {
 }
 
 /**
+ * Keep the handoff dependency graph coherent in the editor:
+ * - enabling handoff enables the humanHandoff module
+ * - disabling handoff clears the human_handoff fallback
+ */
+export function setHandoffEnabled(config: TenantConfig, enabled: boolean): void {
+  config.handoff.enabled = enabled;
+  if (enabled) {
+    config.modules.humanHandoff = true;
+    return;
+  }
+  if (config.assistant.fallback === "human_handoff") {
+    config.assistant.fallback = "polite_decline";
+  }
+}
+
+export function setAssistantFallback(
+  config: TenantConfig,
+  fallback: AssistantFallback,
+): void {
+  config.assistant.fallback = fallback;
+  if (fallback === "human_handoff") {
+    setHandoffEnabled(config, true);
+  }
+}
+
+export function setModuleEnabled(
+  config: TenantConfig,
+  key: keyof TenantConfig["modules"],
+  enabled: boolean,
+): void {
+  config.modules[key] = enabled;
+  if (key === "humanHandoff" && !enabled && config.handoff.enabled) {
+    setHandoffEnabled(config, false);
+  }
+}
+
+export function isHandoffWebhookMissing(config: TenantConfig): boolean {
+  return config.handoff.enabled && !config.handoff.notifyWebhookUrl?.trim();
+}
+
+/**
  * Fill missing known fields with safe defaults while preserving unknown fields
  * (root and nested) so the advanced JSON editor does not drop future options.
  */
@@ -293,6 +334,10 @@ export function normalizeLoadedConfig(raw: unknown, fallbackName = ""): TenantCo
     businessHoursOnly: booleanValue(rawHandoff.businessHoursOnly, base.handoff.businessHoursOnly),
   } as Record<string, unknown>;
   copyOptionalString(handoff, rawHandoff, "notifyWebhookUrl");
+  if (handoff.enabled === true || assistant.fallback === "human_handoff") {
+    handoff.enabled = true;
+    modules.humanHandoff = true;
+  }
 
   const rawNotifications = isPlainObject(raw.notifications) ? raw.notifications : {};
   const notifications = { ...rawNotifications } as Record<string, unknown>;

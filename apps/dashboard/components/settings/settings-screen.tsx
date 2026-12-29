@@ -679,6 +679,11 @@ export function SettingsScreen() {
             <p id="config-handoff-help" className="meta flush">
               {t("settings.handoff.help")}
             </p>
+            {config.handoff.enabled && !config.handoff.notifyWebhookUrl?.trim() ? (
+              <p className="meta flush" role="status">
+                {t("settings.handoff.webhookRequiredActive")}
+              </p>
+            ) : null}
             <FieldError id="err-handoff-webhook" message={errorFor("handoff.notifyWebhookUrl")} />
           </div>
 
