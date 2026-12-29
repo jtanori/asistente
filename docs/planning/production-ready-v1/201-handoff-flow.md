@@ -14,6 +14,7 @@
 - Assistant > Atención humana and Si no sabe now auto-enable the dependency graph, show a warning alert with link to `/settings#integraciones`, and disable Publish while the webhook is missing; Save draft remains enabled.
 - Onboarding step 5 uses the same handlers; step 7 shows the prerequisite warning with Settings link and disables Publish until the webhook exists.
 - Settings > Integraciones explains when the active handoff webhook is required.
+- Middleware allows authenticated `/settings` access during locked onboarding so the prerequisite link is not a dead end; other auth-gated routes remain locked.
 - ES/EN copy updated; no duplicated webhook editor added to Assistant.
 
 ## Verification

@@ -108,7 +108,6 @@ describe("dashboard middleware onboarding gate", () => {
     for (const path of [
       "/onboarding?step=4",
       "/assistant",
-      "/settings",
       "/settings/legal",
       "/inbox",
       "/leads",
@@ -122,11 +121,12 @@ describe("dashboard middleware onboarding gate", () => {
     }
   });
 
-  it("allows password change and public legal routes while locked", async () => {
+  it("allows password change, settings prerequisite and public legal routes while locked", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     for (const path of [
       "/cambiar-password?email=owner%40demo.local",
+      "/settings",
       "/privacy-policy",
       "/terms",
       "/data-rights",
@@ -136,6 +136,12 @@ describe("dashboard middleware onboarding gate", () => {
       expect(response.headers.get("location"), path).toBeNull();
     }
     expect(fetchMock).not.toHaveBeenCalled();
+
+    const settingsWithoutToken = await middleware(request("/settings"));
+    expect(settingsWithoutToken.status).toBe(307);
+    expect(settingsWithoutToken.headers.get("location")).toBe(
+      "http://localhost/login?next=%2Fsettings",
+    );
   });
 
   it("allows protected pages when onboarding is complete", async () => {
@@ -146,7 +152,7 @@ describe("dashboard middleware onboarding gate", () => {
       expect(response.headers.get("location"), path).toBeNull();
       expect(response.headers.get("x-middleware-rewrite"), path).toBeNull();
     }
-    expect(fetchMock).toHaveBeenCalledTimes(6);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
   });
 
   it("fails closed when the onboarding status probe is unavailable", async () => {

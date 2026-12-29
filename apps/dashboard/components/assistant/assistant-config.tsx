@@ -376,20 +376,6 @@ export function AssistantConfig({
                 ) : null}
               </div>
 
-              {isHandoffWebhookMissing(config) ? (
-                <Alert variant="warning">
-                  <AlertDescription className="grid gap-1">
-                    <p>{t("settings.handoff.webhookMissing")}</p>
-                    <Link
-                      href="/settings#integraciones"
-                      className="font-medium text-primary underline underline-offset-2"
-                    >
-                      {t("preview.goToSettings")}
-                    </Link>
-                  </AlertDescription>
-                </Alert>
-              ) : null}
-
               <p className="text-xs text-muted-foreground">
                 {t("settings.handoff.help")}{" "}
                 <Link
@@ -439,6 +425,20 @@ export function AssistantConfig({
           </Card>
         </TabsContent>
       </Tabs>
+
+      {isHandoffWebhookMissing(config) ? (
+        <Alert variant="warning">
+          <AlertDescription className="grid gap-1">
+            <p>{t("settings.handoff.webhookMissing")}</p>
+            <Link
+              href="/settings#integraciones"
+              className="font-medium text-primary underline underline-offset-2"
+            >
+              {t("preview.goToSettings")}
+            </Link>
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {notice ? (
         <Alert variant="success">
