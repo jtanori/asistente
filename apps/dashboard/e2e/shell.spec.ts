@@ -151,6 +151,68 @@ test("desktop shell exposes sidebar navigation, health, disabled catalog and com
   );
 });
 
+test("desktop sidebar collapsed state persists across links, route groups and reload", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockApi(page);
+  await page.goto("/");
+
+  const wrapper = page.locator('[data-slot="sidebar-wrapper"]');
+  const sidebar = page.locator('[data-slot="sidebar"]');
+  const toggle = page.getByRole("button", { name: "Alternar navegación" });
+  const nav = page.getByRole("navigation", { name: "Secciones" });
+  await expect(wrapper).toHaveAttribute("data-state", "expanded");
+
+  await toggle.click();
+  await expect(wrapper).toHaveAttribute("data-state", "collapsed");
+  await expect
+    .poll(async () =>
+      sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().width)),
+    )
+    .toBeLessThan(80);
+  await expect
+    .poll(async () => {
+      const cookies = await page.context().cookies(BASE_URL);
+      return cookies.find((cookie) => cookie.name === "sidebar_state")?.value;
+    })
+    .toBe("false");
+
+  // In-page content link from the acme home route into legacy inbox.
+  await page.getByRole("link", { name: /Ver bandeja/i }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/inbox`);
+  await expect(wrapper).toHaveAttribute("data-state", "collapsed");
+
+  // Sidebar navigation back to the acme route keeps the collapsed state.
+  await expect(nav.getByRole("link", { name: "Inicio" })).toBeVisible();
+  await nav.getByRole("link", { name: "Inicio" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/`);
+  await expect(wrapper).toHaveAttribute("data-state", "collapsed");
+
+  // Navigate into legacy settings from the collapsed sidebar.
+  await nav.getByRole("link", { name: "Ajustes" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/settings`);
+  await expect(wrapper).toHaveAttribute("data-state", "collapsed");
+
+  // Reload keeps the collapsed preference and accessible link labels.
+  await page.reload();
+  await expect(wrapper).toHaveAttribute("data-state", "collapsed");
+  await expect(nav.getByRole("link", { name: "Bandeja" })).toBeVisible();
+  await expect(nav.getByRole("button", { name: /Menú/ })).toBeDisabled();
+
+  // Only an explicit toggle changes state again, and expansion persists.
+  await toggle.click();
+  await expect(wrapper).toHaveAttribute("data-state", "expanded");
+  await expect
+    .poll(async () => {
+      const cookies = await page.context().cookies(BASE_URL);
+      return cookies.find((cookie) => cookie.name === "sidebar_state")?.value;
+    })
+    .toBe("true");
+  await page.reload();
+  await expect(wrapper).toHaveAttribute("data-state", "expanded");
+});
+
 test("mobile shell exposes bottom navigation and accessible off-canvas drawer", async ({
   page,
 }) => {
