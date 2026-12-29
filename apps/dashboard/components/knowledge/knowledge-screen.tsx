@@ -19,6 +19,8 @@ import {
 } from "@/components/unsaved-changes-provider";
 import type { MessageKey, Translator } from "@/lib/i18n";
 import type { ApiIssue, KnowledgeGap, KnowledgeItem } from "@/lib/types";
+import { KnowledgeInformation } from "./knowledge-information";
+import { KnowledgePairEditor } from "./knowledge-pair-editor";
 
 type FormState = import("@/lib/knowledge-draft").KnowledgeDraft;
 
@@ -37,7 +39,7 @@ const DAYS_OPTIONS: ReadonlyArray<{ value: string; label: MessageKey }> = [
   { value: "90", label: "knowledge.days.90" },
 ];
 
-type KnowledgeView = "questions" | "gaps";
+type KnowledgeView = "questions" | "information" | "gaps";
 
 interface KnowledgeConflict {
   itemId: string;
@@ -242,6 +244,15 @@ export function KnowledgeScreen() {
   useEffect(() => {
     loadGaps();
   }, [loadGaps]);
+
+  function changeView(next: KnowledgeView) {
+    if (next === activeView) return;
+    if (activeView === "information" && next !== "information") {
+      confirmDiscard(() => setActiveView(next));
+      return;
+    }
+    setActiveView(next);
+  }
 
   function clearFeedback() {
     setError(null);
@@ -540,7 +551,7 @@ export function KnowledgeScreen() {
           aria-selected={activeView === "questions"}
           aria-controls="knowledge-panel-questions"
           className={`assistant-tab knowledge-tab${activeView === "questions" ? " active" : ""}`}
-          onClick={() => setActiveView("questions")}
+          onClick={() => changeView("questions")}
         >
           {t("knowledge.tabs.questions")}
         </button>
@@ -551,20 +562,20 @@ export function KnowledgeScreen() {
           aria-selected={activeView === "gaps"}
           aria-controls="knowledge-panel-gaps"
           className={`assistant-tab knowledge-tab${activeView === "gaps" ? " active" : ""}`}
-          onClick={() => setActiveView("gaps")}
+          onClick={() => changeView("gaps")}
         >
           {t("knowledge.tabs.gaps")}
         </button>
         <button
           type="button"
+          id="knowledge-tab-information"
           role="tab"
-          aria-selected={false}
-          disabled
-          title={t("knowledge.comingSoon")}
-          className="assistant-tab knowledge-tab"
+          aria-selected={activeView === "information"}
+          aria-controls="knowledge-panel-information"
+          className={`assistant-tab knowledge-tab${activeView === "information" ? " active" : ""}`}
+          onClick={() => changeView("information")}
         >
           {t("knowledge.tabs.information")}
-          <span className="badge badge-draft">{t("knowledge.comingSoon")}</span>
         </button>
       </div>
 
@@ -813,18 +824,18 @@ export function KnowledgeScreen() {
             ) : null}
           </section>
             <hr className="hairline flush" />
-            <section
-              data-disabled="true"
-              className="knowledge-upcoming"
-              aria-label={t("knowledge.translation.title")}
-            >
-              <div className="row-between">
-                <h2 className="section-title flush">{t("knowledge.translation.title")}</h2>
-                <span className="badge badge-draft">{t("knowledge.comingSoon")}</span>
-              </div>
-              <p className="meta flush">{t("knowledge.translation.description")}</p>
-            </section>
+            <hr className="hairline flush" />
+            <KnowledgePairEditor items={items} onChanged={loadItems} />
           </div>
+        </section>
+      ) : activeView === "information" ? (
+        <section
+          id="knowledge-panel-information"
+          role="tabpanel"
+          aria-labelledby="knowledge-tab-information"
+          className="assistant-panel"
+        >
+          <KnowledgeInformation locale={locale} />
         </section>
       ) : (
         <section

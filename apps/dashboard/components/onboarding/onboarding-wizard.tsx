@@ -604,6 +604,7 @@ function ScheduleStep({
 }
 
 function KnowledgeStep({
+  config,
   knowledge,
   faq,
   setFaq,
@@ -611,6 +612,7 @@ function KnowledgeStep({
   createFaq,
   t,
 }: {
+  config: TenantConfig;
   knowledge: KnowledgeItem[];
   faq: {
     locale: ConfigLocale;
@@ -632,6 +634,26 @@ function KnowledgeStep({
 }) {
   const published = knowledge.filter((item) => item.status === "published").length;
   const drafts = knowledge.filter((item) => item.status === "draft").length;
+  const pairMap = new Map<string, { es: boolean; en: boolean }>();
+  for (const item of knowledge) {
+    if (item.status === "archived") continue;
+    const key = item.pairId ?? item.id;
+    const entry = pairMap.get(key) ?? { es: false, en: false };
+    if (item.locale === "en") entry.en = true;
+    else entry.es = true;
+    pairMap.set(key, entry);
+  }
+  const pairEntries = Array.from(pairMap.values());
+  const missingTranslations = pairEntries.filter(
+    (pair) => !pair.es || !pair.en,
+  ).length;
+  const allPairsPublished =
+    pairEntries.length > 0 &&
+    knowledge
+      .filter((item) => item.status !== "archived")
+      .every((item) => item.status === "published");
+  const enabledBlocks = config.hours?.blocks.filter((block) => block.enabled).length ?? 0;
+  const policy = config.policies?.reservations;
 
   return (
     <div className="grid gap-4">
@@ -766,11 +788,29 @@ function KnowledgeStep({
         </form>
       </SectionCard>
 
-      <UnsupportedBlock
-        title={t("onboarding.knowledge.pairedTitle")}
-        description={t("onboarding.knowledge.pairedDisabled")}
-        badgeLabel={t("onboarding.status.unavailable")}
-      />
+      <SectionCard title={t("onboarding.knowledge.pairedTitle")}>
+        <p className="meta flush">
+          {t("onboarding.knowledge.pairsSummary", {
+            pairs: pairMap.size,
+            missing: missingTranslations,
+          })}
+        </p>
+        {missingTranslations > 0 ? (
+          <Badge variant="warning">{t("knowledge.pair.missingTranslation")}</Badge>
+        ) : pairMap.size > 0 ? (
+          <Badge variant={allPairsPublished ? "success" : "warning"}>
+            {allPairsPublished ? t("knowledge.status.published") : t("knowledge.status.draft")}
+          </Badge>
+        ) : null}
+        <p className="meta flush">
+          {t("onboarding.knowledge.policiesSummary", {
+            blocks: enabledBlocks,
+            policy: policy
+              ? t(`onboarding.schedule.policy.${policy}` as MessageKey)
+              : t("knowledge.pair.missing"),
+          })}
+        </p>
+      </SectionCard>
     </div>
   );
 }
@@ -1748,6 +1788,7 @@ export function OnboardingWizard({
 
               {stepId === "knowledge" ? (
                 <KnowledgeStep
+                  config={config}
                   knowledge={knowledge}
                   faq={faq}
                   setFaq={setFaq}

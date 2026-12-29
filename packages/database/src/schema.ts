@@ -141,6 +141,7 @@ export const knowledgeItems = pgTable(
       .notNull()
       .references(() => tenants.id, { onDelete: "cascade" }),
     locale: varchar("locale", { length: 2 }).notNull(),
+    pairId: uuid("pair_id").notNull().defaultRandom(),
     category: text("category").notNull().default("general"),
     question: text("question").notNull(),
     answer: text("answer").notNull(),
@@ -153,6 +154,11 @@ export const knowledgeItems = pgTable(
       table.tenantId,
       table.locale,
       table.status,
+    ),
+    uniqueIndex("knowledge_items_tenant_pair_locale_unique").on(
+      table.tenantId,
+      table.pairId,
+      table.locale,
     ),
   ],
 );

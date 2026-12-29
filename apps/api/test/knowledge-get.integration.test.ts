@@ -19,7 +19,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("GET /api/knowledge/:id", () => 
   let tenantAId = "";
   let tokenA = "";
   let tokenB = "";
-  let publishedA: { id: string; updatedAt: Date } | undefined;
+  let publishedA: { id: string; pairId: string; updatedAt: Date } | undefined;
   let archivedA: { id: string; updatedAt: Date } | undefined;
   let itemBId = "";
 
@@ -69,6 +69,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("GET /api/knowledge/:id", () => 
       ])
       .returning({
         id: knowledgeItems.id,
+        pairId: knowledgeItems.pairId,
         status: knowledgeItems.status,
         tenantId: knowledgeItems.tenantId,
         updatedAt: knowledgeItems.updatedAt,
@@ -123,6 +124,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("GET /api/knowledge/:id", () => 
     expect(response.json()).toEqual({
       item: {
         id: publishedA.id,
+        pairId: publishedA.pairId,
         locale: "es",
         category: "A-General",
         question: "¿Pregunta publicada?",
@@ -156,6 +158,76 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("GET /api/knowledge/:id", () => 
     const own = await getById(itemBId, tokenB);
     expect(own.statusCode).toBe(200);
     expect(own.json().item.id).toBe(itemBId);
+  });
+
+  it("creates and links a tenant-scoped ES/EN pair and rejects cross-tenant pair ids", async () => {
+    const es = await app.inject({
+      method: "POST",
+      url: "/api/knowledge",
+      headers: { authorization: `Bearer ${tokenA}` },
+      payload: {
+        locale: "es",
+        category: "Pareja",
+        question: "¿Pregunta en español?",
+        answer: "Respuesta en español.",
+        status: "draft",
+      },
+    });
+    expect(es.statusCode).toBe(201);
+    const created = es.json() as { id: string; pairId: string };
+    expect(created.pairId).toBeTruthy();
+
+    const en = await app.inject({
+      method: "POST",
+      url: "/api/knowledge",
+      headers: { authorization: `Bearer ${tokenA}` },
+      payload: {
+        locale: "en",
+        pairId: created.pairId,
+        category: "Pareja",
+        question: "English question?",
+        answer: "English answer.",
+        status: "draft",
+      },
+    });
+    expect(en.statusCode).toBe(201);
+    expect(en.json().pairId).toBe(created.pairId);
+
+    const duplicate = await app.inject({
+      method: "POST",
+      url: "/api/knowledge",
+      headers: { authorization: `Bearer ${tokenA}` },
+      payload: {
+        locale: "es",
+        pairId: created.pairId,
+        category: "Pareja",
+        question: "Duplicada",
+        answer: "Duplicada",
+      },
+    });
+    expect(duplicate.statusCode).toBe(409);
+
+    const foreign = await app.inject({
+      method: "POST",
+      url: "/api/knowledge",
+      headers: { authorization: `Bearer ${tokenB}` },
+      payload: {
+        locale: "en",
+        pairId: created.pairId,
+        category: "Pareja",
+        question: "No permitida",
+        answer: "No permitida",
+      },
+    });
+    expect(foreign.statusCode).toBe(422);
+
+    const list = await app.inject({
+      method: "GET",
+      url: "/api/knowledge",
+      headers: { authorization: `Bearer ${tokenA}` },
+    });
+    const items = list.json().items as Array<{ pairId: string; locale: string }>;
+    expect(items.filter((item) => item.pairId === created.pairId)).toHaveLength(2);
   });
 
   it("resolves an active item that falls outside the 500-row list limit", async () => {
