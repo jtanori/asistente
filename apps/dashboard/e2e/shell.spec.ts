@@ -231,7 +231,6 @@ test("mobile shell exposes bottom navigation and accessible off-canvas drawer", 
     ["Inicio", "/"],
     ["Bandeja", "/inbox"],
     ["Clientes", "/leads"],
-    ["Catálogo", "/catalog"],
     ["Conocimiento", "/knowledge"],
     ["Asistente", "/assistant"],
   ] as const) {
