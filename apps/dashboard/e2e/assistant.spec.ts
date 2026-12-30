@@ -593,6 +593,52 @@ test("knowledge route exposes active FAQ/gaps views and disabled upcoming sectio
   await expect(page.getByLabel("Pregunta", { exact: true })).toBeVisible();
 });
 
+test("knowledge information shows localized schedule labels, hints and saves policies", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.settings.published = {
+    ...(state.settings.published as Record<string, unknown>),
+    business: {
+      name: "Casa Prueba",
+      verticalId: "restaurant",
+      timezone: "America/Hermosillo",
+      languages: ["es", "en"],
+      defaultLanguage: "es",
+    },
+  };
+  await mockApi(page, state);
+  await page.goto("/knowledge");
+  await page.getByRole("tab", { name: /Información y políticas/ }).click();
+
+  await expect(
+    page.getByRole("heading", { name: "Información y políticas" }),
+  ).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /Cena/ })).toBeVisible();
+  await expect(page.getByRole("group", { name: /Comida.*Días/ })).toBeVisible();
+  await expect(page.getByText("dinner", { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByText("Minutos antes del cierre en que aún se aceptan reservas"),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Escribe una fecha YYYY-MM-DD por línea"),
+  ).toBeVisible();
+
+  const pets = page.getByLabel("Mascotas");
+  await expect(pets).toHaveAttribute(
+    "placeholder",
+    "Ej. Mascotas bienvenidas en terraza; avísanos al reservar.",
+  );
+  await pets.fill("Sí, en terraza.");
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await expect.poll(() => state.lastDraftPut).toBeTruthy();
+  const draftBody = state.lastDraftPut as {
+    config: { policies?: { pets?: string } };
+  };
+  expect(draftBody.config.policies?.pets).toBe("Sí, en terraza.");
+  await expect(page.getByRole("status").filter({ hasText: "Borrador guardado" })).toBeVisible();
+});
+
 test("knowledge list filters/search and restores archived questions as drafts", async ({
   page,
 }) => {

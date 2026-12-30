@@ -58,6 +58,7 @@ import {
 } from "@/lib/config-model";
 import type { MessageKey, Translator } from "@/lib/i18n";
 import { POLICY_FIELDS } from "@/lib/policy-fields";
+import { WEEKDAY_LABELS, packHoursLabel } from "@/lib/schedule-labels";
 import { clearAllKnowledgeDrafts } from "@/lib/knowledge-draft";
 import { hardNavigate } from "@/lib/navigation";
 import {
@@ -95,19 +96,6 @@ const RESERVATION_POLICY_OPTIONS: Array<{
   { value: "recommended", labelKey: "onboarding.schedule.policy.recommended" },
   { value: "required", labelKey: "onboarding.schedule.policy.required" },
   { value: "walk_in_only", labelKey: "onboarding.schedule.policy.walk_in_only" },
-];
-
-const WEEKDAY_LABELS: ReadonlyArray<{
-  key: string;
-  labels: Record<ConfigLocale, string>;
-}> = [
-  { key: "mon", labels: { es: "L", en: "M" } },
-  { key: "tue", labels: { es: "M", en: "T" } },
-  { key: "wed", labels: { es: "M", en: "W" } },
-  { key: "thu", labels: { es: "J", en: "T" } },
-  { key: "fri", labels: { es: "V", en: "F" } },
-  { key: "sat", labels: { es: "S", en: "S" } },
-  { key: "sun", labels: { es: "D", en: "S" } },
 ];
 
 const TONE_OPTIONS: Array<{ value: AssistantTone; labelKey: MessageKey }> = [
@@ -445,8 +433,6 @@ function ScheduleStep({
   t: Translator;
 }) {
   const hours = ensurePackHours(config);
-  const pack = getVerticalPack(config.business.verticalId);
-  const labelByKey = new Map(pack.hoursBlocks.map((block) => [block.key, block.label]));
   const reservations = config.policies?.reservations;
   return (
     <div className="grid gap-4">
@@ -460,8 +446,11 @@ function ScheduleStep({
       <SectionCard title={t("onboarding.schedule.blocks")}>
         <div className="grid gap-3">
           {hours.blocks.map((block, index) => {
-            const blockLabel = labelByKey.get(block.key);
-            const label = blockLabel ? blockLabel[locale] : block.key;
+            const label = packHoursLabel(
+              config.business.verticalId,
+              block.key,
+              locale,
+            );
             return (
               <div
                 key={block.key}
@@ -546,7 +535,7 @@ function ScheduleStep({
                           }
                         />
                         <span aria-hidden="true">{day.labels[locale]}</span>
-                        <span className="sr-only">{day.key}</span>
+                        <span className="sr-only">{day.fullLabels[locale]}</span>
                       </label>
                     );
                   })}
@@ -624,6 +613,7 @@ function ScheduleStep({
             >
               <Textarea
                 value={config.policies?.[field.key] ?? ""}
+                placeholder={t(field.placeholderKey)}
                 disabled={saving}
                 onChange={(event) => {
                   const value = event.target.value;
