@@ -1,8 +1,15 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const BASE_URL = "http://127.0.0.1:3010";
 const EMAIL = "owner@demo.local";
 const CHANGED_VALUE = "aaaaaaaaaa";
+const TEST_PASSWORD = "demo1234!";
+
+async function submitLogin(page: Page): Promise<void> {
+  await page.getByLabel("Correo").fill(EMAIL);
+  await page.getByLabel(/^Contraseña\b/).fill(TEST_PASSWORD);
+  await page.getByRole("button", { name: "Iniciar sesión" }).click();
+}
 const NOW = "2026-12-27T12:00:00.000Z";
 
 const ME = {
@@ -40,7 +47,7 @@ test("login follows a safe internal next destination", async ({ page }) => {
   );
 
   await page.goto(`/login?next=${encodeURIComponent("/privacy-policy?from=login")}`);
-  await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await submitLogin(page);
 
   await expect(page).toHaveURL(`${BASE_URL}/privacy-policy?from=login`);
   await expect(page.getByRole("heading", { level: 1, name: "Aviso de privacidad" })).toBeVisible();
@@ -73,7 +80,7 @@ test("login rejects external next destinations", async ({ page }) => {
   );
 
   await page.goto(`/login?next=${encodeURIComponent("//evil.example/steal")}`);
-  await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await submitLogin(page);
 
   await expect(page).toHaveURL(`${BASE_URL}/`);
   expect(externalRequested).toBe(false);
@@ -107,7 +114,7 @@ test("mustChangePassword preserves safe next through password change", async ({
   await page.context().addCookies([
     { name: "ab_token", value: "e2e-session", url: BASE_URL },
   ]);
-  await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await submitLogin(page);
 
   await expect(page).toHaveURL(
     `${BASE_URL}/cambiar-password?email=${encodeURIComponent(EMAIL)}&next=${encodeURIComponent("/privacy-policy?from=password-change")}`,

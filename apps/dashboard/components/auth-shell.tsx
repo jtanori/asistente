@@ -1,7 +1,7 @@
 "use client";
 
 import { Eye, EyeOff } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, type Ref } from "react";
 import {
   Card,
   CardContent,
@@ -66,6 +66,9 @@ interface PasswordFieldProps {
   autoComplete: string;
   error?: string;
   required?: boolean;
+  placeholder?: string;
+  maxLength?: number;
+  inputRef?: Ref<HTMLInputElement>;
   showLabel: string;
   hideLabel: string;
 }
@@ -78,6 +81,9 @@ export function PasswordField({
   autoComplete,
   error,
   required = false,
+  placeholder,
+  maxLength,
+  inputRef,
   showLabel,
   hideLabel,
 }: PasswordFieldProps) {
@@ -86,12 +92,15 @@ export function PasswordField({
     <FormField label={label} error={error} required={required}>
       <InputGroup>
         <InputGroupInput
+          ref={inputRef}
           name={name}
           type={visible ? "text" : "password"}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           required={required}
           autoComplete={autoComplete}
+          placeholder={placeholder}
+          maxLength={maxLength}
         />
         <InputGroupAddon align="end">
           <InputGroupButton

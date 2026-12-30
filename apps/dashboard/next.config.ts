@@ -18,7 +18,15 @@ const nextConfig: NextConfig = {
       });
     }
 
-    return [{ source: "/:path*", headers }];
+    const authHeaders = [
+      { key: "Cache-Control", value: "no-store" },
+      { key: "Referrer-Policy", value: "no-referrer" },
+    ];
+    return [
+      { source: "/:path*", headers },
+      { source: "/login", headers: authHeaders },
+      { source: "/cambiar-password", headers: authHeaders },
+    ];
   },
 };
 

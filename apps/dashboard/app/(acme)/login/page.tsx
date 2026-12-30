@@ -15,8 +15,8 @@ import { hardNavigate } from "@/lib/navigation";
 
 export default function LoginPage() {
   const { t } = useI18n();
-  const [email, setEmail] = useState("owner@demo.local");
-  const [password, setPassword] = useState("demo1234!");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -78,15 +78,15 @@ export default function LoginPage() {
         <nav aria-label={t("legal.nav.label")} className="flex flex-wrap items-center justify-center gap-2">
           {/* Full document navigation keeps the route-scoped auth stylesheet from
               persisting on the legacy legal pages. */}
-          <a href="/privacy-policy" className="text-muted-foreground hover:text-foreground hover:underline">
+          <a href="/privacy-policy" referrerPolicy="no-referrer" className="text-muted-foreground hover:text-foreground hover:underline">
             {t("link.privacy")}
           </a>
           <span aria-hidden="true">·</span>
-          <a href="/terms" className="text-muted-foreground hover:text-foreground hover:underline">
+          <a href="/terms" referrerPolicy="no-referrer" className="text-muted-foreground hover:text-foreground hover:underline">
             {t("link.terms")}
           </a>
           <span aria-hidden="true">·</span>
-          <a href="/data-rights" className="text-muted-foreground hover:text-foreground hover:underline">
+          <a href="/data-rights" referrerPolicy="no-referrer" className="text-muted-foreground hover:text-foreground hover:underline">
             {t("link.dataRights")}
           </a>
         </nav>
@@ -105,6 +105,10 @@ export default function LoginPage() {
             name="email"
             type="email"
             autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={254}
+            placeholder={t("login.emailPlaceholder")}
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             required
@@ -115,6 +119,8 @@ export default function LoginPage() {
           label={t("login.password")}
           name="password"
           autoComplete="current-password"
+          maxLength={256}
+          placeholder={t("login.passwordPlaceholder")}
           value={password}
           onChange={setPassword}
           required

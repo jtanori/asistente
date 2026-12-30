@@ -1049,5 +1049,12 @@
   "preview.scenario.complaint": "I want to file a complaint about an incorrect charge.",
   "preview.scenario.reservationChange": "I need to change my reservation for another day.",
   "preview.config.knowledgeAfterFirst": "Knowledge details will appear after the first preview.",
-  "preview.config.editInAssistant": "Go to Assistant to edit or save a draft"
+  "preview.config.editInAssistant": "Go to Assistant to edit or save a draft",
+  "login.emailPlaceholder": "you@business.com",
+  "login.passwordPlaceholder": "••••••••",
+  "changePassword.emailPlaceholder": "you@business.com",
+  "changePassword.currentPlaceholder": "Your current password",
+  "changePassword.newPlaceholder": "At least 10 characters",
+  "changePassword.confirmPlaceholder": "Repeat your new password",
+  "changePassword.error.minLength": "New password must be at least 10 characters."
 }

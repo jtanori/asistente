@@ -106,6 +106,37 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("auth routes", () => {
     expect(newLogin.statusCode).toBe(200);
   });
 
+  it("rejects overlong login and malformed change-password payloads with schema validation", async () => {
+    const longLogin = await app.inject({
+      method: "POST",
+      url: "/auth/login",
+      payload: { email: `${"a".repeat(255)}@demo.local`, password: ORIGINAL },
+    });
+    expect(longLogin.statusCode).toBe(400);
+
+    const invalidEmail = await app.inject({
+      method: "POST",
+      url: "/api/auth/change-password",
+      payload: {
+        email: "not-an-email",
+        currentPassword: ORIGINAL,
+        newPassword: CHANGED,
+      },
+    });
+    expect(invalidEmail.statusCode).toBe(422);
+
+    const tooLongPassword = await app.inject({
+      method: "POST",
+      url: "/api/auth/change-password",
+      payload: {
+        email: EMAIL,
+        currentPassword: ORIGINAL,
+        newPassword: "x".repeat(257),
+      },
+    });
+    expect(tooLongPassword.statusCode).toBe(422);
+  });
+
   it("rejects a wrong current password without changing anything", async () => {
     const response = await app.inject({
       method: "POST",
