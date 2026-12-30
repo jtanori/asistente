@@ -370,7 +370,7 @@ test("shell shows real tenant, final destinations and compact account menu", asy
   await expect(page.locator("body")).not.toContainText("Casa Pelícano");
 
   const nav = page.getByRole("navigation", { name: "Secciones" });
-  await expect(nav.getByRole("link")).toHaveCount(7);
+  await expect(nav.getByRole("link")).toHaveCount(8);
   await expect(nav.getByRole("link", { name: "Inicio" })).toHaveAttribute("href", "/");
   await expect(nav.getByRole("link", { name: "Bandeja" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Bandeja" })).toHaveAttribute(
@@ -390,7 +390,10 @@ test("shell shows real tenant, final destinations and compact account menu", asy
     "/knowledge",
   );
   await expect(nav.getByRole("link", { name: "Asistente" })).toBeVisible();
-  await expect(nav.getByRole("button", { name: /Menú/ })).toBeDisabled();
+  await expect(nav.getByRole("link", { name: "Catálogo" })).toHaveAttribute(
+    "href",
+    "/catalog",
+  );
   await expect(page.getByRole("link", { name: "Conversaciones" })).toHaveCount(0);
 
   await page.getByRole("button", { name: /Cuenta/ }).click();

@@ -4,6 +4,7 @@ import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { InvalidTransitionError } from "@ab/core";
 import { validateDraftConfig, validatePublishConfig } from "@ab/config";
 import {
+  catalogItems,
   configVersions,
   contacts,
   conversations,
@@ -88,6 +89,93 @@ const patchKnowledgeSchema = createKnowledgeSchema.omit({ pairId: true }).partia
 const knowledgeGapsQuerySchema = z.object({
   days: z.coerce.number().int().min(1).max(365).default(30),
 });
+
+const catalogTagListSchema = z
+  .array(z.string().trim().min(1).max(40))
+  .max(30)
+  .transform((items) => Array.from(new Set(items)));
+
+const catalogOptionalText = (max: number) =>
+  z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? null : value),
+    z.string().trim().max(max).nullable().optional(),
+  );
+
+function isCalendarDate(value: string): boolean {
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return (
+    !Number.isNaN(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === value
+  );
+}
+
+const catalogSeasonalDateSchema = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? null : value),
+  z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine(isCalendarDate, "must be a valid calendar date")
+    .nullable()
+    .optional(),
+);
+
+const catalogPriceSchema = z
+  .number()
+  .finite()
+  .min(0)
+  .max(9_999_999)
+  .nullable()
+  .optional();
+
+const catalogItemFields = {
+  name: z.string().trim().min(1).max(120),
+  description: catalogOptionalText(1000),
+  category: z.string().trim().min(1).max(48),
+  price: catalogPriceSchema,
+  currency: z.string().trim().regex(/^[A-Z]{3}$/).optional(),
+  available: z.boolean().optional(),
+  servicePeriod: catalogOptionalText(64),
+  dietaryTags: catalogTagListSchema.optional(),
+  allergens: catalogTagListSchema.optional(),
+  allergensReviewed: z.boolean().optional(),
+  seasonalUntil: catalogSeasonalDateSchema,
+};
+
+const createCatalogItemSchema = z.object(catalogItemFields);
+const patchCatalogItemSchema = z
+  .object({
+    name: catalogItemFields.name.optional(),
+    description: catalogItemFields.description,
+    category: catalogItemFields.category.optional(),
+    price: catalogItemFields.price,
+    currency: catalogItemFields.currency,
+    available: catalogItemFields.available,
+    servicePeriod: catalogItemFields.servicePeriod,
+    dietaryTags: catalogItemFields.dietaryTags,
+    allergens: catalogItemFields.allergens,
+    allergensReviewed: catalogItemFields.allergensReviewed,
+    seasonalUntil: catalogItemFields.seasonalUntil,
+  })
+  .refine((value) => Object.keys(value).length > 0, "at least one field is required");
+
+function serializeCatalogItem(row: typeof catalogItems.$inferSelect) {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    category: row.category,
+    price: row.priceCents === null ? null : row.priceCents / 100,
+    currency: row.currency,
+    available: row.available,
+    servicePeriod: row.servicePeriod,
+    dietaryTags: row.dietaryTags,
+    allergens: row.allergens,
+    allergensReviewed: row.allergensReviewed,
+    seasonalUntil: row.seasonalUntil,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
 
 const draftSchema = z.object({ config: z.unknown() });
 
@@ -691,6 +779,160 @@ export function registerApiRoutes(
           }
           throw error;
         }
+      });
+
+      /* ------------------------------------------------------------- catalog */
+
+      api.get("/catalog", async (request) => {
+        const { tenantId } = authOf(request);
+        const rows = await db
+          .select()
+          .from(catalogItems)
+          .where(eq(catalogItems.tenantId, tenantId))
+          .orderBy(asc(catalogItems.category), asc(catalogItems.name))
+          .limit(500);
+        return { items: rows.map(serializeCatalogItem) };
+      });
+
+      api.get("/catalog/:id", async (request, reply) => {
+        const { tenantId } = authOf(request);
+        const { id } = request.params as { id: string };
+        if (!uuidPattern.test(id)) return notFound(reply);
+        const rows = await db
+          .select()
+          .from(catalogItems)
+          .where(and(eq(catalogItems.id, id), eq(catalogItems.tenantId, tenantId)))
+          .limit(1);
+        const row = rows[0];
+        if (!row) return notFound(reply);
+        return { item: serializeCatalogItem(row) };
+      });
+
+      api.post("/catalog", async (request, reply) => {
+        const auth = authOf(request);
+        const parsed = createCatalogItemSchema.safeParse(request.body ?? {});
+        if (!parsed.success) {
+          return reply
+            .code(422)
+            .send({ error: "validation_failed", issues: parsed.error.issues });
+        }
+        const data = parsed.data;
+        const now = new Date();
+        const created = await db.transaction(async (tx) => {
+          const [row] = await tx
+            .insert(catalogItems)
+            .values({
+              tenantId: auth.tenantId,
+              name: data.name,
+              description: data.description ?? null,
+              category: data.category,
+              priceCents:
+                data.price === undefined || data.price === null
+                  ? null
+                  : Math.round(data.price * 100),
+              currency: data.currency ?? "MXN",
+              available: data.available ?? true,
+              servicePeriod: data.servicePeriod ?? null,
+              dietaryTags: data.dietaryTags ?? [],
+              allergens: data.allergens ?? [],
+              allergensReviewed: data.allergensReviewed ?? false,
+              seasonalUntil: data.seasonalUntil ?? null,
+              createdAt: now,
+              updatedAt: now,
+            })
+            .returning();
+          if (!row) return null;
+          await writeAudit(tx, {
+            tenantId: auth.tenantId,
+            actorUserId: auth.userId,
+            action: "catalog.item_created",
+            entityType: "catalog_item",
+            entityId: row.id,
+            details: { name: row.name, category: row.category },
+          });
+          return row;
+        });
+        if (!created) return reply.code(500).send({ error: "create_failed" });
+        return reply.code(201).send({ item: serializeCatalogItem(created) });
+      });
+
+      api.patch("/catalog/:id", async (request, reply) => {
+        const auth = authOf(request);
+        const { id } = request.params as { id: string };
+        if (!uuidPattern.test(id)) return notFound(reply);
+        const parsed = patchCatalogItemSchema.safeParse(request.body ?? {});
+        if (!parsed.success) {
+          return reply
+            .code(422)
+            .send({ error: "validation_failed", issues: parsed.error.issues });
+        }
+        const data = parsed.data;
+        const update: Partial<typeof catalogItems.$inferInsert> = {
+          updatedAt: new Date(),
+        };
+        if (data.name !== undefined) update.name = data.name;
+        if (data.description !== undefined) update.description = data.description ?? null;
+        if (data.category !== undefined) update.category = data.category;
+        if (data.price !== undefined) {
+          update.priceCents =
+            data.price === null ? null : Math.round(data.price * 100);
+        }
+        if (data.currency !== undefined) update.currency = data.currency;
+        if (data.available !== undefined) update.available = data.available;
+        if (data.servicePeriod !== undefined) {
+          update.servicePeriod = data.servicePeriod ?? null;
+        }
+        if (data.dietaryTags !== undefined) update.dietaryTags = data.dietaryTags;
+        if (data.allergens !== undefined) update.allergens = data.allergens;
+        if (data.allergensReviewed !== undefined) {
+          update.allergensReviewed = data.allergensReviewed;
+        }
+        if (data.seasonalUntil !== undefined) {
+          update.seasonalUntil = data.seasonalUntil ?? null;
+        }
+        const updated = await db.transaction(async (tx) => {
+          const [row] = await tx
+            .update(catalogItems)
+            .set(update)
+            .where(and(eq(catalogItems.id, id), eq(catalogItems.tenantId, auth.tenantId)))
+            .returning();
+          if (!row) return null;
+          await writeAudit(tx, {
+            tenantId: auth.tenantId,
+            actorUserId: auth.userId,
+            action: "catalog.item_updated",
+            entityType: "catalog_item",
+            entityId: row.id,
+            details: { fields: Object.keys(data) },
+          });
+          return row;
+        });
+        if (!updated) return notFound(reply);
+        return { item: serializeCatalogItem(updated) };
+      });
+
+      api.delete("/catalog/:id", async (request, reply) => {
+        const auth = authOf(request);
+        const { id } = request.params as { id: string };
+        if (!uuidPattern.test(id)) return notFound(reply);
+        const deleted = await db.transaction(async (tx) => {
+          const [row] = await tx
+            .delete(catalogItems)
+            .where(and(eq(catalogItems.id, id), eq(catalogItems.tenantId, auth.tenantId)))
+            .returning({ id: catalogItems.id, name: catalogItems.name });
+          if (!row) return null;
+          await writeAudit(tx, {
+            tenantId: auth.tenantId,
+            actorUserId: auth.userId,
+            action: "catalog.item_deleted",
+            entityType: "catalog_item",
+            entityId: row.id,
+            details: { name: row.name },
+          });
+          return row;
+        });
+        if (!deleted) return notFound(reply);
+        return { ok: true };
       });
 
       /* -------------------------------------------------------------- leads */

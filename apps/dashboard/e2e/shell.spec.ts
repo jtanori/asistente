@@ -71,7 +71,7 @@ test.beforeEach(async ({ page }) => {
   ]);
 });
 
-test("desktop shell exposes sidebar navigation, health, disabled catalog and compact account menu", async ({
+test("desktop shell exposes sidebar navigation, health, catalog and compact account menu", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -98,6 +98,7 @@ test("desktop shell exposes sidebar navigation, health, disabled catalog and com
   for (const [name, href] of [
     ["Bandeja", "/inbox"],
     ["Clientes", "/leads"],
+    ["Catálogo", "/catalog"],
     ["Conocimiento", "/knowledge"],
     ["Asistente", "/assistant"],
     ["Ayuda", "/help"],
@@ -105,10 +106,6 @@ test("desktop shell exposes sidebar navigation, health, disabled catalog and com
   ] as const) {
     await expect(nav.getByRole("link", { name })).toHaveAttribute("href", href);
   }
-  const catalog = nav.getByRole("button", { name: /Menú/ });
-  await expect(catalog).toBeDisabled();
-  await expect(catalog).toContainText("Próximamente");
-
   await expect(page.getByRole("searchbox")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /buscar/i })).toHaveCount(0);
 
@@ -202,7 +199,10 @@ test("desktop sidebar collapsed state persists across links, route groups and re
   await page.reload();
   await expect(wrapper).toHaveAttribute("data-state", "collapsed");
   await expect(nav.getByRole("link", { name: "Bandeja" })).toBeVisible();
-  await expect(nav.getByRole("button", { name: /Menú/ })).toBeDisabled();
+  await expect(nav.getByRole("link", { name: "Catálogo" })).toHaveAttribute(
+    "href",
+    "/catalog",
+  );
 
   // Only an explicit toggle changes state again, and expansion persists.
   await toggle.click();
@@ -250,6 +250,10 @@ test("mobile shell exposes bottom navigation and accessible off-canvas drawer", 
   await expect(drawer.getByRole("link", { name: "Ayuda" })).toHaveAttribute(
     "href",
     "/help",
+  );
+  await expect(drawer.getByRole("link", { name: "Catálogo" })).toHaveAttribute(
+    "href",
+    "/catalog",
   );
   await page.keyboard.press("Escape");
   await expect(drawer).toHaveAttribute("data-state", "closed");

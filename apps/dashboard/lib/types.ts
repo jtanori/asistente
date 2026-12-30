@@ -114,6 +114,23 @@ export interface Lead {
   phone: string;
 }
 
+export interface CatalogItem {
+  id: string;
+  name: string;
+  description: string | null;
+  category: string;
+  price: number | null;
+  currency: string;
+  available: boolean;
+  servicePeriod: string | null;
+  dietaryTags: string[];
+  allergens: string[];
+  allergensReviewed: boolean;
+  seasonalUntil: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface KnowledgeItem {
   id: string;
   pairId?: string;

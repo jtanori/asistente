@@ -287,11 +287,10 @@ test("new tenant completes guided steps and publishes", async ({ page }) => {
 
   await expect(page.getByText("Paso 3 de 7")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Tu menú" })).toBeVisible();
+  await expect(page.getByText("Tu catálogo es opcional")).toBeVisible();
   await expect(
-    page.getByText(
-      "Agregar platillos es opcional y el catálogo estará disponible próximamente.",
-    ),
-  ).toBeVisible();
+    page.getByRole("link", { name: "Administrar catálogo" }),
+  ).toHaveAttribute("href", "/catalog");
   await page.getByRole("button", { name: "Siguiente" }).click();
 
   await expect(page.getByText("Paso 4 de 7")).toBeVisible();
@@ -586,11 +585,10 @@ test("unsupported onboarding sections are visibly disabled without fake controls
   ).toHaveCount(0);
 
   await page.goto("/onboarding?step=3");
+  await expect(page.getByText("Tu catálogo es opcional")).toBeVisible();
   await expect(
-    page.getByText(
-      "Agregar platillos es opcional y el catálogo estará disponible próximamente.",
-    ),
-  ).toBeVisible();
+    page.getByRole("link", { name: "Administrar catálogo" }),
+  ).toHaveAttribute("href", "/catalog");
   await expect(page.getByRole("button", { name: /platillo/i })).toHaveCount(0);
 
   await page.goto("/onboarding?step=4");
@@ -618,7 +616,7 @@ test("unsupported onboarding sections are visibly disabled without fake controls
   ).toBeVisible();
   await expect(
     page.getByText(
-      "Los módulos específicos de cada tipo de negocio se activan al elegir su paquete; el catálogo y la disponibilidad en tiempo real aún no están disponibles.",
+      "Los módulos específicos de cada tipo de negocio se activan al elegir su paquete; la disponibilidad en tiempo real aún no está disponible.",
     ),
   ).toBeVisible();
 

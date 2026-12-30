@@ -163,6 +163,35 @@ export const knowledgeItems = pgTable(
   ],
 );
 
+export const catalogItems = pgTable(
+  "catalog_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    description: text("description"),
+    category: text("category").notNull().default("general"),
+    priceCents: integer("price_cents"),
+    currency: varchar("currency", { length: 3 }).notNull().default("MXN"),
+    available: boolean("available").notNull().default(true),
+    servicePeriod: text("service_period"),
+    dietaryTags: jsonb("dietary_tags").$type<string[]>().notNull().default([]),
+    allergens: jsonb("allergens").$type<string[]>().notNull().default([]),
+    allergensReviewed: boolean("allergens_reviewed").notNull().default(false),
+    seasonalUntil: text("seasonal_until"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    index("catalog_items_tenant_category_idx").on(
+      table.tenantId,
+      table.category,
+    ),
+  ],
+);
+
 export const contacts = pgTable(
   "contacts",
   {

@@ -116,6 +116,7 @@ async function mockBackend(
     if (path === "conversations" && method === "GET") {
       return json(200, { conversations: [] });
     }
+    if (path === "catalog" && method === "GET") return json(200, { items: [] });
     if (path === "leads" && method === "GET") return json(200, { leads: [] });
 
     await json(404, { error: "not_mocked", path });
@@ -184,6 +185,10 @@ test("locked tenant sees onboarding at / and other auth pages redirect to /", as
   await expect(
     page.getByRole("navigation", { name: "Secciones de ayuda" }),
   ).toBeVisible();
+
+  await page.goto("/catalog");
+  await expect(page).toHaveURL(`${BASE_URL}/catalog`);
+  await expect(page.getByRole("heading", { name: "Catálogo" })).toBeVisible();
 
   await page.goto("/cambiar-password?email=owner%40demo.local");
   await expect(page).toHaveURL(/\/cambiar-password/);

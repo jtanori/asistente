@@ -65,6 +65,7 @@ export async function middleware(request: NextRequest) {
     normalizedPath === ONBOARDING_PASSWORD_CHANGE_PATH ||
     normalizedPath === "/settings" ||
     normalizedPath === "/help" ||
+    normalizedPath === "/catalog" ||
     PUBLIC_PATHS.has(normalizedPath)
   ) {
     return NextResponse.next();

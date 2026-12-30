@@ -128,6 +128,7 @@ describe("dashboard middleware onboarding gate", () => {
       "/cambiar-password?email=owner%40demo.local",
       "/settings",
       "/help",
+      "/catalog",
       "/privacy-policy",
       "/terms",
       "/data-rights",
@@ -141,6 +142,7 @@ describe("dashboard middleware onboarding gate", () => {
     for (const [path, next] of [
       ["/settings", "%2Fsettings"],
       ["/help", "%2Fhelp"],
+      ["/catalog", "%2Fcatalog"],
     ] as const) {
       const withoutToken = await middleware(request(path));
       expect(withoutToken.status, path).toBe(307);

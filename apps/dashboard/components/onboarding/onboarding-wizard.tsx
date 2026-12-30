@@ -1798,13 +1798,28 @@ export function OnboardingWizard({
                 />
               ) : null}
 
-              {stepId === "menu" ? (
-                <UnsupportedBlock
-                  title={t("onboarding.menu.disabledTitle")}
-                  description={t("onboarding.menu.disabledBody")}
-                  badgeLabel={t("onboarding.status.optional")}
-                />
-              ) : null}
+              {stepId === "menu" ? (() => {
+                const pack = getVerticalPack(config.business.verticalId);
+                return (
+                  <SectionCard title={t("onboarding.menu.optionalTitle")}>
+                    <p className="text-sm text-muted-foreground">
+                      {t("onboarding.menu.optionalBody")}
+                    </p>
+                    <Link
+                      href="/catalog"
+                      className={buttonVariants({
+                        variant: "secondary",
+                        size: "sm",
+                        className: "w-fit",
+                      })}
+                    >
+                      {t("onboarding.menu.manage", {
+                        catalog: pack.vocabulary.catalog[locale].toLowerCase(),
+                      })}
+                    </Link>
+                  </SectionCard>
+                );
+              })() : null}
 
               {stepId === "knowledge" ? (
                 <KnowledgeStep

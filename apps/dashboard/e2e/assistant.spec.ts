@@ -475,7 +475,9 @@ test("assistant route exposes target tabs and defaults unknown tabs to personali
   await expect(page.getByLabel("Tono")).toBeVisible();
   await expect(page.getByLabel("El asistente responde mensajes")).toBeVisible();
   await expect(page.getByLabel("Respuestas automáticas activadas")).toBeVisible();
-  await expect(page.getByText("Próximamente", { exact: true }).first()).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: "Catálogo" }),
+  ).toHaveAttribute("href", "/catalog");
 
   await tabs.getByRole("tab", { name: "Reservas" }).click();
   await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=reservas`);
