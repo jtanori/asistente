@@ -31,7 +31,7 @@ const ME = {
 const SETTINGS = {
   published: {
     schemaVersion: 1,
-    business: { name: "Casa Prueba" },
+    business: { name: "Casa Prueba" } as { name: string; verticalId?: string },
     assistant: { enabled: true, autoReplyEnabled: true },
     modules: { leadCapture: true, humanHandoff: false, vacationRental: true },
   },
@@ -563,4 +563,36 @@ test("preview offers restaurant scenarios and shows locked safety metadata and c
   await expect(assistantMessage).toContainText("Hora: 20:00");
   await expect(assistantMessage).toContainText("Área: Terraza");
   await expect(assistantMessage).toContainText("Notas: Cumpleaños");
+});
+
+test("preview shows pack-aware quick scenarios and locked safety examples", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.settings.published = {
+    ...state.settings.published,
+    business: { name: "Casa Prueba", verticalId: "restaurant" },
+  };
+  await mockApi(page, state);
+  await openPreviewRoute(page);
+
+  await expect(
+    page.getByRole("button", { name: "¿Tienen menú?" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Quiero reservar para 10 personas mañana a las 8" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Quiero presentar una queja por un cargo incorrecto." }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Quiero cambiar mi reserva para otro día." }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "¿Ofrecen transporte al aeropuerto?" }),
+  ).toBeVisible();
+
+  const largeGroup = "Quiero reservar para 10 personas mañana a las 8";
+  await page.getByRole("button", { name: largeGroup }).click();
+  await expect(page.getByLabel("Pregunta de prueba")).toHaveValue(largeGroup);
 });

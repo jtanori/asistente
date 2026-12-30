@@ -377,8 +377,6 @@
   "preview.example.hello": "Hello",
   "preview.example.checkinEn": "What time is check-in?",
   "preview.title": "Probar asistente",
-  "preview.upcoming.title": "Escenarios extendidos de restaurante",
-  "preview.upcoming.description": "Los escenarios rápidos de horarios, opciones vegetarianas, solicitudes de reserva y alergias estarán disponibles próximamente.",
   "preview.subtitle": "Simulación local: no se envía por WhatsApp ni se guarda la conversación.",
   "preview.newConversation": "Nueva conversación",
   "preview.config.draft": "Probando borrador guardado (no publicado)",
@@ -909,7 +907,7 @@
   "preview.scenarios.title": "Escenarios rápidos de restaurante",
   "preview.scenario.hours": "¿Cuál es su horario de atención?",
   "preview.scenario.vegetarian": "¿Tienen opciones vegetarianas?",
-  "preview.scenario.reservation": "Quiero reservar una mesa para 4 mañana a las 8",
+  "preview.scenario.reservation": "Quiero hacer una solicitud para 4 mañana a las 8",
   "preview.scenario.allergy": "Tengo alergia a los cacahuates, ¿qué puedo comer?",
   "preview.meta.safetyRule": "Regla de seguridad: {rule}",
   "assistant.safety.title": "Reglas de seguridad bloqueadas",
@@ -1042,5 +1040,12 @@
   "knowledge.information.policy.dressCodePlaceholder": "Ej. Casual elegante; no shorts después de las 18:00.",
   "knowledge.information.policy.takeoutDeliveryPlaceholder": "Ej. Para llevar disponible; entrega a domicilio en un radio de 5 km.",
   "knowledge.information.policy.parkingPlaceholder": "Ej. Estacionamiento gratis para clientes por 2 horas.",
-  "knowledge.information.policy.accessibilityPlaceholder": "Ej. Acceso con rampa y baño accesible."
+  "knowledge.information.policy.accessibilityPlaceholder": "Ej. Acceso con rampa y baño accesible.",
+  "preview.scenarios.generalTitle": "Conocimiento y solicitudes",
+  "preview.scenarios.safetyTitle": "Seguridad y escalamiento",
+  "preview.scenario.catalog": "¿Tienen {catalog}?",
+  "preview.scenario.unknown": "¿Ofrecen transporte al aeropuerto?",
+  "preview.scenario.largeGroup": "Quiero reservar para 10 personas mañana a las 8",
+  "preview.scenario.complaint": "Quiero presentar una queja por un cargo incorrecto.",
+  "preview.scenario.reservationChange": "Quiero cambiar mi reserva para otro día."
 }

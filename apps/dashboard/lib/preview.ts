@@ -1,4 +1,4 @@
-import { lockedSafetyRuleById } from "@ab/config";
+import { getVerticalPack, lockedSafetyRuleById, type VerticalPack } from "@ab/config";
 import { leadFieldLabel } from "./format";
 import type { MessageKey, Translator } from "./i18n";
 import type { PreviewAnswerType, PreviewHistoryTurn } from "./types";
@@ -14,12 +14,34 @@ export const PREVIEW_EXAMPLES: ReadonlyArray<{ key: MessageKey }> = [
   { key: "preview.example.checkinEn" },
 ];
 
-export const PREVIEW_RESTAURANT_SCENARIOS: ReadonlyArray<{ key: MessageKey }> = [
-  { key: "preview.scenario.hours" },
-  { key: "preview.scenario.vegetarian" },
-  { key: "preview.scenario.reservation" },
-  { key: "preview.scenario.allergy" },
+export const PREVIEW_SCENARIOS: ReadonlyArray<{
+  key: MessageKey;
+  group: "general" | "safety";
+}> = [
+  { key: "preview.scenario.hours", group: "general" },
+  { key: "preview.scenario.catalog", group: "general" },
+  { key: "preview.scenario.reservation", group: "general" },
+  { key: "preview.scenario.unknown", group: "general" },
+  { key: "preview.scenario.allergy", group: "safety" },
+  { key: "preview.scenario.largeGroup", group: "safety" },
+  { key: "preview.scenario.complaint", group: "safety" },
+  { key: "preview.scenario.reservationChange", group: "safety" },
 ];
+
+export function previewScenarioText(
+  key: MessageKey,
+  pack: VerticalPack | null,
+  locale: "es" | "en",
+  t: Translator,
+): string {
+  if (key === "preview.scenario.catalog") {
+    const activePack = pack ?? getVerticalPack("generic");
+    return t(key, {
+      catalog: activePack.vocabulary.catalog[locale].toLocaleLowerCase(),
+    });
+  }
+  return t(key);
+}
 
 export function previewSafetyRuleLabel(
   ruleId: string | null | undefined,

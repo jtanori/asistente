@@ -13,15 +13,17 @@ import { ApiError, api } from "@/lib/api";
 import { formatNumber, intentLabel } from "@/lib/format";
 import {
   PREVIEW_EXAMPLES,
-  PREVIEW_RESTAURANT_SCENARIOS,
+  PREVIEW_SCENARIOS,
   PREVIEW_TEXT_MAX,
   answerTypeLabel,
   languageLabel,
   previewLeadFieldLabel,
   previewSafetyRuleLabel,
+  previewScenarioText,
   trimPreviewHistory,
 } from "@/lib/preview";
 import type { Translator } from "@/lib/i18n";
+import { usePreviewSettings } from "./use-preview-settings";
 import type {
   PreviewContext,
   PreviewHistoryTurn,
@@ -209,6 +211,7 @@ export function PreviewTab({
   variant?: "legacy" | "acme";
 } = {}) {
   const { locale, t } = useI18n();
+  const { pack } = usePreviewSettings();
   const tRef = useRef(t);
   useEffect(() => {
     tRef.current = t;
@@ -430,29 +433,42 @@ export function PreviewTab({
                 );
               })}
             </div>
-            <div className="grid gap-2">
-              <p className="text-xs font-medium text-muted-foreground">
-                {t("preview.scenarios.title")}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {PREVIEW_RESTAURANT_SCENARIOS.map((scenario) => {
-                  const text = t(scenario.key);
-                  return (
-                    <Button
-                      key={scenario.key}
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-auto whitespace-normal text-left"
-                      onClick={() => fillExample(text)}
-                      disabled={pending}
-                    >
-                      {text}
-                    </Button>
-                  );
-                })}
+            {(["general", "safety"] as const).map((group) => (
+              <div key={group} className="grid gap-2">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {t(
+                    group === "general"
+                      ? "preview.scenarios.generalTitle"
+                      : "preview.scenarios.safetyTitle",
+                  )}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {PREVIEW_SCENARIOS.filter((scenario) => scenario.group === group).map(
+                    (scenario) => {
+                      const text = previewScenarioText(
+                        scenario.key,
+                        pack,
+                        locale,
+                        t,
+                      );
+                      return (
+                        <Button
+                          key={scenario.key}
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-auto whitespace-normal text-left"
+                          onClick={() => fillExample(text)}
+                          disabled={pending}
+                        >
+                          {text}
+                        </Button>
+                      );
+                    },
+                  )}
+                </div>
               </div>
-            </div>
+            ))}
           </div>
         ) : (
           <div
@@ -685,25 +701,40 @@ export function PreviewTab({
               );
             })}
           </div>
-          <div className="stack">
-            <p className="meta flush">{t("preview.scenarios.title")}</p>
-            <div className="row preview-examples">
-              {PREVIEW_RESTAURANT_SCENARIOS.map((scenario) => {
-                const text = t(scenario.key);
-                return (
-                  <button
-                    key={scenario.key}
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => fillExample(text)}
-                    disabled={pending}
-                  >
-                    {text}
-                  </button>
-                );
-              })}
+          {(["general", "safety"] as const).map((group) => (
+            <div key={group} className="stack">
+              <p className="meta flush">
+                {t(
+                  group === "general"
+                    ? "preview.scenarios.generalTitle"
+                    : "preview.scenarios.safetyTitle",
+                )}
+              </p>
+              <div className="row preview-examples">
+                {PREVIEW_SCENARIOS.filter((scenario) => scenario.group === group).map(
+                  (scenario) => {
+                    const text = previewScenarioText(
+                      scenario.key,
+                      pack,
+                      locale,
+                      t,
+                    );
+                    return (
+                      <button
+                        key={scenario.key}
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={() => fillExample(text)}
+                        disabled={pending}
+                      >
+                        {text}
+                      </button>
+                    );
+                  },
+                )}
+              </div>
             </div>
-          </div>
+          ))}
         </div>
       ) : (
         <div
