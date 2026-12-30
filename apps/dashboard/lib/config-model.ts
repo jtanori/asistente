@@ -725,11 +725,18 @@ export function applyVerticalSelection(
   config: TenantConfig,
   verticalId: VerticalId,
 ): TenantConfig {
+  const previousPack = getVerticalPack(config.business.verticalId);
   const pack = getVerticalPack(verticalId);
   const next = structuredClone(config);
   next.business.verticalId = verticalId;
   next.business.packVersion = pack.version;
   if (!next.business.currency) next.business.currency = pack.defaultCurrency;
+  if (
+    JSON.stringify(next.lead.requiredFields) ===
+    JSON.stringify(previousPack.defaultLeadFields)
+  ) {
+    next.lead.requiredFields = [...pack.defaultLeadFields];
+  }
   if (pack.capabilities.hours && !next.hours) {
     next.hours = {
       blocks: pack.hoursBlocks.map((block) => ({

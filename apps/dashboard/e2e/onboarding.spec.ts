@@ -649,6 +649,7 @@ test("onboarding exposes pack-driven business type options and descriptions", as
     "Restaurante",
     "Renta vacacional",
     "Tours",
+    "Agencia",
   ]);
   await vertical.selectOption("vacationRental");
   await expect(
@@ -660,4 +661,11 @@ test("onboarding exposes pack-driven business type options and descriptions", as
   await expect(
     page.getByText("Responde preguntas sobre tours y toma solicitudes de reserva."),
   ).toBeVisible();
+  await vertical.selectOption("agency");
+  await expect(
+    page.getByText(
+      "Responde preguntas sobre tus servicios y captura solicitudes de proyectos.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText(/Vocabulario del paquete: Prospectos · Servicios/)).toBeVisible();
 });

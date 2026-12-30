@@ -341,10 +341,24 @@ describe("additional business type packs", () => {
     expect(tours.capabilities.realTimeAvailability).toBe(false);
     expect(getVerticalPack("restaurant").capabilities.realTimeAvailability).toBe(false);
     expect(getVerticalPack("generic").moduleKey).toBeNull();
+
+    const agency = getVerticalPack("agency");
+    expect(agency.name).toEqual({ es: "Agencia", en: "Agency" });
+    expect(agency.description.es).toContain("servicios");
+    expect(agency.vocabulary).toEqual({
+      lead: { es: "Prospecto", en: "Lead" },
+      leads: { es: "Prospectos", en: "Leads" },
+      catalog: { es: "Servicios", en: "Services" },
+      catalogItem: { es: "Servicio", en: "Service" },
+    });
+    expect(agency.hoursBlocks.map((block) => block.key)).toEqual(["hours"]);
+    expect(agency.moduleKey).toBeNull();
+    expect(agency.capabilities.realTimeAvailability).toBe(false);
+    expect(agency.defaultLeadFields).toEqual(["name", "service", "date"]);
   });
 
-  it("publishes vacation rental and tours without restaurant-only requirements", () => {
-    for (const verticalId of ["vacationRental", "tours"] as const) {
+  it("publishes vacation rental, tours and agency without restaurant-only requirements", () => {
+    for (const verticalId of ["vacationRental", "tours", "agency"] as const) {
       const pack = getVerticalPack(verticalId);
       const config = expectOk(
         validatePublishConfig({

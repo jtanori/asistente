@@ -946,5 +946,6 @@
   "settings.capabilities.calendar.description": "Sincronización con calendarios o disponibilidad en tiempo real.",
   "settings.capabilities.payments.title": "Pagos en línea",
   "settings.capabilities.payments.description": "Cobros o anticipos conectados a proveedores de pago.",
-  "settings.capabilities.comingSoon": "Próximamente"
+  "settings.capabilities.comingSoon": "Próximamente",
+  "settings.business.packVocabulary": "Vocabulario del paquete: {leads} · {catalog}"
 }
