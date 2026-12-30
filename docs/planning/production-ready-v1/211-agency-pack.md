@@ -36,3 +36,6 @@
 ## Verification
 - Local: config tests (29), dashboard typecheck/unit tests (10 files / 58 tests), i18n check (949 keys), ESLint changed files, `git diff --check`.
 - CI: full gate pending PR creation.
+
+## Post-CI fix
+- Normalization previously accepted only generic/restaurant vertical IDs; updated `normalizeLoadedConfig` to use `verticalIdSchema` so saved agency/vacationRental/tours configs are preserved on reload. Added unit coverage for all registered pack IDs; CI verify passed on 1be2dbf.
