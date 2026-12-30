@@ -741,10 +741,6 @@ test("settings exposes vacation rental and tours packs with pack-driven defaults
     "Renta vacacional",
     "Tours",
   ]);
-  await vertical.selectOption("tours");
-  await expect(
-    page.getByText("Responde preguntas sobre tours y toma solicitudes de reserva."),
-  ).toBeVisible();
   await vertical.selectOption("vacationRental");
   await expect(
     page.getByText(
@@ -772,4 +768,10 @@ test("settings exposes vacation rental and tours packs with pack-driven defaults
       expect.objectContaining({ key: "support" }),
     ]),
   });
+
+  await page.goto("/settings");
+  await page.getByLabel("Tipo de negocio").selectOption("tours");
+  await expect(
+    page.getByText("Responde preguntas sobre tours y toma solicitudes de reserva."),
+  ).toBeVisible();
 });
