@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import { AuthShell, PasswordField } from "@/components/auth-shell";
 import { useI18n } from "@/components/i18n-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -38,6 +38,9 @@ function ChangePasswordForm() {
   const [errors, setErrors] = useState<ChangePasswordErrors>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const newPasswordRef = useRef<HTMLInputElement>(null);
+  const confirmPasswordRef = useRef<HTMLInputElement>(null);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -47,14 +50,17 @@ function ChangePasswordForm() {
 
     if (!email.trim()) {
       setErrors({ email: t("changePassword.error.emailRequired") });
+      requestAnimationFrame(() => emailRef.current?.focus());
       return;
     }
     if (newPassword.length < 10) {
       setErrors({ newPassword: t("changePassword.error.minLength") });
+      requestAnimationFrame(() => newPasswordRef.current?.focus());
       return;
     }
     if (newPassword !== confirmPassword) {
       setErrors({ confirmPassword: t("changePassword.error.mismatch") });
+      requestAnimationFrame(() => confirmPasswordRef.current?.focus());
       return;
     }
 
@@ -111,6 +117,7 @@ function ChangePasswordForm() {
 
         <FormField label={t("changePassword.email")} error={errors.email} required>
           <Input
+            ref={emailRef}
             name="email"
             type="email"
             autoComplete="username"
@@ -141,6 +148,7 @@ function ChangePasswordForm() {
         <PasswordField
           label={t("changePassword.new")}
           name="newPassword"
+          inputRef={newPasswordRef}
           autoComplete="new-password"
           maxLength={256}
           placeholder={t("changePassword.newPlaceholder")}
@@ -155,6 +163,7 @@ function ChangePasswordForm() {
         <PasswordField
           label={t("changePassword.confirm")}
           name="confirmPassword"
+          inputRef={confirmPasswordRef}
           autoComplete="new-password"
           maxLength={256}
           placeholder={t("changePassword.confirmPlaceholder")}

@@ -139,10 +139,20 @@ check_redirect() { # path, expected_status, expected_location, description, [coo
 
 check_header() { # path, header, expected pattern, description
   local path="$1" header="$2" expected="$3" desc="$4"
-  if curl -s -D - -o /dev/null "$BASE$path" | tr -d '\r' | grep -i "^${header}:" | grep -qi -- "$expected"; then
+  local value
+  value="$(curl -s -D - -o /dev/null "$BASE$path" | tr -d '\r' | grep -i "^${header}:" | head -n 1 | sed 's/^[^:]*:[[:space:]]*//;s/[[:space:]]*$//')"
+  local ok=0
+  if [ "$(printf '%s' "$header" | tr '[:upper:]' '[:lower:]')" = "referrer-policy" ]; then
+    if [ "$(printf '%s' "$value" | tr '[:upper:]' '[:lower:]')" = "$(printf '%s' "$expected" | tr '[:upper:]' '[:lower:]')" ]; then
+      ok=1
+    fi
+  elif printf '%s' "$value" | grep -qi -- "$expected"; then
+    ok=1
+  fi
+  if [ "$ok" -eq 1 ]; then
     printf '  ✓ %s header %s %s\n' "$path" "$header" "$expected"
   else
-    printf '  ✗ %s missing header %s %s — %s\n' "$path" "$header" "$expected" "$desc" >&2
+    printf '  ✗ %s header %s (got=%s want=%s) — %s\n' "$path" "$header" "$value" "$expected" "$desc" >&2
     failures=$((failures + 1))
   fi
 }
