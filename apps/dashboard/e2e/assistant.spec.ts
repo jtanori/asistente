@@ -213,13 +213,18 @@ async function mockApi(page: Page, state: MockState): Promise<void> {
         });
         return;
       }
+      const requestedStatus = url.searchParams.get("status");
+      const visible = state.knowledge.filter(
+        (item) => !state.knowledgeHiddenIds.includes(item.id),
+      );
       await route.fulfill({
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
-          items: state.knowledge.filter(
-            (item) => !state.knowledgeHiddenIds.includes(item.id),
-          ),
+          items:
+            requestedStatus === "archived"
+              ? visible.filter((item) => item.status === "archived")
+              : visible.filter((item) => item.status !== "archived"),
         }),
       });
       return;
@@ -586,6 +591,62 @@ test("knowledge route exposes active FAQ/gaps views and disabled upcoming sectio
 
   await tabs.getByRole("tab", { name: "Preguntas" }).click();
   await expect(page.getByLabel("Pregunta", { exact: true })).toBeVisible();
+});
+
+test("knowledge list filters/search and restores archived questions as drafts", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.knowledge.push({
+    id: "kn-3",
+    locale: "es",
+    category: "Servicios",
+    question: "¿Rentan sillas de ruedas?",
+    answer: "Sí, bajo solicitud.",
+    status: "archived",
+    updatedAt: NOW,
+  });
+  await mockApi(page, state);
+  await page.goto("/knowledge");
+
+  await expect(page.getByLabel("Buscar", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Estado")).toHaveValue("active");
+  await expect(page.getByLabel("Lengua")).toHaveValue("all");
+  await expect(page.getByLabel("Tema")).toHaveValue("all");
+
+  await page.getByLabel("Buscar", { exact: true }).fill("parking");
+  await expect(page.getByRole("row", { name: /Is parking included\?/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /¿A qué hora es el check-in\?/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Limpiar filtros" }).click();
+  await expect(page.getByRole("row", { name: /¿A qué hora es el check-in\?/ })).toBeVisible();
+
+  await page.getByLabel("Estado").selectOption("published");
+  await expect(page.getByRole("row", { name: /¿A qué hora es el check-in\?/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Is parking included\?/ })).toHaveCount(0);
+  await page.getByLabel("Estado").selectOption("draft");
+  await expect(page.getByRole("row", { name: /Is parking included\?/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /¿A qué hora es el check-in\?/ })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Limpiar filtros" }).click();
+  await page.getByLabel("Estado").selectOption("archived");
+  await expect(page.getByText("Mostrando 1 pregunta(s)")).toBeVisible();
+  const archivedRow = page.getByRole("row", { name: /¿Rentan sillas de ruedas\?/ });
+  await expect(archivedRow).toBeVisible();
+  await expect(archivedRow.getByText("Archivada")).toBeVisible();
+  await archivedRow.getByRole("button", { name: "Restaurar" }).click();
+  await expect(page.getByRole("status")).toContainText("Pregunta restaurada como borrador.");
+  await expect
+    .poll(() => state.knowledge.find((item) => item.id === "kn-3")?.status)
+    .toBe("draft");
+  const restoreRequest = state.knowledgeRequests.find(
+    (entry) => entry.method === "PATCH" && entry.path === "knowledge/kn-3",
+  );
+  expect(restoreRequest?.body).toMatchObject({ status: "draft", expectedUpdatedAt: NOW });
+  await expect(page.getByText("No hay preguntas archivadas.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Limpiar filtros" }).click();
+  await expect(page.getByRole("row", { name: /¿Rentan sillas de ruedas\?/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /¿Rentan sillas de ruedas\?/ }).getByText("Borrador")).toBeVisible();
 });
 
 test("knowledge route manages FAQ CRUD, publishes drafts and prefills from gaps", async ({

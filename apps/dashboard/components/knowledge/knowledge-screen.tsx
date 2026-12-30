@@ -10,6 +10,11 @@ import {
   readKnowledgeDraft,
   writeKnowledgeDraft,
 } from "@/lib/knowledge-draft";
+import {
+  filterKnowledgeItems,
+  type KnowledgeLocaleFilter,
+  type KnowledgeStatusFilter,
+} from "@/lib/knowledge-filters";
 import { useAppShell } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
 import { useSessionGuard } from "@/components/session-guard-provider";
@@ -105,6 +110,14 @@ export function KnowledgeScreen() {
   }, [t]);
   const [activeView, setActiveView] = useState<KnowledgeView>("questions");
   const [items, setItems] = useState<KnowledgeItem[] | null>(null);
+  const [archivedItems, setArchivedItems] = useState<KnowledgeItem[] | null>(null);
+  const [archivedLoading, setArchivedLoading] = useState(false);
+  const [archivedError, setArchivedError] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<KnowledgeStatusFilter>("active");
+  const [localeFilter, setLocaleFilter] = useState<KnowledgeLocaleFilter>("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [restoringId, setRestoringId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
   const [issues, setIssues] = useState<ApiIssue[]>([]);
@@ -124,8 +137,10 @@ export function KnowledgeScreen() {
   const mountedRef = useRef(true);
   const draftRestoredRef = useRef<string | null>(null);
   const itemsSeq = useRef(0);
+  const archivedSeq = useRef(0);
   const gapsSeq = useRef(0);
   const publishingRef = useRef<string | null>(null);
+  const restoringRef = useRef<string | null>(null);
   const { confirmDiscard } = useUnsavedChanges();
   const { verifySessionBeforeWrite } = useSessionGuard();
 
@@ -220,6 +235,26 @@ export function KnowledgeScreen() {
     if (dirty) writeKnowledgeDraft(tenantId, userId, form);
     else clearKnowledgeDraft(tenantId, userId);
   }, [dirty, draftIdentity, form, user?.tenantId, user?.id]);
+
+  const loadArchivedItems = useCallback(() => {
+    const seq = ++archivedSeq.current;
+    setArchivedLoading(true);
+    setArchivedError(null);
+    api<{ items: KnowledgeItem[] }>("knowledge?status=archived")
+      .then((data) => {
+        if (seq !== archivedSeq.current) return;
+        setArchivedItems(data.items);
+      })
+      .catch((cause: unknown) => {
+        if (seq !== archivedSeq.current) return;
+        setArchivedError(
+          messageFromBody(cause, tRef.current("knowledge.archivedLoadError")),
+        );
+      })
+      .finally(() => {
+        if (seq === archivedSeq.current) setArchivedLoading(false);
+      });
+  }, []);
 
   const loadGaps = useCallback(() => {
     const seq = ++gapsSeq.current;
@@ -376,10 +411,35 @@ export function KnowledgeScreen() {
       );
       setConflict((previous) => (previous?.itemId === item.id ? null : previous));
       setNotice(t("knowledge.notice.archived"));
+      setArchivedItems(null);
       loadItems();
     } catch (cause) {
       if (!mountedRef.current) return;
       setError(messageFromBody(cause, t("knowledge.archiveError")));
+    }
+  }
+
+  async function restore(item: KnowledgeItem) {
+    if (restoringRef.current !== null || publishingRef.current !== null) return;
+    restoringRef.current = item.id;
+    setRestoringId(item.id);
+    clearFeedback();
+    try {
+      if (!(await verifySessionBeforeWrite())) return;
+      await api(`knowledge/${item.id}`, {
+        method: "PATCH",
+        body: { status: "draft", expectedUpdatedAt: item.updatedAt },
+      });
+      if (!mountedRef.current) return;
+      setNotice(t("knowledge.notice.restored"));
+      loadArchivedItems();
+      loadItems();
+    } catch (cause) {
+      if (!mountedRef.current) return;
+      setError(messageFromBody(cause, t("knowledge.restoreError")));
+    } finally {
+      if (restoringRef.current === item.id) restoringRef.current = null;
+      if (mountedRef.current) setRestoringId(null);
     }
   }
 
@@ -502,8 +562,47 @@ export function KnowledgeScreen() {
     conflict && conflict.identity === draftIdentity && form.id === conflict.itemId
       ? conflict
       : null;
+  const archivedMode = statusFilter === "archived";
+  const sourceItems = archivedMode ? archivedItems : items;
+  const filteredItems = sourceItems
+    ? filterKnowledgeItems(sourceItems, {
+        statusFilter,
+        localeFilter,
+        categoryFilter,
+        query: searchQuery,
+      })
+    : null;
+  const categories = Array.from(
+    new Set((sourceItems ?? []).map((item) => item.category)),
+  ).sort((left, right) => left.localeCompare(right));
+  const filtersDirty =
+    statusFilter !== "active" ||
+    localeFilter !== "all" ||
+    categoryFilter !== "all" ||
+    searchQuery.trim() !== "";
 
-  function itemActions(item: KnowledgeItem) {
+  function resetFilters() {
+    setStatusFilter("active");
+    setLocaleFilter("all");
+    setCategoryFilter("all");
+    setSearchQuery("");
+  }
+
+  function itemActions(item: KnowledgeItem, archived = false) {
+    if (archived) {
+      return (
+        <span className="row row-tight action-row">
+          <button
+            type="button"
+            className="btn-link"
+            disabled={pending || restoringId !== null}
+            onClick={() => void restore(item)}
+          >
+            {restoringId === item.id ? t("knowledge.restoring") : t("knowledge.restore")}
+          </button>
+        </span>
+      );
+    }
     return (
       <span className="row row-tight action-row">
         {item.status === "draft" ? (
@@ -784,9 +883,113 @@ export function KnowledgeScreen() {
           <section className="stack">
             <h2 className="section-title flush">{t("knowledge.saved.title")}</h2>
 
-            {items && items.length === 0 ? (
-              <EmptyState description={t("knowledge.saved.empty")} />
-            ) : items ? (
+            <div className="field-row">
+              <div className="field">
+                <label className="label" htmlFor="knowledge-search">
+                  {t("knowledge.filters.searchLabel")}
+                </label>
+                <input
+                  id="knowledge-search"
+                  className="input"
+                  type="search"
+                  value={searchQuery}
+                  placeholder={t("knowledge.filters.searchPlaceholder")}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label className="label" htmlFor="knowledge-status-filter">
+                  {t("knowledge.filters.statusLabel")}
+                </label>
+                <select
+                  id="knowledge-status-filter"
+                  className="select"
+                  value={statusFilter}
+                  onChange={(event) => {
+                    const next = event.target.value as KnowledgeStatusFilter;
+                    setStatusFilter(next);
+                    setCategoryFilter("all");
+                    if (next === "archived" && archivedItems === null) {
+                      loadArchivedItems();
+                    }
+                  }}
+                >
+                  <option value="active">{t("knowledge.filters.status.active")}</option>
+                  <option value="published">{t("knowledge.filters.status.published")}</option>
+                  <option value="draft">{t("knowledge.filters.status.draft")}</option>
+                  <option value="archived">{t("knowledge.filters.status.archived")}</option>
+                </select>
+              </div>
+            </div>
+            <div className="field-row">
+              <div className="field">
+                <label className="label" htmlFor="knowledge-locale-filter">
+                  {t("knowledge.filters.localeLabel")}
+                </label>
+                <select
+                  id="knowledge-locale-filter"
+                  className="select"
+                  value={localeFilter}
+                  onChange={(event) =>
+                    setLocaleFilter(event.target.value as KnowledgeLocaleFilter)
+                  }
+                >
+                  <option value="all">{t("knowledge.filters.allLocales")}</option>
+                  <option value="es">{t("config.locale.es")}</option>
+                  <option value="en">{t("config.locale.en")}</option>
+                </select>
+              </div>
+              <div className="field">
+                <label className="label" htmlFor="knowledge-category-filter">
+                  {t("knowledge.filters.categoryLabel")}
+                </label>
+                <select
+                  id="knowledge-category-filter"
+                  className="select"
+                  value={categoryFilter}
+                  onChange={(event) => setCategoryFilter(event.target.value)}
+                >
+                  <option value="all">{t("knowledge.filters.allCategories")}</option>
+                  {categories.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="row-between">
+              <p className="meta flush" aria-live="polite">
+                {filteredItems
+                  ? t("knowledge.filters.count", { count: filteredItems.length })
+                  : ""}
+              </p>
+              {filtersDirty ? (
+                <button
+                  type="button"
+                  className="btn-link"
+                  onClick={resetFilters}
+                >
+                  {t("knowledge.filters.reset")}
+                </button>
+              ) : null}
+            </div>
+
+            {archivedMode && archivedLoading && !archivedItems ? (
+              <LoadingState label={t("knowledge.loading")} variant="block" />
+            ) : archivedMode && archivedError ? (
+              <ErrorState message={archivedError} onRetry={loadArchivedItems} />
+            ) : sourceItems === null ? null : sourceItems.length === 0 ? (
+              <EmptyState
+                description={
+                  archivedMode
+                    ? t("knowledge.filters.emptyArchived")
+                    : t("knowledge.saved.empty")
+                }
+              />
+            ) : filteredItems && filteredItems.length === 0 ? (
+              <EmptyState description={t("knowledge.filters.emptyFiltered")} />
+            ) : filteredItems ? (
               <>
                 <div className="table-wrap knowledge-table">
                   <table className="table">
@@ -801,7 +1004,7 @@ export function KnowledgeScreen() {
                       </tr>
                     </thead>
                     <tbody>
-                      {items.map((item) => (
+                      {filteredItems.map((item) => (
                         <tr key={item.id}>
                           <td>{item.category}</td>
                           <td className="muted">{item.locale === "en" ? t("config.locale.en") : t("config.locale.es")}</td>
@@ -812,14 +1015,14 @@ export function KnowledgeScreen() {
                               {statusLabel(item.status, t)}
                             </span>
                           </td>
-                          <td>{itemActions(item)}</td>
+                          <td>{itemActions(item, archivedMode)}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
                 <ul className="knowledge-cards" aria-label={t("knowledge.saved.aria")}>
-                  {items.map((item) => (
+                  {filteredItems.map((item) => (
                     <li className="knowledge-card" key={item.id}>
                       <div className="row-between">
                         <strong>{item.question}</strong>
@@ -831,7 +1034,7 @@ export function KnowledgeScreen() {
                       <p className="meta flush">
                         {item.category} · {item.locale === "en" ? t("config.locale.en") : t("config.locale.es")}
                       </p>
-                      <div className="knowledge-card-actions">{itemActions(item)}</div>
+                      <div className="knowledge-card-actions">{itemActions(item, archivedMode)}</div>
                     </li>
                   ))}
                 </ul>
