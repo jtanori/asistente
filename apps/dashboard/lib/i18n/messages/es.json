@@ -1031,5 +1031,16 @@
   "knowledge.restore": "Restaurar",
   "knowledge.restoring": "Restaurando…",
   "knowledge.restoreError": "No se pudo restaurar la pregunta.",
-  "knowledge.archivedLoadError": "No se pudieron cargar las preguntas archivadas."
+  "knowledge.archivedLoadError": "No se pudieron cargar las preguntas archivadas.",
+  "knowledge.information.lastSeatingHelp": "Minutos antes del cierre en que aún se aceptan reservas (0 a 240).",
+  "knowledge.information.holidaysHelp": "Escribe una fecha YYYY-MM-DD por línea. Ejemplo: 2026-12-25.",
+  "knowledge.information.policiesHelp": "Opcional. Escribe respuestas breves y claras; el asistente solo las usará cuando publiques la configuración.",
+  "knowledge.information.policy.lateArrivalPlaceholder": "Ej. Guardamos la mesa 15 minutos después de la hora reservada.",
+  "knowledge.information.policy.cancellationPlaceholder": "Ej. Cancela sin costo hasta 24 horas antes.",
+  "knowledge.information.policy.petsPlaceholder": "Ej. Mascotas bienvenidas en terraza; avísanos al reservar.",
+  "knowledge.information.policy.childrenPlaceholder": "Ej. Contamos con sillas para niños y menú infantil.",
+  "knowledge.information.policy.dressCodePlaceholder": "Ej. Casual elegante; no shorts después de las 18:00.",
+  "knowledge.information.policy.takeoutDeliveryPlaceholder": "Ej. Para llevar disponible; entrega a domicilio en un radio de 5 km.",
+  "knowledge.information.policy.parkingPlaceholder": "Ej. Estacionamiento gratis para clientes por 2 horas.",
+  "knowledge.information.policy.accessibilityPlaceholder": "Ej. Acceso con rampa y baño accesible."
 }

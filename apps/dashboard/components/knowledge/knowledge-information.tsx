@@ -6,6 +6,7 @@ import { useI18n } from "@/components/i18n-provider";
 import { useTenantConfigDraft } from "@/components/settings/use-tenant-config";
 import { ensurePackHours, type ConfigLocale } from "@/lib/config-model";
 import { POLICY_FIELDS } from "@/lib/policy-fields";
+import { WEEKDAY_LABELS, packHoursLabel } from "@/lib/schedule-labels";
 
 export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
   const { t } = useI18n();
@@ -18,6 +19,8 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
     error,
     loading,
     pending,
+    dirty,
+    notice,
     disabled,
     errorFor,
     updateConfig,
@@ -38,6 +41,9 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
 
   const hours = ensurePackHours(config);
   const policies = config.policies ?? {};
+  const lastSeatingHelpId = `${formId}-last-seating-help`;
+  const holidaysHelpId = `${formId}-holidays-help`;
+  const policiesHelpId = `${formId}-policies-help`;
 
   return (
     <div className="stack">
@@ -50,6 +56,9 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
               ? t("preview.config.published")
               : t("knowledge.information.help")}
         </p>
+        {dirty ? (
+          <span className="badge badge-draft">{t("settings.status.unsaved")}</span>
+        ) : null}
         <HelpTip
           label={t("knowledge.help.information.label")}
           title={t("knowledge.help.information.title")}
@@ -58,6 +67,11 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
           {t("knowledge.help.information.body")}
         </HelpTip>
       </div>
+      {notice ? (
+        <p role="status" className="notice">
+          {notice}
+        </p>
+      ) : null}
       {error ? (
         <p role="alert" className="error-text">
           {error}
@@ -74,7 +88,13 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
       ) : null}
       <fieldset className="config-fieldset">
         <legend className="config-legend">{t("knowledge.information.hours")}</legend>
-        {hours.blocks.map((block, index) => (
+        {hours.blocks.map((block, index) => {
+          const blockLabel = packHoursLabel(
+            config.business.verticalId,
+            block.key,
+            locale,
+          );
+          return (
           <div key={`${block.key}:${index}`} className="field">
             <label className="label">
               <input
@@ -90,7 +110,7 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
                   })
                 }
               />{" "}
-              {block.key} · {block.open}–{block.close}
+              {blockLabel} · {block.open}–{block.close}
             </label>
             <div className="field-row">
               <label className="label" htmlFor={`${formId}-${index}-open`}>
@@ -130,12 +150,16 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
                 />
               </label>
             </div>
-            <div className="row" role="group" aria-label={`${block.key} ${t("onboarding.schedule.days")}`}>
-              {["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((day) => (
-                <label key={day} className="label">
+            <div
+              className="row"
+              role="group"
+              aria-label={`${blockLabel} ${t("onboarding.schedule.days")}`}
+            >
+              {WEEKDAY_LABELS.map((day) => (
+                <label key={day.key} className="label">
                   <input
                     type="checkbox"
-                    checked={block.days.includes(day as never)}
+                    checked={block.days.includes(day.key as never)}
                     disabled={disabled}
                     onChange={(event) =>
                       updateConfig((draft) => {
@@ -143,17 +167,18 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
                         const target = nextHours.blocks[index];
                         if (!target) return;
                         if (event.target.checked) {
-                          if (!target.days.includes(day as never)) {
-                            target.days = [...target.days, day as never];
+                          if (!target.days.includes(day.key as never)) {
+                            target.days = [...target.days, day.key as never];
                           }
                         } else {
-                          target.days = target.days.filter((value) => value !== day);
+                          target.days = target.days.filter((value) => value !== day.key);
                         }
                         draft.hours = nextHours;
                       })
                     }
                   />
-                  {day}
+                  <span aria-hidden="true">{day.labels[locale]}</span>
+                  <span className="sr-only">{day.fullLabels[locale]}</span>
                 </label>
               ))}
             </div>
@@ -161,7 +186,8 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
               <p className="error-text">{errorFor("hours.blocks")}</p>
             ) : null}
           </div>
-        ))}
+          );
+        })}
         <div className="field">
           <label className="label" htmlFor={`${formId}-last-seating`}>
             {t("knowledge.information.lastSeating")}
@@ -174,6 +200,7 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
             max={240}
             value={hours.lastSeatingMinutesBeforeClose}
             disabled={disabled}
+            aria-describedby={lastSeatingHelpId}
             onChange={(event) =>
               updateConfig((draft) => {
                 const nextHours = ensurePackHours(draft);
@@ -182,6 +209,9 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
               })
             }
           />
+          <p id={lastSeatingHelpId} className="meta flush">
+            {t("knowledge.information.lastSeatingHelp")}
+          </p>
         </div>
         <div className="field">
           <label className="label" htmlFor={`${formId}-holidays`}>
@@ -192,6 +222,7 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
             className="textarea"
             value={holidaysText ?? hours.holidayClosures.join("\n")}
             disabled={disabled}
+            aria-describedby={holidaysHelpId}
             placeholder="2026-12-25"
             onChange={(event) => setHolidaysText(event.target.value)}
             onBlur={() => {
@@ -208,11 +239,17 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
               });
             }}
           />
+          <p id={holidaysHelpId} className="meta flush">
+            {t("knowledge.information.holidaysHelp")}
+          </p>
         </div>
       </fieldset>
 
       <fieldset className="config-fieldset">
         <legend className="config-legend">{t("knowledge.information.policies")}</legend>
+        <p id={policiesHelpId} className="meta flush">
+          {t("knowledge.information.policiesHelp")}
+        </p>
         <div className="field">
           <label className="label" htmlFor={`${formId}-reservations`}>
             {t("knowledge.information.policy.reservations")}
@@ -245,27 +282,41 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
             <p className="error-text">{errorFor("policies.reservations")}</p>
           ) : null}
         </div>
-        {POLICY_FIELDS.map((field) => (
-          <div className="field" key={field.key}>
-            <label className="label" htmlFor={`${formId}-${field.key}`}>
-              {t(field.labelKey)}
-            </label>
-            <textarea
-              id={`${formId}-${field.key}`}
-              className="textarea"
-              value={policies[field.key] ?? ""}
-              disabled={disabled}
-              onChange={(event) =>
-                updateConfig((draft) => {
-                  draft.policies = {
-                    ...(draft.policies ?? {}),
-                    [field.key]: event.target.value,
-                  };
-                })
-              }
-            />
-          </div>
-        ))}
+        {POLICY_FIELDS.map((field) => {
+          const fieldError = errorFor(`policies.${field.key}`);
+          const errorId = `${formId}-${field.key}-error`;
+          return (
+            <div className="field" key={field.key}>
+              <label className="label" htmlFor={`${formId}-${field.key}`}>
+                {t(field.labelKey)}
+              </label>
+              <textarea
+                id={`${formId}-${field.key}`}
+                className="textarea"
+                value={policies[field.key] ?? ""}
+                placeholder={t(field.placeholderKey)}
+                disabled={disabled}
+                aria-invalid={fieldError ? true : undefined}
+                aria-describedby={
+                  fieldError ? `${policiesHelpId} ${errorId}` : policiesHelpId
+                }
+                onChange={(event) =>
+                  updateConfig((draft) => {
+                    draft.policies = {
+                      ...(draft.policies ?? {}),
+                      [field.key]: event.target.value,
+                    };
+                  })
+                }
+              />
+              {fieldError ? (
+                <p id={errorId} className="error-text">
+                  {fieldError}
+                </p>
+              ) : null}
+            </div>
+          );
+        })}
       </fieldset>
 
       <div className="row action-row">

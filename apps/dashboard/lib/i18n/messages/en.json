@@ -1031,5 +1031,16 @@
   "knowledge.restore": "Restore",
   "knowledge.restoring": "Restoring…",
   "knowledge.restoreError": "Could not restore the question.",
-  "knowledge.archivedLoadError": "Could not load archived questions."
+  "knowledge.archivedLoadError": "Could not load archived questions.",
+  "knowledge.information.lastSeatingHelp": "Minutes before closing when reservations are still accepted (0 to 240).",
+  "knowledge.information.holidaysHelp": "Write one YYYY-MM-DD date per line. Example: 2026-12-25.",
+  "knowledge.information.policiesHelp": "Optional. Write short, clear answers; the assistant only uses them after you publish the configuration.",
+  "knowledge.information.policy.lateArrivalPlaceholder": "e.g. We hold the table for 15 minutes after the reservation time.",
+  "knowledge.information.policy.cancellationPlaceholder": "e.g. Free cancellation up to 24 hours before.",
+  "knowledge.information.policy.petsPlaceholder": "e.g. Pets welcome on the terrace; let us know when booking.",
+  "knowledge.information.policy.childrenPlaceholder": "e.g. High chairs and kids’ menu available.",
+  "knowledge.information.policy.dressCodePlaceholder": "e.g. Smart casual; no shorts after 6 p.m.",
+  "knowledge.information.policy.takeoutDeliveryPlaceholder": "e.g. Takeout available; delivery within 5 km.",
+  "knowledge.information.policy.parkingPlaceholder": "e.g. Free customer parking for 2 hours.",
+  "knowledge.information.policy.accessibilityPlaceholder": "e.g. Ramp access and accessible restroom."
 }
