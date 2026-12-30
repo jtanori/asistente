@@ -37,6 +37,7 @@ export function AssistantScreen() {
         <PreviewSheet
           open={previewOpen}
           onOpenChange={changePreview}
+          assistantHref={`/assistant?tab=${activeTab}`}
           trigger={
             <Button
               type="button"

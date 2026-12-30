@@ -384,7 +384,7 @@
   "preview.config.published": "Usando configuración publicada",
   "preview.config.knowledge": "Conocimiento: {published} publicadas · {draft} borradores",
   "preview.config.unknown": "Se probará la configuración borrador guardada o, si no hay, la publicada.",
-  "preview.config.hint": "Para probar cambios sin guardar, guarda primero un borrador en Asistente.",
+  "preview.config.hint": "La prueba usa solo la configuración guardada (borrador guardado o publicada). Los cambios sin guardar no se incluyen; para probarlos, guarda primero un borrador en Asistente.",
   "preview.config.draftNotice": "La prueba incluye borradores de conocimiento; no se usan en producción hasta publicarse.",
   "preview.empty": "Escribe una pregunta o prueba uno de estos ejemplos.",
   "preview.aria.thread": "Conversación de prueba",
@@ -1047,5 +1047,7 @@
   "preview.scenario.unknown": "¿Ofrecen transporte al aeropuerto?",
   "preview.scenario.largeGroup": "Quiero reservar para 10 personas mañana a las 8",
   "preview.scenario.complaint": "Quiero presentar una queja por un cargo incorrecto.",
-  "preview.scenario.reservationChange": "Quiero cambiar mi reserva para otro día."
+  "preview.scenario.reservationChange": "Quiero cambiar mi reserva para otro día.",
+  "preview.config.knowledgeAfterFirst": "El detalle de conocimiento se mostrará después de la primera prueba.",
+  "preview.config.editInAssistant": "Ir a Asistente para editar o guardar un borrador"
 }

@@ -204,14 +204,16 @@ export function PreviewTab({
   hideSubtitle = false,
   onPreviewSuccess,
   variant = "legacy",
+  assistantHref,
 }: {
   embedded?: boolean;
   hideSubtitle?: boolean;
   onPreviewSuccess?: () => void;
   variant?: "legacy" | "acme";
+  assistantHref?: string;
 } = {}) {
   const { locale, t } = useI18n();
-  const { pack } = usePreviewSettings();
+  const { pack, settings } = usePreviewSettings();
   const tRef = useRef(t);
   useEffect(() => {
     tRef.current = t;
@@ -345,6 +347,37 @@ export function PreviewTab({
     textareaRef.current?.focus();
   }
 
+  const preflightStatus: {
+    source: "draft" | "published" | "none";
+    version: number | null;
+  } | null = context
+    ? { source: context.configSource, version: context.configVersion }
+    : settings
+      ? settings.draft
+        ? { source: "draft", version: settings.draftVersion }
+        : settings.published
+          ? { source: "published", version: settings.publishedVersion }
+          : { source: "none", version: null }
+      : null;
+
+  const statusLabel =
+    preflightStatus?.source === "draft"
+      ? preflightStatus.version
+        ? t("preview.config.draftVersion", { version: preflightStatus.version })
+        : t("preview.config.draft")
+      : preflightStatus?.source === "published"
+        ? t("preview.config.published")
+        : t("preview.config.unknown");
+
+  const assistantEditLink = assistantHref ? (
+    <Link
+      href={assistantHref}
+      className={variant === "acme" ? "text-xs font-medium text-primary underline underline-offset-2" : "btn-link"}
+    >
+      {t("preview.config.editInAssistant")}
+    </Link>
+  ) : null;
+
   if (variant === "acme") {
     return (
       <div className="grid min-w-0 gap-4">
@@ -374,27 +407,27 @@ export function PreviewTab({
           className="flex flex-wrap items-center gap-2"
           aria-live="polite"
         >
-          {context ? (
+          {preflightStatus && preflightStatus.source !== "none" ? (
             <>
               <Badge
                 variant={
-                  context.configSource === "draft" ? "warning" : "success"
+                  preflightStatus.source === "draft" ? "warning" : "success"
                 }
               >
-                {context.configSource === "draft"
-                  ? context.configVersion
-                    ? t("preview.config.draftVersion", {
-                        version: context.configVersion,
-                      })
-                    : t("preview.config.draft")
-                  : t("preview.config.published")}
+                {statusLabel}
               </Badge>
-              <span className="text-xs text-muted-foreground">
-                {t("preview.config.knowledge", {
-                  published: formatNumber(context.knowledgePublished, locale),
-                  draft: formatNumber(context.knowledgeDraft, locale),
-                })}
-              </span>
+              {context ? (
+                <span className="text-xs text-muted-foreground">
+                  {t("preview.config.knowledge", {
+                    published: formatNumber(context.knowledgePublished, locale),
+                    draft: formatNumber(context.knowledgeDraft, locale),
+                  })}
+                </span>
+              ) : (
+                <span className="text-xs text-muted-foreground">
+                  {t("preview.config.knowledgeAfterFirst")}
+                </span>
+              )}
             </>
           ) : (
             <span className="text-xs text-muted-foreground">
@@ -402,9 +435,12 @@ export function PreviewTab({
             </span>
           )}
         </div>
-        <p className="text-xs text-muted-foreground">
-          {t("preview.config.hint")}
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-xs text-muted-foreground">
+            {t("preview.config.hint")}
+          </p>
+          {assistantEditLink}
+        </div>
         {context && context.knowledgeDraft > 0 ? (
           <Alert variant="warning">
             <AlertDescription className="text-sm text-foreground">
@@ -653,31 +689,34 @@ export function PreviewTab({
       </div>
 
       <div className="preview-context" aria-live="polite">
-        {context ? (
+        {preflightStatus && preflightStatus.source !== "none" ? (
           <>
             <span
               className={`badge ${
-                context.configSource === "draft" ? "badge-draft" : "badge-published"
+                preflightStatus.source === "draft" ? "badge-draft" : "badge-published"
               }`}
             >
-              {context.configSource === "draft"
-                ? context.configVersion
-                  ? t("preview.config.draftVersion", { version: context.configVersion })
-                  : t("preview.config.draft")
-                : t("preview.config.published")}
+              {statusLabel}
             </span>
-            <span className="meta">
-              {t("preview.config.knowledge", {
-                published: formatNumber(context.knowledgePublished, locale),
-                draft: formatNumber(context.knowledgeDraft, locale),
-              })}
-            </span>
+            {context ? (
+              <span className="meta">
+                {t("preview.config.knowledge", {
+                  published: formatNumber(context.knowledgePublished, locale),
+                  draft: formatNumber(context.knowledgeDraft, locale),
+                })}
+              </span>
+            ) : (
+              <span className="meta">{t("preview.config.knowledgeAfterFirst")}</span>
+            )}
           </>
         ) : (
           <span className="meta">{t("preview.config.unknown")}</span>
         )}
       </div>
-      <p className="meta flush">{t("preview.config.hint")}</p>
+      <div className="row-between">
+        <p className="meta flush">{t("preview.config.hint")}</p>
+        {assistantEditLink}
+      </div>
       {context && context.knowledgeDraft > 0 ? (
         <InlineNotice tone="warning">{t("preview.config.draftNotice")}</InlineNotice>
       ) : null}
