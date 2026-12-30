@@ -726,3 +726,50 @@ test("settings integration capabilities recover from health errors with real sta
   await expect(capabilityWhatsapp.getByText("Configurado y activo")).toBeVisible();
   await expect(capabilityWhatsapp.getByRole("button", { name: /conectar/i })).toHaveCount(0);
 });
+
+test("settings exposes vacation rental and tours packs with pack-driven defaults", async ({
+  page,
+}) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/settings");
+
+  const vertical = page.getByLabel("Tipo de negocio");
+  await expect(vertical.locator("option")).toHaveText([
+    "Otro negocio",
+    "Restaurante",
+    "Renta vacacional",
+    "Tours",
+  ]);
+  await vertical.selectOption("tours");
+  await expect(
+    page.getByText("Responde preguntas sobre tours y toma solicitudes de reserva."),
+  ).toBeVisible();
+  await vertical.selectOption("vacationRental");
+  await expect(
+    page.getByText(
+      "Responde preguntas sobre propiedades y toma solicitudes de estancia.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByLabel("Moneda")).toHaveValue("MXN");
+
+  await page.getByRole("button", { name: "Publicar" }).click();
+  await expect.poll(() => state.lastPublishPost).toBeTruthy();
+  const published = state.lastPublishPost as { config: Record<string, unknown> };
+  expect(published.config.business).toMatchObject({
+    verticalId: "vacationRental",
+    packVersion: "1.0.0",
+    currency: "MXN",
+  });
+  expect(published.config.modules).toMatchObject({
+    vacationRental: true,
+    tours: false,
+    restaurant: false,
+  });
+  expect(published.config.hours).toMatchObject({
+    blocks: expect.arrayContaining([
+      expect.objectContaining({ key: "checkin" }),
+      expect.objectContaining({ key: "support" }),
+    ]),
+  });
+});

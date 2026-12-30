@@ -626,7 +626,7 @@
   "onboarding.behavior.safetyDisabled": "Safety rules for allergies, complaints, reservation changes, large groups and errors will be available soon; they will not be disableable in this version.",
   "onboarding.behavior.handoffWebhookNote": "The handoff webhook URL, WhatsApp owner alerts and advanced JSON are configured in Settings.",
   "onboarding.behavior.handoffWebhookNeeded": "To publish with handoff active, configure the webhook URL in Settings.",
-  "onboarding.behavior.verticalModulesNote": "Vacation rental and tours modules will be enabled with their business pack.",
+  "onboarding.behavior.verticalModulesNote": "Business-type-specific modules are enabled when you choose their pack; catalog and real-time availability are not available yet.",
   "onboarding.connect.checking": "Checking WhatsApp status…",
   "onboarding.connect.checkError": "Could not check the WhatsApp channel status.",
   "onboarding.connect.active": "WhatsApp connected and active.",

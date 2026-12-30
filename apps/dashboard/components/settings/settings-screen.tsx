@@ -38,16 +38,6 @@ const LANGUAGE_OPTION_KEYS: Record<ConfigLocale, MessageKey> = {
   en: "language.en",
 };
 
-const VERTICAL_LABEL_KEYS: Record<VerticalId, MessageKey> = {
-  generic: "config.vertical.generic.name",
-  restaurant: "config.vertical.restaurant.name",
-};
-
-const VERTICAL_DESCRIPTION_KEYS: Record<VerticalId, MessageKey> = {
-  generic: "config.vertical.generic.description",
-  restaurant: "config.vertical.restaurant.description",
-};
-
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
@@ -210,7 +200,7 @@ function AccountSection() {
 }
 
 export function SettingsScreen() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const {
     settings,
     config,
@@ -314,13 +304,13 @@ export function SettingsScreen() {
             >
               {VERTICAL_OPTIONS.map((pack) => (
                 <option key={pack.id} value={pack.id}>
-                  {t(VERTICAL_LABEL_KEYS[pack.id])}
+                  {pack.name[locale]}
                 </option>
               ))}
             </select>
             <p id="config-business-vertical-help" className="meta flush">
               {t("settings.business.verticalHelp")}{" "}
-              {t(VERTICAL_DESCRIPTION_KEYS[config.business.verticalId])}
+              {getVerticalPack(config.business.verticalId).description[locale]}
             </p>
           </div>
 

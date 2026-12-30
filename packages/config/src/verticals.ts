@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const verticalIdSchema = z.enum(["generic", "restaurant"]);
+export const verticalIdSchema = z.enum(["generic", "restaurant", "vacationRental", "tours"]);
 export type VerticalId = z.infer<typeof verticalIdSchema>;
 
 export const verticalPackSchema = z.object({
@@ -24,6 +24,18 @@ export const verticalPackSchema = z.object({
       defaultEnabled: z.boolean(),
     }),
   ),
+  moduleKey: z.enum(["vacationRental", "tours", "restaurant"]).nullable(),
+  defaultCurrency: z.string().regex(/^[A-Z]{3}$/),
+  capabilities: z.object({
+    hours: z.boolean(),
+    catalog: z.boolean(),
+    realTimeAvailability: z.boolean(),
+  }),
+  publishRequirements: z.object({
+    address: z.boolean(),
+    reservationPolicy: z.boolean(),
+    hoursBlock: z.boolean(),
+  }),
 });
 export type VerticalPack = z.infer<typeof verticalPackSchema>;
 
@@ -51,6 +63,18 @@ const genericPack: VerticalPack = {
       defaultEnabled: false,
     },
   ],
+  moduleKey: null,
+  defaultCurrency: "MXN",
+  capabilities: {
+    hours: true,
+    catalog: false,
+    realTimeAvailability: false,
+  },
+  publishRequirements: {
+    address: false,
+    reservationPolicy: false,
+    hoursBlock: false,
+  },
 };
 
 const restaurantPack: VerticalPack = {
@@ -91,12 +115,114 @@ const restaurantPack: VerticalPack = {
       defaultEnabled: true,
     },
   ],
+  moduleKey: "restaurant",
+  defaultCurrency: "MXN",
+  capabilities: {
+    hours: true,
+    catalog: true,
+    realTimeAvailability: false,
+  },
+  publishRequirements: {
+    address: true,
+    reservationPolicy: true,
+    hoursBlock: true,
+  },
 };
 
-export const VERTICAL_PACKS: readonly VerticalPack[] = [genericPack, restaurantPack];
+const vacationRentalPack: VerticalPack = {
+  id: "vacationRental",
+  version: "1.0.0",
+  name: { es: "Renta vacacional", en: "Vacation rental" },
+  description: {
+    es: "Responde preguntas sobre propiedades y toma solicitudes de estancia.",
+    en: "Answers property questions and takes stay requests.",
+  },
+  vocabulary: {
+    lead: { es: "Solicitud", en: "Request" },
+    leads: { es: "Solicitudes", en: "Requests" },
+    catalog: { es: "Propiedades", en: "Properties" },
+    catalogItem: { es: "Propiedad", en: "Property" },
+  },
+  currencies: ["MXN", "USD", "EUR", "COP", "CRC", "DOP"],
+  hoursBlocks: [
+    {
+      key: "checkin",
+      label: { es: "Check-in", en: "Check-in" },
+      suggestedOpen: "15:00",
+      suggestedClose: "20:00",
+      defaultEnabled: true,
+    },
+    {
+      key: "support",
+      label: { es: "Atención", en: "Support" },
+      suggestedOpen: "09:00",
+      suggestedClose: "18:00",
+      defaultEnabled: false,
+    },
+  ],
+  moduleKey: "vacationRental",
+  defaultCurrency: "MXN",
+  capabilities: {
+    hours: true,
+    catalog: true,
+    realTimeAvailability: false,
+  },
+  publishRequirements: {
+    address: false,
+    reservationPolicy: false,
+    hoursBlock: false,
+  },
+};
+
+const toursPack: VerticalPack = {
+  id: "tours",
+  version: "1.0.0",
+  name: { es: "Tours", en: "Tours" },
+  description: {
+    es: "Responde preguntas sobre tours y toma solicitudes de reserva.",
+    en: "Answers tour questions and takes booking requests.",
+  },
+  vocabulary: {
+    lead: { es: "Solicitud", en: "Request" },
+    leads: { es: "Solicitudes", en: "Requests" },
+    catalog: { es: "Tours", en: "Tours" },
+    catalogItem: { es: "Tour", en: "Tour" },
+  },
+  currencies: ["MXN", "USD", "EUR", "COP", "CRC", "DOP"],
+  hoursBlocks: [
+    {
+      key: "hours",
+      label: { es: "Horario de atención", en: "Office hours" },
+      suggestedOpen: "08:00",
+      suggestedClose: "18:00",
+      defaultEnabled: false,
+    },
+  ],
+  moduleKey: "tours",
+  defaultCurrency: "MXN",
+  capabilities: {
+    hours: true,
+    catalog: true,
+    realTimeAvailability: false,
+  },
+  publishRequirements: {
+    address: false,
+    reservationPolicy: false,
+    hoursBlock: false,
+  },
+};
+
+export const VERTICAL_PACKS: readonly VerticalPack[] = [
+  genericPack,
+  restaurantPack,
+  vacationRentalPack,
+  toursPack,
+];
 export const VERTICAL_PACK_REGISTRY: Record<VerticalId, VerticalPack> = {
   generic: genericPack,
   restaurant: restaurantPack,
+  vacationRental: vacationRentalPack,
+  tours: toursPack,
 };
 
 export function getVerticalPack(id: VerticalId): VerticalPack {

@@ -1,5 +1,6 @@
 import type { ZodError } from "zod";
 import { tenantConfigSchema } from "./schema.ts";
+import { getVerticalPack } from "./verticals.ts";
 import type { TenantConfig } from "./schema.ts";
 
 export interface ConfigIssue {
@@ -49,7 +50,7 @@ export function validateDraftConfig(input: unknown): ValidationResult {
  * Draft rules plus the publish rules:
  *  - handoff.enabled requires modules.humanHandoff and handoff.notifyWebhookUrl
  *  - assistant.fallback "human_handoff" requires handoff.enabled
- *  - restaurant pack requires address, reservation policy and confirmed hours
+ *  - pack publishRequirements (restaurant currently requires address, reservation policy and confirmed hours)
  */
 export function validatePublishConfig(input: unknown): ValidationResult {
   const draft = validateDraftConfig(input);
@@ -102,24 +103,26 @@ export function validatePublishConfig(input: unknown): ValidationResult {
     }
   }
 
-  if (config.business.verticalId === "restaurant") {
-    if (!config.business.address?.trim()) {
-      issues.push({
-        path: "business.address",
-        message: "is required for the restaurant pack",
-      });
-    }
-    if (!config.policies?.reservations) {
-      issues.push({
-        path: "policies.reservations",
-        message: "is required for the restaurant pack",
-      });
-    }
+  const pack = getVerticalPack(config.business.verticalId);
+  const requirements = pack.publishRequirements;
+  if (requirements.address && !config.business.address?.trim()) {
+    issues.push({
+      path: "business.address",
+      message: `is required for the ${pack.id} pack`,
+    });
+  }
+  if (requirements.reservationPolicy && !config.policies?.reservations) {
+    issues.push({
+      path: "policies.reservations",
+      message: `is required for the ${pack.id} pack`,
+    });
+  }
+  if (requirements.hoursBlock) {
     const enabledBlocks = config.hours?.blocks.filter((block) => block.enabled) ?? [];
     if (enabledBlocks.length === 0) {
       issues.push({
         path: "hours.blocks",
-        message: "at least one enabled service block is required for the restaurant pack",
+        message: `at least one enabled service block is required for the ${pack.id} pack`,
       });
     } else if (enabledBlocks.some((block) => block.days.length === 0)) {
       issues.push({

@@ -88,16 +88,6 @@ const CONFIG_STEP_IDS: ReadonlySet<OnboardingStepId> = new Set([
   "behavior",
 ]);
 
-const VERTICAL_LABEL_KEYS: Record<VerticalId, MessageKey> = {
-  generic: "config.vertical.generic.name",
-  restaurant: "config.vertical.restaurant.name",
-};
-
-const VERTICAL_DESCRIPTION_KEYS: Record<VerticalId, MessageKey> = {
-  generic: "config.vertical.generic.description",
-  restaurant: "config.vertical.restaurant.description",
-};
-
 const RESERVATION_POLICY_OPTIONS: Array<{
   value: "recommended" | "required" | "walk_in_only";
   labelKey: MessageKey;
@@ -247,6 +237,7 @@ function BusinessStep({
   saving: boolean;
   t: Translator;
 }) {
+  const { locale } = useI18n();
   const languagesLabelId = useId();
   return (
     <>
@@ -270,9 +261,9 @@ function BusinessStep({
 
         <FormField
           label={t("settings.business.verticalId")}
-          hint={`${t("onboarding.business.verticalHelp")} ${t(
-            VERTICAL_DESCRIPTION_KEYS[config.business.verticalId],
-          )}`}
+          hint={`${t("onboarding.business.verticalHelp")} ${
+            getVerticalPack(config.business.verticalId).description[locale]
+          }`}
         >
           <Select
             value={config.business.verticalId}
@@ -287,7 +278,7 @@ function BusinessStep({
           >
             {VERTICAL_OPTIONS.map((pack) => (
               <option key={pack.id} value={pack.id}>
-                {t(VERTICAL_LABEL_KEYS[pack.id])}
+                {pack.name[locale]}
               </option>
             ))}
           </Select>
