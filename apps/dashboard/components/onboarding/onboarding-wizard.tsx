@@ -57,6 +57,7 @@ import {
   type TenantConfig,
 } from "@/lib/config-model";
 import type { MessageKey, Translator } from "@/lib/i18n";
+import { POLICY_FIELDS } from "@/lib/policy-fields";
 import { clearAllKnowledgeDrafts } from "@/lib/knowledge-draft";
 import { hardNavigate } from "@/lib/navigation";
 import {
@@ -79,7 +80,6 @@ import {
   OnboardingLoading,
   OnboardingNotice,
   StatusBadge,
-  UnsupportedBlock,
 } from "./onboarding-ui";
 
 const CONFIG_STEP_IDS: ReadonlySet<OnboardingStepId> = new Set([
@@ -609,10 +609,38 @@ function ScheduleStep({
             ))}
           </Select>
         </FormField>
-        <UnsupportedBlock
-          title={t("onboarding.schedule.optionalPoliciesTitle")}
-          description={t("onboarding.schedule.optionalPoliciesNote")}
-          badgeLabel={t("onboarding.status.unavailable")}
+      </SectionCard>
+
+      <SectionCard title={t("onboarding.schedule.optionalPoliciesTitle")}>
+        <p className="text-sm text-muted-foreground">
+          {t("onboarding.schedule.optionalPoliciesNote")}
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {POLICY_FIELDS.map((field) => (
+            <FormField
+              key={field.key}
+              label={t(field.labelKey)}
+              error={errorFor(`policies.${field.key}`)}
+            >
+              <Textarea
+                value={config.policies?.[field.key] ?? ""}
+                disabled={saving}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  updateConfig((draft) => {
+                    draft.policies = {
+                      ...(draft.policies ?? {}),
+                      [field.key]: value,
+                    };
+                  });
+                }}
+              />
+            </FormField>
+          ))}
+        </div>
+        <OnboardingFieldError
+          id="err-onboarding-policies"
+          message={errorFor("policies")}
         />
       </SectionCard>
     </div>

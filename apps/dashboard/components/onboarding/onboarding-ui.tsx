@@ -187,29 +187,3 @@ export function OnboardingErrorState({
     </Alert>
   );
 }
-
-export function UnsupportedBlock({
-  title,
-  description,
-  badgeLabel,
-  children,
-}: {
-  title: string;
-  description: string;
-  badgeLabel: string;
-  children?: ReactNode;
-}) {
-  return (
-    <section
-      data-disabled="true"
-      className="grid gap-2 rounded-xl border border-dashed border-border bg-muted/40 p-4"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-        <Badge variant="outline">{badgeLabel}</Badge>
-      </div>
-      <p className="text-sm text-muted-foreground">{description}</p>
-      {children}
-    </section>
-  );
-}

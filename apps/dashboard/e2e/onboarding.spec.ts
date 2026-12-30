@@ -578,6 +578,9 @@ test("unsupported onboarding sections are visibly disabled without fake controls
   await expect(
     page.getByRole("combobox", { name: "Política de reservas" }),
   ).toBeVisible();
+  await expect(page.getByText("Políticas opcionales", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Cancelaciones")).toBeVisible();
+  await expect(page.getByLabel("Mascotas")).toBeVisible();
   await expect(
     page.getByText(
       "Los horarios de servicio, cierres y políticas de reserva estarán disponibles próximamente.",

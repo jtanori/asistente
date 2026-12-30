@@ -5,29 +5,7 @@ import { HelpTip } from "@/components/help/help-tip";
 import { useI18n } from "@/components/i18n-provider";
 import { useTenantConfigDraft } from "@/components/settings/use-tenant-config";
 import { ensurePackHours, type ConfigLocale } from "@/lib/config-model";
-import type { MessageKey } from "@/lib/i18n";
-
-const POLICY_FIELDS: Array<{
-  key:
-    | "lateArrival"
-    | "cancellation"
-    | "pets"
-    | "children"
-    | "dressCode"
-    | "takeoutDelivery"
-    | "parking"
-    | "accessibility";
-  labelKey: MessageKey;
-}> = [
-  { key: "lateArrival", labelKey: "knowledge.information.policy.lateArrival" },
-  { key: "cancellation", labelKey: "knowledge.information.policy.cancellation" },
-  { key: "pets", labelKey: "knowledge.information.policy.pets" },
-  { key: "children", labelKey: "knowledge.information.policy.children" },
-  { key: "dressCode", labelKey: "knowledge.information.policy.dressCode" },
-  { key: "takeoutDelivery", labelKey: "knowledge.information.policy.takeoutDelivery" },
-  { key: "parking", labelKey: "knowledge.information.policy.parking" },
-  { key: "accessibility", labelKey: "knowledge.information.policy.accessibility" },
-];
+import { POLICY_FIELDS } from "@/lib/policy-fields";
 
 export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
   const { t } = useI18n();
