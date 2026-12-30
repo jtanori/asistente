@@ -929,5 +929,22 @@
   "preview.meta.safetyRule": "Regla de seguridad: {rule}",
   "assistant.safety.title": "Reglas de seguridad bloqueadas",
   "assistant.safety.description": "Estas reglas se aplican siempre en el servidor y no se pueden desactivar en esta versión. Si el traspaso a una persona está desactivado, el asistente responde con un rechazo de seguridad.",
-  "assistant.safety.lockedBadge": "Bloqueada"
+  "assistant.safety.lockedBadge": "Bloqueada",
+  "settings.capabilities.title": "Capacidades de integración",
+  "settings.capabilities.description": "Solo mostramos integraciones reales. Los proveedores futuros aparecen deshabilitados y no tienen botones de conexión simulada.",
+  "settings.capabilities.whatsapp.title": "Canal de WhatsApp",
+  "settings.capabilities.whatsapp.description": "Estado real del canal configurado con el equipo de Wasistant; la conexión no se hace desde este panel.",
+  "settings.capabilities.webhooks.title": "Webhooks configurados",
+  "settings.capabilities.webhooks.description": "Estado según las URL guardadas en esta sección.",
+  "settings.capabilities.webhook.handoff": "Webhook de traspaso",
+  "settings.capabilities.webhook.lead": "Webhook de clientes nuevos",
+  "settings.capabilities.webhook.alert": "Webhook de alertas",
+  "settings.capabilities.configured": "Configurado",
+  "settings.capabilities.notConfigured": "Sin configurar",
+  "settings.capabilities.futureTitle": "Próximamente",
+  "settings.capabilities.calendar.title": "Calendario y reservas en línea",
+  "settings.capabilities.calendar.description": "Sincronización con calendarios o disponibilidad en tiempo real.",
+  "settings.capabilities.payments.title": "Pagos en línea",
+  "settings.capabilities.payments.description": "Cobros o anticipos conectados a proveedores de pago.",
+  "settings.capabilities.comingSoon": "Próximamente"
 }

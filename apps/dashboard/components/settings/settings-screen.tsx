@@ -24,6 +24,7 @@ import {
   type ConfigLocale,
 } from "@/lib/config-model";
 import type { MessageKey } from "@/lib/i18n";
+import { IntegrationCapabilities } from "./integration-capabilities";
 import { SettingsLayout, type SettingsLayoutSection } from "./settings-layout";
 import { useTenantConfigDraft } from "./use-tenant-config";
 
@@ -688,7 +689,9 @@ export function SettingsScreen() {
       ),
       description: t("settings.section.integrationsDescription"),
       content: (
-        <fieldset className="config-fieldset settings-fieldset">
+        <div className="grid gap-4">
+          <IntegrationCapabilities config={config} />
+          <fieldset className="config-fieldset settings-fieldset">
           <div className="field">
             <label className="label" htmlFor="config-handoff-webhook">
               {t("settings.handoff.webhook")}
@@ -779,7 +782,8 @@ export function SettingsScreen() {
               message={errorFor("notifications.alertWebhookUrl")}
             />
           </div>
-        </fieldset>
+          </fieldset>
+        </div>
       ),
     },
     {

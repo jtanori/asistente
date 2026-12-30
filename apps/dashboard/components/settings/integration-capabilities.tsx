@@ -1,0 +1,151 @@
+"use client";
+
+import { useShellHealth } from "@/components/app-shell-provider";
+import { useI18n } from "@/components/i18n-provider";
+import { ErrorState, LoadingState } from "@/components/ui";
+import { Badge } from "@/components/ui/badge";
+import type { TenantConfig } from "@/lib/config-model";
+
+/**
+ * Read-only capability/status surface for Settings > Integraciones. It only
+ * reflects real health/config state and never renders simulated connect
+ * actions for unsupported providers.
+ */
+export function IntegrationCapabilities({ config }: { config: TenantConfig }) {
+  const { t } = useI18n();
+  const { health, loading, error, refresh } = useShellHealth();
+
+  const whatsappLabel = health
+    ? health.whatsapp.active
+      ? t("health.card.whatsapp.active")
+      : health.whatsapp.configured
+        ? t("health.card.whatsapp.inactive")
+        : t("health.card.whatsapp.none")
+    : null;
+  const whatsappTone = health?.whatsapp.active
+    ? "success"
+    : health?.whatsapp.configured
+      ? "warning"
+      : "outline";
+
+  const webhookRows = [
+    {
+      key: "handoff",
+      label: t("settings.capabilities.webhook.handoff"),
+      configured: Boolean(config.handoff.notifyWebhookUrl?.trim()),
+    },
+    {
+      key: "lead",
+      label: t("settings.capabilities.webhook.lead"),
+      configured: Boolean(config.notifications.leadWebhookUrl?.trim()),
+    },
+    {
+      key: "alert",
+      label: t("settings.capabilities.webhook.alert"),
+      configured: Boolean(config.notifications.alertWebhookUrl?.trim()),
+    },
+  ] as const;
+
+  return (
+    <section
+      data-slot="integration-capabilities"
+      aria-label={t("settings.capabilities.title")}
+      className="grid gap-3 rounded-xl border border-border bg-muted/30 p-4"
+    >
+      <div className="grid gap-1">
+        <h3 className="text-sm font-semibold text-foreground">
+          {t("settings.capabilities.title")}
+        </h3>
+        <p className="text-xs text-muted-foreground">
+          {t("settings.capabilities.description")}
+        </p>
+      </div>
+
+      <div
+        data-slot="capability-whatsapp"
+        className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-border bg-background p-3"
+      >
+        <div className="grid min-w-0 gap-0.5">
+          <p className="text-sm font-medium text-foreground">
+            {t("settings.capabilities.whatsapp.title")}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {t("settings.capabilities.whatsapp.description")}
+          </p>
+        </div>
+        {health && whatsappLabel ? (
+          <Badge variant={whatsappTone}>{whatsappLabel}</Badge>
+        ) : loading ? (
+          <LoadingState label={t("health.card.loading")} />
+        ) : (
+          <ErrorState
+            message={error ?? t("health.card.loadError")}
+            onRetry={refresh}
+          />
+        )}
+      </div>
+
+      <div
+        data-slot="capability-webhooks"
+        className="grid gap-2 rounded-lg border border-border bg-background p-3"
+      >
+        <div className="grid gap-0.5">
+          <p className="text-sm font-medium text-foreground">
+            {t("settings.capabilities.webhooks.title")}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {t("settings.capabilities.webhooks.description")}
+          </p>
+        </div>
+        <ul className="grid gap-1.5">
+          {webhookRows.map((row) => (
+            <li
+              key={row.key}
+              className="flex flex-wrap items-center justify-between gap-2 text-xs"
+            >
+              <span className="text-muted-foreground">{row.label}</span>
+              <Badge variant={row.configured ? "success" : "outline"}>
+                {row.configured
+                  ? t("settings.capabilities.configured")
+                  : t("settings.capabilities.notConfigured")}
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div data-slot="capability-future" className="grid gap-2">
+        <p className="text-xs font-medium text-muted-foreground">
+          {t("settings.capabilities.futureTitle")}
+        </p>
+        {[
+          {
+            key: "calendar",
+            title: t("settings.capabilities.calendar.title"),
+            description: t("settings.capabilities.calendar.description"),
+          },
+          {
+            key: "payments",
+            title: t("settings.capabilities.payments.title"),
+            description: t("settings.capabilities.payments.description"),
+          },
+        ].map((item) => (
+          <div
+            key={item.key}
+            data-slot={`capability-future-${item.key}`}
+            aria-disabled="true"
+            className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-dashed border-border bg-background/50 p-3 opacity-70"
+          >
+            <div className="grid min-w-0 gap-0.5">
+              <p className="text-sm font-medium text-foreground">{item.title}</p>
+              <p className="text-xs text-muted-foreground">{item.description}</p>
+            </div>
+            <Badge variant="outline">
+              {t("settings.capabilities.comingSoon")}
+            </Badge>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

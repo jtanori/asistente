@@ -244,6 +244,21 @@ describe("vertical pack and structured restaurant fields", () => {
       expectIssues(
         validateDraftConfig({
           ...restaurant,
+          business: { ...restaurant.business, currency: "mxn" },
+        }),
+      ),
+    ).toEqual(["business.currency"]);
+    const trimmed = expectOk(
+      validateDraftConfig({
+        ...restaurant,
+        business: { ...restaurant.business, address: "  Av. Principal 100  " },
+      }),
+    );
+    expect(trimmed.business.address).toBe("Av. Principal 100");
+    expect(
+      expectIssues(
+        validateDraftConfig({
+          ...restaurant,
           hours: { ...restaurant.hours, blocks: [{ ...restaurant.hours.blocks[0], open: "25:00" }] },
         }),
       ),
