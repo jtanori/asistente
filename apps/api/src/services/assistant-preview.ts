@@ -16,6 +16,7 @@ import { matchFastPath, resolveFastPathLocale } from "./fast-path.ts";
 import type { AiGateway } from "./ai-gateway.ts";
 import type { ConfigService } from "./config-service.ts";
 import type { LlmCapacityGuard } from "./llm-capacity.ts";
+import { applyLockedSafetyToTurn, lockedSafetyTurnFromText } from "./locked-safety.ts";
 import { buildGenerateTurnInput, leadDraftFromTurn } from "./turn-input.ts";
 
 export const PREVIEW_TEXT_MAX = 2000;
@@ -60,6 +61,7 @@ export interface PreviewResponse {
   missingFields: LeadField[];
   needsHuman: boolean;
   handoffReason: string | null;
+  safetyRule: string | null;
   wouldHandoff: boolean;
   usedKnowledgeIds: string[];
   sources: PreviewKnowledgeSource[];
@@ -161,6 +163,7 @@ function skippedResponse(
     missingFields: [],
     needsHuman: false,
     handoffReason: null,
+    safetyRule: null,
     wouldHandoff: false,
     usedKnowledgeIds: [],
     sources: [],
@@ -244,6 +247,31 @@ export async function buildPreviewTurn(
   if (!config.assistant.enabled) return skippedResponse("assistant_disabled", context);
   if (!config.assistant.autoReplyEnabled) return skippedResponse("auto_reply_disabled", context);
 
+  const lockedSafety = lockedSafetyTurnFromText(input.text, config);
+  if (lockedSafety) {
+    const safetyTurn = lockedSafety.turn;
+    return {
+      wouldReply: true,
+      skipReason: null,
+      tier: 0,
+      reply: safetyTurn.reply,
+      language: safetyTurn.language,
+      intent: safetyTurn.intent,
+      answerType: safetyTurn.answerType,
+      explicitEscalation: true,
+      isLead: false,
+      lead: null,
+      missingFields: [],
+      needsHuman: true,
+      handoffReason: safetyTurn.handoffReason,
+      safetyRule: lockedSafety.ruleId,
+      wouldHandoff: config.handoff.enabled,
+      usedKnowledgeIds: [],
+      sources: [],
+      context,
+    };
+  }
+
   const fastMatch = matchFastPath(input.text);
   if (fastMatch) {
     const locale: SupportedLocale = resolveFastPathLocale(
@@ -267,6 +295,7 @@ export async function buildPreviewTurn(
         missingFields: [],
         needsHuman: false,
         handoffReason: null,
+        safetyRule: null,
         wouldHandoff: false,
         usedKnowledgeIds: [],
         sources: [],
@@ -288,6 +317,7 @@ export async function buildPreviewTurn(
       missingFields: [],
       needsHuman: true,
       handoffReason: "explicit_escalation",
+      safetyRule: null,
       wouldHandoff: config.handoff.enabled,
       usedKnowledgeIds: [],
       sources: [],
@@ -310,10 +340,17 @@ export async function buildPreviewTurn(
     releasePreviewCapacity?.();
   }
 
+  const postSafety = applyLockedSafetyToTurn(turn, config);
+  let safetyRule: string | null = null;
+  if (postSafety) {
+    turn = postSafety.turn;
+    safetyRule = postSafety.ruleId;
+  }
+
   const locale: SupportedLocale = turn.language;
   const isDeclineOrEscalation = turn.answerType === "decline" || turn.explicitEscalation;
   const reply =
-    !config.handoff.enabled && isDeclineOrEscalation
+    !config.handoff.enabled && isDeclineOrEscalation && !postSafety
       ? DECLINE_NO_HANDOFF[locale]
       : turn.reply.trim() ||
         (config.handoff.enabled ? FALLBACK_NO_HANDOFF[locale] : DECLINE_NO_HANDOFF[locale]);
@@ -353,6 +390,7 @@ export async function buildPreviewTurn(
     missingFields,
     needsHuman: turn.needsHuman,
     handoffReason: turn.handoffReason,
+    safetyRule,
     wouldHandoff:
       config.handoff.enabled &&
       (turn.explicitEscalation || turn.needsHuman || turn.answerType === "decline"),

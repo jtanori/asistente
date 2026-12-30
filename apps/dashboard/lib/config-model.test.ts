@@ -73,3 +73,10 @@ test("publish validation explains the missing handoff webhook", () => {
   expect(isHandoffWebhookMissing(config)).toBe(false);
   expect(validateClient(config, t, "publish")).toEqual([]);
 });
+
+test("normalizeLoadedConfig keeps the optional time lead field", () => {
+  const normalized = normalizeLoadedConfig({
+    lead: { requiredFields: ["name", "date", "time"] },
+  });
+  expect(normalized.lead.requiredFields).toEqual(["name", "date", "time"]);
+});

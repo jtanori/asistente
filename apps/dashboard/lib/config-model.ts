@@ -9,7 +9,7 @@ import { translate, type MessageKey, type Translator } from "./i18n";
 import type { ApiIssue } from "./types";
 
 export type ConfigLocale = "es" | "en";
-export type LeadField = "name" | "service" | "date" | "partySize";
+export type LeadField = "name" | "service" | "date" | "time" | "partySize";
 export type AssistantTone = "friendly" | "formal" | "concise";
 export type AssistantFallback = "human_handoff" | "polite_decline";
 export type ValidationMode = "draft" | "publish";
@@ -73,7 +73,7 @@ export interface TenantConfig {
 }
 
 export const CONFIG_LOCALES: readonly ConfigLocale[] = ["es", "en"];
-export const LEAD_FIELDS: readonly LeadField[] = ["name", "service", "date", "partySize"];
+export const LEAD_FIELDS: readonly LeadField[] = ["name", "service", "date", "time", "partySize"];
 export const MODULE_KEYS = [
   "faq",
   "leadCapture",

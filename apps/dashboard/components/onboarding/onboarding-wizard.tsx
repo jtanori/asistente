@@ -4,6 +4,7 @@ import { GuardedLink as Link } from "@/components/guarded-link";
 import { useAppShell, useShellHealth } from "@/components/app-shell-provider";
 import { PreviewTab } from "@/components/assistant/preview-tab";
 import { HelpTip } from "@/components/help/help-tip";
+import { LockedSafetyRules } from "@/components/assistant/locked-safety-rules";
 import { useI18n } from "@/components/i18n-provider";
 import { useSessionGuard } from "@/components/session-guard-provider";
 import {
@@ -143,6 +144,7 @@ const LEAD_FIELD_OPTIONS: Array<{ key: LeadField; labelKey: MessageKey }> = [
   { key: "name", labelKey: "leadField.name" },
   { key: "service", labelKey: "leadField.service" },
   { key: "date", labelKey: "leadField.date" },
+  { key: "time", labelKey: "leadField.time" },
   { key: "partySize", labelKey: "leadField.partySize" },
 ];
 
@@ -1087,11 +1089,7 @@ function BehaviorStep({
         </p>
       </SectionCard>
 
-      <UnsupportedBlock
-        title={t("onboarding.behavior.safetyTitle")}
-        description={t("onboarding.behavior.safetyDisabled")}
-        badgeLabel={t("onboarding.status.unavailable")}
-      />
+      <LockedSafetyRules />
     </div>
   );
 }
@@ -1839,11 +1837,6 @@ export function OnboardingWizard({
                     embedded
                     variant="acme"
                     onPreviewSuccess={markTrySuccess}
-                  />
-                  <UnsupportedBlock
-                    title={t("onboarding.try.scenariosTitle")}
-                    description={t("onboarding.try.scenariosDisabled")}
-                    badgeLabel={t("onboarding.status.unavailable")}
                   />
                 </div>
               ) : null}

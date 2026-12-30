@@ -1,3 +1,4 @@
+import { lockedSafetyRuleById } from "@ab/config";
 import { leadFieldLabel } from "./format";
 import type { MessageKey, Translator } from "./i18n";
 import type { PreviewAnswerType, PreviewHistoryTurn } from "./types";
@@ -12,6 +13,22 @@ export const PREVIEW_EXAMPLES: ReadonlyArray<{ key: MessageKey }> = [
   { key: "preview.example.hello" },
   { key: "preview.example.checkinEn" },
 ];
+
+export const PREVIEW_RESTAURANT_SCENARIOS: ReadonlyArray<{ key: MessageKey }> = [
+  { key: "preview.scenario.hours" },
+  { key: "preview.scenario.vegetarian" },
+  { key: "preview.scenario.reservation" },
+  { key: "preview.scenario.allergy" },
+];
+
+export function previewSafetyRuleLabel(
+  ruleId: string | null | undefined,
+  locale: "es" | "en",
+): string | null {
+  if (!ruleId) return null;
+  const rule = lockedSafetyRuleById(ruleId);
+  return rule ? rule.name[locale] : ruleId;
+}
 
 export function trimPreviewHistory(turns: PreviewHistoryTurn[]): PreviewHistoryTurn[] {
   const trimmed = turns

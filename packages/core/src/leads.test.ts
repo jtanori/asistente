@@ -55,8 +55,14 @@ describe("buildMissingFieldsPrompt", () => {
   });
 
   it("joins several questions in English", () => {
-    expect(buildMissingFieldsPrompt(["date", "partySize"], "en")).toBe(
-      "So I can help you better, what date do you need it for and how many people will there be?",
+    expect(buildMissingFieldsPrompt(["date", "time", "partySize"], "en")).toBe(
+      "So I can help you better, what date do you need it for, what time would you like and how many people will there be?",
+    );
+  });
+
+  it("asks for time in Spanish", () => {
+    expect(buildMissingFieldsPrompt(["time"], "es")).toBe(
+      "Para poder ayudarte mejor, a qué hora te gustaría?",
     );
   });
 

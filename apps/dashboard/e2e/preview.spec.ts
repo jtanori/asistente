@@ -55,6 +55,7 @@ function previewResponse(overrides: Record<string, unknown> = {}) {
     missingFields: [],
     needsHuman: false,
     handoffReason: null,
+    safetyRule: null,
     wouldHandoff: false,
     usedKnowledgeIds: [],
     sources: [],
@@ -509,4 +510,57 @@ test("assistant preview overlay asks to save draft before testing dirty edits", 
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
   await expect(page.getByLabel("Tono")).toHaveValue("formal");
+});
+
+test("preview offers restaurant scenarios and shows locked safety metadata and capture fields", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.responses = [
+    {
+      status: 200,
+      body: previewResponse({
+        reply: "Por seguridad, paso tu consulta a una persona.",
+        intent: "escalation_request",
+        answerType: "decline",
+        explicitEscalation: true,
+        needsHuman: true,
+        handoffReason: "safety_allergies",
+        safetyRule: "allergies",
+        wouldHandoff: true,
+        isLead: true,
+        lead: {
+          name: "Ana",
+          service: "Cena",
+          date: "2026-12-30",
+          time: "20:00",
+          partySize: 4,
+          area: "Terraza",
+          notes: "Cumpleaños",
+        },
+        missingFields: [],
+      }),
+    },
+  ];
+  await mockApi(page, state);
+  await openPreviewRoute(page);
+
+  const scenario = "Tengo alergia a los cacahuates, ¿qué puedo comer?";
+  await page.getByRole("button", { name: scenario }).click();
+  await expect(page.getByLabel("Pregunta de prueba")).toHaveValue(scenario);
+  await page.getByRole("button", { name: "Enviar" }).click();
+  await expect.poll(() => state.requests.length).toBe(1);
+  expect(state.requests[0]).toEqual({ text: scenario, history: [] });
+
+  const assistantMessage = page.locator('[data-preview-role="assistant"]');
+  await expect(assistantMessage).toContainText(
+    "Regla de seguridad: Alergias y temas médicos",
+  );
+  await expect(assistantMessage).toContainText(
+    "Motivo de traspaso: Alergias y temas médicos",
+  );
+  await expect(assistantMessage).toContainText("Pasaría a persona: Sí");
+  await expect(assistantMessage).toContainText("Hora: 20:00");
+  await expect(assistantMessage).toContainText("Área: Terraza");
+  await expect(assistantMessage).toContainText("Notas: Cumpleaños");
 });

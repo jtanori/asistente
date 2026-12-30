@@ -170,7 +170,10 @@ export interface PreviewLead {
   name: string | null;
   service: string | null;
   date: string | null;
+  time: string | null;
   partySize: number | null;
+  area: string | null;
+  notes: string | null;
 }
 
 export type PreviewAnswerType = "chitchat" | "knowledge" | "decline";
@@ -189,6 +192,7 @@ export interface PreviewResponse {
   missingFields: string[];
   needsHuman: boolean;
   handoffReason: string | null;
+  safetyRule: string | null;
   wouldHandoff: boolean;
   usedKnowledgeIds: string[];
   sources: PreviewKnowledgeSource[];

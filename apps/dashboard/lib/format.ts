@@ -134,7 +134,10 @@ export const LEAD_FIELD_LABEL_KEYS: Record<string, MessageKey> = {
   name: "leadField.name",
   service: "leadField.service",
   date: "leadField.date",
+  time: "leadField.time",
   partySize: "leadField.partySize",
+  area: "leadField.area",
+  notes: "leadField.notes",
 };
 
 export function ownerLabel(owner: string, t: Translator): string {

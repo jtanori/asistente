@@ -1,3 +1,5 @@
+import type { LockedSafetyRuleId } from "@ab/config";
+
 /** Bilingual copy used by the pipeline. Business voice, no emojis. */
 
 export const HANDOFF_NOTICE: Record<"es" | "en", string> = {
@@ -57,3 +59,39 @@ export function buildFastPathReply(
 ): string {
   return FAST_PATH_REPLIES[intent][locale](businessName);
 }
+
+/** Locked safety escalation replies (server-enforced; never tenant-editable). */
+export const SAFETY_HANDOFF_NOTICE: Record<
+  LockedSafetyRuleId,
+  Record<"es" | "en", string>
+> = {
+  allergies: {
+    es: "Por seguridad, no puedo confirmar información sobre alergias o alérgenos. Voy a pasar tu consulta a una persona del equipo para que te ayude directamente.",
+    en: "For safety, I can't confirm allergy or allergen information. I'm passing your question to a team member so they can help you directly.",
+  },
+  large_groups: {
+    es: "Para grupos de más de 8 personas, una persona del equipo debe revisar tu solicitud. Ya le avisé para que te responda.",
+    en: "For groups over 8 guests, a team member needs to review your request. I've let them know so they can reply.",
+  },
+  private_events: {
+    es: "Los eventos privados y el catering los revisa una persona del equipo. Ya le pasé tu mensaje para que te contacte.",
+    en: "Private events and catering are handled by a team member. I've passed your message along so they can contact you.",
+  },
+  reservation_changes: {
+    es: "Para cambiar, mover o cancelar una reserva existente, una persona del equipo debe ayudarte. Ya le pasé tu solicitud.",
+    en: "To change, move, or cancel an existing reservation, a team member needs to help you. I've passed along your request.",
+  },
+  complaints_safety: {
+    es: "Lamento lo ocurrido. Una persona del equipo debe revisar tu caso directamente; ya le pasé tu mensaje.",
+    en: "I'm sorry about that. A team member needs to review your case directly; I've passed along your message.",
+  },
+  sensitive_topics: {
+    es: "Para temas de prensa, proveedores o empleo, una persona del equipo debe responderte. Ya le pasé tu mensaje.",
+    en: "For press, supplier, or hiring matters, a team member needs to reply to you. I've passed along your message.",
+  },
+};
+
+export const SAFETY_NO_HANDOFF_NOTICE: Record<"es" | "en", string> = {
+  es: "No puedo responder automáticamente sobre este tema por seguridad. Contacta directamente con el negocio por otro medio.",
+  en: "For safety, I can't answer this topic automatically. Please contact the business directly through another channel.",
+};

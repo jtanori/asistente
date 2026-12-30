@@ -19,6 +19,7 @@ const leadFieldSchema = z.enum([
   "name",
   "service",
   "date",
+  "time",
   "partySize",
 ] as const satisfies readonly LeadField[]);
 

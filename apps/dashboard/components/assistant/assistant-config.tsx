@@ -7,7 +7,6 @@ import {
   OnboardingErrorState,
   OnboardingErrorSummary,
   OnboardingLoading,
-  UnsupportedBlock,
 } from "@/components/onboarding/onboarding-ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +23,7 @@ import {
   TabsTrigger,
 } from "@/components/ui/tabs";
 import { HelpTip } from "@/components/help/help-tip";
+import { LockedSafetyRules } from "./locked-safety-rules";
 import { useTenantConfigDraft } from "@/components/settings/use-tenant-config";
 import {
   isHandoffWebhookMissing,
@@ -63,6 +63,7 @@ const LEAD_FIELD_OPTIONS: Array<{ key: LeadField; labelKey: MessageKey }> = [
   { key: "name", labelKey: "leadField.name" },
   { key: "service", labelKey: "leadField.service" },
   { key: "date", labelKey: "leadField.date" },
+  { key: "time", labelKey: "leadField.time" },
   { key: "partySize", labelKey: "leadField.partySize" },
 ];
 
@@ -294,11 +295,6 @@ export function AssistantConfig({
                 <p className="text-xs text-muted-foreground">
                   {t("onboarding.behavior.verticalModulesNote")}
                 </p>
-                <UnsupportedBlock
-                  title={t("assistant.unsupported.restaurantFieldsTitle")}
-                  description={t("assistant.unsupported.restaurantFieldsDescription")}
-                  badgeLabel={t("onboarding.status.unavailable")}
-                />
               </div>
             </CardContent>
           </Card>
@@ -476,11 +472,7 @@ export function AssistantConfig({
                 ) : null}
               </p>
 
-              <UnsupportedBlock
-                title={t("assistant.unsupported.safetyTitle")}
-                description={t("assistant.unsupported.safetyDescription")}
-                badgeLabel={t("onboarding.status.unavailable")}
-              />
+              <LockedSafetyRules />
             </CardContent>
           </Card>
         </TabsContent>
