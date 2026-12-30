@@ -1,19 +1,21 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LegalDocumentView } from "@/components/legal-document-view";
+import { LegalDocumentPage } from "@/components/legal-document-page";
 import { I18nProvider } from "@/components/i18n-provider";
 import { loadSeedLegalContent } from "./legal-docs";
 import { legalPageMetadata, loadPublicLegalDocument } from "./legal-server";
 
 function renderLegalHtml(
-  props: ComponentProps<typeof LegalDocumentView>,
+  props: ComponentProps<typeof LegalDocumentPage>,
 ): string {
   return renderToStaticMarkup(
     createElement(
       I18nProvider,
       null,
-      createElement(LegalDocumentView, props),
+      createElement(LegalDocumentPage, props),
     ),
   );
 }
@@ -43,7 +45,21 @@ describe("public legal document rendering", () => {
     expect(html).toContain('lang="es"');
     expect(html).toContain('lang="en"');
     expect(html).toContain("English");
+    expect(html).toContain("AVISO DE PRIVACIDAD");
     expect(html).not.toContain("data-legal-draft");
+  });
+
+  it("keeps markdown rendering out of the public legal client view bundle", () => {
+    const source = readFileSync(
+      fileURLToPath(
+        new URL("../components/legal-document-view.tsx", import.meta.url),
+      ),
+      "utf8",
+    );
+    expect(source).not.toContain('from "@/components/legal-body"');
+    expect(source).not.toContain("react-markdown");
+    expect(source).not.toContain("renderLegalTokens");
+    expect(source).not.toContain("LegalBody");
   });
 
   it("renders DRAFT status as an ACME Alert", () => {

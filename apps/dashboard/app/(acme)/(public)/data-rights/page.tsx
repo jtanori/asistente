@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { LegalDocumentView } from "@/components/legal-document-view";
+import { LegalDocumentPage } from "@/components/legal-document-page";
 import { legalPageMetadata, loadPublicLegalDocument } from "@/lib/legal-server";
 
 export const dynamic = "force-dynamic";
@@ -10,5 +10,5 @@ export function generateMetadata(): Metadata {
 
 export default async function DataRightsPage() {
   const doc = await loadPublicLegalDocument("data-rights");
-  return <LegalDocumentView docKey="data-rights" {...doc} />;
+  return <LegalDocumentPage docKey="data-rights" {...doc} />;
 }

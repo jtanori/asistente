@@ -1,7 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
-import { LegalBody } from "@/components/legal-body";
 import { PublicDocumentPage } from "@/components/public-pages-block";
 import { useI18n } from "@/components/i18n-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -10,7 +10,6 @@ import {
   formatLegalDate,
   LEGAL_DOC_LABEL_KEYS,
   LEGAL_DOC_SLUGS,
-  renderLegalTokens,
 } from "@/lib/legal-format";
 import type {
   LegalDocSlug,
@@ -29,22 +28,17 @@ const HEADING_KEYS: Record<LegalDocKey, MessageKey> = {
 
 function LanguageSection({
   heading,
-  body,
-  settings,
+  content,
   locale,
 }: {
   heading: string;
-  body: string;
-  settings: LegalSettings;
+  content: ReactNode;
   locale: LegalLocale;
 }) {
-  const rendered = renderLegalTokens(body, settings, locale);
   return (
     <section id={`${locale}-content`} lang={locale} className="grid gap-3">
       <h2 className="text-xl font-semibold tracking-tight">{heading}</h2>
-      <div className="grid gap-3">
-        <LegalBody variant="acme" body={rendered} />
-      </div>
+      <div className="grid gap-3">{content}</div>
     </section>
   );
 }
@@ -160,14 +154,14 @@ export function LegalDocumentView({
   docKey,
   status,
   settings,
-  es,
-  en,
+  esContent,
+  enContent,
 }: {
   docKey: LegalDocSlug;
   status: LegalStatus;
   settings: LegalSettings;
-  es?: string;
-  en?: string;
+  esContent?: ReactNode;
+  enContent?: ReactNode;
 }) {
   const { locale, t } = useI18n();
   const nav = LEGAL_DOC_SLUGS.map((slug) => ({
@@ -207,19 +201,17 @@ export function LegalDocumentView({
       {docKey === "data-rights" ? (
         <ArcoContactSection settings={settings} t={t} />
       ) : null}
-      {es ? (
+      {esContent ? (
         <LanguageSection
           heading={t("legal.spanishSection")}
-          body={es}
-          settings={settings}
+          content={esContent}
           locale="es"
         />
       ) : null}
-      {en ? (
+      {enContent ? (
         <LanguageSection
           heading={t("legal.englishSection")}
-          body={en}
-          settings={settings}
+          content={enContent}
           locale="en"
         />
       ) : null}
