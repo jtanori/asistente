@@ -100,6 +100,15 @@ test("legal routes load ACME theme without legacy globals", async ({ page }) => 
   expect(linkColor).toBe("rgb(98, 102, 111)");
 });
 
+test("open-source route loads ACME theme without legacy globals", async ({ page }) => {
+  await page.goto("/open-source");
+  await expect(page.locator("h1")).toHaveText("Código abierto");
+  const tokens = await routeTokens(page);
+  expect(tokens.acmeCanvas).toBe("#f7f8f4");
+  expect(tokens.legacyAccent).toBe("");
+  expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
+});
+
 test("home root route loads ACME theme without legacy globals", async ({ page }) => {
   await page.context().addCookies([
     { name: "ab_token", value: "e2e-session", url: BASE_URL },

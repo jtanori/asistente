@@ -16,17 +16,18 @@ Next.js 15 companion app for the business owner (Spanish UI, phone-friendly).
 - Onboarding gate: `tenants.onboarding_completed_at` is the server-authoritative
   lock flag (`GET /api/onboarding/status`). While it is null, middleware rewrites
   `/` internally to `/onboarding` (the browser URL stays `/`) and redirects any
-  other auth-gated page to `/`; `/cambiar-password` and public legal routes stay
+  other auth-gated page to `/`; `/cambiar-password` and public routes stay
   accessible. Completing setup (`POST /api/onboarding/complete`, also triggered
   after onboarding publish) sets the flag; then `/` serves the normal app and
   `/onboarding` remains available for review. The status probe fails closed: a
   non-OK, malformed, or unreachable status response keeps the tenant locked.
   Deploy the API before the dashboard so the status endpoint exists first.
 - Screens: `/login`, `/cambiar-password`, `/onboarding`, `/privacy-policy`,
-  `/terms`, `/data-rights`, `/` (Inicio), `/inbox` (Bandeja),
+  `/terms`, `/data-rights`, `/open-source`, `/` (Inicio), `/inbox` (Bandeja),
   `/leads`, `/catalog`, `/knowledge`, `/settings`, `/assistant`. `/` is the ACME Home/Inicio page with
   real summary/health/onboarding data and `/inbox` quick links; `/inbox` is the
-  canonical Bandeja route;
+  canonical Bandeja route; `/open-source` is a bilingual public landing page
+  listing ACME-UI, SecretWeaver and Rust-Admin with repository links;
   `/assistant` is the ACME behavior configuration page with Personalidad,
   Reservas, Atención humana and Si no sabe tabs plus the shared Probar
   asistente sheet overlay (also available from `/`). `/knowledge` pairs
@@ -54,7 +55,7 @@ Next.js 15 companion app for the business owner (Spanish UI, phone-friendly).
   Desconocido/Unknown) and onboarding step 3 links to it as optional; there is
   no global search, notifications or dead Help link. The former Clients tab is
   removed from Bandeja and legacy `/conversations` routes are removed.
-- Styling: two isolated root layouts. `app/(acme)/layout.tsx` loads `app/acme.css` (canonical `@ab/ui/theme.css`) for ACME routes such as `/login`, `/cambiar-password`, the focused `/onboarding` flow, and public legal pages under `(acme)/(public)` using the unedited ACME `public-pages` block. `app/(legacy)/layout.tsx` loads legacy `app/globals.css` for remaining routes under `(legacy)/(app)`. Navigation between root layouts is a full document transition; remove the legacy layout/globals once all routes migrate (#160).
+- Styling: two isolated root layouts. `app/(acme)/layout.tsx` loads `app/acme.css` (canonical `@ab/ui/theme.css`) for ACME routes such as `/login`, `/cambiar-password`, the focused `/onboarding` flow, and public pages (`/privacy-policy`, `/terms`, `/data-rights`, `/open-source`) under `(acme)/(public)` using the unedited ACME `public-pages` block. `app/(legacy)/layout.tsx` loads legacy `app/globals.css` for remaining routes under `(legacy)/(app)`. Navigation between root layouts is a full document transition; remove the legacy layout/globals once all routes migrate (#160).
 - Polling: conversation thread polls every 5s and pauses while the tab is hidden.
 
 Scripts: `pnpm dev:dashboard`, `pnpm --filter @ab/dashboard build`.

@@ -994,5 +994,13 @@
   "catalog.seasonalUntilValue": "Valid until: {date}",
   "onboarding.menu.optionalTitle": "Your catalog is optional",
   "onboarding.menu.optionalBody": "You can add items now or later; the assistant works even if you skip this step.",
-  "onboarding.menu.manage": "Manage {catalog}"
+  "onboarding.menu.manage": "Manage {catalog}",
+  "openSource.title": "Open source",
+  "openSource.description": "These are some of our other open-source projects.",
+  "openSource.projectsHeading": "Projects",
+  "openSource.project.acmeUi.description": "Design system compatible with shadcn/ui, built on OKLCH tokens, CVA and Radix UI.",
+  "openSource.project.secretWeaver.description": "Schema-driven development secrets management: validate, diff, push and pull secrets from a declarative file.",
+  "openSource.project.rustAdmin.description": "Pure-Rust, WebAssembly administration framework with Leptos, Axum and shadcn/ui-style components.",
+  "openSource.repository": "View on GitHub",
+  "openSource.repositoryLabel": "View on GitHub: {name} repository (opens in a new tab)"
 }

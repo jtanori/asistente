@@ -994,5 +994,13 @@
   "catalog.seasonalUntilValue": "Vigente hasta: {date}",
   "onboarding.menu.optionalTitle": "Tu catálogo es opcional",
   "onboarding.menu.optionalBody": "Puedes agregar elementos ahora o después; el asistente funciona aunque omitas este paso.",
-  "onboarding.menu.manage": "Administrar {catalog}"
+  "onboarding.menu.manage": "Administrar {catalog}",
+  "openSource.title": "Código abierto",
+  "openSource.description": "Estos son algunos de nuestros otros proyectos de código abierto.",
+  "openSource.projectsHeading": "Proyectos",
+  "openSource.project.acmeUi.description": "Sistema de diseño compatible con shadcn/ui, basado en tokens OKLCH, CVA y Radix UI.",
+  "openSource.project.secretWeaver.description": "Gestión de secretos de desarrollo basada en esquemas: valida, compara, sube y baja secretos desde un archivo declarativo.",
+  "openSource.project.rustAdmin.description": "Framework de administración en Rust puro y WebAssembly con Leptos, Axum y componentes de estilo shadcn/ui.",
+  "openSource.repository": "Ver en GitHub",
+  "openSource.repositoryLabel": "Ver en GitHub: repositorio de {name} (se abre en una nueva pestaña)"
 }
