@@ -740,6 +740,7 @@ test("settings exposes vacation rental and tours packs with pack-driven defaults
     "Restaurante",
     "Renta vacacional",
     "Tours",
+    "Agencia",
   ]);
   await vertical.selectOption("vacationRental");
   await expect(
@@ -774,4 +775,39 @@ test("settings exposes vacation rental and tours packs with pack-driven defaults
   await expect(
     page.getByText("Responde preguntas sobre tours y toma solicitudes de reserva."),
   ).toBeVisible();
+});
+
+test("settings exposes agency pack with service vocabulary and project lead defaults", async ({
+  page,
+}) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/settings");
+
+  await page.getByLabel("Tipo de negocio").selectOption("agency");
+  await expect(
+    page.getByText(
+      "Responde preguntas sobre tus servicios y captura solicitudes de proyectos.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText("Vocabulario del paquete: Prospectos · Servicios")).toBeVisible();
+  await page.getByRole("button", { name: "Publicar" }).click();
+  await expect.poll(() => state.lastPublishPost).toBeTruthy();
+  const published = state.lastPublishPost as { config: Record<string, unknown> };
+  expect(published.config.business).toMatchObject({
+    verticalId: "agency",
+    packVersion: "1.0.0",
+    currency: "MXN",
+  });
+  expect(published.config.lead).toMatchObject({
+    requiredFields: ["name", "service", "date"],
+  });
+  expect(published.config.modules).toMatchObject({
+    vacationRental: false,
+    tours: false,
+    restaurant: false,
+  });
+  expect(published.config.hours).toMatchObject({
+    blocks: expect.arrayContaining([expect.objectContaining({ key: "hours" })]),
+  });
 });

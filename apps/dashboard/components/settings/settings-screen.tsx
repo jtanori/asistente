@@ -312,6 +312,12 @@ export function SettingsScreen() {
               {t("settings.business.verticalHelp")}{" "}
               {getVerticalPack(config.business.verticalId).description[locale]}
             </p>
+            <p className="meta flush">
+              {t("settings.business.packVocabulary", {
+                leads: getVerticalPack(config.business.verticalId).vocabulary.leads[locale],
+                catalog: getVerticalPack(config.business.verticalId).vocabulary.catalog[locale],
+              })}
+            </p>
           </div>
 
           <div className="field">

@@ -1307,3 +1307,31 @@ test("assistant tabs are usable on mobile without horizontal overflow", async ({
   );
   expect(noOverflow).toBe(true);
 });
+
+test("assistant reservations tab uses agency pack vocabulary without party-size default", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.settings.published = {
+    ...state.settings.published,
+    business: {
+      name: "Casa Prueba",
+      timezone: "America/Hermosillo",
+      languages: ["es", "en"],
+      defaultLanguage: "es",
+      verticalId: "agency",
+      packVersion: "1.0.0",
+    },
+    lead: { requiredFields: ["name", "service", "date"] },
+  };
+  await mockApi(page, state);
+  await page.goto("/assistant?tab=reservas");
+
+  const tabs = page.getByRole("tablist", { name: "Secciones de Asistente" });
+  await expect(tabs.getByRole("tab", { name: "Prospectos" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByLabel("Servicio", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Personas", { exact: true })).not.toBeChecked();
+});

@@ -157,3 +157,35 @@ test("validateClient publish uses pack publish requirements", () => {
     ]),
   );
 });
+
+test("applyVerticalSelection applies agency default lead fields and preserves custom ones", () => {
+  const base = defaultConfig("Estudio Norte");
+  const agency = applyVerticalSelection(base, "agency");
+  expect(agency.business).toMatchObject({
+    verticalId: "agency",
+    packVersion: "1.0.0",
+    currency: "MXN",
+  });
+  expect(agency.lead.requiredFields).toEqual(["name", "service", "date"]);
+  expect(agency.hours?.blocks[0]?.key).toBe("hours");
+  expect(agency.modules).toMatchObject({
+    vacationRental: false,
+    tours: false,
+    restaurant: false,
+  });
+  expect(validateClient(agency, t, "publish")).toEqual([]);
+
+  const customized = defaultConfig("Estudio Norte");
+  customized.lead.requiredFields = ["name", "service"];
+  const preserved = applyVerticalSelection(customized, "agency");
+  expect(preserved.lead.requiredFields).toEqual(["name", "service"]);
+});
+
+test("normalizeLoadedConfig preserves all registered vertical pack ids", () => {
+  for (const verticalId of ["vacationRental", "tours", "agency"] as const) {
+    const normalized = normalizeLoadedConfig({
+      business: { name: "Casa Prueba", verticalId },
+    });
+    expect(normalized.business.verticalId).toBe(verticalId);
+  }
+});

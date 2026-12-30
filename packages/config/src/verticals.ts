@@ -1,6 +1,13 @@
+import type { LeadField } from "@ab/core";
 import { z } from "zod";
 
-export const verticalIdSchema = z.enum(["generic", "restaurant", "vacationRental", "tours"]);
+export const verticalIdSchema = z.enum([
+  "generic",
+  "restaurant",
+  "vacationRental",
+  "tours",
+  "agency",
+]);
 export type VerticalId = z.infer<typeof verticalIdSchema>;
 
 export const verticalPackSchema = z.object({
@@ -36,6 +43,15 @@ export const verticalPackSchema = z.object({
     reservationPolicy: z.boolean(),
     hoursBlock: z.boolean(),
   }),
+  defaultLeadFields: z.array(
+    z.enum([
+      "name",
+      "service",
+      "date",
+      "time",
+      "partySize",
+    ] as const satisfies readonly LeadField[]),
+  ),
 });
 export type VerticalPack = z.infer<typeof verticalPackSchema>;
 
@@ -75,6 +91,7 @@ const genericPack: VerticalPack = {
     reservationPolicy: false,
     hoursBlock: false,
   },
+  defaultLeadFields: ["name", "service", "date", "partySize"],
 };
 
 const restaurantPack: VerticalPack = {
@@ -127,6 +144,7 @@ const restaurantPack: VerticalPack = {
     reservationPolicy: true,
     hoursBlock: true,
   },
+  defaultLeadFields: ["name", "service", "date", "partySize"],
 };
 
 const vacationRentalPack: VerticalPack = {
@@ -172,6 +190,7 @@ const vacationRentalPack: VerticalPack = {
     reservationPolicy: false,
     hoursBlock: false,
   },
+  defaultLeadFields: ["name", "service", "date", "partySize"],
 };
 
 const toursPack: VerticalPack = {
@@ -210,6 +229,46 @@ const toursPack: VerticalPack = {
     reservationPolicy: false,
     hoursBlock: false,
   },
+  defaultLeadFields: ["name", "service", "date", "partySize"],
+};
+
+const agencyPack: VerticalPack = {
+  id: "agency",
+  version: "1.0.0",
+  name: { es: "Agencia", en: "Agency" },
+  description: {
+    es: "Responde preguntas sobre tus servicios y captura solicitudes de proyectos.",
+    en: "Answers questions about your services and captures project inquiries.",
+  },
+  vocabulary: {
+    lead: { es: "Prospecto", en: "Lead" },
+    leads: { es: "Prospectos", en: "Leads" },
+    catalog: { es: "Servicios", en: "Services" },
+    catalogItem: { es: "Servicio", en: "Service" },
+  },
+  currencies: ["MXN", "USD", "EUR", "COP", "CRC", "DOP"],
+  hoursBlocks: [
+    {
+      key: "hours",
+      label: { es: "Horario de oficina", en: "Office hours" },
+      suggestedOpen: "09:00",
+      suggestedClose: "18:00",
+      defaultEnabled: false,
+    },
+  ],
+  moduleKey: null,
+  defaultCurrency: "MXN",
+  capabilities: {
+    hours: true,
+    catalog: true,
+    realTimeAvailability: false,
+  },
+  publishRequirements: {
+    address: false,
+    reservationPolicy: false,
+    hoursBlock: false,
+  },
+  defaultLeadFields: ["name", "service", "date"],
 };
 
 export const VERTICAL_PACKS: readonly VerticalPack[] = [
@@ -217,12 +276,14 @@ export const VERTICAL_PACKS: readonly VerticalPack[] = [
   restaurantPack,
   vacationRentalPack,
   toursPack,
+  agencyPack,
 ];
 export const VERTICAL_PACK_REGISTRY: Record<VerticalId, VerticalPack> = {
   generic: genericPack,
   restaurant: restaurantPack,
   vacationRental: vacationRentalPack,
   tours: toursPack,
+  agency: agencyPack,
 };
 
 export function getVerticalPack(id: VerticalId): VerticalPack {

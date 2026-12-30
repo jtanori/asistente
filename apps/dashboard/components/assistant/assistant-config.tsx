@@ -25,6 +25,7 @@ import {
 import { HelpTip } from "@/components/help/help-tip";
 import { LockedSafetyRules } from "./locked-safety-rules";
 import { useTenantConfigDraft } from "@/components/settings/use-tenant-config";
+import { getVerticalPack } from "@ab/config";
 import {
   isHandoffWebhookMissing,
   issueLabel,
@@ -74,7 +75,7 @@ export function AssistantConfig({
   activeTab: AssistantTab;
   onTabChange: (tab: AssistantTab) => void;
 }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const {
     settings,
     config,
@@ -168,7 +169,13 @@ export function AssistantConfig({
         >
           {ASSISTANT_TABS.map((tab) => (
             <TabsTrigger key={tab.id} value={tab.id}>
-              {t(tab.labelKey)}
+              {tab.id === "reservas" &&
+              config.business.verticalId !== "generic" &&
+              config.business.verticalId !== "restaurant"
+                ? getVerticalPack(config.business.verticalId).vocabulary.leads[
+                    locale
+                  ]
+                : t(tab.labelKey)}
             </TabsTrigger>
           ))}
         </TabsList>

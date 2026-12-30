@@ -1,6 +1,7 @@
 import {
   getVerticalPack,
   listVerticalPacks,
+  verticalIdSchema,
   type PoliciesConfig,
   type ServiceBlock,
   type VerticalId,
@@ -261,11 +262,10 @@ export function normalizeLoadedConfig(raw: unknown, fallbackName = ""): TenantCo
     requestedDefault === "es" || requestedDefault === "en"
       ? requestedDefault
       : languages[0] ?? "es";
-  const verticalId = findField(
-    rawBusiness.verticalId,
-    ["generic", "restaurant"] as const,
-    base.business.verticalId,
-  );
+  const parsedVerticalId = verticalIdSchema.safeParse(rawBusiness.verticalId);
+  const verticalId: VerticalId = parsedVerticalId.success
+    ? parsedVerticalId.data
+    : base.business.verticalId;
   const pack = getVerticalPack(verticalId);
   const packVersion =
     typeof rawBusiness.packVersion === "string" &&
@@ -725,11 +725,18 @@ export function applyVerticalSelection(
   config: TenantConfig,
   verticalId: VerticalId,
 ): TenantConfig {
+  const previousPack = getVerticalPack(config.business.verticalId);
   const pack = getVerticalPack(verticalId);
   const next = structuredClone(config);
   next.business.verticalId = verticalId;
   next.business.packVersion = pack.version;
   if (!next.business.currency) next.business.currency = pack.defaultCurrency;
+  if (
+    JSON.stringify(next.lead.requiredFields) ===
+    JSON.stringify(previousPack.defaultLeadFields)
+  ) {
+    next.lead.requiredFields = [...pack.defaultLeadFields];
+  }
   if (pack.capabilities.hours && !next.hours) {
     next.hours = {
       blocks: pack.hoursBlocks.map((block) => ({

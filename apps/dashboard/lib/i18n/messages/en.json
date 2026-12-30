@@ -946,5 +946,6 @@
   "settings.capabilities.calendar.description": "Calendar sync or real-time availability.",
   "settings.capabilities.payments.title": "Online payments",
   "settings.capabilities.payments.description": "Charges or deposits connected to payment providers.",
-  "settings.capabilities.comingSoon": "Coming soon"
+  "settings.capabilities.comingSoon": "Coming soon",
+  "settings.business.packVocabulary": "Pack vocabulary: {leads} · {catalog}"
 }

@@ -263,6 +263,17 @@ function BusinessStep({
           label={t("settings.business.verticalId")}
           hint={`${t("onboarding.business.verticalHelp")} ${
             getVerticalPack(config.business.verticalId).description[locale]
+          } ${
+            getVerticalPack(config.business.verticalId).vocabulary
+              ? t("settings.business.packVocabulary", {
+                  leads:
+                    getVerticalPack(config.business.verticalId).vocabulary
+                      .leads[locale],
+                  catalog:
+                    getVerticalPack(config.business.verticalId).vocabulary
+                      .catalog[locale],
+                })
+              : ""
           }`}
         >
           <Select
