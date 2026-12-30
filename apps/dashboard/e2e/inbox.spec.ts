@@ -67,6 +67,9 @@ interface MockState {
   }>;
   lastConversationsUrl?: string;
   lastLeadPatch?: { id: string; body: unknown };
+  leadPatchRequests?: Array<{ id: string; body: unknown }>;
+  leadPatchDelayMs?: number;
+  leadPatchFailRemaining?: number;
   lastMessagePost?: { id: string; body: unknown };
   lastTakeover?: string;
   sendStatus?: number;
@@ -332,14 +335,43 @@ async function mockApi(page: Page, state: MockState): Promise<void> {
     const leadMatch = path.match(/^leads\/([^/]+)$/);
     if (leadMatch && method === "PATCH") {
       const id = decodeURIComponent(leadMatch[1] ?? "");
-      const body = request.postDataJSON() as { status: string };
+      const body = request.postDataJSON() as {
+        status?: string;
+        action?: "confirm" | "propose_time" | "decline";
+        proposedTime?: string;
+      };
       state.lastLeadPatch = { id, body };
+      state.leadPatchRequests = [
+        ...(state.leadPatchRequests ?? []),
+        { id, body },
+      ];
+      if (state.leadPatchDelayMs) {
+        await new Promise((resolve) => setTimeout(resolve, state.leadPatchDelayMs));
+      }
+      if ((state.leadPatchFailRemaining ?? 0) > 0) {
+        state.leadPatchFailRemaining = (state.leadPatchFailRemaining ?? 0) - 1;
+        await route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "unavailable" }),
+        });
+        return;
+      }
+      const nextStatus =
+        body.status ??
+        (body.action === "confirm"
+          ? "converted"
+          : body.action === "decline"
+            ? "lost"
+            : body.action === "propose_time"
+              ? "contacted"
+              : undefined);
       const lead = state.leads.find((item) => item.id === id);
-      if (lead) lead.status = body.status;
+      if (lead && nextStatus) lead.status = nextStatus;
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ ok: true, status: body.status }),
+        body: JSON.stringify({ ok: true, status: nextStatus }),
       });
       return;
     }
@@ -514,6 +546,60 @@ test("leads page updates status and opens conversation or lead detail without co
   await page.getByRole("button", { name: /Ver cliente Carlos Ruiz/ }).click();
   await expect(page.getByText("Sin conversación registrada")).toBeVisible();
   await expect(page.getByLabel("Mensaje")).toHaveCount(0);
+});
+
+test("leads page updates optimistically, serializes writes and rolls back errors", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.leadPatchDelayMs = 800;
+  state.leadPatchRequests = [];
+  await mockApi(page, state);
+  await page.goto("/leads");
+
+  const carlos = page.getByLabel("Estado de Carlos Ruiz");
+  const maria = page.getByLabel("Estado de María López");
+  await carlos.selectOption("converted");
+  await expect(carlos).toHaveValue("converted");
+  await expect(maria).toBeDisabled();
+  await expect.poll(() => state.leadPatchRequests?.length ?? 0).toBe(1);
+  await expect(
+    page.getByRole("status").filter({ hasText: "Estado del cliente actualizado." }),
+  ).toBeVisible();
+  await expect(carlos).toBeEnabled();
+  expect(state.leadPatchRequests).toHaveLength(1);
+
+  state.leadPatchFailRemaining = 1;
+  await maria.selectOption("contacted");
+  await expect(maria).toHaveValue("contacted");
+  await expect(carlos).toBeDisabled();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "No se pudo actualizar el estado del cliente." }),
+  ).toBeVisible();
+  await expect(maria).toHaveValue("new");
+  await expect(carlos).toBeEnabled();
+  expect(state.leadPatchRequests).toHaveLength(2);
+});
+
+test("inbox context updates lead status optimistically and blocks overlapping writes", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.leadPatchDelayMs = 800;
+  state.leadPatchRequests = [];
+  await mockApi(page, state);
+  await page.goto("/inbox?c=conv-1");
+
+  const context = page.getByRole("complementary", { name: "Contexto" });
+  const status = context.getByLabel("Estado del cliente");
+  await status.selectOption("contacted");
+  await expect(status).toHaveValue("contacted");
+  await expect(status).toBeDisabled();
+  await expect.poll(() => state.leadPatchRequests?.length ?? 0).toBe(1);
+  await expect(context.getByText("Estado del cliente actualizado.")).toBeVisible();
+  await expect(status).toBeEnabled();
+  await expect(status).toHaveValue("contacted");
+  expect(state.leadPatchRequests).toHaveLength(1);
 });
 
 test("leads page recovers from failed load with retry", async ({ page }) => {
