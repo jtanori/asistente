@@ -617,7 +617,11 @@ function ScheduleStep({
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
           {POLICY_FIELDS.map((field) => (
-            <FormField key={field.key} label={t(field.labelKey)}>
+            <FormField
+              key={field.key}
+              label={t(field.labelKey)}
+              error={errorFor(`policies.${field.key}`)}
+            >
               <Textarea
                 value={config.policies?.[field.key] ?? ""}
                 disabled={saving}
