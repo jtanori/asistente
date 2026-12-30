@@ -48,7 +48,10 @@ const PAYLOAD_ORDER = [
   "name",
   "service",
   "date",
+  "time",
   "partySize",
+  "area",
+  "notes",
   "missingFields",
 ] as const;
 

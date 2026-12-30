@@ -57,6 +57,12 @@ function extractLead(text: string): LeadDraft | undefined {
   const date = text.match(/(\d{4}-\d{2}-\d{2}|\d{1,2} de [a-z]+)/);
   if (date?.[1]) draft.date = date[1];
 
+  const time = text.match(/\b(?:a las|at)\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)/);
+  if (time?.[1]) draft.time = time[1].trim();
+
+  const area = text.match(/\b(terraza|interior|salon|barra|bar|terraza|patio|privado|private room|terrace|indoor)\b/);
+  if (area?.[1]) draft.area = area[1].trim();
+
   return Object.keys(draft).length > 0 ? draft : undefined;
 }
 
@@ -111,7 +117,10 @@ function toTurnLead(draft: LeadDraft | undefined): TurnResult["lead"] {
     name: draft.name ?? null,
     service: draft.service ?? null,
     date: draft.date ?? null,
+    time: draft.time ?? null,
     partySize: draft.partySize ?? null,
+    area: draft.area ?? null,
+    notes: draft.notes ?? null,
   };
 }
 

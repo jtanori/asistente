@@ -3,7 +3,13 @@ import type { TenantConfig } from "@ab/config";
 import { knowledgeItems } from "@ab/database";
 import type { Db } from "@ab/database";
 import { describe, expect, it } from "vitest";
-import { DECLINE_NO_HANDOFF, FALLBACK_NO_HANDOFF, HANDOFF_NOTICE } from "../src/copy.ts";
+import {
+  DECLINE_NO_HANDOFF,
+  FALLBACK_NO_HANDOFF,
+  HANDOFF_NOTICE,
+  SAFETY_HANDOFF_NOTICE,
+  SAFETY_NO_HANDOFF_NOTICE,
+} from "../src/copy.ts";
 import type { AiGateway } from "../src/services/ai-gateway.ts";
 import {
   PreviewConfigUnavailableError,
@@ -492,6 +498,143 @@ describe("buildPreviewTurn", () => {
       ),
     ).rejects.toBe(failure);
     expect(failureGuard.snapshot().previewInFlight).toBe(0);
+  });
+
+  it("short-circuits locked safety rules before fast path and AI with handoff metadata", async () => {
+    const ai = fakeAi(turn());
+    const enabledConfig = config({
+      modules: { ...config().modules, humanHandoff: true },
+      handoff: {
+        enabled: true,
+        businessHoursOnly: false,
+        notifyWebhookUrl: "https://hooks.example.test/handoff",
+      },
+    });
+    const enabled = await buildPreviewTurn(
+      {
+        db: fakeDb(KNOWLEDGE, enabledConfig, 1),
+        configService: fakeConfigService({ draft: null, published: enabledConfig }),
+        ai,
+      },
+      {
+        tenantId: "tenant-1",
+        text: "Tengo alergia al gluten y quiero hablar con una persona",
+        history: [],
+      },
+    );
+    expect(ai.calls).toHaveLength(0);
+    expect(enabled).toMatchObject({
+      tier: 0,
+      safetyRule: "allergies",
+      intent: "escalation_request",
+      answerType: "decline",
+      explicitEscalation: true,
+      needsHuman: true,
+      handoffReason: "safety_allergies",
+      wouldHandoff: true,
+      reply: SAFETY_HANDOFF_NOTICE.allergies.es,
+      sources: [],
+    });
+
+    const disabled = await buildPreviewTurn(
+      {
+        db: fakeDb(KNOWLEDGE, 1),
+        configService: fakeConfigService({ draft: null, published: config() }),
+        ai,
+      },
+      { tenantId: "tenant-1", text: "Tengo alergia al gluten", history: [] },
+    );
+    expect(disabled).toMatchObject({
+      tier: 0,
+      safetyRule: "allergies",
+      wouldHandoff: false,
+      reply: SAFETY_NO_HANDOFF_NOTICE.es,
+    });
+    expect(ai.calls).toHaveLength(0);
+  });
+
+  it("does not escalate vegetarian questions and preserves optional lead capture fields", async () => {
+    const cfg = config({
+      modules: { ...config().modules, leadCapture: true },
+      lead: { requiredFields: ["name", "date", "time", "partySize"] },
+    });
+    const ai = fakeAi(
+      turn({
+        answerType: "knowledge",
+        usedKnowledgeIds: ["k-pub"],
+        reply: "Sí, tenemos opciones vegetarianas.",
+        isLead: true,
+        lead: {
+          name: "Ana",
+          service: "Cena",
+          date: "2026-12-30",
+          time: "20:00",
+          partySize: 4,
+          area: "Terraza",
+          notes: "Cumpleaños",
+        },
+      }),
+    );
+    const result = await buildPreviewTurn(
+      {
+        db: fakeDb(KNOWLEDGE, cfg, 1),
+        configService: fakeConfigService({ draft: null, published: cfg }),
+        ai,
+      },
+      { tenantId: "tenant-1", text: "¿Tienen opciones vegetarianas?", history: [] },
+    );
+    expect(ai.calls).toHaveLength(1);
+    expect(result.safetyRule).toBeNull();
+    expect(result.lead).toMatchObject({
+      name: "Ana",
+      service: "Cena",
+      date: "2026-12-30",
+      time: "20:00",
+      partySize: 4,
+      area: "Terraza",
+      notes: "Cumpleaños",
+    });
+    expect(result.missingFields).toEqual([]);
+  });
+
+  it("overrides a post-LLM large-group capture with locked safety escalation", async () => {
+    const enabledConfig = config({
+      modules: { ...config().modules, humanHandoff: true, leadCapture: true },
+      handoff: {
+        enabled: true,
+        businessHoursOnly: false,
+        notifyWebhookUrl: "https://hooks.example.test/handoff",
+      },
+    });
+    const ai = fakeAi(
+      turn({
+        isLead: true,
+        lead: { name: "Ana", service: "Cena", date: "2026-12-30", partySize: 10 },
+        answerType: "knowledge",
+        usedKnowledgeIds: ["k-pub"],
+        reply: "Mesa confirmada",
+      }),
+    );
+    const result = await buildPreviewTurn(
+      {
+        db: fakeDb(KNOWLEDGE, enabledConfig, 1),
+        configService: fakeConfigService({ draft: null, published: enabledConfig }),
+        ai,
+      },
+      { tenantId: "tenant-1", text: "Quiero reservar una mesa especial", history: [] },
+    );
+    expect(ai.calls).toHaveLength(1);
+    expect(result).toMatchObject({
+      safetyRule: "large_groups",
+      handoffReason: "safety_large_groups",
+      answerType: "decline",
+      needsHuman: true,
+      isLead: false,
+      lead: null,
+      missingFields: [],
+      wouldHandoff: true,
+      reply: SAFETY_HANDOFF_NOTICE.large_groups.es,
+    });
   });
 
   it("propagates AI failures for the route to map to a controlled 502", async () => {

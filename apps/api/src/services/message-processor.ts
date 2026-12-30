@@ -11,6 +11,7 @@ import {
 } from "../copy.ts";
 import { withRetry } from "../retry.ts";
 import { matchFastPath, resolveFastPathLocale } from "./fast-path.ts";
+import { applyLockedSafetyToTurn, lockedSafetyTurnFromText } from "./locked-safety.ts";
 import { recordKnowledgeGap } from "./knowledge-gap-service.ts";
 import type { PipelineDeps } from "./pipeline-deps.ts";
 import { resolveChannelPhoneNumber, sendOutbound } from "./reply-sender.ts";
@@ -141,6 +142,56 @@ async function runProcessor(
     logger.info(
       { owner, conversationId, tenantId, messageId },
       "owner is not automated, no auto reply (T-06)",
+    );
+    return;
+  }
+
+  // Locked safety rules always win over fast path and the LLM. They cannot be
+  // disabled by tenant configuration.
+  const lockedSafety = lockedSafetyTurnFromText(row.text, config);
+  if (lockedSafety) {
+    await sendOutbound(deps, {
+      tenantId,
+      conversationId,
+      to: row.phone,
+      text: lockedSafety.turn.reply,
+      sender: "assistant",
+      phoneNumberId,
+    });
+    if (config.handoff.enabled) {
+      const result = await deps.handoffService.request(tenantId, conversationId, {
+        reason: lockedSafety.turn.handoffReason ?? `safety_${lockedSafety.ruleId}`,
+        customerName: row.contactName ?? row.phone,
+        language: lockedSafety.turn.language,
+      });
+      if (result.changed) {
+        logger.info(
+          { tenantId, conversationId, reason: lockedSafety.turn.handoffReason, tier: 0 },
+          "handoff.requested",
+        );
+      }
+    } else {
+      logger.info(
+        {
+          tenantId,
+          conversationId,
+          messageId,
+          reason: lockedSafety.turn.handoffReason,
+          tier: 0,
+        },
+        "handoff.skipped",
+      );
+    }
+    logger.info(
+      {
+        tier: 0,
+        rule: lockedSafety.ruleId,
+        language: lockedSafety.turn.language,
+        tenantId,
+        conversationId,
+        messageId,
+      },
+      "locked_safety.replied",
     );
     return;
   }
@@ -285,6 +336,21 @@ async function runProcessor(
       phoneNumberId,
     });
     return;
+  }
+
+  const postSafety = applyLockedSafetyToTurn(turn, config);
+  if (postSafety) {
+    turn = postSafety.turn;
+    logger.info(
+      {
+        tenantId,
+        conversationId,
+        messageId,
+        rule: postSafety.ruleId,
+        reason: turn.handoffReason,
+      },
+      "locked_safety.override",
+    );
   }
 
   const locale: SupportedLocale = turn.language;

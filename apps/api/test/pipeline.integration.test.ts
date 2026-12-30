@@ -17,7 +17,13 @@ import {
 } from "@ab/database";
 import type { Db } from "@ab/database";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { DECLINE_NO_HANDOFF, FALLBACK_NO_HANDOFF, HANDOFF_NOTICE } from "../src/copy.ts";
+import {
+  DECLINE_NO_HANDOFF,
+  FALLBACK_NO_HANDOFF,
+  HANDOFF_NOTICE,
+  SAFETY_HANDOFF_NOTICE,
+  SAFETY_NO_HANDOFF_NOTICE,
+} from "../src/copy.ts";
 import type { Logger } from "../src/logger.ts";
 import type { AiGateway } from "../src/services/ai-gateway.ts";
 import type { GenerateTurnInput, TurnResult } from "@ab/ai";
@@ -448,6 +454,113 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("message pipeline (integration)"
       .from(conversations)
       .where(eq(conversations.id, conversationId));
     expect(conversation[0]?.owner).toBe("automated");
+  });
+
+  it("locked safety rules bypass the LLM, win over explicit escalation and request a handoff", async () => {
+    const restore = await enableHandoff();
+    try {
+      const before = (await knowledgeGapEvents()).length;
+      const phone = "+521555000019";
+      await processInbound(deps, {
+        providerMessageId: "wamid.SAFETY.1",
+        phoneNumberId: CHANNEL,
+        from: phone,
+        text: "Tengo una alergia al gluten y quiero hablar con una persona",
+        timestamp: Math.floor(Date.now() / 1000),
+      });
+
+      expect(turnInputs).toHaveLength(0);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.body).toBe(SAFETY_HANDOFF_NOTICE.allergies.es);
+      expect(await knowledgeGapEvents()).toHaveLength(before);
+
+      const conversationId = await conversationIdFor(phone);
+      const conversation = await db
+        .select({ owner: conversations.owner })
+        .from(conversations)
+        .where(eq(conversations.id, conversationId));
+      expect(conversation[0]?.owner).toBe("handoff_requested");
+      const handoffRows = await db
+        .select({ status: handoffs.status, reason: handoffs.reason })
+        .from(handoffs)
+        .where(eq(handoffs.conversationId, conversationId));
+      expect(handoffRows).toEqual([{ status: "requested", reason: "safety_allergies" }]);
+    } finally {
+      await restore();
+    }
+  });
+
+  it("locked safety rules with handoff disabled send safe copy without creating a handoff", async () => {
+    const before = (await knowledgeGapEvents()).length;
+    const phone = "+521555000020";
+    await processInbound(deps, {
+      providerMessageId: "wamid.SAFETY.2",
+      phoneNumberId: CHANNEL,
+      from: phone,
+      text: "Quiero reservar para 10 personas",
+      timestamp: Math.floor(Date.now() / 1000),
+    });
+
+    expect(turnInputs).toHaveLength(0);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.body).toBe(SAFETY_NO_HANDOFF_NOTICE.es);
+    expect(await knowledgeGapEvents()).toHaveLength(before);
+    const conversationId = await conversationIdFor(phone);
+    const conversation = await db
+      .select({ owner: conversations.owner })
+      .from(conversations)
+      .where(eq(conversations.id, conversationId));
+    expect(conversation[0]?.owner).toBe("automated");
+    const handoffRows = await db
+      .select({ id: handoffs.id })
+      .from(handoffs)
+      .where(eq(handoffs.conversationId, conversationId));
+    expect(handoffRows).toHaveLength(0);
+  });
+
+  it("post-LLM large group capture is overridden by locked safety and does not persist a lead", async () => {
+    const restore = await enableHandoff();
+    try {
+      const phone = "+521555000021";
+      turnOverride = {
+        isLead: true,
+        lead: { name: "Ana", service: "Cena", date: "2026-12-30", partySize: 10 },
+        answerType: "knowledge",
+        needsHuman: false,
+        handoffReason: null,
+        reply: "Mesa confirmada",
+      };
+      await processInbound(deps, {
+        providerMessageId: "wamid.SAFETY.3",
+        phoneNumberId: CHANNEL,
+        from: phone,
+        text: "Quiero una reserva especial",
+        timestamp: Math.floor(Date.now() / 1000),
+      });
+
+      expect(turnInputs).toHaveLength(1);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.body).toBe(SAFETY_HANDOFF_NOTICE.large_groups.es);
+      const contactRows = await db
+        .select({ id: contacts.id })
+        .from(contacts)
+        .where(and(eq(contacts.tenantId, tenantId), eq(contacts.phone, phone)));
+      const contactId = contactRows[0]?.id;
+      if (!contactId) throw new Error("contact not created");
+      const leadRows = await db
+        .select({ id: leads.id })
+        .from(leads)
+        .where(and(eq(leads.tenantId, tenantId), eq(leads.contactId, contactId)));
+      expect(leadRows).toHaveLength(0);
+      const conversationId = await conversationIdFor(phone);
+      const handoffRows = await db
+        .select({ status: handoffs.status, reason: handoffs.reason })
+        .from(handoffs)
+        .where(eq(handoffs.conversationId, conversationId));
+      expect(handoffRows).toEqual([{ status: "requested", reason: "safety_large_groups" }]);
+    } finally {
+      await restore();
+    }
   });
 
   it("LLM failure with handoff disabled sends one decline that does not promise a person", async () => {

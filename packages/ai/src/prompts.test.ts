@@ -63,4 +63,10 @@ describe("buildTurnSystemPrompt", () => {
   it("requires missing lead fields to be asked inside the same reply", () => {
     expect(build()).toContain("inside this same reply");
   });
+
+  it("captures optional time, area and notes and warns never to confirm safety topics", () => {
+    const prompt = build();
+    expect(prompt).toContain("capture time, area/seating and notes");
+    expect(prompt).toContain("Never confirm allergen safety");
+  });
 });

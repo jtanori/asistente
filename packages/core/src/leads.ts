@@ -19,12 +19,14 @@ const QUESTIONS: Record<SupportedLocale, Record<LeadField, string>> = {
     name: "me podrías indicar tu nombre",
     service: "qué servicio te interesa",
     date: "para qué fecha lo necesitas",
+    time: "a qué hora te gustaría",
     partySize: "para cuántas personas",
   },
   en: {
     name: "could you tell me your name",
     service: "which service are you interested in",
     date: "what date do you need it for",
+    time: "what time would you like",
     partySize: "how many people will there be",
   },
 };

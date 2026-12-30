@@ -14,7 +14,10 @@ export const leadFieldsSchema = z.object({
   name: z.string().nullable(),
   service: z.string().nullable(),
   date: z.string().nullable(),
+  time: z.string().nullable().optional(),
   partySize: z.number().int().nullable(),
+  area: z.string().nullable().optional(),
+  notes: z.string().nullable().optional(),
 });
 
 export const turnSchema = z.object({

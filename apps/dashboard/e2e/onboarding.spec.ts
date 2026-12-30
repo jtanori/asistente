@@ -602,11 +602,9 @@ test("unsupported onboarding sections are visibly disabled without fake controls
   ).toBeVisible();
 
   await page.goto("/onboarding?step=5");
-  await expect(
-    page.getByText(
-      "Las reglas de seguridad para alergias, quejas, cambios de reserva, grupos grandes y errores estarán disponibles próximamente",
-    ),
-  ).toBeVisible();
+  await expect(page.getByText("Reglas de seguridad bloqueadas")).toBeVisible();
+  await expect(page.getByText("Alergias y temas médicos")).toBeVisible();
+  await expect(page.getByText("Bloqueada").first()).toBeVisible();
   await expect(page.getByLabel("URL del webhook de traspaso")).toHaveCount(0);
   await expect(
     page.getByText(
@@ -620,7 +618,7 @@ test("unsupported onboarding sections are visibly disabled without fake controls
   ).toBeVisible();
   await expect(
     page.getByText(
-      "Los módulos de renta vacacional, tours y restaurante se habilitarán con el paquete de negocio.",
+      "Los módulos de renta vacacional y tours se habilitarán con su paquete de negocio.",
     ),
   ).toBeVisible();
 
@@ -629,6 +627,11 @@ test("unsupported onboarding sections are visibly disabled without fake controls
     page.getByText(
       "Los escenarios rápidos de horarios, opciones vegetarianas, solicitudes de reserva y alergias estarán disponibles próximamente.",
     ),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", {
+      name: "Tengo alergia a los cacahuates, ¿qué puedo comer?",
+    }),
   ).toBeVisible();
   await expect(page.getByLabel("Pregunta de prueba")).toBeVisible();
 });

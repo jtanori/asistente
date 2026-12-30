@@ -23,7 +23,10 @@ export function leadDraftFromTurn(lead: TurnResult["lead"]): LeadDraft {
   if (lead.name) draft.name = lead.name;
   if (lead.service) draft.service = lead.service;
   if (lead.date) draft.date = lead.date;
+  if (lead.time) draft.time = lead.time;
   if (lead.partySize !== null) draft.partySize = lead.partySize;
+  if (lead.area) draft.area = lead.area;
+  if (lead.notes) draft.notes = lead.notes;
   return draft;
 }
 

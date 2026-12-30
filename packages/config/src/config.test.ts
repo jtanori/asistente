@@ -270,3 +270,39 @@ describe("vertical pack and structured restaurant fields", () => {
     ]);
   });
 });
+
+describe("lead required fields with time capture", () => {
+  it("accepts time and rejects unknown lead fields", () => {
+    const base = {
+      schemaVersion: 1,
+      business: {
+        name: "Casa Prueba",
+        timezone: "America/Hermosillo",
+        languages: ["es"],
+        defaultLanguage: "es",
+      },
+      assistant: {
+        enabled: true,
+        tone: "friendly",
+        fallback: "polite_decline",
+        autoReplyEnabled: true,
+        maxReplyLength: 900,
+      },
+      modules: {
+        faq: true,
+        leadCapture: true,
+        humanHandoff: false,
+        vacationRental: false,
+        tours: false,
+        restaurant: false,
+      },
+      lead: { requiredFields: ["name", "date", "time", "partySize"] },
+      handoff: { enabled: false, businessHoursOnly: false },
+      notifications: {},
+    };
+    expect(validateDraftConfig(base).ok).toBe(true);
+    expect(validateDraftConfig({ ...base, lead: { requiredFields: ["unknown"] } }).ok).toBe(
+      false,
+    );
+  });
+});

@@ -13,10 +13,12 @@ import { ApiError, api } from "@/lib/api";
 import { formatNumber, intentLabel } from "@/lib/format";
 import {
   PREVIEW_EXAMPLES,
+  PREVIEW_RESTAURANT_SCENARIOS,
   PREVIEW_TEXT_MAX,
   answerTypeLabel,
   languageLabel,
   previewLeadFieldLabel,
+  previewSafetyRuleLabel,
   trimPreviewHistory,
 } from "@/lib/preview";
 import type { Translator } from "@/lib/i18n";
@@ -60,13 +62,17 @@ function skipNoticeText(reason: PreviewSkipReason | undefined, t: Translator): s
 function ResponseMeta({
   response,
   t,
+  locale,
   variant = "legacy",
 }: {
   response: PreviewResponse;
   t: Translator;
+  locale: "es" | "en";
   variant?: "legacy" | "acme";
 }) {
   const acme = variant === "acme";
+  const safetyRuleLabel = previewSafetyRuleLabel(response.safetyRule, locale);
+  const handoffReasonLabel = safetyRuleLabel ?? response.handoffReason;
   const leadText = response.lead
     ? [
         response.lead.name
@@ -78,8 +84,17 @@ function ResponseMeta({
         response.lead.date
           ? t("preview.lead.date", { value: response.lead.date })
           : null,
+        response.lead.time
+          ? t("preview.lead.time", { value: response.lead.time })
+          : null,
         response.lead.partySize !== null
           ? t("preview.lead.partySize", { value: response.lead.partySize })
+          : null,
+        response.lead.area
+          ? t("preview.lead.area", { value: response.lead.area })
+          : null,
+        response.lead.notes
+          ? t("preview.lead.notes", { value: response.lead.notes })
           : null,
       ]
         .filter(Boolean)
@@ -112,6 +127,9 @@ function ResponseMeta({
             : t("preview.meta.handoffNo"),
         )}
         {response.tier === 0 ? badge(t("preview.meta.quickReply")) : null}
+        {safetyRuleLabel
+          ? badge(t("preview.meta.safetyRule", { rule: safetyRuleLabel }))
+          : null}
       </div>
 
       {response.sources.length > 0 ? (
@@ -170,9 +188,9 @@ function ResponseMeta({
         </div>
       ) : null}
 
-      {response.handoffReason ? (
+      {handoffReasonLabel ? (
         <p className={acme ? "text-xs text-muted-foreground" : "meta flush"}>
-          {t("preview.meta.handoffReason", { reason: response.handoffReason })}
+          {t("preview.meta.handoffReason", { reason: handoffReasonLabel })}
         </p>
       ) : null}
     </div>
@@ -412,6 +430,29 @@ export function PreviewTab({
                 );
               })}
             </div>
+            <div className="grid gap-2">
+              <p className="text-xs font-medium text-muted-foreground">
+                {t("preview.scenarios.title")}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {PREVIEW_RESTAURANT_SCENARIOS.map((scenario) => {
+                  const text = t(scenario.key);
+                  return (
+                    <Button
+                      key={scenario.key}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-auto whitespace-normal text-left"
+                      onClick={() => fillExample(text)}
+                      disabled={pending}
+                    >
+                      {text}
+                    </Button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         ) : (
           <div
@@ -455,6 +496,7 @@ export function PreviewTab({
                         <ResponseMeta
                           response={entry.response}
                           t={t}
+                          locale={locale}
                           variant="acme"
                         />
                       ) : null}
@@ -643,6 +685,25 @@ export function PreviewTab({
               );
             })}
           </div>
+          <div className="stack">
+            <p className="meta flush">{t("preview.scenarios.title")}</p>
+            <div className="row preview-examples">
+              {PREVIEW_RESTAURANT_SCENARIOS.map((scenario) => {
+                const text = t(scenario.key);
+                return (
+                  <button
+                    key={scenario.key}
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => fillExample(text)}
+                    disabled={pending}
+                  >
+                    {text}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       ) : (
         <div
@@ -675,7 +736,7 @@ export function PreviewTab({
                 >
                   <div className="bubble">{entry.content}</div>
                   <span className="caption">{t("preview.caption.assistant")}</span>
-                  {entry.response ? <ResponseMeta response={entry.response} t={t} /> : null}
+                  {entry.response ? <ResponseMeta response={entry.response} t={t} locale={locale} /> : null}
                 </div>
               );
             }

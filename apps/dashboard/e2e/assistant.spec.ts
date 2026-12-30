@@ -486,12 +486,14 @@ test("assistant route exposes target tabs and defaults unknown tabs to personali
   await expect(page.getByLabel("Nombre", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Servicio", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Fecha", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Hora", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Personas", { exact: true })).toBeVisible();
 
   await tabs.getByRole("tab", { name: "Atención humana" }).click();
   await expect(page.getByLabel("Activar traspaso a una persona")).toBeVisible();
   await expect(page.getByLabel("Solo en horario laboral")).toBeVisible();
-  await expect(page.getByText("Reglas de seguridad para restaurantes")).toBeVisible();
+  await expect(page.getByText("Reglas de seguridad bloqueadas")).toBeVisible();
+  await expect(page.getByText("Alergias y temas médicos")).toBeVisible();
 
   await tabs.getByRole("tab", { name: "Si no sabe" }).click();
   await expect(page.getByLabel("Si no sabe responder")).toHaveValue("polite_decline");
@@ -1035,7 +1037,10 @@ test("assistant configuration saves draft, publishes and maps validation errors"
   await expect(page.getByLabel("Restaurante")).toHaveCount(0);
   await expect(
     page.getByText("Campos del paquete de restaurante"),
-  ).toBeVisible();
+  ).toHaveCount(0);
+  await page.getByRole("tab", { name: "Reservas" }).click();
+  await expect(page.getByLabel("Hora", { exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Personalidad" }).click();
 
   await page.getByLabel("Tono").selectOption("formal");
   await page.getByLabel("Ofrecer traspaso a una persona").check();
