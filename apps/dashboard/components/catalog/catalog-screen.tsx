@@ -69,7 +69,7 @@ function splitList(value: string): string[] {
   return Array.from(
     new Set(
       value
-        .split(/[,\\n]/)
+        .split(/[,\n]/)
         .map((item) => item.trim())
         .filter(Boolean),
     ),
@@ -352,7 +352,7 @@ export function CatalogScreen() {
 
       {formOpen && form && config ? (
         <PageCard data-slot="catalog-form-card">
-          <form className="grid gap-4" onSubmit={submitForm} id={formId}>
+          <form className="grid gap-4" onSubmit={submitForm} id={formId} noValidate>
             <h2 className="text-base font-semibold">
               {editingId
                 ? t("catalog.form.editTitle", { item: itemLabel })
