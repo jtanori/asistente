@@ -251,7 +251,10 @@ test("settings route renders all target sections with supported fields", async (
   const futureCapabilities = capabilities.locator('[data-slot="capability-future"]');
   await expect(futureCapabilities.getByText("Calendario y reservas en línea")).toBeVisible();
   await expect(futureCapabilities.getByText("Pagos en línea")).toBeVisible();
-  await expect(futureCapabilities.getByText("Próximamente")).toHaveCount(2);
+  await expect(
+    futureCapabilities
+      .locator('[data-slot^="capability-future-"]').getByText("Próximamente")
+  ).toHaveCount(2);
   await expect(capabilities.getByRole("button")).toHaveCount(0);
   await expect(capabilities.getByRole("link")).toHaveCount(0);
 
