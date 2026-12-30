@@ -137,6 +137,20 @@ check_redirect() { # path, expected_status, expected_location, description, [coo
   fi
 }
 
+check_header() { # path, header, expected pattern, description
+  local path="$1" header="$2" expected="$3" desc="$4"
+  if curl -s -D - -o /dev/null "$BASE$path" | tr -d '\r' | grep -i "^${header}:" | grep -qi -- "$expected"; then
+    printf '  ✓ %s header %s %s\n' "$path" "$header" "$expected"
+  else
+    printf '  ✗ %s missing header %s %s — %s\n' "$path" "$header" "$expected" "$desc" >&2
+    failures=$((failures + 1))
+  fi
+}
+
+check_header /login Cache-Control no-store "login response must not be cached"
+check_header /login Referrer-Policy no-referrer "login page must not leak query referrers"
+check_header /cambiar-password Cache-Control no-store "password page response must not be cached"
+check_header /cambiar-password Referrer-Policy no-referrer "password page must not leak email query referrers"
 check /privacy-policy 200 "public legal page without session"
 check /terms 200 "public legal page without session"
 check /data-rights 200 "public legal page without session"

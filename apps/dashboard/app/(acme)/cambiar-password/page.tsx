@@ -49,6 +49,10 @@ function ChangePasswordForm() {
       setErrors({ email: t("changePassword.error.emailRequired") });
       return;
     }
+    if (newPassword.length < 10) {
+      setErrors({ newPassword: t("changePassword.error.minLength") });
+      return;
+    }
     if (newPassword !== confirmPassword) {
       setErrors({ confirmPassword: t("changePassword.error.mismatch") });
       return;
@@ -110,6 +114,10 @@ function ChangePasswordForm() {
             name="email"
             type="email"
             autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={254}
+            placeholder={t("changePassword.emailPlaceholder")}
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             required
@@ -120,6 +128,8 @@ function ChangePasswordForm() {
           label={t("changePassword.current")}
           name="currentPassword"
           autoComplete="current-password"
+          maxLength={256}
+          placeholder={t("changePassword.currentPlaceholder")}
           value={currentPassword}
           onChange={setCurrentPassword}
           error={errors.currentPassword}
@@ -132,6 +142,8 @@ function ChangePasswordForm() {
           label={t("changePassword.new")}
           name="newPassword"
           autoComplete="new-password"
+          maxLength={256}
+          placeholder={t("changePassword.newPlaceholder")}
           value={newPassword}
           onChange={setNewPassword}
           error={errors.newPassword}
@@ -144,6 +156,8 @@ function ChangePasswordForm() {
           label={t("changePassword.confirm")}
           name="confirmPassword"
           autoComplete="new-password"
+          maxLength={256}
+          placeholder={t("changePassword.confirmPlaceholder")}
           value={confirmPassword}
           onChange={setConfirmPassword}
           error={errors.confirmPassword}

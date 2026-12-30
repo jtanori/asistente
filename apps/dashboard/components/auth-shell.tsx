@@ -66,6 +66,8 @@ interface PasswordFieldProps {
   autoComplete: string;
   error?: string;
   required?: boolean;
+  placeholder?: string;
+  maxLength?: number;
   showLabel: string;
   hideLabel: string;
 }
@@ -78,6 +80,8 @@ export function PasswordField({
   autoComplete,
   error,
   required = false,
+  placeholder,
+  maxLength,
   showLabel,
   hideLabel,
 }: PasswordFieldProps) {
@@ -92,6 +96,8 @@ export function PasswordField({
           onChange={(event) => onChange(event.target.value)}
           required={required}
           autoComplete={autoComplete}
+          placeholder={placeholder}
+          maxLength={maxLength}
         />
         <InputGroupAddon align="end">
           <InputGroupButton

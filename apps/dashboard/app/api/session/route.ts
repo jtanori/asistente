@@ -3,8 +3,20 @@ import { NextResponse } from "next/server";
 const API_BASE = process.env.API_BASE_URL ?? "http://localhost:3001";
 const MAX_AGE_SECONDS = 12 * 60 * 60;
 
+function jsonNoStore(body: unknown, status = 200): NextResponse {
+  const response = NextResponse.json(body, { status });
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}
+
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => ({}));
+  const raw = (await request.json().catch(() => null)) as
+    | { email?: unknown; password?: unknown }
+    | null;
+  const body = {
+    email: typeof raw?.email === "string" ? raw.email : "",
+    password: typeof raw?.password === "string" ? raw.password : "",
+  };
 
   let response: Response;
   try {
@@ -15,15 +27,15 @@ export async function POST(request: Request) {
       cache: "no-store",
     });
   } catch {
-    return NextResponse.json({ error: "upstream_unavailable" }, { status: 503 });
+    return jsonNoStore({ error: "upstream_unavailable" }, 503);
   }
 
   if (response.status === 429) {
-    return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+    return jsonNoStore({ error: "rate_limited" }, 429);
   }
 
   if (!response.ok) {
-    return NextResponse.json({ error: "invalid_credentials" }, { status: 401 });
+    return jsonNoStore({ error: "invalid_credentials" }, 401);
   }
 
   const data = (await response.json().catch(() => null)) as {
@@ -33,10 +45,10 @@ export async function POST(request: Request) {
   } | null;
 
   if (!data?.token) {
-    return NextResponse.json({ error: "invalid_credentials" }, { status: 401 });
+    return jsonNoStore({ error: "invalid_credentials" }, 401);
   }
 
-  const result = NextResponse.json({
+  const result = jsonNoStore({
     ok: true,
     user: data.user ?? null,
     mustChangePassword: data.mustChangePassword ?? false,

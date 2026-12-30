@@ -10,7 +10,9 @@ async function forward(method: string, request: Request, context: Context): Prom
   const token = (await cookies()).get("ab_token")?.value;
 
   if (!token) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    const response = NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    response.headers.set("Cache-Control", "no-store");
+    return response;
   }
 
   const incoming = new URL(request.url);
@@ -37,10 +39,15 @@ async function forward(method: string, request: Request, context: Context): Prom
     const text = await response.text();
     return new NextResponse(text, {
       status: response.status,
-      headers: { "content-type": "application/json; charset=utf-8" },
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+      },
     });
   } catch {
-    return NextResponse.json({ error: "upstream_unavailable" }, { status: 502 });
+    const failed = NextResponse.json({ error: "upstream_unavailable" }, { status: 502 });
+    failed.headers.set("Cache-Control", "no-store");
+    return failed;
   }
 }
 

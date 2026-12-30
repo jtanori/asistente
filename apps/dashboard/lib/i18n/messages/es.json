@@ -1049,5 +1049,12 @@
   "preview.scenario.complaint": "Quiero presentar una queja por un cargo incorrecto.",
   "preview.scenario.reservationChange": "Quiero cambiar mi reserva para otro día.",
   "preview.config.knowledgeAfterFirst": "El detalle de conocimiento se mostrará después de la primera prueba.",
-  "preview.config.editInAssistant": "Ir a Asistente para editar o guardar un borrador"
+  "preview.config.editInAssistant": "Ir a Asistente para editar o guardar un borrador",
+  "login.emailPlaceholder": "tu@negocio.com",
+  "login.passwordPlaceholder": "••••••••",
+  "changePassword.emailPlaceholder": "tu@negocio.com",
+  "changePassword.currentPlaceholder": "Tu contraseña actual",
+  "changePassword.newPlaceholder": "Mínimo 10 caracteres",
+  "changePassword.confirmPlaceholder": "Repite la contraseña nueva",
+  "changePassword.error.minLength": "La contraseña nueva debe tener al menos 10 caracteres."
 }

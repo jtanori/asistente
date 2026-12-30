@@ -2,7 +2,28 @@ import { expect, test } from "@playwright/test";
 
 const BASE_URL = "http://127.0.0.1:3010";
 const EMAIL = "owner@demo.local";
+const LOGIN_PASSWORD = "demo1234!";
 const UPDATED_CREDENTIAL = "nueva-contrasena-123";
+
+test("login starts empty with placeholders and blocks empty submit without calling the API", async ({
+  page,
+}) => {
+  let calls = 0;
+  await page.route("**/api/session", (route) => {
+    calls += 1;
+    return route.fulfill({ status: 401, contentType: "application/json", body: "{}" });
+  });
+  await page.goto("/login");
+
+  const email = page.getByLabel("Correo");
+  const password = page.getByLabel(/^Contraseña\b/);
+  await expect(email).toHaveValue("");
+  await expect(password).toHaveValue("");
+  await expect(email).toHaveAttribute("placeholder", "tu@negocio.com");
+  await expect(password).toHaveAttribute("placeholder", "••••••••");
+  await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  expect(calls).toBe(0);
+});
 
 test("login preserves pending/error states, visibility toggle, and legal links", async ({
   page,
@@ -26,13 +47,19 @@ test("login preserves pending/error states, visibility toggle, and legal links",
 
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: "Iniciar sesión" })).toBeVisible();
-  await expect(page.getByLabel("Correo")).toHaveValue(EMAIL);
-  await expect(page.getByLabel(/^Contraseña\b/)).toHaveValue("demo1234!");
+  const emailInput = page.getByLabel("Correo");
+  const passwordField = page.getByLabel(/^Contraseña\b/);
+  await expect(emailInput).toHaveValue("");
+  await expect(passwordField).toHaveValue("");
+  await expect(emailInput).toHaveAttribute("placeholder", "tu@negocio.com");
+  await expect(passwordField).toHaveAttribute("placeholder", "••••••••");
   await expect(page.getByRole("link", { name: "Privacidad" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Términos" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Tus derechos" })).toBeVisible();
 
-  const passwordInput = page.getByLabel(/^Contraseña\b/);
+  await emailInput.fill(EMAIL);
+  await passwordField.fill(LOGIN_PASSWORD);
+  const passwordInput = passwordField;
   const showPassword = page.getByRole("button", { name: "Mostrar contraseña" });
   await showPassword.click();
   await expect(passwordInput).toHaveAttribute("type", "text");
@@ -74,6 +101,8 @@ test("login sends mustChangePassword users to the email-prefilled password page"
   await page.context().addCookies([
     { name: "ab_token", value: "e2e-session", url: BASE_URL },
   ]);
+  await page.getByLabel("Correo").fill(EMAIL);
+  await page.getByLabel(/^Contraseña\b/).fill(LOGIN_PASSWORD);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
   await expect(page).toHaveURL(
     `${BASE_URL}/cambiar-password?email=${encodeURIComponent(EMAIL)}`,
@@ -95,7 +124,20 @@ test("change password blocks mismatched confirmation without calling the API", a
   });
 
   await page.goto(`/cambiar-password?email=${encodeURIComponent(EMAIL)}`);
-  await page.getByLabel(/^Contraseña actual/).fill("demo1234!");
+  await expect(page.getByLabel("Correo")).toHaveAttribute("placeholder", "tu@negocio.com");
+  await expect(page.getByLabel(/^Contraseña actual/)).toHaveAttribute(
+    "placeholder",
+    "Tu contraseña actual",
+  );
+  await expect(page.getByLabel(/^Contraseña nueva/)).toHaveAttribute(
+    "placeholder",
+    "Mínimo 10 caracteres",
+  );
+  await expect(page.getByLabel(/^Confirmar contraseña/)).toHaveAttribute(
+    "placeholder",
+    "Repite la contraseña nueva",
+  );
+  await page.getByLabel(/^Contraseña actual/).fill(LOGIN_PASSWORD);
   await page.getByLabel(/^Contraseña nueva/).fill(UPDATED_CREDENTIAL);
   await page.getByLabel(/^Confirmar contraseña/).fill("otra-contrasena-123");
   await page.getByRole("button", { name: "Guardar contraseña" }).click();
@@ -165,6 +207,28 @@ test("change password sends the existing payload, re-authenticates, and navigate
   expect(sessionRequests).toEqual([{ email: EMAIL, password: UPDATED_CREDENTIAL }]);
 });
 
+test("change password validates new password minimum length client-side", async ({ page }) => {
+  await page.context().addCookies([
+    { name: "ab_token", value: "e2e-session", url: BASE_URL },
+  ]);
+  let apiCalls = 0;
+  await page.route("**/api/backend/**", (route) => {
+    apiCalls += 1;
+    return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+  });
+
+  await page.goto(`/cambiar-password?email=${encodeURIComponent(EMAIL)}`);
+  await page.getByLabel(/^Contraseña actual/).fill(LOGIN_PASSWORD);
+  await page.getByLabel(/^Contraseña nueva/).fill("short");
+  await page.getByLabel(/^Confirmar contraseña/).fill("short");
+  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+
+  await expect(
+    page.getByText("La contraseña nueva debe tener al menos 10 caracteres."),
+  ).toBeVisible();
+  expect(apiCalls).toBe(0);
+});
+
 test("change password surfaces backend validation issues", async ({ page }) => {
   await page.context().addCookies([
     { name: "ab_token", value: "e2e-session", url: BASE_URL },
@@ -181,9 +245,9 @@ test("change password surfaces backend validation issues", async ({ page }) => {
   );
 
   await page.goto(`/cambiar-password?email=${encodeURIComponent(EMAIL)}`);
-  await page.getByLabel(/^Contraseña actual/).fill("demo1234!");
-  await page.getByLabel(/^Contraseña nueva/).fill("short");
-  await page.getByLabel(/^Confirmar contraseña/).fill("short");
+  await page.getByLabel(/^Contraseña actual/).fill(LOGIN_PASSWORD);
+  await page.getByLabel(/^Contraseña nueva/).fill(UPDATED_CREDENTIAL);
+  await page.getByLabel(/^Confirmar contraseña/).fill(UPDATED_CREDENTIAL);
   await page.getByRole("button", { name: "Guardar contraseña" }).click();
 
   await expect(page.getByRole("alert").filter({ hasText: "No pudimos continuar" })).toContainText(
