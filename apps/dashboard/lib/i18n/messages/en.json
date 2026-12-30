@@ -199,9 +199,6 @@
   "knowledge.tabs.questions": "Questions",
   "knowledge.tabs.gaps": "To teach",
   "knowledge.tabs.information": "Information and policies",
-  "knowledge.comingSoon": "Coming soon",
-  "knowledge.translation.title": "ES/EN translation",
-  "knowledge.translation.description": "Side-by-side ES/EN translation review will be available soon.",
   "knowledge.heading.edit": "Edit question",
   "knowledge.heading.new": "New question",
   "knowledge.publishedOnly": "The assistant only answers with published questions.",
@@ -1007,5 +1004,12 @@
   "home.nextSteps.emptyDescription": "No urgent items. You can review your catalog, knowledge, or assistant.",
   "home.nextSteps.openCatalog": "Review catalog",
   "home.nextSteps.openKnowledge": "Review knowledge",
-  "home.nextSteps.openAssistant": "Review assistant"
+  "home.nextSteps.openAssistant": "Review assistant",
+  "knowledge.tabs.translations": "ES/EN translations",
+  "knowledge.pair.summary": "{pairs} pairs · {missing} missing translations",
+  "knowledge.pair.filterLabel": "Filter translations",
+  "knowledge.pair.filter.all": "All",
+  "knowledge.pair.filter.missing": "Missing only",
+  "knowledge.pair.emptyAll": "No translation pairs yet. Create one below.",
+  "knowledge.pair.emptyMissing": "No missing translations."
 }

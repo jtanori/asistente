@@ -199,9 +199,6 @@
   "knowledge.tabs.questions": "Preguntas",
   "knowledge.tabs.gaps": "Por enseñar",
   "knowledge.tabs.information": "Información y políticas",
-  "knowledge.comingSoon": "Próximamente",
-  "knowledge.translation.title": "Traducción ES/EN",
-  "knowledge.translation.description": "La revisión lado a lado de traducciones ES/EN estará disponible próximamente.",
   "knowledge.heading.edit": "Editar pregunta",
   "knowledge.heading.new": "Nueva pregunta",
   "knowledge.publishedOnly": "El asistente solo responde con preguntas publicadas.",
@@ -1007,5 +1004,12 @@
   "home.nextSteps.emptyDescription": "No hay pendientes urgentes. Puedes revisar tu catálogo, conocimiento o asistente.",
   "home.nextSteps.openCatalog": "Revisar catálogo",
   "home.nextSteps.openKnowledge": "Revisar conocimiento",
-  "home.nextSteps.openAssistant": "Revisar asistente"
+  "home.nextSteps.openAssistant": "Revisar asistente",
+  "knowledge.tabs.translations": "Traducciones ES/EN",
+  "knowledge.pair.summary": "{pairs} pares · {missing} con traducción faltante",
+  "knowledge.pair.filterLabel": "Filtrar traducciones",
+  "knowledge.pair.filter.all": "Todos",
+  "knowledge.pair.filter.missing": "Solo faltantes",
+  "knowledge.pair.emptyAll": "Aún no hay pares de traducción. Crea uno abajo.",
+  "knowledge.pair.emptyMissing": "No hay traducciones faltantes."
 }
