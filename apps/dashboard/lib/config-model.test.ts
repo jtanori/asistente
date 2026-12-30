@@ -180,3 +180,12 @@ test("applyVerticalSelection applies agency default lead fields and preserves cu
   const preserved = applyVerticalSelection(customized, "agency");
   expect(preserved.lead.requiredFields).toEqual(["name", "service"]);
 });
+
+test("normalizeLoadedConfig preserves all registered vertical pack ids", () => {
+  for (const verticalId of ["vacationRental", "tours", "agency"] as const) {
+    const normalized = normalizeLoadedConfig({
+      business: { name: "Casa Prueba", verticalId },
+    });
+    expect(normalized.business.verticalId).toBe(verticalId);
+  }
+});

@@ -1,6 +1,7 @@
 import {
   getVerticalPack,
   listVerticalPacks,
+  verticalIdSchema,
   type PoliciesConfig,
   type ServiceBlock,
   type VerticalId,
@@ -261,11 +262,10 @@ export function normalizeLoadedConfig(raw: unknown, fallbackName = ""): TenantCo
     requestedDefault === "es" || requestedDefault === "en"
       ? requestedDefault
       : languages[0] ?? "es";
-  const verticalId = findField(
-    rawBusiness.verticalId,
-    ["generic", "restaurant"] as const,
-    base.business.verticalId,
-  );
+  const parsedVerticalId = verticalIdSchema.safeParse(rawBusiness.verticalId);
+  const verticalId: VerticalId = parsedVerticalId.success
+    ? parsedVerticalId.data
+    : base.business.verticalId;
   const pack = getVerticalPack(verticalId);
   const packVersion =
     typeof rawBusiness.packVersion === "string" &&
