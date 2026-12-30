@@ -26,6 +26,7 @@ import { Skeleton } from "@/components/acme/skeleton";
 import { DataState } from "@/components/acme/data-state";
 import { ApiError, api, messageFromBody } from "@/lib/api";
 import { formatDateTime, formatNumber } from "@/lib/format";
+import { deriveHomeNextSteps, homeNextStepDescription } from "@/lib/home-next-steps";
 import type { Summary } from "@/lib/types";
 import {
   HEALTH_STATUS_KEYS,
@@ -43,6 +44,66 @@ function normalizeSummary(data: Summary): Summary {
     knowledgeGaps: data.knowledgeGaps ?? 0,
     knowledgeDrafts: data.knowledgeDrafts ?? 0,
   };
+}
+
+function HomeNextStepsCard({ summary }: { summary: Summary }) {
+  const { t } = useI18n();
+  const steps = deriveHomeNextSteps(summary);
+  return (
+    <Card data-slot="home-next-steps">
+      <CardHeader>
+        <CardTitle role="heading" aria-level={2} className="text-base">
+          {t("home.nextSteps.title")}
+        </CardTitle>
+        <CardDescription>{t("home.nextSteps.description")}</CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-3">
+        {steps.length > 0 ? (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {steps.map((step) => (
+              <li key={step.id}>
+                <Link
+                  href={step.href}
+                  className="block rounded-lg border border-border bg-background p-3 outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                >
+                  <span className="block text-sm font-medium text-foreground">
+                    {t(step.titleKey)}
+                  </span>
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    {homeNextStepDescription(step, t, summary)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="grid gap-2">
+            <p className="text-sm font-medium text-foreground">
+              {t("home.nextSteps.emptyTitle")}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {t("home.nextSteps.emptyDescription")}
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {[
+                { href: "/catalog", label: t("home.nextSteps.openCatalog") },
+                { href: "/knowledge", label: t("home.nextSteps.openKnowledge") },
+                { href: "/assistant", label: t("home.nextSteps.openAssistant") },
+              ].map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
 }
 
 export function HomeScreen() {
@@ -421,19 +482,7 @@ export function HomeScreen() {
 
       <HomeHealthCard />
 
-      <Card>
-        <CardHeader>
-          <CardTitle role="heading" aria-level={2} className="text-base">
-            {t("home.planned.title")}
-          </CardTitle>
-          <CardDescription>{t("home.planned.description")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ul className="grid gap-2 text-sm text-muted-foreground sm:grid-cols-3">
-            <li data-disabled="true" className="opacity-60">{t("home.planned.metrics")}</li>
-          </ul>
-        </CardContent>
-      </Card>
+      {summary ? <HomeNextStepsCard summary={summary} /> : null}
 
     </PageLayout>
   );

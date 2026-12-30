@@ -268,14 +268,24 @@ test("home renders real summary, health, onboarding resume and canonical links",
     healthCard.getByRole("link", { name: "Ver estado del servicio" }),
   ).toHaveAttribute("href", "/settings#estado");
 
-  await expect(page.getByRole("heading", { name: "Próximamente" })).toBeVisible();
-  await expect(page.getByText("Métricas del restaurante")).toBeVisible();
-  await expect(page.locator('[data-disabled="true"]')).toHaveText(
-    "Métricas del restaurante",
-  );
+  await expect(page.getByRole("heading", { name: "Próximamente" })).toHaveCount(0);
+  await expect(page.getByText("Métricas del restaurante")).toHaveCount(0);
+  const nextSteps = page.locator('[data-slot="home-next-steps"]');
+  await expect(nextSteps.getByRole("heading", { name: "Siguientes pasos" })).toBeVisible();
   await expect(
-    page.locator('[data-disabled="true"]').getByText("Reservas por confirmar"),
-  ).toHaveCount(0);
+    nextSteps.getByRole("link", { name: /Atiende conversaciones que esperan a una persona/ }),
+  ).toHaveAttribute("href", "/inbox?owner=handoff_requested");
+  await expect(
+    nextSteps.getByRole("link", { name: /Revisa las solicitudes de reserva por confirmar/ }),
+  ).toHaveAttribute("href", "/leads");
+  await expect(
+    nextSteps.getByRole("link", { name: /Mejora tu conocimiento/ }),
+  ).toHaveAttribute("href", "/knowledge");
+  await expect(
+    nextSteps.getByRole("link", { name: /Revisa el estado del servicio/ }),
+  ).toHaveAttribute("href", "/settings#estado");
+  await expect(nextSteps.getByText("Conversaciones esperando atención humana: 1.")).toBeVisible();
+  await expect(nextSteps.getByText("Preguntas sin respuesta: 3 · Borradores por publicar: 1.")).toBeVisible();
   await expect(page.getByText("86%")).toHaveCount(0);
 
   const tokens = await page.evaluate(() => {
@@ -357,6 +367,17 @@ test("home shows empty state when there is no activity", async ({ page }) => {
     "href",
     "/inbox",
   );
+  const nextSteps = page.locator('[data-slot="home-next-steps"]');
+  await expect(nextSteps.getByText("Todo al día")).toBeVisible();
+  await expect(
+    nextSteps.getByRole("link", { name: "Revisar catálogo" }),
+  ).toHaveAttribute("href", "/catalog");
+  await expect(
+    nextSteps.getByRole("link", { name: "Revisar conocimiento" }),
+  ).toHaveAttribute("href", "/knowledge");
+  await expect(
+    nextSteps.getByRole("link", { name: "Revisar asistente" }),
+  ).toHaveAttribute("href", "/assistant");
 });
 
 test("home onboarding card resumes the next pending step", async ({ page }) => {
