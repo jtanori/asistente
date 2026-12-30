@@ -321,3 +321,55 @@ describe("lead required fields with time capture", () => {
     );
   });
 });
+
+describe("additional business type packs", () => {
+  it("registers vacation rental and tours packs with truthful metadata and capabilities", () => {
+    const rental = getVerticalPack("vacationRental");
+    expect(rental.name.es).toBe("Renta vacacional");
+    expect(rental.name.en).toBe("Vacation rental");
+    expect(rental.moduleKey).toBe("vacationRental");
+    expect(rental.vocabulary.leads).toEqual({ es: "Solicitudes", en: "Requests" });
+    expect(rental.vocabulary.catalog).toEqual({ es: "Propiedades", en: "Properties" });
+    expect(rental.hoursBlocks.map((block) => block.key)).toEqual(["checkin", "support"]);
+    expect(rental.capabilities.realTimeAvailability).toBe(false);
+
+    const tours = getVerticalPack("tours");
+    expect(tours.name).toEqual({ es: "Tours", en: "Tours" });
+    expect(tours.moduleKey).toBe("tours");
+    expect(tours.vocabulary.catalog).toEqual({ es: "Tours", en: "Tours" });
+    expect(tours.hoursBlocks.map((block) => block.key)).toEqual(["hours"]);
+    expect(tours.capabilities.realTimeAvailability).toBe(false);
+    expect(getVerticalPack("restaurant").capabilities.realTimeAvailability).toBe(false);
+    expect(getVerticalPack("generic").moduleKey).toBeNull();
+  });
+
+  it("publishes vacation rental and tours without restaurant-only requirements", () => {
+    for (const verticalId of ["vacationRental", "tours"] as const) {
+      const pack = getVerticalPack(verticalId);
+      const config = expectOk(
+        validatePublishConfig({
+          ...baseConfig(),
+          business: {
+            ...baseConfig().business,
+            verticalId,
+            packVersion: pack.version,
+          },
+        }),
+      );
+      expect(config.business.verticalId).toBe(verticalId);
+      expect(config.business.packVersion).toBe(pack.version);
+    }
+  });
+
+  it("keeps restaurant publish requirements isolated to the restaurant pack", () => {
+    const incompleteRestaurant = {
+      ...baseConfig(),
+      business: { ...baseConfig().business, verticalId: "restaurant" },
+    };
+    expect(expectIssues(validatePublishConfig(incompleteRestaurant))).toEqual([
+      "business.address",
+      "policies.reservations",
+      "hours.blocks",
+    ]);
+  });
+});

@@ -618,7 +618,7 @@ test("unsupported onboarding sections are visibly disabled without fake controls
   ).toBeVisible();
   await expect(
     page.getByText(
-      "Los módulos de renta vacacional y tours se habilitarán con su paquete de negocio.",
+      "Los módulos específicos de cada tipo de negocio se activan al elegir su paquete; el catálogo y la disponibilidad en tiempo real aún no están disponibles.",
     ),
   ).toBeVisible();
 
@@ -634,4 +634,30 @@ test("unsupported onboarding sections are visibly disabled without fake controls
     }),
   ).toBeVisible();
   await expect(page.getByLabel("Pregunta de prueba")).toBeVisible();
+});
+
+test("onboarding exposes pack-driven business type options and descriptions", async ({
+  page,
+}) => {
+  const state = seededState();
+  await mockApi(page, state);
+  await page.goto("/onboarding?step=1");
+
+  const vertical = page.getByLabel("Tipo de negocio");
+  await expect(vertical.locator("option")).toHaveText([
+    "Otro negocio",
+    "Restaurante",
+    "Renta vacacional",
+    "Tours",
+  ]);
+  await vertical.selectOption("vacationRental");
+  await expect(
+    page.getByText(
+      "Responde preguntas sobre propiedades y toma solicitudes de estancia.",
+    ),
+  ).toBeVisible();
+  await vertical.selectOption("tours");
+  await expect(
+    page.getByText("Responde preguntas sobre tours y toma solicitudes de reserva."),
+  ).toBeVisible();
 });

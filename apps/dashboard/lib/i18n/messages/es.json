@@ -626,7 +626,7 @@
   "onboarding.behavior.safetyDisabled": "Las reglas de seguridad para alergias, quejas, cambios de reserva, grupos grandes y errores estarán disponibles próximamente; no se podrán desactivar en esta versión.",
   "onboarding.behavior.handoffWebhookNote": "La URL del webhook de traspaso, los avisos por WhatsApp al dueño y el JSON avanzado se configuran en Configuración.",
   "onboarding.behavior.handoffWebhookNeeded": "Para publicar con el traspaso activo, configura la URL del webhook en Configuración.",
-  "onboarding.behavior.verticalModulesNote": "Los módulos de renta vacacional y tours se habilitarán con su paquete de negocio.",
+  "onboarding.behavior.verticalModulesNote": "Los módulos específicos de cada tipo de negocio se activan al elegir su paquete; el catálogo y la disponibilidad en tiempo real aún no están disponibles.",
   "onboarding.connect.checking": "Verificando estado de WhatsApp…",
   "onboarding.connect.checkError": "No se pudo verificar el estado del canal de WhatsApp.",
   "onboarding.connect.active": "WhatsApp conectado y activo.",

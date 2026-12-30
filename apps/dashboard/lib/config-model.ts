@@ -662,13 +662,15 @@ export function validateClient(
         t("config.validation.assistantFallbackHandoff"),
       );
     }
-    if (config.business.verticalId === "restaurant") {
-      if (!config.business.address?.trim()) {
-        add("business.address", t("config.validation.addressRequiredRestaurant"));
-      }
-      if (!config.policies?.reservations) {
-        add("policies.reservations", t("config.validation.reservationPolicyRequired"));
-      }
+    const pack = getVerticalPack(config.business.verticalId);
+    const requirements = pack.publishRequirements;
+    if (requirements.address && !config.business.address?.trim()) {
+      add("business.address", t("config.validation.addressRequiredRestaurant"));
+    }
+    if (requirements.reservationPolicy && !config.policies?.reservations) {
+      add("policies.reservations", t("config.validation.reservationPolicyRequired"));
+    }
+    if (requirements.hoursBlock) {
       const enabledBlocks =
         isPlainObject(config.hours) && Array.isArray(config.hours.blocks)
           ? config.hours.blocks.filter((block) => block.enabled)
@@ -727,23 +729,29 @@ export function applyVerticalSelection(
   const next = structuredClone(config);
   next.business.verticalId = verticalId;
   next.business.packVersion = pack.version;
-  if (verticalId === "restaurant") {
-    if (!next.business.currency) next.business.currency = "MXN";
-    if (!next.hours) {
-      next.hours = {
-        blocks: pack.hoursBlocks.map((block) => ({
-          key: block.key,
-          enabled: false,
-          days: [],
-          open: block.suggestedOpen,
-          close: block.suggestedClose,
-        })),
-        lastSeatingMinutesBeforeClose: 0,
-        holidayClosures: [],
-      };
-    }
-    if (!next.policies) next.policies = {};
+  if (!next.business.currency) next.business.currency = pack.defaultCurrency;
+  if (pack.capabilities.hours && !next.hours) {
+    next.hours = {
+      blocks: pack.hoursBlocks.map((block) => ({
+        key: block.key,
+        enabled: false,
+        days: [],
+        open: block.suggestedOpen,
+        close: block.suggestedClose,
+      })),
+      lastSeatingMinutesBeforeClose: 0,
+      holidayClosures: [],
+    };
   }
+  if (pack.publishRequirements.reservationPolicy && !next.policies) {
+    next.policies = {};
+  }
+  // Keep the existing vertical module flags honest: only the selected pack's
+  // module is marked active; non-vertical modules stay untouched.
+  next.modules.vacationRental = false;
+  next.modules.tours = false;
+  next.modules.restaurant = false;
+  if (pack.moduleKey) next.modules[pack.moduleKey] = true;
   return next;
 }
 
