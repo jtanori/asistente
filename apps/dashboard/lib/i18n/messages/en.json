@@ -377,8 +377,6 @@
   "preview.example.hello": "Hello",
   "preview.example.checkinEn": "What time is check-in?",
   "preview.title": "Test assistant",
-  "preview.upcoming.title": "Extended restaurant scenarios",
-  "preview.upcoming.description": "Quick scenarios for hours, vegetarian options, reservation requests and allergies will be available soon.",
   "preview.subtitle": "Local simulation: nothing is sent via WhatsApp and the conversation is not saved.",
   "preview.newConversation": "New conversation",
   "preview.config.draft": "Testing saved draft (not published)",
@@ -909,7 +907,7 @@
   "preview.scenarios.title": "Quick restaurant scenarios",
   "preview.scenario.hours": "What are your opening hours?",
   "preview.scenario.vegetarian": "Do you have vegetarian options?",
-  "preview.scenario.reservation": "I'd like to book a table for 4 tomorrow at 8",
+  "preview.scenario.reservation": "I’d like to make a request for 4 tomorrow at 8",
   "preview.scenario.allergy": "I have a peanut allergy, what can I eat?",
   "preview.meta.safetyRule": "Safety rule: {rule}",
   "assistant.safety.title": "Locked safety rules",
@@ -1042,5 +1040,12 @@
   "knowledge.information.policy.dressCodePlaceholder": "e.g. Smart casual; no shorts after 6 p.m.",
   "knowledge.information.policy.takeoutDeliveryPlaceholder": "e.g. Takeout available; delivery within 5 km.",
   "knowledge.information.policy.parkingPlaceholder": "e.g. Free customer parking for 2 hours.",
-  "knowledge.information.policy.accessibilityPlaceholder": "e.g. Ramp access and accessible restroom."
+  "knowledge.information.policy.accessibilityPlaceholder": "e.g. Ramp access and accessible restroom.",
+  "preview.scenarios.generalTitle": "Knowledge and requests",
+  "preview.scenarios.safetyTitle": "Safety and escalation",
+  "preview.scenario.catalog": "Do you have {catalog}?",
+  "preview.scenario.unknown": "Do you offer airport transportation?",
+  "preview.scenario.largeGroup": "I’d like to reserve for 10 people tomorrow at 8",
+  "preview.scenario.complaint": "I want to file a complaint about an incorrect charge.",
+  "preview.scenario.reservationChange": "I need to change my reservation for another day."
 }
