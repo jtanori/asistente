@@ -635,6 +635,23 @@ describe("buildPreviewTurn", () => {
       wouldHandoff: true,
       reply: SAFETY_HANDOFF_NOTICE.large_groups.es,
     });
+
+    const disabledConfig = config({
+      modules: { ...config().modules, leadCapture: true },
+    });
+    const disabled = await buildPreviewTurn(
+      {
+        db: fakeDb(KNOWLEDGE, disabledConfig, 1),
+        configService: fakeConfigService({ draft: null, published: disabledConfig }),
+        ai,
+      },
+      { tenantId: "tenant-1", text: "Quiero reservar una mesa especial", history: [] },
+    );
+    expect(disabled).toMatchObject({
+      safetyRule: "large_groups",
+      wouldHandoff: false,
+      reply: SAFETY_NO_HANDOFF_NOTICE.es,
+    });
   });
 
   it("propagates AI failures for the route to map to a controlled 502", async () => {

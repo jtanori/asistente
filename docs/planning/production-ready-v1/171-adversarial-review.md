@@ -17,3 +17,12 @@
 ## Implementation log
 - Implemented as planned; safety rules are server-authoritative and immutable in tenant config.
 - Added vegetarian non-match and 8-vs-9 threshold tests to guard against false positives.
+
+## Round 1 review fixes
+- Preserved deterministic safety replies after a post-LLM large-group override when handoff is disabled in both preview and live pipeline; generic decline copy only applies to non-safety turns. **Fixed; unit coverage added.**
+- Offline lead extraction now reads time from punctuation-preserving original text so `19:30` / `7:30 pm` keep minutes and AM/PM. **Fixed; regression tests added.**
+- Qualified locked safety rule copy to distinguish mandatory safety handling from active human handoff (disabled handoff returns a safety refusal). **Fixed in config metadata and UI description.**
+- Reservation-change patterns accept common determiners (`la`, `una`, `el`, `the`, `our`, `a`, etc.). **Fixed with ES/EN regressions.**
+- Complaint/allergy patterns accept plural forms and British `coeliac`. **Fixed with regressions.**
+- Constrained sensitive-topic patterns to employment/press/supplier context, avoiding `resume the booking` and ordinary `trabajo` false positives. **Fixed with regressions.**
+- Hardened large-group matching against dates/times/prices while preserving valid `Mesa para 12`; removed ambiguous English hint `a` so `Quiero catering a domicilio` stays Spanish. **Fixed with regressions.**

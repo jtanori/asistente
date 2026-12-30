@@ -350,7 +350,7 @@ export async function buildPreviewTurn(
   const locale: SupportedLocale = turn.language;
   const isDeclineOrEscalation = turn.answerType === "decline" || turn.explicitEscalation;
   const reply =
-    !config.handoff.enabled && isDeclineOrEscalation
+    !config.handoff.enabled && isDeclineOrEscalation && !postSafety
       ? DECLINE_NO_HANDOFF[locale]
       : turn.reply.trim() ||
         (config.handoff.enabled ? FALLBACK_NO_HANDOFF[locale] : DECLINE_NO_HANDOFF[locale]);

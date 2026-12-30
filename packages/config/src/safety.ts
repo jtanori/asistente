@@ -12,48 +12,48 @@ export const LOCKED_SAFETY_RULES = [
     id: "allergies",
     name: { es: "Alergias y temas médicos", en: "Allergies and medical topics" },
     description: {
-      es: "Cualquier consulta sobre alergias, alérgenos o seguridad alimentaria médica se escala siempre a una persona.",
-      en: "Any question about allergies, allergens, or medical food safety always escalates to a person.",
+      es: "Cualquier consulta sobre alergias, alérgenos o seguridad alimentaria médica entra siempre en el flujo de seguridad: pasa a una persona si el traspaso está activo o se rechaza con aviso de seguridad si está desactivado.",
+      en: "Any question about allergies, allergens, or medical food safety always enters the safety flow: it goes to a person when handoff is active, or gets a safety refusal when handoff is disabled.",
     },
   },
   {
     id: "large_groups",
     name: { es: "Grupos grandes", en: "Large groups" },
     description: {
-      es: "Solicitudes para más de 8 personas se escalan siempre a una persona para revisar disponibilidad y condiciones.",
-      en: "Requests for more than 8 guests always escalate to a person to review availability and terms.",
+      es: "Solicitudes para más de 8 personas entran siempre en el flujo de seguridad: pasan a una persona si el traspaso está activo o se rechazan con aviso de seguridad si está desactivado.",
+      en: "Requests for more than 8 guests always enter the safety flow: they go to a person when handoff is active, or get a safety refusal when handoff is disabled.",
     },
   },
   {
     id: "private_events",
     name: { es: "Eventos privados y catering", en: "Private events and catering" },
     description: {
-      es: "Eventos privados, catering o compras del lugar se escalan siempre a una persona.",
-      en: "Private events, catering or venue buyouts always escalate to a person.",
+      es: "Eventos privados, catering o compras del lugar entran siempre en el flujo de seguridad: pasan a una persona si el traspaso está activo o se rechazan con aviso de seguridad si está desactivado.",
+      en: "Private events, catering or venue buyouts always enter the safety flow: they go to a person when handoff is active, or get a safety refusal when handoff is disabled.",
     },
   },
   {
     id: "reservation_changes",
     name: { es: "Cambios de reserva", en: "Reservation changes" },
     description: {
-      es: "Cambiar, mover o cancelar una reserva existente se escala siempre a una persona; el asistente no modifica reservas.",
-      en: "Changing, moving, or cancelling an existing reservation always escalates to a person; the assistant never edits reservations.",
+      es: "Cambiar, mover o cancelar una reserva existente entra siempre en el flujo de seguridad y el asistente nunca modifica reservas: pasa a una persona si el traspaso está activo o se rechaza con aviso de seguridad si está desactivado.",
+      en: "Changing, moving, or cancelling an existing reservation always enters the safety flow and the assistant never edits reservations: it goes to a person when handoff is active, or gets a safety refusal when handoff is disabled.",
     },
   },
   {
     id: "complaints_safety",
     name: { es: "Quejas, errores y seguridad alimentaria", en: "Complaints, errors and food safety" },
     description: {
-      es: "Quejas, reembolsos, cobros incorrectos o problemas de seguridad alimentaria se escalan siempre a una persona.",
-      en: "Complaints, refunds, billing errors, or food-safety issues always escalate to a person.",
+      es: "Quejas, reembolsos, cobros incorrectos o problemas de seguridad alimentaria entran siempre en el flujo de seguridad: pasan a una persona si el traspaso está activo o se rechazan con aviso de seguridad si está desactivado.",
+      en: "Complaints, refunds, billing errors, or food-safety issues always enter the safety flow: they go to a person when handoff is active, or get a safety refusal when handoff is disabled.",
     },
   },
   {
     id: "sensitive_topics",
     name: { es: "Prensa, proveedores y empleo", en: "Press, suppliers and jobs" },
     description: {
-      es: "Contacto de prensa, proveedores, vacantes o solicitudes de empleo se escalan siempre a una persona.",
-      en: "Press, supplier, hiring, or job-application requests always escalate to a person.",
+      es: "Contacto de prensa, proveedores, vacantes o solicitudes de empleo entran siempre en el flujo de seguridad: pasan a una persona si el traspaso está activo o se rechazan con aviso de seguridad si está desactivado.",
+      en: "Press, supplier, hiring, or job-application requests always enter the safety flow: they go to a person when handoff is active, or get a safety refusal when handoff is disabled.",
     },
   },
 ] as const;
@@ -82,7 +82,7 @@ const RULE_PATTERNS: Record<
     },
     {
       locale: "en",
-      pattern: /\b(?:allerg(?:y|ies|ic|en|ens)|anaphylaxis|celiac)\b/,
+      pattern: /\b(?:allerg(?:y|ies|ic|en|ens)|anaphylaxis|celiac|coeliac)\b/,
     },
   ],
   private_events: [
@@ -101,40 +101,39 @@ const RULE_PATTERNS: Record<
     {
       locale: "es",
       pattern:
-        /\b(?:cambiar|modificar|cancelar|mover|reprogramar)\s+(?:mi\s+)?(?:reserva|reservacion)\b/,
+        /\b(?:cambiar|modificar|cancelar|mover|reprogramar)\s+(?:(?:mi|la|una|el|nuestra|nuestro)\s+)?(?:reserva|reservacion)\b/,
     },
     {
       locale: "en",
       pattern:
-        /\b(?:change|modify|cancel|move|reschedule)\s+my\s+(?:reservation|booking)\b/,
+        /\b(?:change|modify|cancel|move|reschedule)\s+(?:(?:my|our|the|a|an)\s+)?(?:reservation|booking)\b/,
     },
   ],
   complaints_safety: [
     {
       locale: "es",
       pattern:
-        /\b(?:queja|reclamo|reclamacion|intoxicacion|intoxicad[oa]|me enferme|me enfermo|alimentos? en mal estado|comida en mal estado|reembolso|devolucion|cobro incorrecto|cargo incorrecto|error en (?:la )?cuenta)\b/,
+        /\b(?:quejas?|reclamos?|reclamaciones?|intoxicaciones?|intoxicad[oa]|me enferme|me enfermo|alimentos? en mal estado|comida en mal estado|reembolsos?|devoluciones|cobros? incorrectos?|cargos? incorrectos?|error en (?:la )?cuenta)\b/,
     },
     {
       locale: "en",
       pattern:
-        /\b(?:complaint|complaints|food poisoning|poisoned|got sick|became ill|ill after (?:eating|dinner|lunch)|bad food|refund|chargeback|wrong charge|billing error|incorrect charge)\b/,
+        /\b(?:complaints?|food poisoning|poisoned|got sick|became ill|ill after (?:eating|dinner|lunch)|bad food|refunds?|chargebacks?|wrong charges?|billing errors?|incorrect charges?)\b/,
     },
   ],
   sensitive_topics: [
     {
       locale: "es",
       pattern:
-        /\b(?:prensa|periodista|periodico|periodicos|proveedor|proveedores|vacante|vacantes|empleo|trabajo|curriculum|entrevista de trabajo|solicitud de empleo)\b/,
+        /\b(?:prensa|periodista|periodico|periodicos|proveedor|proveedores|vacante|vacantes|empleo|curriculum|entrevista de trabajo|solicitud de empleo|busco trabajo|buscando trabajo|buscar trabajo|quiero trabajar (?:aqui|con ustedes|en el restaurante)|aplicar (?:a|para) (?:un|una|el|la)?\s*(?:trabajo|empleo|vacante)|postularme (?:a|para) (?:un|una|el|la)?\s*(?:trabajo|empleo|vacante))\b/,
     },
     {
       locale: "en",
       pattern:
-        /\b(?:press|journalist|journalists|reporter|reporters|supplier|suppliers|vendor|vendors|hiring|job opening|job application|apply for a job|careers|resume|cv|employment)\b/,
+        /\b(?:journalist|journalists|reporter|reporters|press inquiry|press office|the press|supplier|suppliers|vendor|vendors|hiring|job opening|job application|job application|apply for (?:a|the)?\s*(?:job|position|role)|careers?|employment|send (?:my|your|a|an)?\s*(?:resume|cv)|attach (?:my|your|a|an)?\s*(?:resume|cv)|submit (?:my|your|a|an)?\s*(?:resume|cv))\b/,
     },
   ],
 };
-
 export function normalizeLockedSafetyText(raw: string): string {
   return raw
     .normalize("NFD")
@@ -145,6 +144,7 @@ export function normalizeLockedSafetyText(raw: string): string {
 }
 
 function matchLargeGroup(normalized: string): SupportedLocale | null {
+  const timeOrDateGuard = "(?!\\s*(?:de\\b|del\\b|a\\s+las\\b|am\\b|pm\\b|horas?\\b|minutos?\\b|dias?\\b|dollars?\\b|pesos?\\b))";
   const esRules: Array<{ pattern: RegExp; threshold: (n: number) => boolean }> = [
     {
       pattern:
@@ -157,7 +157,9 @@ function matchLargeGroup(normalized: string): SupportedLocale | null {
       threshold: (n) => n > 8,
     },
     {
-      pattern: /\b(?:mesa para|reserv(?:ar|a) para|somos)\s+(\d{1,3})\b/,
+      pattern: new RegExp(
+        `\\b(?:mesa para|reserv(?:ar|a) para|grupo de|somos)\\s+(\\d{1,3})${timeOrDateGuard}`,
+      ),
       threshold: (n) => n > 8,
     },
     {
@@ -173,7 +175,7 @@ function matchLargeGroup(normalized: string): SupportedLocale | null {
   const enRules: Array<{ pattern: RegExp; threshold: (n: number) => boolean }> = [
     {
       pattern:
-        /\b(?:more than|over)\s+(\d{1,3})\s*(?:people|guests|persons|adults)?\b/,
+        /\b(?:more than|over)\s+(\d{1,3})\s+(?:people|guests|persons|adults)\b/,
       threshold: (n) => n >= 8,
     },
     {
@@ -181,7 +183,9 @@ function matchLargeGroup(normalized: string): SupportedLocale | null {
       threshold: (n) => n > 8,
     },
     {
-      pattern: /\b(?:table|reservation|booking|dinner)\s+for\s+(\d{1,3})\b/,
+      pattern: new RegExp(
+        `\\b(?:table|reservation|booking|dinner)\\s+for\\s+(\\d{1,3})${timeOrDateGuard.replace("dollars?\\b|pesos?\\b", "oclock\\b|o'clock\\b|dollars?\\b|pesos?\\b")}`,
+      ),
       threshold: (n) => n > 8,
     },
     {
@@ -219,7 +223,6 @@ const ENGLISH_HINT_WORDS = new Set([
   "how",
   "my",
   "the",
-  "a",
   "an",
   "for",
   "to",

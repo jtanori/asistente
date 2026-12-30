@@ -412,7 +412,7 @@ async function runProcessor(
 
   const isDeclineOrEscalation = turn.answerType === "decline" || turn.explicitEscalation;
   const replyText =
-    !config.handoff.enabled && isDeclineOrEscalation
+    !config.handoff.enabled && isDeclineOrEscalation && !postSafety
       ? DECLINE_NO_HANDOFF[locale]
       : turn.reply.trim() ||
         (config.handoff.enabled ? FALLBACK_NO_HANDOFF[locale] : DECLINE_NO_HANDOFF[locale]);

@@ -928,6 +928,6 @@
   "preview.scenario.allergy": "Tengo alergia a los cacahuates, ¿qué puedo comer?",
   "preview.meta.safetyRule": "Regla de seguridad: {rule}",
   "assistant.safety.title": "Reglas de seguridad bloqueadas",
-  "assistant.safety.description": "Estas reglas se aplican siempre en el servidor y no se pueden desactivar en esta versión.",
+  "assistant.safety.description": "Estas reglas se aplican siempre en el servidor y no se pueden desactivar en esta versión. Si el traspaso a una persona está desactivado, el asistente responde con un rechazo de seguridad.",
   "assistant.safety.lockedBadge": "Bloqueada"
 }

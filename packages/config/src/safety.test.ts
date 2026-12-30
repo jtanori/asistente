@@ -42,6 +42,10 @@ describe("locked safety rules", () => {
       ruleId: "allergies",
       locale: "en",
     });
+    expect(matchLockedSafetyRule("I'm coeliac, is this safe?")).toEqual({
+      ruleId: "allergies",
+      locale: "en",
+    });
   });
 
   it("does not escalate vegetarian or vegan menu questions", () => {
@@ -68,6 +72,13 @@ describe("locked safety rules", () => {
       ruleId: "large_groups",
       locale: "en",
     });
+    expect(matchLockedSafetyRule("Mesa para 12")).toEqual({
+      ruleId: "large_groups",
+      locale: "es",
+    });
+    expect(matchLockedSafetyRule("Reserva para 10 de mayo")).toBeNull();
+    expect(matchLockedSafetyRule("A table for 9 pm for 2 people")).toBeNull();
+    expect(matchLockedSafetyRule("Is parking over 20 dollars?")).toBeNull();
   });
 
   it("matches private events, reservation changes, complaints and sensitive topics", () => {
@@ -83,11 +94,35 @@ describe("locked safety rules", () => {
       ruleId: "reservation_changes",
       locale: "es",
     });
+    expect(matchLockedSafetyRule("Necesito cancelar la reserva")).toEqual({
+      ruleId: "reservation_changes",
+      locale: "es",
+    });
     expect(matchLockedSafetyRule("Can I change my booking?")).toEqual({
       ruleId: "reservation_changes",
       locale: "en",
     });
+    expect(matchLockedSafetyRule("Can I cancel the reservation?")).toEqual({
+      ruleId: "reservation_changes",
+      locale: "en",
+    });
+    expect(matchLockedSafetyRule("Please cancel our booking")).toEqual({
+      ruleId: "reservation_changes",
+      locale: "en",
+    });
     expect(matchLockedSafetyRule("Quiero poner una queja")).toEqual({
+      ruleId: "complaints_safety",
+      locale: "es",
+    });
+    expect(matchLockedSafetyRule("Tengo varias quejas")).toEqual({
+      ruleId: "complaints_safety",
+      locale: "es",
+    });
+    expect(matchLockedSafetyRule("Quiero hacer unos reclamos")).toEqual({
+      ruleId: "complaints_safety",
+      locale: "es",
+    });
+    expect(matchLockedSafetyRule("¿Hacen reembolsos?")).toEqual({
       ruleId: "complaints_safety",
       locale: "es",
     });
@@ -103,6 +138,23 @@ describe("locked safety rules", () => {
       ruleId: "sensitive_topics",
       locale: "en",
     });
+    expect(matchLockedSafetyRule("Quiero aplicar a un trabajo")).toEqual({
+      ruleId: "sensitive_topics",
+      locale: "es",
+    });
+    expect(matchLockedSafetyRule("I want to apply for a job")).toEqual({
+      ruleId: "sensitive_topics",
+      locale: "en",
+    });
+  });
+
+  it("does not false-positive ambiguous words or Spanish prepositions", () => {
+    expect(matchLockedSafetyRule("Quiero catering a domicilio")).toEqual({
+      ruleId: "private_events",
+      locale: "es",
+    });
+    expect(matchLockedSafetyRule("Can we resume the booking?")).toBeNull();
+    expect(matchLockedSafetyRule("Salgo del trabajo a las 7, mesa para 2")).toBeNull();
   });
 
   it("returns null for ordinary menu and hours questions", () => {

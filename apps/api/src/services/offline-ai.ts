@@ -47,20 +47,21 @@ function detectLocale(text: string): SupportedLocale {
 
 function extractLead(text: string): LeadDraft | undefined {
   const draft: LeadDraft = {};
+  const normalized = normalize(text);
 
-  const name = text.match(/me llamo ([a-záéíóúñ ]{2,40})/);
+  const name = normalized.match(/me llamo ([a-z ]{2,40})/);
   if (name?.[1]) draft.name = name[1].trim();
 
-  const party = text.match(/(\d+) (personas|adultos|gente|people|adults)/);
+  const party = normalized.match(/(\d+) (personas|adultos|gente|people|adults)/);
   if (party?.[1]) draft.partySize = Number(party[1]);
 
-  const date = text.match(/(\d{4}-\d{2}-\d{2}|\d{1,2} de [a-z]+)/);
+  const date = normalized.match(/(\d{4}-\d{2}-\d{2}|\d{1,2} de [a-z]+)/);
   if (date?.[1]) draft.date = date[1];
 
-  const time = text.match(/\b(?:a las|at)\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)/);
-  if (time?.[1]) draft.time = time[1].trim();
+  const time = text.match(/\b(?:a\s+las|at)\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)/i);
+  if (time?.[1]) draft.time = time[1].trim().toLowerCase();
 
-  const area = text.match(/\b(terraza|interior|salon|barra|bar|terraza|patio|privado|private room|terrace|indoor)\b/);
+  const area = normalized.match(/\b(terraza|interior|salon|barra|bar|patio|privado|private room|terrace|indoor)\b/);
   if (area?.[1]) draft.area = area[1].trim();
 
   return Object.keys(draft).length > 0 ? draft : undefined;
@@ -82,7 +83,7 @@ export function offlineClassify(text: string): OfflineClassification {
   const complaint = /(queja|reclamo|problema|defectu|roto|angry|enojad|complaint|broken)/.test(
     normalized,
   );
-  const booking = /(reserva|reservar|booking|disponibilidad|available|alojamiento)/.test(normalized);
+  const booking = /(reserva|reservar|book(?:ing)?|disponibilidad|available|alojamiento)/.test(normalized);
   const service = /(precio|cuanto cuesta|cost|price|incluye|servicio|tour|pesca|kayak|charters?)\b/.test(
     normalized,
   );
@@ -100,7 +101,7 @@ export function offlineClassify(text: string): OfflineClassification {
   else if (greeting) intent = "greeting";
 
   const isLead = intent === "booking_request" || intent === "service_inquiry";
-  const lead = isLead ? extractLead(normalized) : undefined;
+  const lead = isLead ? extractLead(text) : undefined;
 
   return {
     language,

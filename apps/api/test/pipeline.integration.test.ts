@@ -518,6 +518,28 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("message pipeline (integration)"
     expect(handoffRows).toHaveLength(0);
   });
 
+  it("post-LLM large group override keeps the safety reply when handoff is disabled", async () => {
+    const phone = "+521555000022";
+    turnOverride = {
+      isLead: true,
+      lead: { name: "Ana", service: "Cena", date: "2026-12-30", partySize: 10 },
+      answerType: "knowledge",
+      needsHuman: false,
+      handoffReason: null,
+      reply: "Mesa confirmada",
+    };
+    await processInbound(deps, {
+      providerMessageId: "wamid.SAFETY.4",
+      phoneNumberId: CHANNEL,
+      from: phone,
+      text: "Quiero una reserva especial",
+      timestamp: Math.floor(Date.now() / 1000),
+    });
+    expect(turnInputs).toHaveLength(1);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.body).toBe(SAFETY_NO_HANDOFF_NOTICE.es);
+  });
+
   it("post-LLM large group capture is overridden by locked safety and does not persist a lead", async () => {
     const restore = await enableHandoff();
     try {

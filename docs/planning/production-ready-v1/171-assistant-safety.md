@@ -45,4 +45,5 @@ Shared safety contract in `@ab/config`; server enforcement in the API pipeline a
 
 ## Verification
 - Local: package typechecks/tests for config/core/ai, API/dashboard typecheck/unit, i18n check, ESLint, `git diff --check`; integration/E2E full gate in CI.
+- Round 1 review fixes: preserved post-LLM safety copy with handoff disabled, punctuation-preserving offline time extraction, qualified rule copy, broader ES/EN wording coverage and constrained false-positive rules.
 - CI: full gate pending PR creation.
