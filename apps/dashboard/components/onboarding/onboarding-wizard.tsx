@@ -58,7 +58,7 @@ import {
 } from "@/lib/config-model";
 import type { MessageKey, Translator } from "@/lib/i18n";
 import { POLICY_FIELDS } from "@/lib/policy-fields";
-import { WEEKDAY_LABELS } from "@/lib/schedule-labels";
+import { WEEKDAY_LABELS, packHoursLabel } from "@/lib/schedule-labels";
 import { clearAllKnowledgeDrafts } from "@/lib/knowledge-draft";
 import { hardNavigate } from "@/lib/navigation";
 import {
@@ -433,8 +433,6 @@ function ScheduleStep({
   t: Translator;
 }) {
   const hours = ensurePackHours(config);
-  const pack = getVerticalPack(config.business.verticalId);
-  const labelByKey = new Map(pack.hoursBlocks.map((block) => [block.key, block.label]));
   const reservations = config.policies?.reservations;
   return (
     <div className="grid gap-4">
@@ -448,8 +446,11 @@ function ScheduleStep({
       <SectionCard title={t("onboarding.schedule.blocks")}>
         <div className="grid gap-3">
           {hours.blocks.map((block, index) => {
-            const blockLabel = labelByKey.get(block.key);
-            const label = blockLabel ? blockLabel[locale] : block.key;
+            const label = packHoursLabel(
+              config.business.verticalId,
+              block.key,
+              locale,
+            );
             return (
               <div
                 key={block.key}

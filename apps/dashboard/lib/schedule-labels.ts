@@ -16,6 +16,10 @@ export const WEEKDAY_LABELS: ReadonlyArray<{
   { key: "sun", labels: { es: "D", en: "S" }, fullLabels: { es: "Domingo", en: "Sunday" } },
 ];
 
+const FALLBACK_BLOCK_LABELS: Record<string, Record<ScheduleLocale, string>> = {
+  hours: { es: "Horario", en: "Hours" },
+};
+
 export function packHoursLabel(
   verticalId: VerticalId,
   blockKey: string,
@@ -24,5 +28,6 @@ export function packHoursLabel(
   const block = getVerticalPack(verticalId).hoursBlocks.find(
     (entry) => entry.key === blockKey,
   );
-  return block ? block.label[locale] : blockKey;
+  if (block) return block.label[locale];
+  return FALLBACK_BLOCK_LABELS[blockKey]?.[locale] ?? (locale === "es" ? "Bloque horario" : "Schedule block");
 }
