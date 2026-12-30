@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useOptimistic, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTenantTimezone } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
@@ -9,6 +9,7 @@ import { PageLayout } from "@/components/acme/page";
 import { ApiError, api, messageFromBody } from "@/lib/api";
 import { formatDateTime, formatNumber, intentLabel, LEAD_STATUS_OPTIONS } from "@/lib/format";
 import { formatLeadPayload, inboxHref } from "@/lib/inbox";
+import { applyOptimisticLeadUpdate } from "@/lib/lead-optimistic";
 import type { Translator } from "@/lib/i18n";
 import type { ConversationListItem, Lead } from "@/lib/types";
 
@@ -39,6 +40,12 @@ export function LeadsScreen() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const [optimisticLeads, addOptimisticLead] = useOptimistic(
+    leads ?? [],
+    applyOptimisticLeadUpdate,
+  );
+  const displayLeads = leads ? optimisticLeads : null;
+  const pendingLeadIdRef = useRef<string | null>(null);
   const leadsSeq = useRef(0);
   const conversationsSeq = useRef(0);
 
@@ -109,7 +116,8 @@ export function LeadsScreen() {
     };
   }, [loadConversations]);
 
-  const selectedLead = leads?.find((lead) => lead.id === selectedLeadId) ?? null;
+  const selectedLead =
+    displayLeads?.find((lead) => lead.id === selectedLeadId) ?? null;
 
   function retryLeads() {
     setLoading(true);
@@ -122,53 +130,69 @@ export function LeadsScreen() {
     loadConversations();
   }
 
-  async function changeStatus(leadId: string, status: string) {
+  function changeStatus(leadId: string, status: string) {
+    if (pendingLeadIdRef.current !== null) return;
+    pendingLeadIdRef.current = leadId;
     setPendingLeadId(leadId);
     setActionError(null);
     setNotice(null);
-    try {
-      await api(`leads/${leadId}`, { method: "PATCH", body: { status } });
-      await loadLeads();
-      setNotice(t("context.notice.updated"));
-    } catch (cause) {
-      const fallback = t("context.error.status");
-      setActionError(
-        cause instanceof ApiError && cause.status >= 500
-          ? fallback
-          : messageFromBody(cause, fallback),
-      );
-    } finally {
-      setPendingLeadId(null);
-    }
+    startTransition(async () => {
+      addOptimisticLead({ leadId, status });
+      try {
+        await api(`leads/${leadId}`, { method: "PATCH", body: { status } });
+        await loadLeads();
+        setNotice(t("context.notice.updated"));
+      } catch (cause) {
+        const fallback = t("context.error.status");
+        setActionError(
+          cause instanceof ApiError && cause.status >= 500
+            ? fallback
+            : messageFromBody(cause, fallback),
+        );
+      } finally {
+        pendingLeadIdRef.current = null;
+        setPendingLeadId(null);
+      }
+    });
   }
 
-  async function performAction(
+  function performAction(
     leadId: string,
     action: "confirm" | "propose_time" | "decline",
     time?: string,
   ) {
+    if (pendingLeadIdRef.current !== null) return;
+    pendingLeadIdRef.current = leadId;
     setPendingLeadId(leadId);
     setActionError(null);
     setNotice(null);
-    try {
-      await api(`leads/${leadId}`, {
-        method: "PATCH",
-        body: { action, ...(time ? { proposedTime: time } : {}) },
+    startTransition(async () => {
+      addOptimisticLead({
+        leadId,
+        action,
+        ...(time ? { proposedTime: time } : {}),
       });
-      await loadLeads();
-      setProposeLeadId(null);
-      setProposedTime("");
-      setNotice(t("context.notice.updated"));
-    } catch (cause) {
-      const fallback = t("context.error.status");
-      setActionError(
-        cause instanceof ApiError && cause.status >= 500
-          ? fallback
-          : messageFromBody(cause, fallback),
-      );
-    } finally {
-      setPendingLeadId(null);
-    }
+      try {
+        await api(`leads/${leadId}`, {
+          method: "PATCH",
+          body: { action, ...(time ? { proposedTime: time } : {}) },
+        });
+        await loadLeads();
+        setProposeLeadId(null);
+        setProposedTime("");
+        setNotice(t("context.notice.updated"));
+      } catch (cause) {
+        const fallback = t("context.error.status");
+        setActionError(
+          cause instanceof ApiError && cause.status >= 500
+            ? fallback
+            : messageFromBody(cause, fallback),
+        );
+      } finally {
+        pendingLeadIdRef.current = null;
+        setPendingLeadId(null);
+      }
+    });
   }
 
   function isComplete(lead: Lead): boolean {
@@ -194,10 +218,10 @@ export function LeadsScreen() {
     }
   }
 
-  const leadsDescription = leads
-    ? leads.length === 1
-      ? t("clients.countOne", { count: formatNumber(leads.length, locale) })
-      : t("clients.countMany", { count: formatNumber(leads.length, locale) })
+  const leadsDescription = displayLeads
+    ? displayLeads.length === 1
+      ? t("clients.countOne", { count: formatNumber(displayLeads.length, locale) })
+      : t("clients.countMany", { count: formatNumber(displayLeads.length, locale) })
     : "—";
 
   return (
@@ -236,14 +260,14 @@ export function LeadsScreen() {
 
       {loading && !leads ? <LoadingState label={t("clients.loading")} /> : null}
 
-      {leads && leads.length === 0 ? (
+      {displayLeads && displayLeads.length === 0 ? (
         <EmptyState description={t("clients.empty")} />
       ) : null}
 
-      {leads && leads.length > 0 && viewMode === "board" ? (
+      {displayLeads && displayLeads.length > 0 && viewMode === "board" ? (
         <div className="clients-board" role="tabpanel" aria-label={t("clients.view.board")}>
           {LEAD_STATUS_OPTIONS.map((option) => {
-            const column = leads.filter((lead) => lead.status === option.value);
+            const column = displayLeads.filter((lead) => lead.status === option.value);
             return (
               <section className="client-column" key={option.value} aria-label={t(option.labelKey)}>
                 <h2 className="section-title flush">
@@ -273,14 +297,14 @@ export function LeadsScreen() {
         </div>
       ) : null}
 
-      {leads && leads.length > 0 && viewMode === "list" ? (
+      {displayLeads && displayLeads.length > 0 && viewMode === "list" ? (
         <div className="clients-layout" data-has-detail={selectedLead ? "true" : "false"}>
           <div className="clients-list-column">
-          {leads.some(isComplete) ? (
+          {displayLeads.some(isComplete) ? (
             <section aria-label={t("clients.completeRequests")}>
               <h2 className="section-title flush">{t("clients.completeRequests")}</h2>
               <ul className="clients-list">
-            {leads.filter(isComplete).map((lead) => {
+            {displayLeads.filter(isComplete).map((lead) => {
               const name = leadName(lead, t);
               const hasConversation = Boolean(matchingConversation(lead));
               const intent =
@@ -311,7 +335,7 @@ export function LeadsScreen() {
                     className="select select-status"
                     aria-label={t("clients.statusAria", { name })}
                     value={lead.status}
-                    disabled={pendingLeadId === lead.id}
+                    disabled={pendingLeadId !== null}
                     onChange={(event) => changeStatus(lead.id, event.target.value)}
                   >
                     {LEAD_STATUS_OPTIONS.map((option) => (
@@ -326,11 +350,11 @@ export function LeadsScreen() {
           </ul>
             </section>
           ) : null}
-          {leads.some((lead) => !isComplete(lead)) ? (
+          {displayLeads.some((lead) => !isComplete(lead)) ? (
             <section aria-label={t("clients.incompleteRequests")}>
               <h2 className="section-title flush">{t("clients.incompleteRequests")}</h2>
               <ul className="clients-list clients-list-incomplete">
-                {leads.filter((lead) => !isComplete(lead)).map((lead) => {
+                {displayLeads.filter((lead) => !isComplete(lead)).map((lead) => {
                   const name = leadName(lead, t);
                   const hasConversation = Boolean(matchingConversation(lead));
                   const intent =
@@ -362,7 +386,7 @@ export function LeadsScreen() {
                         className="select select-status"
                         aria-label={t("clients.statusAria", { name })}
                         value={lead.status}
-                        disabled={pendingLeadId === lead.id}
+                        disabled={pendingLeadId !== null}
                         onChange={(event) => changeStatus(lead.id, event.target.value)}
                       >
                         {LEAD_STATUS_OPTIONS.map((option) => (
@@ -401,7 +425,7 @@ export function LeadsScreen() {
                     id="client-detail-status"
                     className="select select-status"
                     value={selectedLead.status}
-                    disabled={pendingLeadId === selectedLead.id}
+                    disabled={pendingLeadId !== null}
                     onChange={(event) => changeStatus(selectedLead.id, event.target.value)}
                   >
                     {LEAD_STATUS_OPTIONS.map((option) => (
@@ -431,13 +455,13 @@ export function LeadsScreen() {
                       {selectedLead.reservation.proposedTime ? <div><dt>{t("clients.reservation.proposedTime")}</dt><dd>{selectedLead.reservation.proposedTime}</dd></div> : null}
                     </dl>
                     <div className="row action-row">
-                      <button type="button" className="btn btn-primary" disabled={pendingLeadId === selectedLead.id} onClick={() => void performAction(selectedLead.id, "confirm")}>
+                      <button type="button" className="btn btn-primary" disabled={pendingLeadId !== null} onClick={() => void performAction(selectedLead.id, "confirm")}>
                         {t("clients.action.confirm")}
                       </button>
-                      <button type="button" className="btn btn-secondary" disabled={pendingLeadId === selectedLead.id} onClick={() => { setProposeLeadId(selectedLead.id); setProposedTime(""); }}>
+                      <button type="button" className="btn btn-secondary" disabled={pendingLeadId !== null} onClick={() => { setProposeLeadId(selectedLead.id); setProposedTime(""); }}>
                         {t("clients.action.proposeTime")}
                       </button>
-                      <button type="button" className="btn-link" disabled={pendingLeadId === selectedLead.id} onClick={() => void performAction(selectedLead.id, "decline")}>
+                      <button type="button" className="btn-link" disabled={pendingLeadId !== null} onClick={() => void performAction(selectedLead.id, "decline")}>
                         {t("clients.action.decline")}
                       </button>
                     </div>
@@ -445,7 +469,7 @@ export function LeadsScreen() {
                       <div className="row">
                         <label className="label" htmlFor="proposed-time">{t("clients.reservation.proposedTime")}</label>
                         <input id="proposed-time" className="input" type="time" value={proposedTime} onChange={(event) => setProposedTime(event.target.value)} />
-                        <button type="button" className="btn btn-primary" disabled={!proposedTime || pendingLeadId === selectedLead.id} onClick={() => void performAction(selectedLead.id, "propose_time", proposedTime)}>
+                        <button type="button" className="btn btn-primary" disabled={!proposedTime || pendingLeadId !== null} onClick={() => void performAction(selectedLead.id, "propose_time", proposedTime)}>
                           {t("clients.action.sendProposal")}
                         </button>
                       </div>

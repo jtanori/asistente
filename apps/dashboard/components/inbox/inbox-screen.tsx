@@ -86,9 +86,9 @@ export function InboxScreen() {
       });
   }, [owner]);
 
-  const loadLeads = useCallback(() => {
+  const loadLeads = useCallback((): Promise<void> => {
     const seq = ++leadsSeq.current;
-    api<{ leads: Lead[] }>("leads")
+    return api<{ leads: Lead[] }>("leads")
       .then((data) => {
         if (seq !== leadsSeq.current) return;
         setLeads(data.leads);

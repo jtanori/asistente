@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useOptimistic, useRef, useState } from "react";
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useTenantTimezone } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
@@ -8,6 +8,7 @@ import { EmptyState, ErrorState, InlineNotice, LoadingState } from "@/components
 import { ApiError, api, messageFromBody } from "@/lib/api";
 import { formatDateTime, LEAD_STATUS_OPTIONS, OWNER_DOT_CLASS, ownerLabel } from "@/lib/format";
 import { formatLeadPayload, leadsForPhone } from "@/lib/inbox";
+import { applyOptimisticLeadUpdate } from "@/lib/lead-optimistic";
 import type { ConversationDetail, Lead } from "@/lib/types";
 
 interface ContextPanelProps {
@@ -32,27 +33,40 @@ export function ContextPanel({
   const [pendingLeadId, setPendingLeadId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const pendingLeadIdRef = useRef<string | null>(null);
+  const [optimisticLeads, addOptimisticLead] = useOptimistic(
+    leads ?? [],
+    applyOptimisticLeadUpdate,
+  );
 
-  const matchedLeads = leads ? leadsForPhone(leads, conversation.phone).slice(0, 3) : [];
+  const matchedLeads = leads
+    ? leadsForPhone(optimisticLeads, conversation.phone).slice(0, 3)
+    : [];
 
-  async function changeLeadStatus(leadId: string, status: string) {
+  function changeLeadStatus(leadId: string, status: string) {
+    if (pendingLeadIdRef.current !== null) return;
+    pendingLeadIdRef.current = leadId;
     setPendingLeadId(leadId);
     setActionError(null);
     setNotice(null);
-    try {
-      await api(`leads/${leadId}`, { method: "PATCH", body: { status } });
-      await onLeadUpdated();
-      setNotice(t("context.notice.updated"));
-    } catch (cause) {
-      const fallback = t("context.error.status");
-      setActionError(
-        cause instanceof ApiError && cause.status >= 500
-          ? fallback
-          : messageFromBody(cause, fallback),
-      );
-    } finally {
-      setPendingLeadId(null);
-    }
+    startTransition(async () => {
+      addOptimisticLead({ leadId, status });
+      try {
+        await api(`leads/${leadId}`, { method: "PATCH", body: { status } });
+        await onLeadUpdated();
+        setNotice(t("context.notice.updated"));
+      } catch (cause) {
+        const fallback = t("context.error.status");
+        setActionError(
+          cause instanceof ApiError && cause.status >= 500
+            ? fallback
+            : messageFromBody(cause, fallback),
+        );
+      } finally {
+        pendingLeadIdRef.current = null;
+        setPendingLeadId(null);
+      }
+    });
   }
 
   return (
@@ -124,7 +138,7 @@ export function ContextPanel({
                       : t("context.statusAriaIndexed", { index: index + 1 })
                   }
                   value={lead.status}
-                  disabled={pendingLeadId === lead.id}
+                  disabled={pendingLeadId !== null}
                   onChange={(event) => changeLeadStatus(lead.id, event.target.value)}
                 >
                   {LEAD_STATUS_OPTIONS.map((option) => (
