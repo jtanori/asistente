@@ -8,6 +8,7 @@ export {
   modules,
   tenantModules,
   knowledgeItems,
+  catalogItems,
   contacts,
   conversations,
   messages,

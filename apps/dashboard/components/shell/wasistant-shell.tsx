@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useAppShell } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -57,6 +56,11 @@ const SETTINGS_DESTINATION: ShellDestination = {
   labelKey: "settings.title",
   icon: Settings,
 };
+const CATALOG_DESTINATION: ShellDestination = {
+  href: "/catalog",
+  labelKey: "nav.catalog",
+  icon: UtensilsCrossed,
+};
 const HELP_DESTINATION: ShellDestination = {
   href: "/help",
   labelKey: "nav.help",
@@ -80,9 +84,12 @@ export function WasistantShell({
   const { user, loading, error, refresh } = useAppShell();
   const wordmark = user?.tenantName?.trim() || "Wasistant";
   const activeDestination =
-    [...PRIMARY_DESTINATIONS, HELP_DESTINATION, SETTINGS_DESTINATION].find(
-      (destination) => isActive(pathname, destination.href),
-    ) ?? null;
+    [
+      ...PRIMARY_DESTINATIONS,
+      CATALOG_DESTINATION,
+      HELP_DESTINATION,
+      SETTINGS_DESTINATION,
+    ].find((destination) => isActive(pathname, destination.href)) ?? null;
 
   return (
     <SidebarProvider defaultOpen={defaultOpen}>
@@ -205,21 +212,20 @@ export function WasistantShell({
                 </SidebarMenuItem>
                 <SidebarMenuItem>
                   <SidebarMenuButton
-                    type="button"
-                    disabled
-                    tooltip={`${t("nav.catalog")} · ${t("onboarding.status.unavailable")}`}
-                    className="cursor-not-allowed opacity-60"
+                    asChild
+                    isActive={isActive(pathname, "/catalog")}
+                    tooltip={t("nav.catalog")}
                   >
-                    <UtensilsCrossed aria-hidden="true" />
-                    <span className="truncate group-data-[state=collapsed]:hidden">
-                      {t("nav.catalog")}
-                    </span>
-                    <Badge
-                      variant="outline"
-                      className="ml-auto rounded-md group-data-[state=collapsed]:hidden"
+                    <Link
+                      href="/catalog"
+                      aria-current={isActive(pathname, "/catalog") ? "page" : undefined}
+                      className="flex items-center gap-2"
                     >
-                      {t("onboarding.status.unavailable")}
-                    </Badge>
+                      <UtensilsCrossed aria-hidden="true" />
+                      <span className="truncate group-data-[state=collapsed]:hidden">
+                        {t("nav.catalog")}
+                      </span>
+                    </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
                 <SidebarMenuItem>

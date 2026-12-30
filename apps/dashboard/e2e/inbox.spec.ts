@@ -390,7 +390,10 @@ test("shell shows real tenant, final destinations and compact account menu", asy
     "/knowledge",
   );
   await expect(nav.getByRole("link", { name: "Asistente" })).toBeVisible();
-  await expect(nav.getByRole("button", { name: /Menú/ })).toBeDisabled();
+  await expect(nav.getByRole("link", { name: "Catálogo" })).toHaveAttribute(
+    "href",
+    "/catalog",
+  );
   await expect(page.getByRole("link", { name: "Conversaciones" })).toHaveCount(0);
 
   await page.getByRole("button", { name: /Cuenta/ }).click();
