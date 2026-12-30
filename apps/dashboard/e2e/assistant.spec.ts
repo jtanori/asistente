@@ -632,7 +632,7 @@ test("knowledge list filters/search and restores archived questions as drafts", 
   await expect(page.getByText("Mostrando 1 pregunta(s)")).toBeVisible();
   const archivedRow = page.getByRole("row", { name: /¿Rentan sillas de ruedas\?/ });
   await expect(archivedRow).toBeVisible();
-  await expect(archivedRow.getByText("Archivado")).toBeVisible();
+  await expect(archivedRow.getByText("Archivada")).toBeVisible();
   await archivedRow.getByRole("button", { name: "Restaurar" }).click();
   await expect(page.getByRole("status")).toContainText("Pregunta restaurada como borrador.");
   await expect
