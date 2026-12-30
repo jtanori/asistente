@@ -31,7 +31,7 @@ const ME = {
 const SETTINGS = {
   published: {
     schemaVersion: 1,
-    business: { name: "Casa Prueba" },
+    business: { name: "Casa Prueba" } as { name: string; verticalId?: string },
     assistant: { enabled: true, autoReplyEnabled: true },
     modules: { leadCapture: true, humanHandoff: false, vacationRental: true },
   },
