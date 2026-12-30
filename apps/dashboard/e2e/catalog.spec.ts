@@ -264,7 +264,7 @@ test("catalog recovers from load errors and supports create, edit and delete", a
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Agregar platillo" }).first().click();
-  await page.getByLabel("Nombre", { exact: true }).fill("Tacos al pastor");
+  await page.getByLabel(/^Nombre\b/).fill("Tacos al pastor");
   await page.getByLabel("Categoría").fill("mains");
   await page.getByLabel("Precio").fill("125.50");
   await page.getByLabel("Periodo de servicio").selectOption("dinner");
@@ -320,7 +320,7 @@ test("catalog validates prices and surfaces API validation errors", async ({ pag
   await expect(page.getByRole("heading", { name: "Menú" })).toBeVisible();
 
   await page.getByRole("button", { name: "Agregar platillo" }).first().click();
-  await page.getByLabel("Nombre", { exact: true }).fill("Sopa");
+  await page.getByLabel(/^Nombre\b/).fill("Sopa");
   await page.getByLabel("Categoría").fill("starters");
   await page.getByLabel("Precio").fill("-5");
   await page.getByRole("button", { name: "Guardar" }).click();
