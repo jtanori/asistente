@@ -16,10 +16,12 @@ export function PreviewSheet({
   open,
   onOpenChange,
   trigger,
+  assistantHref = "/assistant",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   trigger: ReactElement;
+  assistantHref?: string;
 }) {
   const { t } = useI18n();
 
@@ -35,7 +37,12 @@ export function PreviewSheet({
           <SheetTitle>{t("preview.title")}</SheetTitle>
           <SheetDescription>{t("preview.subtitle")}</SheetDescription>
         </SheetHeader>
-        <PreviewTab embedded hideSubtitle variant="acme" />
+        <PreviewTab
+          embedded
+          hideSubtitle
+          variant="acme"
+          assistantHref={assistantHref}
+        />
       </SheetContent>
     </Sheet>
   );

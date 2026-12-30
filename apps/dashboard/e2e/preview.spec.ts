@@ -256,7 +256,9 @@ test("preview tab sends questions with history, shows metadata and resets", asyn
     dialog.getByText("Simulación local: no se envía por WhatsApp ni se guarda la conversación."),
   ).toBeVisible();
   await expect(
-    dialog.getByText("Para probar cambios sin guardar, guarda primero un borrador en Asistente."),
+    dialog.getByText(
+      "La prueba usa solo la configuración guardada (borrador guardado o publicada). Los cambios sin guardar no se incluyen; para probarlos, guarda primero un borrador en Asistente.",
+    ),
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Hola", exact: true }).click();
@@ -595,4 +597,34 @@ test("preview shows pack-aware quick scenarios and locked safety examples", asyn
   const largeGroup = "Quiero reservar para 10 personas mañana a las 8";
   await page.getByRole("button", { name: largeGroup }).click();
   await expect(page.getByLabel("Pregunta de prueba")).toHaveValue(largeGroup);
+});
+
+
+test("preview states saved config source before first message and links to Assistant editor", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.settings.published = {
+    ...state.settings.published,
+    business: { name: "Casa Prueba", verticalId: "restaurant" },
+  };
+  await mockApi(page, state);
+  await openPreviewRoute(page);
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Usando configuración publicada")).toBeVisible();
+  await expect(
+    dialog.getByText("El detalle de conocimiento se mostrará después de la primera prueba."),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("link", { name: "Ir a Asistente para editar o guardar un borrador" }),
+  ).toHaveAttribute("href", "/assistant?tab=personalidad");
+
+  state.settings.draft = { business: { name: "Casa Prueba" } };
+  state.settings.draftVersion = 3;
+  await page.reload();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(
+    page.getByRole("dialog").getByText("Probando borrador guardado v3 (no publicado)"),
+  ).toBeVisible();
 });

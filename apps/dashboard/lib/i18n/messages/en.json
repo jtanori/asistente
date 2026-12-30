@@ -384,7 +384,7 @@
   "preview.config.published": "Using published configuration",
   "preview.config.knowledge": "Knowledge: {published} published · {draft} drafts",
   "preview.config.unknown": "It will test the saved draft configuration, or the published one if there is no draft.",
-  "preview.config.hint": "To test unsaved changes, save a draft in Assistant first.",
+  "preview.config.hint": "Preview uses only saved configuration (saved draft or published). Unsaved changes are not included; to test them, save a draft in Assistant first.",
   "preview.config.draftNotice": "The test includes knowledge drafts; they are not used in production until published.",
   "preview.empty": "Write a question or try one of these examples.",
   "preview.aria.thread": "Test conversation",
@@ -1047,5 +1047,7 @@
   "preview.scenario.unknown": "Do you offer airport transportation?",
   "preview.scenario.largeGroup": "I’d like to reserve for 10 people tomorrow at 8",
   "preview.scenario.complaint": "I want to file a complaint about an incorrect charge.",
-  "preview.scenario.reservationChange": "I need to change my reservation for another day."
+  "preview.scenario.reservationChange": "I need to change my reservation for another day.",
+  "preview.config.knowledgeAfterFirst": "Knowledge details will appear after the first preview.",
+  "preview.config.editInAssistant": "Go to Assistant to edit or save a draft"
 }
