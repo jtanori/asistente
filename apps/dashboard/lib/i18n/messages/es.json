@@ -1002,5 +1002,5 @@
   "openSource.project.secretWeaver.description": "Gestión de secretos de desarrollo basada en esquemas: valida, compara, sube y baja secretos desde un archivo declarativo.",
   "openSource.project.rustAdmin.description": "Framework de administración en Rust puro y WebAssembly con Leptos, Axum y componentes de estilo shadcn/ui.",
   "openSource.repository": "Ver en GitHub",
-  "openSource.repositoryLabel": "Repositorio de {name} en GitHub (se abre en una nueva pestaña)"
+  "openSource.repositoryLabel": "Ver en GitHub: repositorio de {name} (se abre en una nueva pestaña)"
 }

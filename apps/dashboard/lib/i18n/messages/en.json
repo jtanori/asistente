@@ -1002,5 +1002,5 @@
   "openSource.project.secretWeaver.description": "Schema-driven development secrets management: validate, diff, push and pull secrets from a declarative file.",
   "openSource.project.rustAdmin.description": "Pure-Rust, WebAssembly administration framework with Leptos, Axum and shadcn/ui-style components.",
   "openSource.repository": "View on GitHub",
-  "openSource.repositoryLabel": "{name} repository on GitHub (opens in a new tab)"
+  "openSource.repositoryLabel": "View on GitHub: {name} repository (opens in a new tab)"
 }

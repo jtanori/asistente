@@ -91,7 +91,7 @@ test("open-source landing renders English copy when locale is stored", async ({
     page.locator('[data-project="secretweaver"]').getByRole("link"),
   ).toHaveAttribute(
     "aria-label",
-    "SecretWeaver repository on GitHub (opens in a new tab)",
+    "View on GitHub: SecretWeaver repository (opens in a new tab)",
   );
 });
 
