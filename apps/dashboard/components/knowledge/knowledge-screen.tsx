@@ -40,7 +40,7 @@ const DAYS_OPTIONS: ReadonlyArray<{ value: string; label: MessageKey }> = [
   { value: "90", label: "knowledge.days.90" },
 ];
 
-type KnowledgeView = "questions" | "information" | "gaps";
+type KnowledgeView = "questions" | "translations" | "information" | "gaps";
 
 interface KnowledgeConflict {
   itemId: string;
@@ -248,7 +248,10 @@ export function KnowledgeScreen() {
 
   function changeView(next: KnowledgeView) {
     if (next === activeView) return;
-    if (activeView === "information" && next !== "information") {
+    if (
+      (activeView === "information" || activeView === "translations") &&
+      next !== activeView
+    ) {
       confirmDiscard(() => setActiveView(next));
       return;
     }
@@ -558,6 +561,17 @@ export function KnowledgeScreen() {
         </button>
         <button
           type="button"
+          id="knowledge-tab-translations"
+          role="tab"
+          aria-selected={activeView === "translations"}
+          aria-controls="knowledge-panel-translations"
+          className={`assistant-tab knowledge-tab${activeView === "translations" ? " active" : ""}`}
+          onClick={() => changeView("translations")}
+        >
+          {t("knowledge.tabs.translations")}
+        </button>
+        <button
+          type="button"
           id="knowledge-tab-gaps"
           role="tab"
           aria-selected={activeView === "gaps"}
@@ -824,10 +838,16 @@ export function KnowledgeScreen() {
               </>
             ) : null}
           </section>
-            <hr className="hairline flush" />
-            <hr className="hairline flush" />
-            <KnowledgePairEditor items={items} onChanged={loadItems} />
           </div>
+        </section>
+      ) : activeView === "translations" ? (
+        <section
+          id="knowledge-panel-translations"
+          role="tabpanel"
+          aria-labelledby="knowledge-tab-translations"
+          className="assistant-panel"
+        >
+          <KnowledgePairEditor items={items} onChanged={loadItems} />
         </section>
       ) : activeView === "information" ? (
         <section

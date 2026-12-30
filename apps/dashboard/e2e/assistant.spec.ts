@@ -550,8 +550,29 @@ test("knowledge route exposes active FAQ/gaps views and disabled upcoming sectio
   );
   const infoTab = tabs.getByRole("tab", { name: /Información y políticas/ });
   await expect(infoTab).toBeEnabled();
+  await expect(tabs.getByRole("tab", { name: "Traducciones ES/EN" })).toHaveAttribute(
+    "aria-selected",
+    "false",
+  );
+
+  await tabs.getByRole("tab", { name: "Traducciones ES/EN" }).click();
+  await expect(tabs.getByRole("tab", { name: "Traducciones ES/EN" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   await expect(page.getByRole("heading", { name: "Traducciones ES/EN" })).toBeVisible();
+  await expect(page.getByText("2 pares · 2 con traducción faltante")).toBeVisible();
   await expect(page.getByText("Falta una traducción").first()).toBeVisible();
+  const pairFilter = page.getByRole("group", { name: "Filtrar traducciones" });
+  await expect(pairFilter.getByRole("button", { name: "Solo faltantes" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await pairFilter.getByRole("button", { name: "Solo faltantes" }).click();
+  await expect(pairFilter.getByRole("button", { name: "Solo faltantes" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await expect(page.locator('a[href^="/asistente"]')).toHaveCount(0);
 
   await tabs.getByRole("tab", { name: "Por enseñar" }).click();

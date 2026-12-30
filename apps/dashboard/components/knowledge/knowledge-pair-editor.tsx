@@ -56,6 +56,7 @@ export function KnowledgePairEditor({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [issues, setIssues] = useState<ApiIssue[]>([]);
+  const [filter, setFilter] = useState<"all" | "missing">("all");
 
   const pairs = useMemo(() => {
     const map = new Map<
@@ -75,6 +76,12 @@ export function KnowledgePairEditor({
     }
     return Array.from(map.values());
   }, [items]);
+
+  const missingPairs = useMemo(
+    () => pairs.filter((pair) => !pair.es || !pair.en),
+    [pairs],
+  );
+  const visiblePairs = filter === "missing" ? missingPairs : pairs;
 
   const dirty =
     draft.esQuestion.trim() !== "" ||
@@ -232,8 +239,53 @@ export function KnowledgePairEditor({
         </div>
       ) : null}
 
+      <div className="row-between">
+        <p className="meta flush">
+          {items === null
+            ? t("common.loading")
+            : t("knowledge.pair.summary", {
+                pairs: pairs.length,
+                missing: missingPairs.length,
+              })}
+        </p>
+        {items !== null ? (
+          <div
+            className="row row-tight"
+            role="group"
+            aria-label={t("knowledge.pair.filterLabel")}
+          >
+            <button
+              type="button"
+              className={`btn ${filter === "all" ? "btn-primary" : "btn-secondary"}`}
+              aria-pressed={filter === "all"}
+              disabled={pending}
+              onClick={() => setFilter("all")}
+            >
+              {t("knowledge.pair.filter.all")}
+            </button>
+            <button
+              type="button"
+              className={`btn ${filter === "missing" ? "btn-primary" : "btn-secondary"}`}
+              aria-pressed={filter === "missing"}
+              disabled={pending}
+              onClick={() => setFilter("missing")}
+            >
+              {t("knowledge.pair.filter.missing")}
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      {items !== null && visiblePairs.length === 0 ? (
+        <p className="muted flush">
+          {pairs.length === 0
+            ? t("knowledge.pair.emptyAll")
+            : t("knowledge.pair.emptyMissing")}
+        </p>
+      ) : null}
+
       <ul className="knowledge-pair-list" aria-label={t("knowledge.pair.listAria")}>
-        {pairs.map((pair) => (
+        {visiblePairs.map((pair) => (
           <li className="knowledge-pair-card" key={pair.pairId}>
             <div className="row-between">
               <strong>{pair.es?.question ?? pair.en?.question ?? pair.category}</strong>
