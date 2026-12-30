@@ -66,6 +66,7 @@ interface SettingsMockState {
   lastPublishPost?: unknown;
   settingsFailRemaining?: number;
   meFailRemaining?: number;
+  healthFailRemaining?: number;
 }
 
 function initialState(): SettingsMockState {
@@ -113,7 +114,13 @@ async function mockApi(page: Page, state: SettingsMockState): Promise<void> {
         },
       });
     }
-    if (path === "dashboard/health") return json(200, state.health);
+    if (path === "dashboard/health") {
+      if ((state.healthFailRemaining ?? 0) > 0) {
+        state.healthFailRemaining = (state.healthFailRemaining ?? 0) - 1;
+        return json(503, {});
+      }
+      return json(200, state.health);
+    }
     if (path === "dashboard/summary") {
       return json(200, {
         openConversations: 0,
@@ -233,6 +240,23 @@ test("settings route renders all target sections with supported fields", async (
   await expect(
     integrations.getByLabel("URL de webhook para alertas (opcional)"),
   ).toBeVisible();
+  const capabilities = integrations.locator('[data-slot="integration-capabilities"]');
+  await expect(
+    capabilities.getByRole("heading", { name: "Capacidades de integración" }),
+  ).toBeVisible();
+  const whatsappCapability = capabilities.locator('[data-slot="capability-whatsapp"]');
+  await expect(whatsappCapability.getByText("Configurado y activo")).toBeVisible();
+  const webhookCapabilities = capabilities.locator('[data-slot="capability-webhooks"]');
+  await expect(webhookCapabilities.getByText("Sin configurar")).toHaveCount(3);
+  const futureCapabilities = capabilities.locator('[data-slot="capability-future"]');
+  await expect(futureCapabilities.getByText("Calendario y reservas en línea")).toBeVisible();
+  await expect(futureCapabilities.getByText("Pagos en línea")).toBeVisible();
+  await expect(
+    futureCapabilities
+      .locator('[data-slot^="capability-future-"]').getByText("Próximamente")
+  ).toHaveCount(2);
+  await expect(capabilities.getByRole("button")).toHaveCount(0);
+  await expect(capabilities.getByRole("link")).toHaveCount(0);
 
   const status = page.locator("#estado");
   await expect(status.getByRole("heading", { name: "Salud de conexión" })).toBeVisible();
@@ -284,6 +308,11 @@ test("whatsapp section reports inactive real channel health without a connect co
   const whatsapp = page.locator("#whatsapp");
   await expect(whatsapp.getByText("Inactivo", { exact: true })).toBeVisible();
   await expect(whatsapp.getByRole("button", { name: /conectar/i })).toHaveCount(0);
+  const capabilityWhatsapp = page.locator(
+    '#integraciones [data-slot="capability-whatsapp"]',
+  );
+  await expect(capabilityWhatsapp.getByText("Inactivo", { exact: true })).toBeVisible();
+  await expect(capabilityWhatsapp.getByRole("button")).toHaveCount(0);
   await expect(page.locator("#estado").getByText(/canal está inactivo/)).toBeVisible();
 });
 
@@ -319,6 +348,10 @@ test("settings saves draft, publishes and validates owner alerts and webhooks", 
   await page
     .getByLabel("URL de webhook para alertas (opcional)")
     .fill("https://hooks.example.test/alerts");
+  const configuredWebhooks = page.locator(
+    '#integraciones [data-slot="capability-webhooks"]',
+  );
+  await expect(configuredWebhooks.getByText("Configurado", { exact: true })).toHaveCount(3);
 
   await page.getByRole("button", { name: "Guardar borrador" }).click();
   await expect.poll(() => state.lastDraftPut).toBeTruthy();
@@ -644,4 +677,52 @@ test("settings warns when active handoff is missing its webhook", async ({ page 
     ),
   ).toBeVisible();
   await expect(integrations.getByLabel("URL del webhook de traspaso")).toHaveValue("");
+});
+
+test("settings validates business profile map URL and saves address, map and currency", async ({
+  page,
+}) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/settings");
+
+  const business = page.locator("#negocio");
+  await business.getByLabel("Enlace del mapa").fill("not-a-url");
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Enlace del mapa" }),
+  ).toBeVisible();
+  await expect(business.getByText(/URL válida/i)).toBeVisible();
+  expect(state.lastDraftPut).toBeUndefined();
+
+  await business.getByLabel("Dirección").fill("  Av. Principal 100  ");
+  await business.getByLabel("Enlace del mapa").fill("https://maps.example.com/casa");
+  await business.getByLabel("Moneda").selectOption("MXN");
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await expect.poll(() => state.lastDraftPut).toBeTruthy();
+  const draft = state.lastDraftPut as { config: Record<string, unknown> };
+  expect(draft.config.business).toMatchObject({
+    address: "Av. Principal 100",
+    mapsUrl: "https://maps.example.com/casa",
+    currency: "MXN",
+  });
+});
+
+test("settings integration capabilities recover from health errors with real status", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.healthFailRemaining = 1;
+  await mockApi(page, state);
+  await page.goto("/settings");
+
+  const capabilityWhatsapp = page.locator(
+    '#integraciones [data-slot="capability-whatsapp"]',
+  );
+  await expect(
+    capabilityWhatsapp.getByText("No se pudo verificar la salud del asistente"),
+  ).toBeVisible();
+  await capabilityWhatsapp.getByRole("button", { name: "Reintentar" }).click();
+  await expect(capabilityWhatsapp.getByText("Configurado y activo")).toBeVisible();
+  await expect(capabilityWhatsapp.getByRole("button", { name: /conectar/i })).toHaveCount(0);
 });

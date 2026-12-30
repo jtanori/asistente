@@ -929,5 +929,22 @@
   "preview.meta.safetyRule": "Safety rule: {rule}",
   "assistant.safety.title": "Locked safety rules",
   "assistant.safety.description": "These rules always run on the server and cannot be disabled in this version. If human handoff is disabled, the assistant replies with a safety refusal.",
-  "assistant.safety.lockedBadge": "Locked"
+  "assistant.safety.lockedBadge": "Locked",
+  "settings.capabilities.title": "Integration capabilities",
+  "settings.capabilities.description": "We only show real integrations. Future providers appear disabled with no simulated connect buttons.",
+  "settings.capabilities.whatsapp.title": "WhatsApp channel",
+  "settings.capabilities.whatsapp.description": "Real status of the channel configured with the Wasistant team; connection is not handled from this panel.",
+  "settings.capabilities.webhooks.title": "Configured webhooks",
+  "settings.capabilities.webhooks.description": "Status based on the URLs saved in this section.",
+  "settings.capabilities.webhook.handoff": "Handoff webhook",
+  "settings.capabilities.webhook.lead": "New-lead webhook",
+  "settings.capabilities.webhook.alert": "Alert webhook",
+  "settings.capabilities.configured": "Configured",
+  "settings.capabilities.notConfigured": "Not configured",
+  "settings.capabilities.futureTitle": "Coming soon",
+  "settings.capabilities.calendar.title": "Calendar and online reservations",
+  "settings.capabilities.calendar.description": "Calendar sync or real-time availability.",
+  "settings.capabilities.payments.title": "Online payments",
+  "settings.capabilities.payments.description": "Charges or deposits connected to payment providers.",
+  "settings.capabilities.comingSoon": "Coming soon"
 }
