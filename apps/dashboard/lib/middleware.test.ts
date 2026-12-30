@@ -26,8 +26,16 @@ afterEach(() => {
 });
 
 describe("dashboard middleware auth gate", () => {
-  it("allows public legal paths and trailing slashes without a session", async () => {
-    for (const path of ["/login", "/privacy-policy", "/terms", "/data-rights", "/terms/"]) {
+  it("allows public paths and trailing slashes without a session", async () => {
+    for (const path of [
+      "/login",
+      "/open-source",
+      "/open-source/",
+      "/privacy-policy",
+      "/terms",
+      "/data-rights",
+      "/terms/",
+    ]) {
       const response = await middleware(request(path));
       expect(response.status, path).toBe(200);
     }
@@ -121,7 +129,7 @@ describe("dashboard middleware onboarding gate", () => {
     }
   });
 
-  it("allows password change, settings prerequisite, help and public legal routes while locked", async () => {
+  it("allows password change, settings prerequisite, help and public routes while locked", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     for (const path of [
@@ -129,6 +137,7 @@ describe("dashboard middleware onboarding gate", () => {
       "/settings",
       "/help",
       "/catalog",
+      "/open-source",
       "/privacy-policy",
       "/terms",
       "/data-rights",

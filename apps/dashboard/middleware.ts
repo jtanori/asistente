@@ -18,9 +18,16 @@ const ONBOARDING_STATUS_TIMEOUT_MS = 1500;
  * Rutas accesibles sin sesión. Las páginas legales (/privacy-policy,
  * /terms, /data-rights) son públicas por requisito (LFPDPPP / aviso de
  * privacidad): un cliente final debe poder leerlas sin cuenta de operador.
+ * La landing pública /open-source también es accesible sin sesión.
  * Todo lo demás exige el cookie ab_token.
  */
-const PUBLIC_PATHS = new Set(["/login", "/privacy-policy", "/terms", "/data-rights"]);
+const PUBLIC_PATHS = new Set([
+  "/login",
+  "/open-source",
+  "/privacy-policy",
+  "/terms",
+  "/data-rights",
+]);
 
 async function isOnboardingLocked(token: string): Promise<boolean> {
   try {
