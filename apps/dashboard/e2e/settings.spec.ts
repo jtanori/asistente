@@ -444,6 +444,67 @@ test("settings saves draft, publishes and validates owner alerts and webhooks", 
   await expect(page.getByText(/Borrador v\d+ sin publicar/)).toHaveCount(0);
 });
 
+test("settings validation summary jumps to local fields and off-page destinations", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.settings.published = {
+    ...fullConfig(),
+    business: { ...fullConfig().business, verticalId: "restaurant" },
+  };
+  await mockApi(page, state);
+  await page.goto("/settings");
+
+  const business = page.locator("#negocio");
+  await business.getByLabel("Enlace del mapa").fill("not-a-url");
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  const localIssue = page
+    .getByRole("alert")
+    .filter({ hasText: "Enlace del mapa" })
+    .getByRole("button", { name: /Enlace del mapa/ });
+  await expect(localIssue).toBeVisible();
+  await localIssue.click();
+  await expect(business.getByLabel("Enlace del mapa")).toBeFocused();
+
+  await business.getByLabel("Enlace del mapa").fill("https://maps.example.com/casa");
+  await page.getByRole("button", { name: "Publicar" }).click();
+  const publishAlert = page.getByRole("alert").filter({ hasText: "Política de reservas" });
+  await expect(publishAlert).toBeVisible();
+  const offPageLink = publishAlert.getByRole("link", { name: /Política de reservas/ });
+  await expect(offPageLink).toHaveAttribute("href", "/knowledge?view=information");
+  await offPageLink.click();
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge?view=information`);
+});
+
+test("settings shows a read-only draft-vs-published section summary", async ({ page }) => {
+  const state = initialState();
+  state.settings.published = null;
+  state.settings.publishedVersion = null;
+  await mockApi(page, state);
+  await page.goto("/settings");
+
+  const summary = page.locator('[data-slot="settings-diff-summary"]');
+  await expect(summary).toBeVisible();
+  await expect(summary).toContainText("Aún no hay configuración publicada.");
+
+  state.settings.published = fullConfig();
+  state.settings.publishedVersion = 1;
+  await page.goto("/settings");
+  await expect(summary).toContainText("Sin cambios respecto a lo publicado.");
+
+  await page.getByLabel("Nombre del negocio").fill("Casa Nueva");
+  await expect(summary).toContainText("Negocio");
+  await expect(summary).not.toContainText("Casa Nueva");
+
+  await page.getByRole("button", { name: "Descartar", exact: true }).click();
+  await expect(summary).toContainText("Sin cambios respecto a lo publicado.");
+
+  await page.getByLabel("Nombre del negocio").fill("Casa Nueva");
+  await page.getByRole("button", { name: "Publicar" }).click();
+  await expect.poll(() => state.lastPublishPost).toBeTruthy();
+  await expect(summary).toContainText("Sin cambios respecto a lo publicado.");
+});
+
 test("owner alert requirements are summarized and enforced only on publish", async ({
   page,
 }) => {
