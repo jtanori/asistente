@@ -1744,3 +1744,142 @@ test("locked safety rules explain enforcement and link to Help without controls"
   await expect(page.getByRole("heading", { name: "Ayuda" })).toBeVisible();
   await expect(page.locator("#assistant")).toBeVisible();
 });
+
+test("knowledge duplicate warning requires explicit override and resets on edits", async ({
+  page,
+}) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/knowledge");
+
+  await page.getByLabel("Categoría").fill("Horarios");
+  await page.getByLabel("Pregunta", { exact: true }).fill("a que hora es el check-in");
+  await page.getByLabel("Respuesta aprobada").fill("A las 15:00.");
+  await page.getByRole("button", { name: "Guardar" }).click();
+
+  const warning = page
+    .getByRole("alert")
+    .filter({ hasText: "Posible pregunta duplicada" });
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText("¿A qué hora es el check-in?");
+  await expect(warning).toContainText("Publicada · Horarios");
+  expect(
+    state.knowledgeRequests.filter((entry) => entry.method === "POST"),
+  ).toHaveLength(0);
+
+  await warning.getByRole("button", { name: "Seguir editando" }).click();
+  await expect(warning).toHaveCount(0);
+  await expect(page.getByLabel("Pregunta", { exact: true })).toBeFocused();
+  await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue(
+    "a que hora es el check-in",
+  );
+
+  await page.getByLabel("Respuesta aprobada").fill("A las 16:00.");
+  await page.getByRole("button", { name: "Guardar" }).click();
+  const warningAgain = page
+    .getByRole("alert")
+    .filter({ hasText: "Posible pregunta duplicada" });
+  await expect(warningAgain).toBeVisible();
+  await warningAgain.getByRole("button", { name: "Guardar de todos modos" }).click();
+  await expect
+    .poll(
+      () =>
+        state.knowledgeRequests.filter((entry) => entry.method === "POST").length,
+    )
+    .toBe(1);
+  await expect(page.getByRole("status")).toContainText("Pregunta guardada");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Posible pregunta duplicada" }),
+  ).toHaveCount(0);
+});
+
+test("knowledge duplicate warning works in English and does not cross locales", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem("ab.ui.locale.v1", "en");
+  });
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/knowledge");
+
+  await page.getByLabel("Category").fill("Parking");
+  await selectRadixOption(page, "Language", "English");
+  await page.getByLabel("Question", { exact: true }).fill("IS PARKING INCLUDED?");
+  await page.getByLabel("Approved answer").fill("Yes, free.");
+  await page.getByRole("button", { name: "Save" }).click();
+
+  const warning = page
+    .getByRole("alert")
+    .filter({ hasText: "Possible duplicate question" });
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText("Is parking included?");
+  await expect(warning).toContainText("Draft · Parking");
+  expect(
+    state.knowledgeRequests.filter((entry) => entry.method === "POST"),
+  ).toHaveLength(0);
+
+  await warning.getByRole("button", { name: "Keep editing" }).click();
+  await expect(warning).toHaveCount(0);
+  await selectRadixOption(page, "Language", "Spanish");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect
+    .poll(
+      () =>
+        state.knowledgeRequests.filter((entry) => entry.method === "POST").length,
+    )
+    .toBe(1);
+  await expect(page.getByRole("status")).toContainText("Question saved");
+});
+
+test("knowledge validation summary focuses mapped fields and previews answers read-only", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  const state = initialState();
+  state.knowledgeValidationOnce = [
+    { path: "question", message: "Required" },
+    { path: "pairId", message: "Unknown" },
+  ];
+  await mockApi(page, state);
+  await page.goto("/knowledge");
+
+  const preview = page.locator('[data-slot="knowledge-answer-preview"]');
+  await expect(preview).toContainText("Vista previa de la respuesta");
+  await expect(preview).toContainText(
+    "Escribe una pregunta y una respuesta para ver la vista previa.",
+  );
+  await expect(preview.locator("button, input, textarea")).toHaveCount(0);
+
+  await page.getByLabel("Pregunta", { exact: true }).fill("<b>¿Hay kayaks?</b>");
+  await page
+    .getByLabel("Respuesta aprobada")
+    .fill("Sí, dos kayaks.\nIncluye remos.");
+  await expect(preview).toContainText("<b>¿Hay kayaks?</b>");
+  await expect(preview).toContainText("Sí, dos kayaks.");
+  await expect(preview).toContainText("Incluye remos.");
+  await expect(preview.locator("b")).toHaveCount(0);
+  await expect(preview).toContainText("Idioma: Español");
+
+  await page.getByRole("button", { name: "Guardar" }).click();
+  const alert = page.getByRole("alert").filter({ hasText: "question: Required" });
+  await expect(alert).toBeVisible();
+  await expect(
+    alert.getByRole("button", { name: "question: Required" }),
+  ).toBeVisible();
+  await expect(alert.getByText("pairId: Unknown")).toBeVisible();
+  await expect(alert.getByRole("button", { name: "pairId: Unknown" })).toHaveCount(0);
+
+  await alert.getByRole("button", { name: "question: Required" }).click();
+  const question = page.getByLabel("Pregunta", { exact: true });
+  await expect(question).toBeFocused();
+  await expect(question).toHaveAttribute("aria-invalid", "true");
+  await expect(question).toHaveAttribute("aria-describedby", "err-question");
+  await expect(page.locator("#err-question")).toHaveText("Required");
+  await expect(preview.locator("button, input, textarea")).toHaveCount(0);
+
+  const noOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  );
+  expect(noOverflow).toBe(true);
+});
