@@ -5,6 +5,7 @@ import { useI18n } from "@/components/i18n-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { TenantConfig } from "@/lib/config-model";
+import { whatsappHealthLabel } from "@/lib/health";
 
 /**
  * Read-only capability/status surface for Settings > Integraciones. It only
@@ -15,13 +16,12 @@ export function IntegrationCapabilities({ config }: { config: TenantConfig }) {
   const { t } = useI18n();
   const { health, loading, error, refresh } = useShellHealth();
 
-  const whatsappLabel = health
-    ? health.whatsapp.active
-      ? t("health.card.whatsapp.active")
-      : health.whatsapp.configured
-        ? t("health.card.whatsapp.inactive")
-        : t("health.card.whatsapp.none")
-    : null;
+  const whatsappLabel = health ? whatsappHealthLabel(health, t) : null;
+  const whatsappNextKey = health?.whatsapp.active
+    ? "settings.capabilities.whatsapp.nextActive"
+    : health?.whatsapp.configured
+      ? "settings.capabilities.whatsapp.nextInactive"
+      : "settings.capabilities.whatsapp.nextNotConfigured";
   const whatsappTone = health?.whatsapp.active
     ? "successSoft"
     : health?.whatsapp.configured
@@ -32,16 +32,19 @@ export function IntegrationCapabilities({ config }: { config: TenantConfig }) {
     {
       key: "handoff",
       label: t("settings.capabilities.webhook.handoff"),
+      description: t("settings.capabilities.webhook.handoffHelp"),
       configured: Boolean(config.handoff.notifyWebhookUrl?.trim()),
     },
     {
       key: "lead",
       label: t("settings.capabilities.webhook.lead"),
+      description: t("settings.capabilities.webhook.leadHelp"),
       configured: Boolean(config.notifications.leadWebhookUrl?.trim()),
     },
     {
       key: "alert",
       label: t("settings.capabilities.webhook.alert"),
+      description: t("settings.capabilities.webhook.alertHelp"),
       configured: Boolean(config.notifications.alertWebhookUrl?.trim()),
     },
   ] as const;
@@ -72,6 +75,11 @@ export function IntegrationCapabilities({ config }: { config: TenantConfig }) {
           <p className="text-xs text-muted-foreground">
             {t("settings.capabilities.whatsapp.description")}
           </p>
+          {health ? (
+            <p className="text-xs text-muted-foreground">
+              {t(whatsappNextKey)}
+            </p>
+          ) : null}
         </div>
         {health && whatsappLabel ? (
           <Badge variant={whatsappTone} className="rounded-md">{whatsappLabel}</Badge>
@@ -113,9 +121,14 @@ export function IntegrationCapabilities({ config }: { config: TenantConfig }) {
           {webhookRows.map((row) => (
             <li
               key={row.key}
-              className="flex flex-wrap items-center justify-between gap-2 text-xs"
+              className="flex flex-wrap items-start justify-between gap-2 text-xs"
             >
-              <span className="text-muted-foreground">{row.label}</span>
+              <div className="grid min-w-0 gap-0.5">
+                <span className="text-muted-foreground">{row.label}</span>
+                <span className="text-[11px] text-muted-foreground">
+                  {row.description}
+                </span>
+              </div>
               <Badge variant={row.configured ? "successSoft" : "outline"} className="rounded-md">
                 {row.configured
                   ? t("settings.capabilities.configured")
