@@ -14,6 +14,14 @@ import { cn } from "@/lib/utils";
 import { ApiError, api, messageFromBody } from "@/lib/api";
 import { formatDateTime, formatNumber, intentLabel, LEAD_STATUS_OPTIONS } from "@/lib/format";
 import { formatLeadPayload, inboxHref } from "@/lib/inbox";
+import {
+  EMPTY_LEAD_FILTERS,
+  filterLeads,
+  isLeadFilterActive,
+  type LeadCompletenessFilter,
+  type LeadFilters,
+  type LeadStatusFilter,
+} from "@/lib/lead-filters";
 import { applyOptimisticLeadUpdate } from "@/lib/lead-optimistic";
 import type { Translator } from "@/lib/i18n";
 import type { ConversationListItem, Lead } from "@/lib/types";
@@ -39,6 +47,7 @@ export function LeadsScreen() {
 
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "board">("list");
+  const [filters, setFilters] = useState<LeadFilters>({ ...EMPTY_LEAD_FILTERS });
   const [proposeLeadId, setProposeLeadId] = useState<string | null>(null);
   const [proposedTime, setProposedTime] = useState("");
   const [pendingLeadId, setPendingLeadId] = useState<string | null>(null);
@@ -223,11 +232,27 @@ export function LeadsScreen() {
     }
   }
 
+  const filteredLeads = displayLeads
+    ? filterLeads(displayLeads, filters, {
+        isComplete,
+        intentLabelFor: (intent) => intentLabel(intent, t),
+      })
+    : null;
+  const filtersActive = isLeadFilterActive(filters);
   const leadsDescription = displayLeads
-    ? displayLeads.length === 1
-      ? t("clients.countOne", { count: formatNumber(displayLeads.length, locale) })
-      : t("clients.countMany", { count: formatNumber(displayLeads.length, locale) })
+    ? filtersActive && filteredLeads
+      ? t("clients.filteredCount", {
+          shown: formatNumber(filteredLeads.length, locale),
+          total: formatNumber(displayLeads.length, locale),
+        })
+      : displayLeads.length === 1
+        ? t("clients.countOne", { count: formatNumber(displayLeads.length, locale) })
+        : t("clients.countMany", { count: formatNumber(displayLeads.length, locale) })
     : "—";
+
+  function resetLeadFilters() {
+    setFilters({ ...EMPTY_LEAD_FILTERS });
+  }
 
   return (
     <PageLayout
@@ -280,14 +305,126 @@ export function LeadsScreen() {
         <EmptyState description={t("clients.empty")} />
       ) : null}
 
-      {displayLeads && displayLeads.length > 0 && viewMode === "board" ? (
+      {displayLeads && displayLeads.length > 0 ? (
+        <div
+          role="group"
+          aria-label={t("clients.filters.aria")}
+          className="grid gap-3 rounded-xl border border-border bg-background/60 p-3"
+        >
+          <div className="grid gap-1.5">
+            <Label htmlFor="clients-filter-query">
+              {t("clients.filters.searchLabel")}
+            </Label>
+            <Input
+              id="clients-filter-query"
+              type="search"
+              value={filters.query}
+              placeholder={t("clients.filters.searchPlaceholder")}
+              onChange={(event) =>
+                setFilters((previous) => ({
+                  ...previous,
+                  query: event.target.value,
+                }))
+              }
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="clients-filter-status">
+                {t("clients.filters.statusLabel")}
+              </Label>
+              <SelectField
+                id="clients-filter-status"
+                value={filters.status}
+                options={[
+                  { value: "all", label: t("clients.filters.allStatuses") },
+                  ...LEAD_STATUS_OPTIONS.map((option) => ({
+                    value: option.value,
+                    label: t(option.labelKey),
+                  })),
+                ]}
+                onValueChange={(value) =>
+                  setFilters((previous) => ({
+                    ...previous,
+                    status: value as LeadStatusFilter,
+                  }))
+                }
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="clients-filter-completeness">
+                {t("clients.filters.completenessLabel")}
+              </Label>
+              <SelectField
+                id="clients-filter-completeness"
+                value={filters.completeness}
+                options={[
+                  { value: "all", label: t("clients.filters.completenessAll") },
+                  {
+                    value: "complete",
+                    label: t("clients.filters.completenessComplete"),
+                  },
+                  {
+                    value: "incomplete",
+                    label: t("clients.filters.completenessIncomplete"),
+                  },
+                ]}
+                onValueChange={(value) =>
+                  setFilters((previous) => ({
+                    ...previous,
+                    completeness: value as LeadCompletenessFilter,
+                  }))
+                }
+              />
+            </div>
+          </div>
+          {filtersActive ? (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                className="h-auto p-0"
+                onClick={resetLeadFilters}
+              >
+                {t("clients.filters.reset")}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {displayLeads &&
+      displayLeads.length > 0 &&
+      filteredLeads &&
+      filteredLeads.length === 0 ? (
+        <div className="grid gap-3 rounded-xl border border-dashed border-border p-6 text-center">
+          <p className="text-sm text-muted-foreground">
+            {t("clients.filters.emptyFiltered")}
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="mx-auto w-fit"
+            onClick={resetLeadFilters}
+          >
+            {t("clients.filters.reset")}
+          </Button>
+        </div>
+      ) : null}
+
+      {displayLeads &&
+      filteredLeads &&
+      filteredLeads.length > 0 &&
+      viewMode === "board" ? (
         <div
           className="grid gap-3 md:grid-cols-2 xl:grid-cols-4"
           role="tabpanel"
           aria-label={t("clients.view.board")}
         >
           {LEAD_STATUS_OPTIONS.map((option) => {
-            const column = displayLeads.filter((lead) => lead.status === option.value);
+            const column = filteredLeads.filter((lead) => lead.status === option.value);
             return (
               <section
                 className="grid content-start gap-2 rounded-xl border border-border bg-background/60 p-3"
@@ -329,17 +466,20 @@ export function LeadsScreen() {
         </div>
       ) : null}
 
-      {displayLeads && displayLeads.length > 0 && viewMode === "list" ? (
+      {displayLeads &&
+      filteredLeads &&
+      filteredLeads.length > 0 &&
+      viewMode === "list" ? (
         <div
           className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]"
           data-has-detail={selectedLead ? "true" : "false"}
         >
           <div className="grid min-w-0 gap-4">
-          {displayLeads.some(isComplete) ? (
+          {filteredLeads.some(isComplete) ? (
             <section className="grid gap-2" aria-label={t("clients.completeRequests")}>
               <h2 className="text-sm font-semibold">{t("clients.completeRequests")}</h2>
               <ul className="grid gap-2">
-            {displayLeads.filter(isComplete).map((lead) => {
+            {filteredLeads.filter(isComplete).map((lead) => {
               const name = leadName(lead, t);
               const hasConversation = Boolean(matchingConversation(lead));
               const intent =
@@ -395,11 +535,11 @@ export function LeadsScreen() {
               </ul>
             </section>
           ) : null}
-          {displayLeads.some((lead) => !isComplete(lead)) ? (
+          {filteredLeads.some((lead) => !isComplete(lead)) ? (
             <section className="grid gap-2" aria-label={t("clients.incompleteRequests")}>
               <h2 className="text-sm font-semibold">{t("clients.incompleteRequests")}</h2>
               <ul className="grid gap-2">
-                {displayLeads.filter((lead) => !isComplete(lead)).map((lead) => {
+                {filteredLeads.filter((lead) => !isComplete(lead)).map((lead) => {
                   const name = leadName(lead, t);
                   const hasConversation = Boolean(matchingConversation(lead));
                   const intent =

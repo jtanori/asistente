@@ -685,3 +685,207 @@ test("falls back to Wasistant wordmark and keeps inbox usable when /me fails", a
   ).toBeVisible();
   await expect(page.getByRole("button", { name: /María López/ })).toBeVisible();
 });
+
+test("leads page filters by search, status and completeness across list and board views", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.leads = [
+    {
+      id: "lead-1",
+      status: "new",
+      payload: {
+        intent: "booking_request",
+        partySize: 4,
+        date: "2026-05-15",
+        time: "20:00",
+        service: "Cena privada",
+        notes: "Mesa junto a la ventana",
+      },
+      createdAt: NOW,
+      contactName: "María López",
+      phone: "+5215550000001",
+    },
+    {
+      id: "lead-2",
+      status: "contacted",
+      payload: {
+        intent: "service_inquiry",
+        service: "Tour de kayak",
+        notes: "Prefiere mañana",
+      },
+      createdAt: NOW,
+      contactName: "Carlos Ruiz",
+      phone: "+5215550000002",
+    },
+  ];
+  await mockApi(page, state);
+  await page.goto("/leads");
+
+  const filters = page.getByRole("group", { name: "Filtros de clientes" });
+  await expect(filters.getByLabel("Buscar clientes")).toBeVisible();
+  await expect(page.getByText("2 clientes")).toBeVisible();
+
+  await filters.getByLabel("Buscar clientes").fill("MARIA LOPEZ");
+  await expect(page.getByText("1 de 2 clientes")).toBeVisible();
+  await expect(page.getByText("María López", { exact: true })).toBeVisible();
+  await expect(page.getByText("Carlos Ruiz", { exact: true })).toHaveCount(0);
+
+  await filters.getByLabel("Buscar clientes").fill("ventana");
+  await expect(page.getByText("María López", { exact: true })).toBeVisible();
+  await filters.getByLabel("Buscar clientes").fill("tour");
+  await expect(page.getByText("Carlos Ruiz", { exact: true })).toBeVisible();
+  await expect(page.getByText("María López", { exact: true })).toHaveCount(0);
+  await filters.getByLabel("Buscar clientes").fill("2026-05-15");
+  await expect(page.getByText("María López", { exact: true })).toBeVisible();
+  await filters.getByLabel("Buscar clientes").fill("0002");
+  await expect(page.getByText("Carlos Ruiz", { exact: true })).toBeVisible();
+
+  await filters.getByRole("button", { name: "Limpiar filtros" }).click();
+  await expect(page.getByText("2 clientes")).toBeVisible();
+
+  await selectRadixOption(page, "Filtrar por estado", "Nuevo");
+  await expect(page.getByText("1 de 2 clientes")).toBeVisible();
+  await expect(page.getByText("María López", { exact: true })).toBeVisible();
+  await expect(page.getByText("Carlos Ruiz", { exact: true })).toHaveCount(0);
+
+  await page.getByRole("tab", { name: "Tablero" }).click();
+  const board = page.getByRole("tabpanel", { name: "Tablero" });
+  await expect(board.getByRole("region", { name: "Nuevo" })).toContainText(
+    "Nuevo · 1",
+  );
+  await expect(board.getByRole("region", { name: "Nuevo" })).toContainText(
+    "María López",
+  );
+  await expect(board.getByRole("region", { name: "Contactado" })).toContainText(
+    "Contactado · 0",
+  );
+  await expect(board.getByRole("region", { name: "Contactado" })).not.toContainText(
+    "Carlos Ruiz",
+  );
+
+  await page.getByRole("tab", { name: "Lista" }).click();
+  await filters.getByRole("button", { name: "Limpiar filtros" }).click();
+  await expect(page.getByText("2 clientes")).toBeVisible();
+
+  await selectRadixOption(
+    page,
+    "Filtrar por solicitudes",
+    "Solicitudes completas",
+  );
+  await expect(page.getByText("1 de 2 clientes")).toBeVisible();
+  await expect(page.getByText("María López", { exact: true })).toBeVisible();
+  await expect(page.getByText("Carlos Ruiz", { exact: true })).toHaveCount(0);
+
+  await selectRadixOption(
+    page,
+    "Filtrar por solicitudes",
+    "Solicitudes incompletas",
+  );
+  await expect(page.getByText("Carlos Ruiz", { exact: true })).toBeVisible();
+  await expect(page.getByText("María López", { exact: true })).toHaveCount(0);
+
+  await filters.getByLabel("Buscar clientes").fill("no-match-xyz");
+  await expect(page.getByText("0 de 2 clientes")).toBeVisible();
+  await expect(
+    page.getByText("No hay clientes que coincidan con los filtros."),
+  ).toBeVisible();
+  await filters.getByRole("button", { name: "Limpiar filtros" }).click();
+  await expect(page.getByText("2 clientes")).toBeVisible();
+  await expect(page.getByText("María López", { exact: true })).toBeVisible();
+});
+
+test("leads filters stay consistent with optimistic status updates and rollback", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.leadPatchDelayMs = 250;
+  state.leadPatchRequests = [];
+  await mockApi(page, state);
+  await page.goto("/leads");
+
+  const filters = page.getByRole("group", { name: "Filtros de clientes" });
+  await selectRadixOption(page, "Filtrar por estado", "Nuevo");
+  await expect(page.getByText("1 de 2 clientes")).toBeVisible();
+
+  await selectRadixOption(page, "Estado de María López", "Contactado");
+  await expect(
+    page.getByText("No hay clientes que coincidan con los filtros."),
+  ).toBeVisible();
+  await expect(page.getByText("María López", { exact: true })).toHaveCount(0);
+  await expect
+    .poll(() => state.leadPatchRequests?.length ?? 0)
+    .toBe(1);
+  await expect(
+    page.getByRole("status").filter({ hasText: "Estado del cliente actualizado." }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("No hay clientes que coincidan con los filtros."),
+  ).toBeVisible();
+
+  await filters.getByRole("button", { name: "Limpiar filtros" }).click();
+  await expect(page.getByText("2 clientes")).toBeVisible();
+  await expect(page.getByLabel("Estado de María López")).toHaveText("Contactado");
+
+  state.leadPatchFailRemaining = 1;
+  await selectRadixOption(page, "Filtrar por estado", "Contactado");
+  await expect(page.getByText("María López", { exact: true })).toBeVisible();
+  await expect(page.getByText("Carlos Ruiz", { exact: true })).toBeVisible();
+
+  await selectRadixOption(page, "Estado de María López", "Convertido");
+  await expect(page.getByText("María López", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Carlos Ruiz", { exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole("alert")
+      .filter({ hasText: "No se pudo actualizar el estado del cliente." }),
+  ).toBeVisible();
+  await expect(page.getByText("María López", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Estado de María López")).toHaveText("Contactado");
+});
+
+test("leads filters keep selected detail usable and mobile layout contained", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  const state = initialState();
+  state.conversations = state.conversations.filter((item) => item.id !== "conv-2");
+  await mockApi(page, state);
+  await page.goto("/leads");
+
+  await page.getByRole("button", { name: /Ver cliente Carlos Ruiz/ }).click();
+  await expect(page.getByText("Sin conversación registrada")).toBeVisible();
+
+  await selectRadixOption(page, "Filtrar por estado", "Nuevo");
+  await expect(page.getByText("María López", { exact: true })).toBeVisible();
+  await expect(page.getByText("Carlos Ruiz", { exact: true })).toHaveCount(1);
+  await expect(page.getByText("Sin conversación registrada")).toBeVisible();
+  await expect(page.getByLabel("Estado del cliente")).toBeEnabled();
+
+  const noOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  );
+  expect(noOverflow).toBe(true);
+});
+
+test("leads filters render in English without mobile overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.addInitScript(() => {
+    window.localStorage.setItem("ab.ui.locale.v1", "en");
+  });
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/leads");
+
+  const filters = page.getByRole("group", { name: "Lead filters" });
+  await expect(filters.getByLabel("Search leads")).toBeVisible();
+  await filters.getByLabel("Search leads").fill("carlos");
+  await expect(page.getByText("1 of 2 leads")).toBeVisible();
+  await expect(page.getByText("Carlos Ruiz", { exact: true })).toBeVisible();
+  await filters.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page.getByText("2 leads")).toBeVisible();
+  const noOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  );
+  expect(noOverflow).toBe(true);
+});
