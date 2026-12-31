@@ -138,8 +138,8 @@ const CONTENT: Record<MarketingLocale, ContactPageContent> = {
       title: "Recibimos tu solicitud.",
       description:
         "Gracias por escribirnos. Nuestro equipo revisará tu mensaje y te contactará por correo o teléfono para dar seguimiento.",
-      backLabel: "Volver al inicio",
-      backHref: "/",
+      backLabel: "Volver a servicios",
+      backHref: "/services",
       againLabel: "Enviar otra solicitud",
     },
     side: {
@@ -214,8 +214,8 @@ const CONTENT: Record<MarketingLocale, ContactPageContent> = {
       title: "We received your request.",
       description:
         "Thanks for reaching out. Our team will review your message and contact you by email or phone to follow up.",
-      backLabel: "Back to home",
-      backHref: "/",
+      backLabel: "Back to services",
+      backHref: "/en/services",
       againLabel: "Send another request",
     },
     side: {
