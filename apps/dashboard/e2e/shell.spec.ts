@@ -245,7 +245,7 @@ test("sidebar submenus navigate deep links and roll up active parent/child state
   await mockApi(page, "admin");
   await page.goto("/knowledge");
 
-  const nav = page.getByRole("navigation", { name: "Secciones" });
+  const nav = page.getByRole("navigation", { name: "Secciones", exact: true });
   const knowledgeParent = nav.getByRole("button", { name: "Conocimiento" });
   await expect(knowledgeParent).toHaveAttribute("aria-expanded", "true");
   await expect(knowledgeParent).toHaveAttribute("data-active", "true");
@@ -284,10 +284,9 @@ test("sidebar submenus navigate deep links and roll up active parent/child state
     "href",
     "/settings",
   );
-  await expect(nav.getByRole("link", { name: "Legal" })).toHaveAttribute(
-    "href",
-    "/settings/legal",
-  );
+  await expect(
+    nav.getByRole("link", { name: "Legal", exact: true }),
+  ).toHaveAttribute("href", "/settings/legal");
   await nav.getByRole("link", { name: "Sistema" }).click();
   await expect(page).toHaveURL(`${BASE_URL}/settings`);
   await expect(settingsParent).toHaveAttribute("data-active", "true");
@@ -296,13 +295,12 @@ test("sidebar submenus navigate deep links and roll up active parent/child state
     "page",
   );
 
-  await nav.getByRole("link", { name: "Legal" }).click();
+  await nav.getByRole("link", { name: "Legal", exact: true }).click();
   await expect(page).toHaveURL(`${BASE_URL}/settings/legal`);
   await expect(page.getByRole("heading", { name: "Contenido legal" })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Legal" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  await expect(
+    nav.getByRole("link", { name: "Legal", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
 });
 
 test("sidebar settings submenu hides Legal for non-platform roles", async ({ page }) => {

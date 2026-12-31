@@ -588,7 +588,7 @@ test("knowledge route exposes active FAQ/gaps views and disabled upcoming sectio
   );
   await expect(page.getByRole("tabpanel")).toContainText("Preguntas sin respuesta");
   await expect(page.getByLabel("Periodo")).toHaveText("Últimos 30 días");
-  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge?view=gaps`);
 
   await tabs.getByRole("tab", { name: "Preguntas" }).click();
   await expect(page.getByLabel("Pregunta", { exact: true })).toBeVisible();
@@ -1125,7 +1125,7 @@ test("browser back guard can save an assistant config draft before leaving", asy
   const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
   await page.goBack();
   await expect(dialog).toBeVisible();
-  await expect(page).toHaveURL(`${BASE_URL}/assistant`);
+  await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=personalidad`);
   await dialog.getByRole("button", { name: "Guardar borrador y salir" }).click();
   await expect.poll(() => state.lastDraftPut).toBeTruthy();
   const draftBody = state.lastDraftPut as { config: Record<string, unknown> };
