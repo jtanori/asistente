@@ -444,6 +444,91 @@ test("settings saves draft, publishes and validates owner alerts and webhooks", 
   await expect(page.getByText(/Borrador v\d+ sin publicar/)).toHaveCount(0);
 });
 
+test("owner alert requirements are summarized and enforced only on publish", async ({
+  page,
+}) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/settings");
+
+  const notifications = page.locator("#avisos");
+  await expect(notifications.getByText(/Guardar un borrador no exige/)).toBeVisible();
+  await expect(notifications.getByLabel("Teléfono del dueño")).toHaveAttribute(
+    "placeholder",
+    "+521555000000",
+  );
+  await expect(notifications.getByText(/Usa formato internacional con/)).toBeVisible();
+  const requirementGroup = notifications.getByRole("group", {
+    name: "Requisitos de avisos al dueño",
+  });
+  await expect(requirementGroup).toHaveCount(0);
+
+  await notifications
+    .getByLabel(/Avisarme por WhatsApp cuando haya handoffs o clientes nuevos/)
+    .check();
+  await expect(requirementGroup).toBeVisible();
+  await expect(requirementGroup.getByText("Pendiente")).toHaveCount(3);
+
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await expect.poll(() => state.lastDraftPut).toBeTruthy();
+  await page.getByRole("button", { name: "Publicar" }).click();
+  for (const label of [
+    "Teléfono del dueño",
+    "Nombre de la plantilla de WhatsApp",
+    "Idioma de la plantilla",
+  ]) {
+    await expect(
+      page.getByRole("alert").filter({ hasText: label }),
+    ).toBeVisible();
+  }
+  expect(state.lastPublishPost).toBeUndefined();
+
+  await notifications.getByLabel("Teléfono del dueño").fill("+5215550000001");
+  await notifications
+    .getByLabel("Nombre de la plantilla de WhatsApp")
+    .fill("owner_alert");
+  await notifications.getByLabel("Idioma de la plantilla").fill("es_MX");
+  await expect(requirementGroup.getByText("Listo")).toHaveCount(3);
+
+  await notifications
+    .getByLabel(/Avisarme por WhatsApp cuando haya handoffs o clientes nuevos/)
+    .uncheck();
+  await expect(notifications.getByLabel("Teléfono del dueño")).toHaveValue(
+    "+5215550000001",
+  );
+  await notifications
+    .getByLabel(/Avisarme por WhatsApp cuando haya handoffs o clientes nuevos/)
+    .check();
+  await expect(requirementGroup.getByText("Listo")).toHaveCount(3);
+
+  await page.getByRole("button", { name: "Publicar" }).click();
+  await expect.poll(() => state.lastPublishPost).toBeTruthy();
+});
+
+test("integrations separate handoff and lead/alert webhooks with clear copy", async ({
+  page,
+}) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/settings");
+
+  const integrations = page.locator("#integraciones");
+  await expect(
+    integrations.getByRole("heading", { name: "Webhook de traspaso" }),
+  ).toBeVisible();
+  await expect(
+    integrations.getByRole("heading", { name: "Webhooks de clientes y alertas" }),
+  ).toBeVisible();
+  await expect(
+    integrations.getByText("Ambas URLs son opcionales; se usan cuando estén configuradas."),
+  ).toBeVisible();
+  await expect(
+    integrations.getByText(
+      "Opcional; URL para el webhook de clientes nuevos cuando esté configurado.",
+    ),
+  ).toBeVisible();
+});
+
 test("advanced JSON stays in sync, preserves unknown keys and blocks invalid JSON", async ({
   page,
 }) => {
