@@ -1509,7 +1509,7 @@ test("vacation rental lead fields show pack-aware guidance and save contract", a
   );
   await expect(
     page.getByText(
-      "Marca los datos que el asistente pedirá antes de registrar Solicitud.",
+      "Marca los datos que el asistente pedirá cuando falten al registrar Solicitud.",
       { exact: false },
     ),
   ).toBeVisible();
@@ -1527,10 +1527,10 @@ test("vacation rental lead fields show pack-aware guidance and save contract", a
     "assistant-lead-field-service-description",
   );
   const description = page.locator("#assistant-lead-field-service-description");
-  await expect(description).toContainText("Qué Propiedad solicita la persona.");
+  await expect(description).toContainText("Propiedad que solicita la persona.");
   await expect(description).toContainText("Ejemplo: Propiedad para dos personas.");
   await expect(description).toContainText(
-    "Si lo marcas, el asistente lo pedirá antes de registrar Solicitud; si no, no será obligatorio.",
+    "Si lo marcas, el asistente lo pedirá cuando falte; si no, no será obligatorio.",
   );
 
   await property.uncheck();
@@ -1574,9 +1574,11 @@ test("tours lead fields render English guidance without mobile overflow", async 
   const tour = page.getByLabel("Tour", { exact: true });
   await expect(tour).toBeChecked();
   const description = page.locator("#assistant-lead-field-service-description");
-  await expect(description).toContainText("Which Tour the person is asking about.");
   await expect(description).toContainText(
-    "If you mark it, the assistant asks for it before recording a Request; if not, it is not required.",
+    "Requested Tour: what the person is asking about.",
+  );
+  await expect(description).toContainText(
+    "If you mark it, the assistant asks for it when missing; if not, it is not required.",
   );
   const noOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,

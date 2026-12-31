@@ -57,7 +57,10 @@ export function leadFieldGuidanceFor(
 ): LeadFieldGuidance {
   const pack = getVerticalPack(verticalId);
   const lead = pack.vocabulary.lead[locale];
-  const item = pack.vocabulary.catalogItem[locale];
+  const item =
+    pack.id === "vacationRental" || pack.id === "tours"
+      ? pack.vocabulary.catalogItem[locale]
+      : t("leadField.service");
   return {
     key: field,
     label: leadFieldLabel(pack, locale, t, field),

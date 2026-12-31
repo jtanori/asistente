@@ -69,9 +69,21 @@ test("service label follows pack vocabulary only for vacation rental and tours",
   expect(
     leadFieldGuidanceFor("tours", "es", es, "service").description,
   ).toContain("Tour");
-  expect(leadFieldGuidanceFor("tours", "es", es, "name").impact).toContain(
+  expect(leadFieldGuidanceFor("tours", "es", es, "name").description).toContain(
     "Solicitud",
   );
+  expect(
+    leadFieldGuidanceFor("generic", "es", es, "service").description,
+  ).toBe("Servicio que solicita la persona.");
+  expect(
+    leadFieldGuidanceFor("restaurant", "es", es, "service").description,
+  ).toBe("Servicio que solicita la persona.");
+  expect(
+    leadFieldGuidanceFor("agency", "en", en, "service").description,
+  ).toBe("Requested Service: what the person is asking about.");
+  expect(
+    en("assistant.leadFields.intro", { lead: "Lead" }),
+  ).toContain("record a request with missing data");
 });
 
 test("agency defaults recommend three fields while other packs recommend four", () => {
