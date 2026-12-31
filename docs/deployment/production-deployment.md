@@ -173,6 +173,7 @@ railway api 'mutation($serviceId:String!,$environmentId:String!,$input:ServiceIn
 | `RAILWAY_DOCKERFILE_PATH` | `/apps/dashboard/Dockerfile` |
 | `API_BASE_URL` | `https://api.wasistant.com` |
 | `PORT` | `3000` (**obligatorio** para el healthcheck y enrutamiento de Railway) |
+| `NEXT_PUBLIC_DEMO_WHATSAPP_NUMBER` | Número público de la cuenta de demostración en dígitos internacionales (código de país, sin `+`). La landing lo lee por request; si falta o es inválido oculta los CTA de WhatsApp en lugar de mostrar un enlace muerto. |
 
 Configuración del servicio `dashboard`:
 
@@ -212,6 +213,9 @@ railway variable set \
   API_BASE_URL=https://api.wasistant.com \
   PORT=3000 \
   --service dashboard --skip-deploys
+# Añade NEXT_PUBLIC_DEMO_WHATSAPP_NUMBER con el número público de demostración
+# (solo dígitos internacionales, sin +). No es un secreto, pero no lo pegues
+# en tickets/chat si el equipo prefiere mantenerlo fuera de la documentación.
 ```
 
 > `railway variable list` imprime los valores **resueltos**, incluidos secretos

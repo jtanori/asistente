@@ -55,11 +55,11 @@ else
   PORT="$(free_port)" || { echo "!! no free port for the smoke server" >&2; exit 1; }
 fi
 BASE="http://127.0.0.1:$PORT"
-# Middleware redirects use Next request.url host (localhost in next start).
-REDIRECT_BASE="http://localhost:$PORT"
+# Bind like production (0.0.0.0). Middleware redirects then resolve against $BASE.
+REDIRECT_BASE="$BASE"
 
 LOG="$(mktemp -t dashboard-smoke.XXXXXX.log)"
-npx next start -p "$PORT" -H 127.0.0.1 >"$LOG" 2>&1 &
+npx next start -p "$PORT" -H 0.0.0.0 >"$LOG" 2>&1 &
 SERVER_PID=$!
 cleanup() {
   kill "$SERVER_PID" 2>/dev/null || true
@@ -169,8 +169,25 @@ check_trailing_slash /terms/
 check_trailing_slash /data-rights/
 check "/terms?x=1" 200 "public legal page ignores query strings"
 check /login 200 "login without session"
-check_redirect / 307 "$REDIRECT_BASE/login" "protected root redirects to login"
-check_redirect "/?c=conv-1" 307 "$REDIRECT_BASE/login?next=%2F%3Fc%3Dconv-1" "root query deep link is preserved"
+check / 200 "public marketing landing at / without session"
+check "/?c=conv-1" 200 "landing at / ignores protected deep-link query without session"
+check /marketing/restaurant-hero.jpg 200 "public marketing asset without session"
+check_redirect /landing 307 "$REDIRECT_BASE/" "direct landing canonicalizes to root"
+check_trailing_slash /landing/
+
+landing_body="$(curl -s "$BASE/")"
+if printf '%s' "$landing_body" | grep -q "Tu WhatsApp atiende"; then
+  printf '  ✓ / renders landing hero copy\n'
+else
+  printf '  ✗ / did not render landing hero copy\n' >&2
+  failures=$((failures + 1))
+fi
+if printf '%s' "$landing_body" | grep -q "admin@demo.local\|Casa Pelícano"; then
+  printf '  ✗ / leaked operator shell/tenant data\n' >&2
+  failures=$((failures + 1))
+else
+  printf '  ✓ / contains no operator shell/tenant data\n'
+fi
 check_redirect /inbox 307 "$REDIRECT_BASE/login?next=%2Finbox" "protected final inbox redirects to login"
 check_redirect "/inbox?c=conv-1" 307 "$REDIRECT_BASE/login?next=%2Finbox%3Fc%3Dconv-1" "inbox deep link query is preserved"
 check_trailing_slash /inbox/

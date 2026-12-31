@@ -19,7 +19,8 @@ const ONBOARDING_STATUS_TIMEOUT_MS = 1500;
  * /terms, /data-rights) son públicas por requisito (LFPDPPP / aviso de
  * privacidad): un cliente final debe poder leerlas sin cuenta de operador.
  * La landing pública /open-source también es accesible sin sesión.
- * Todo lo demás exige el cookie ab_token.
+ * La raíz `/` se sirve sin sesión como landing pública mediante rewrite
+ * interna a /landing; el resto exige la cookie ab_token.
  */
 const PUBLIC_PATHS = new Set([
   "/login",
@@ -56,12 +57,22 @@ export async function middleware(request: NextRequest) {
   const normalizedPath =
     pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
 
-  if (!token && !PUBLIC_PATHS.has(normalizedPath)) {
-    const loginPath = buildLoginRedirectPath(pathname, search);
-    return NextResponse.redirect(new URL(loginPath, request.url));
+  // /landing is an internal render target for the public root, never a second
+  // public URL. Canonicalize direct requests (anonymous or signed in) to `/`.
+  if (normalizedPath === "/landing") {
+    return NextResponse.redirect(new URL(`/${search}`, request.url));
   }
 
-  if (!token) return NextResponse.next();
+  if (!token) {
+    if (normalizedPath === "/") {
+      return NextResponse.rewrite(new URL(`/landing${search}`, request.url));
+    }
+    if (!PUBLIC_PATHS.has(normalizedPath)) {
+      const loginPath = buildLoginRedirectPath(pathname, search);
+      return NextResponse.redirect(new URL(loginPath, request.url));
+    }
+    return NextResponse.next();
+  }
 
   if (normalizedPath === "/login") {
     const destination = resolvePostLoginDestination(searchParams.get("next"));
@@ -106,6 +117,6 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|marketing/).*)"],
   runtime: "nodejs",
 };
