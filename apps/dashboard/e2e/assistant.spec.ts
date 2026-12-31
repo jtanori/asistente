@@ -1466,7 +1466,12 @@ test("assistant tabs are usable on mobile without horizontal overflow", async ({
   await expect(page.getByLabel("Nombre", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Probar asistente" }).click();
   await expect(page.getByLabel("Pregunta de prueba")).toBeVisible();
+  await page.keyboard.press("Escape");
 
+  await tabs.getByRole("tab", { name: "Atención humana" }).click();
+  await expect(
+    page.locator('[data-slot="locked-safety-rules"]'),
+  ).toBeVisible();
   const noOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,
   );
@@ -1696,4 +1701,46 @@ test("handoff health shows attention reasons, inactive channel, counts and last 
   await expect(
     block.getByRole("button", { name: /probar|enviar|test|send/i }),
   ).toHaveCount(0);
+});
+
+test("locked safety rules explain enforcement and link to Help without controls", async ({
+  page,
+}) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/assistant?tab=atencion-humana");
+
+  const locked = page.locator('[data-slot="locked-safety-rules"]');
+  await expect(
+    locked.getByText("Reglas de seguridad bloqueadas"),
+  ).toBeVisible();
+  await expect(locked).toContainText(
+    "Estas reglas se aplican siempre en el servidor antes de las respuestas normales del asistente.",
+  );
+  await expect(locked).toContainText(
+    "No se pueden desactivar en Ajustes, en el JSON avanzado ni en la API",
+  );
+  for (const rule of [
+    "Alergias y temas médicos",
+    "Grupos grandes",
+    "Eventos privados y catering",
+    "Cambios de reserva",
+    "Quejas, errores y seguridad alimentaria",
+    "Prensa, proveedores y empleo",
+  ]) {
+    await expect(locked.getByText(rule, { exact: true })).toBeVisible();
+  }
+  expect(
+    await locked.locator('input, button, [role="checkbox"], [role="switch"]').count(),
+  ).toBe(0);
+  await expect(
+    page.getByText("Reglas de seguridad para restaurantes"),
+  ).toHaveCount(0);
+
+  const helpLink = locked.getByRole("link", { name: "Más en Ayuda" });
+  await expect(helpLink).toHaveAttribute("href", "/help#assistant");
+  await helpLink.click();
+  await expect(page).toHaveURL(`${BASE_URL}/help#assistant`);
+  await expect(page.getByRole("heading", { name: "Ayuda" })).toBeVisible();
+  await expect(page.locator("#assistant")).toBeVisible();
 });

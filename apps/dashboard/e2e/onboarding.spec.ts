@@ -604,9 +604,21 @@ test("unsupported onboarding sections are visibly disabled without fake controls
   ).toBeVisible();
 
   await page.goto("/onboarding?step=5");
-  await expect(page.getByText("Reglas de seguridad bloqueadas")).toBeVisible();
-  await expect(page.getByText("Alergias y temas médicos")).toBeVisible();
-  await expect(page.getByText("Bloqueada").first()).toBeVisible();
+  const lockedRules = page.locator('[data-slot="locked-safety-rules"]');
+  await expect(lockedRules).toBeVisible();
+  await expect(
+    lockedRules.getByText("Reglas de seguridad bloqueadas"),
+  ).toBeVisible();
+  await expect(
+    lockedRules.getByText("Alergias y temas médicos"),
+  ).toBeVisible();
+  await expect(lockedRules.getByText("Bloqueada").first()).toBeVisible();
+  await expect(
+    lockedRules.getByRole("link", { name: "Más en Ayuda" }),
+  ).toHaveAttribute("href", "/help#assistant");
+  await expect(lockedRules).toContainText(
+    "No se pueden desactivar en Ajustes, en el JSON avanzado ni en la API",
+  );
   await expect(page.getByLabel("URL del webhook de traspaso")).toHaveCount(0);
   await expect(
     page.getByText(
