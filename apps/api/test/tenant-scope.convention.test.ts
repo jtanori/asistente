@@ -22,6 +22,7 @@ const TENANT_TABLES = [
   "leads",
   "handoffs",
   "events",
+  "knowledgeGapDispositions",
   "users",
   "auditLogs",
 ];

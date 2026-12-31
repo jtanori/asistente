@@ -5,6 +5,16 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ApiError, api, issuesFromBody, messageFromBody } from "@/lib/api";
 import { PageLayout } from "@/components/acme/page";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -168,6 +178,18 @@ export function KnowledgeScreen() {
   const [gaps, setGaps] = useState<KnowledgeGap[] | null>(null);
   const [gapsError, setGapsError] = useState<string | null>(null);
   const [gapsLoading, setGapsLoading] = useState(true);
+  const [gapActionPending, setGapActionPending] = useState<
+    Record<string, "resolved" | "dismissed" | "linked">
+  >({});
+  const [gapActionError, setGapActionError] = useState<string | null>(null);
+  const [gapActionNotice, setGapActionNotice] = useState<string | null>(null);
+  const [dismissGap, setDismissGap] = useState<KnowledgeGap | null>(null);
+  const [dismissReturnFocusId, setDismissReturnFocusId] = useState<string | null>(
+    null,
+  );
+  const [linkGap, setLinkGap] = useState<KnowledgeGap | null>(null);
+  const [linkGapItemId, setLinkGapItemId] = useState<string | null>(null);
+  const [linkReturnFocusId, setLinkReturnFocusId] = useState<string | null>(null);
 
   const questionInputRef = useRef<HTMLInputElement>(null);
   const pendingQuestionFocusRef = useRef(false);
@@ -320,6 +342,11 @@ export function KnowledgeScreen() {
         if (seq === gapsSeq.current) setGapsLoading(false);
       });
   }, [gapDays]);
+
+  const loadGapsRef = useRef(loadGaps);
+  useEffect(() => {
+    loadGapsRef.current = loadGaps;
+  }, [loadGaps]);
 
   useEffect(() => {
     loadItems();
@@ -626,8 +653,131 @@ export function KnowledgeScreen() {
     setNotice(t("knowledge.notice.versionLoaded"));
   }
 
+  function gapKeyFor(gap: KnowledgeGap): string {
+    return `${gap.normalizedQuestion ?? ""}\u0000${gap.locale ?? ""}`;
+  }
+
+  function gapDisplayQuestion(gap: KnowledgeGap): string {
+    return (
+      gap.sampleQuestion?.trim() ||
+      gap.normalizedQuestion?.trim() ||
+      t("knowledge.gaps.untitled")
+    );
+  }
+
+  function focusGapControlAfterDialog(preferredId: string | null) {
+    const preferred = preferredId
+      ? document.getElementById(preferredId)
+      : null;
+    if (
+      preferred instanceof HTMLElement &&
+      !preferred.matches(":disabled, [aria-disabled='true']")
+    ) {
+      preferred.focus();
+      return;
+    }
+    const panel = document.getElementById("knowledge-panel-gaps");
+    const fallback = panel?.querySelector<HTMLElement>(
+      'button:not([disabled]), [role="combobox"]:not([disabled]), input:not([disabled]), select:not([disabled])',
+    );
+    fallback?.focus();
+  }
+
+  function publishedItemsForGap(gap: KnowledgeGap): KnowledgeItem[] {
+    const locale =
+      gap.locale === "es" || gap.locale === "en" ? gap.locale : null;
+    return (items ?? []).filter(
+      (item) =>
+        item.status === "published" &&
+        (locale === null || item.locale === locale),
+    );
+  }
+
+  async function submitGapDisposition(
+    gap: KnowledgeGap,
+    disposition: "resolved" | "dismissed" | "linked",
+    knowledgeItemId?: string,
+  ) {
+    const normalizedQuestion = gap.normalizedQuestion?.trim();
+    if (!normalizedQuestion) return;
+    const key = gapKeyFor(gap);
+    if (gapActionPending[key]) return;
+    setGapActionError(null);
+    setGapActionNotice(null);
+    setGapActionPending((previous) => ({ ...previous, [key]: disposition }));
+    try {
+      if (!(await verifySessionBeforeWrite())) return;
+      await api("knowledge-gaps/disposition", {
+        method: "PATCH",
+        body: {
+          normalizedQuestion,
+          locale:
+            gap.locale === "es" || gap.locale === "en" ? gap.locale : null,
+          disposition,
+          ...(disposition === "linked" && knowledgeItemId
+            ? { knowledgeItemId }
+            : {}),
+        },
+      });
+      if (!mountedRef.current) return;
+      setGapActionNotice(
+        t(
+          disposition === "resolved"
+            ? "knowledge.gaps.notice.resolved"
+            : disposition === "dismissed"
+              ? "knowledge.gaps.notice.dismissed"
+              : "knowledge.gaps.notice.linked",
+        ),
+      );
+      loadGapsRef.current();
+    } catch {
+      if (!mountedRef.current) return;
+      setGapActionError(t("knowledge.gaps.actionError"));
+    } finally {
+      if (mountedRef.current) {
+        setGapActionPending((previous) => {
+          const next = { ...previous };
+          delete next[key];
+          return next;
+        });
+      }
+    }
+  }
+
+  function openDismissGap(gap: KnowledgeGap, index: number) {
+    setGapActionError(null);
+    setGapActionNotice(null);
+    setDismissReturnFocusId(`gap-dismiss-${index}`);
+    setDismissGap(gap);
+  }
+
+  function confirmDismissGap() {
+    const gap = dismissGap;
+    setDismissGap(null);
+    if (gap) void submitGapDisposition(gap, "dismissed");
+  }
+
+  function openLinkGap(gap: KnowledgeGap, index: number) {
+    setGapActionError(null);
+    setGapActionNotice(null);
+    setLinkReturnFocusId(`gap-link-${index}`);
+    const candidates = publishedItemsForGap(gap);
+    setLinkGap(gap);
+    setLinkGapItemId(candidates.length === 1 ? (candidates[0]?.id ?? null) : null);
+  }
+
+  function confirmLinkGap() {
+    const gap = linkGap;
+    const itemId = linkGapItemId;
+    setLinkGap(null);
+    setLinkGapItemId(null);
+    if (gap && itemId) void submitGapDisposition(gap, "linked", itemId);
+  }
+
   function retryGaps() {
     setGapsLoading(true);
+    setGapActionError(null);
+    setGapActionNotice(null);
     loadGaps();
   }
 
@@ -635,6 +785,8 @@ export function KnowledgeScreen() {
     setGapDays(value);
     setGapsLoading(true);
     setGaps(null);
+    setGapActionError(null);
+    setGapActionNotice(null);
   }
 
   if (!items && !error) {
@@ -1348,6 +1500,18 @@ export function KnowledgeScreen() {
                 {gapsError ? (
                   <KnowledgeErrorState message={gapsError} onRetry={retryGaps} />
                 ) : null}
+                {gapActionError ? (
+                  <Alert variant="destructive">
+                    <AlertDescription>{gapActionError}</AlertDescription>
+                  </Alert>
+                ) : null}
+                {gapActionNotice ? (
+                  <Alert variant="success">
+                    <AlertDescription className="text-foreground">
+                      {gapActionNotice}
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
 
                 {gapsLoading && !gaps ? (
                   <KnowledgeLoading label={t("knowledge.gaps.loading")} />
@@ -1362,48 +1526,101 @@ export function KnowledgeScreen() {
                 {gaps && gaps.length > 0 ? (
                   <ul className="grid gap-2">
                     {gaps.map((gap, index) => {
-                      const question =
-                        gap.sampleQuestion?.trim() ||
-                        gap.normalizedQuestion?.trim() ||
-                        "";
+                      const question = gapDisplayQuestion(gap);
+                      const key = gapKeyFor(gap);
+                      const actionPending = gapActionPending[key];
+                      const linkCandidates = publishedItemsForGap(gap);
+                      const actionDisabled =
+                        !gap.normalizedQuestion?.trim() ||
+                        pending ||
+                        actionPending !== undefined;
                       return (
                         <li
                           key={`${gap.normalizedQuestion ?? "gap"}:${gap.locale ?? ""}:${index}`}
-                          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background/60 p-3"
+                          className="grid gap-3 rounded-xl border border-border bg-background/60 p-3"
                         >
-                          <div className="grid min-w-0 gap-1">
-                            <span className="break-words text-sm font-medium">
-                              {question || t("knowledge.gaps.untitled")}
-                            </span>
-                            <span className="text-xs text-muted-foreground">
-                              {gap.count === 1
-                                ? t("knowledge.gaps.timesOne", {
-                                    count: formatNumber(gap.count, locale),
-                                  })
-                                : t("knowledge.gaps.timesMany", {
-                                    count: formatNumber(gap.count, locale),
-                                  })}
-                              {" · "}
-                              {gap.locale === "en"
-                                ? t("config.locale.en")
-                                : gap.locale === "es"
-                                  ? t("config.locale.es")
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="grid min-w-0 gap-1">
+                              <span className="break-words text-sm font-medium">
+                                {question}
+                              </span>
+                              <span className="text-xs text-muted-foreground">
+                                {gap.count === 1
+                                  ? t("knowledge.gaps.timesOne", {
+                                      count: formatNumber(gap.count, locale),
+                                    })
+                                  : t("knowledge.gaps.timesMany", {
+                                      count: formatNumber(gap.count, locale),
+                                    })}
+                                {" · "}
+                                {gap.locale === "en"
+                                  ? t("config.locale.en")
+                                  : gap.locale === "es"
+                                    ? t("config.locale.es")
+                                    : "—"}
+                                {" · "}
+                                {gap.lastSeen
+                                  ? formatDateTime(gap.lastSeen, tenantTimezone, locale)
                                   : "—"}
-                              {" · "}
-                              {gap.lastSeen
-                                ? formatDateTime(gap.lastSeen, tenantTimezone, locale)
-                                : "—"}
-                            </span>
+                              </span>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              disabled={!question || pending}
+                              onClick={() => applyGapAsQuestion(gap)}
+                            >
+                              {t("knowledge.gaps.useAsQuestion")}
+                            </Button>
                           </div>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            disabled={!question || pending}
-                            onClick={() => applyGapAsQuestion(gap)}
-                          >
-                            {t("knowledge.gaps.useAsQuestion")}
-                          </Button>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              disabled={actionDisabled}
+                              aria-label={t("knowledge.gaps.resolveAria", { question })}
+                              onClick={() =>
+                                void submitGapDisposition(gap, "resolved")
+                              }
+                            >
+                              {actionPending === "resolved"
+                                ? t("knowledge.gaps.saving")
+                                : t("knowledge.gaps.resolve")}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              id={`gap-dismiss-${index}`}
+                              disabled={actionDisabled}
+                              aria-label={t("knowledge.gaps.dismissAria", { question })}
+                              onClick={() => openDismissGap(gap, index)}
+                            >
+                              {actionPending === "dismissed"
+                                ? t("knowledge.gaps.saving")
+                                : t("knowledge.gaps.dismiss")}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              id={`gap-link-${index}`}
+                              disabled={actionDisabled || linkCandidates.length === 0}
+                              aria-label={t("knowledge.gaps.linkAria", { question })}
+                              onClick={() => openLinkGap(gap, index)}
+                            >
+                              {actionPending === "linked"
+                                ? t("knowledge.gaps.saving")
+                                : t("knowledge.gaps.link")}
+                            </Button>
+                            {linkCandidates.length === 0 ? (
+                              <p className="text-xs text-muted-foreground">
+                                {t("knowledge.gaps.linkUnavailable")}
+                              </p>
+                            ) : null}
+                          </div>
                         </li>
                       );
                     })}
@@ -1414,6 +1631,120 @@ export function KnowledgeScreen() {
           </section>
         )}
       </div>
+
+      <AlertDialog
+        open={dismissGap !== null}
+        onOpenChange={(open) => {
+          if (!open) setDismissGap(null);
+        }}
+      >
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            focusGapControlAfterDialog(dismissReturnFocusId);
+          }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("knowledge.gaps.dismissDialog.title")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("knowledge.gaps.dismissDialog.description")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>
+              {t("knowledge.gaps.dismissDialog.cancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={(event) => {
+                event.preventDefault();
+                confirmDismissGap();
+              }}
+            >
+              {t("knowledge.gaps.dismissDialog.confirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={linkGap !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setLinkGap(null);
+            setLinkGapItemId(null);
+          }
+        }}
+      >
+        <AlertDialogContent
+          className="max-h-[85svh] overflow-y-auto"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            focusGapControlAfterDialog(linkReturnFocusId);
+          }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("knowledge.gaps.linkDialog.title")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("knowledge.gaps.linkDialog.description", {
+                question: linkGap ? gapDisplayQuestion(linkGap) : "",
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div
+            role="radiogroup"
+            aria-label={t("knowledge.gaps.linkDialog.title")}
+            className="grid max-h-64 gap-2 overflow-y-auto"
+          >
+            {(linkGap ? publishedItemsForGap(linkGap) : []).map((item) => {
+              const radioId = `gap-link-item-${item.id}`;
+              return (
+                <label
+                  key={item.id}
+                  htmlFor={radioId}
+                  className="flex cursor-pointer items-start gap-2 rounded-md border border-border p-2 text-sm"
+                >
+                  <input
+                    id={radioId}
+                    type="radio"
+                    name="gap-link-item"
+                    checked={linkGapItemId === item.id}
+                    onChange={() => setLinkGapItemId(item.id)}
+                    className="mt-1"
+                  />
+                  <span className="grid min-w-0 gap-0.5">
+                    <span className="break-words font-medium">{item.question}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {item.category} ·{" "}
+                      {item.locale === "en"
+                        ? t("config.locale.en")
+                        : t("config.locale.es")}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>
+              {t("knowledge.gaps.linkDialog.cancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={!linkGapItemId}
+              onClick={(event) => {
+                event.preventDefault();
+                confirmLinkGap();
+              }}
+            >
+              {t("knowledge.gaps.linkDialog.confirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </PageLayout>
   );
 }

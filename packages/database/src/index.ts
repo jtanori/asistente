@@ -19,6 +19,7 @@ export {
   legalContent,
   auditLogs,
   marketingInquiries,
+  knowledgeGapDispositions,
 } from "./schema.ts";
 export {
   configStatusEnum,
@@ -34,4 +35,5 @@ export {
   platformRoleEnum,
   legalStatusEnum,
   marketingInquiryStatusEnum,
+  knowledgeGapDispositionStatusEnum,
 } from "./schema.ts";
