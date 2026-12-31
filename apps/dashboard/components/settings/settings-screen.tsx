@@ -469,6 +469,25 @@ export function SettingsScreen() {
   const sections: SettingsLayoutSection[] = [];
   if (config) {
     const pack = getVerticalPack(config.business.verticalId);
+    const ownerAlerts = config.notifications.ownerAlerts;
+    const ownerAlertsEnabled = Boolean(ownerAlerts?.enabled);
+    const ownerAlertRequirements = [
+      {
+        key: "phone",
+        labelKey: "settings.notifications.ownerPhone" as MessageKey,
+        ready: Boolean(ownerAlerts?.phone?.trim()),
+      },
+      {
+        key: "templateName",
+        labelKey: "settings.notifications.templateName" as MessageKey,
+        ready: Boolean(ownerAlerts?.templateName?.trim()),
+      },
+      {
+        key: "templateLanguage",
+        labelKey: "settings.notifications.templateLanguage" as MessageKey,
+        ready: Boolean(ownerAlerts?.templateLanguage?.trim()),
+      },
+    ];
     sections.push(
     {
       id: "negocio",
@@ -742,9 +761,39 @@ export function SettingsScreen() {
             <p className="text-xs text-muted-foreground">
               {t("settings.notifications.ownerAlertsHelp")}
             </p>
+            <p className="text-sm text-foreground">
+              {t("settings.notifications.ownerAlertsPublishHelp")}
+            </p>
+            {ownerAlertsEnabled ? (
+              <div
+                role="group"
+                aria-label={t("settings.notifications.ownerAlertsRequirementsAria")}
+                className="flex flex-wrap gap-2"
+              >
+                {ownerAlertRequirements.map((requirement) => (
+                  <span
+                    key={requirement.key}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs"
+                  >
+                    <span>{t(requirement.labelKey)}</span>
+                    <Badge
+                      variant={requirement.ready ? "successSoft" : "warningSoft"}
+                      className="rounded-md"
+                    >
+                      {t(
+                        requirement.ready
+                          ? "settings.handoff.requirementDone"
+                          : "settings.handoff.requirementMissing",
+                      )}
+                    </Badge>
+                  </span>
+                ))}
+              </div>
+            ) : null}
 
             <FormField
               label={t("settings.notifications.ownerPhone")}
+              hint={t("settings.notifications.ownerPhoneHelp")}
               error={errorFor("notifications.ownerAlerts.phone")}
             >
               <Input
@@ -766,6 +815,7 @@ export function SettingsScreen() {
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField
                 label={t("settings.notifications.templateName")}
+                hint={t("settings.notifications.templateNameHelp")}
                 error={errorFor("notifications.ownerAlerts.templateName")}
               >
                 <Input
@@ -786,6 +836,7 @@ export function SettingsScreen() {
 
               <FormField
                 label={t("settings.notifications.templateLanguage")}
+                hint={t("settings.notifications.templateLanguageHelp")}
                 error={errorFor("notifications.ownerAlerts.templateLanguage")}
               >
                 <Input
@@ -835,6 +886,9 @@ export function SettingsScreen() {
             </Link>
           </p>
           <SectionFieldset>
+            <h3 className="text-sm font-semibold">
+              {t("settings.integrations.handoffGroup")}
+            </h3>
             <FormField
               label={t("settings.handoff.webhook")}
               hint={t("settings.handoff.help")}
@@ -859,41 +913,51 @@ export function SettingsScreen() {
               </p>
             ) : null}
 
-            <FormField
-              label={t("settings.notifications.leadWebhook")}
-              error={errorFor("notifications.leadWebhookUrl")}
-            >
-              <Input
-                type="url"
-                value={config.notifications.leadWebhookUrl ?? ""}
-                disabled={disabled}
-                placeholder={t("settings.notifications.leadWebhookPlaceholder")}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  updateConfig((draft) => {
-                    draft.notifications.leadWebhookUrl = value;
-                  });
-                }}
-              />
-            </FormField>
+            <div className="grid gap-3 border-t border-border pt-4">
+              <h3 className="text-sm font-semibold">
+                {t("settings.integrations.webhooksGroup")}
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                {t("settings.integrations.webhooksGroupHelp")}
+              </p>
+              <FormField
+                label={t("settings.notifications.leadWebhook")}
+                hint={t("settings.capabilities.webhook.leadHelp")}
+                error={errorFor("notifications.leadWebhookUrl")}
+              >
+                <Input
+                  type="url"
+                  value={config.notifications.leadWebhookUrl ?? ""}
+                  disabled={disabled}
+                  placeholder={t("settings.notifications.leadWebhookPlaceholder")}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    updateConfig((draft) => {
+                      draft.notifications.leadWebhookUrl = value;
+                    });
+                  }}
+                />
+              </FormField>
 
-            <FormField
-              label={t("settings.notifications.alertWebhook")}
-              error={errorFor("notifications.alertWebhookUrl")}
-            >
-              <Input
-                type="url"
-                value={config.notifications.alertWebhookUrl ?? ""}
-                disabled={disabled}
-                placeholder={t("settings.notifications.alertWebhookPlaceholder")}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  updateConfig((draft) => {
-                    draft.notifications.alertWebhookUrl = value;
-                  });
-                }}
-              />
-            </FormField>
+              <FormField
+                label={t("settings.notifications.alertWebhook")}
+                hint={t("settings.capabilities.webhook.alertHelp")}
+                error={errorFor("notifications.alertWebhookUrl")}
+              >
+                <Input
+                  type="url"
+                  value={config.notifications.alertWebhookUrl ?? ""}
+                  disabled={disabled}
+                  placeholder={t("settings.notifications.alertWebhookPlaceholder")}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    updateConfig((draft) => {
+                      draft.notifications.alertWebhookUrl = value;
+                    });
+                  }}
+                />
+              </FormField>
+            </div>
           </SectionFieldset>
         </div>
       ),
