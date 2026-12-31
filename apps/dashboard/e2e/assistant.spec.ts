@@ -1783,11 +1783,11 @@ test("locked safety rules explain enforcement and link to Help without controls"
   ).toHaveCount(0);
 
   const helpLink = locked.getByRole("link", { name: "Más en Ayuda" });
-  await expect(helpLink).toHaveAttribute("href", "/help#assistant");
+  await expect(helpLink).toHaveAttribute("href", "/help#assistant-safety");
   await helpLink.click();
-  await expect(page).toHaveURL(`${BASE_URL}/help#assistant`);
+  await expect(page).toHaveURL(`${BASE_URL}/help#assistant-safety`);
   await expect(page.getByRole("heading", { name: "Ayuda" })).toBeVisible();
-  await expect(page.locator("#assistant")).toBeVisible();
+  await expect(page.locator("#assistant-safety")).toBeVisible();
 });
 
 test("knowledge duplicate warning requires explicit override and resets on edits", async ({

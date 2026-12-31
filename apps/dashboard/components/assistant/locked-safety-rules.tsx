@@ -26,7 +26,7 @@ export function LockedSafetyRules() {
           {t("assistant.safety.description")}
         </p>
         <Link
-          href="/help#assistant"
+          href="/help#assistant-safety"
           className="w-fit text-xs font-medium text-primary underline underline-offset-2"
         >
           {t("help.more")}
