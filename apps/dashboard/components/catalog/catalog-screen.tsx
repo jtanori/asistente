@@ -153,7 +153,15 @@ export function CatalogScreen() {
   const [importError, setImportError] = useState<string | null>(null);
   const [importPreviewPending, setImportPreviewPending] = useState(false);
   const [importCommitPending, setImportCommitPending] = useState(false);
+  const [importFileReading, setImportFileReading] = useState(false);
+  const [importPreviewSource, setImportPreviewSource] = useState<{
+    csv: string;
+    policy: CatalogImportPolicy;
+  } | null>(null);
   const importFileRef = useRef<HTMLInputElement>(null);
+  const importCsvRef = useRef("");
+  const importPolicyRef = useRef<CatalogImportPolicy>("skip");
+  const importFileReadSeq = useRef(0);
   const formId = "catalog-item-form";
 
   const loadCatalog = useCallback(() => {
@@ -417,18 +425,27 @@ export function CatalogScreen() {
     }
   }
 
-  const importBusy = importPreviewPending || importCommitPending;
+  const importBusy =
+    importFileReading || importPreviewPending || importCommitPending;
   const canCommitImport = Boolean(
     importPreview &&
+      importPreviewSource &&
+      importPreviewSource.csv === importCsv &&
+      importPreviewSource.policy === importPolicy &&
       importPreview.ok &&
       importPreview.summary.valid > 0 &&
       importPreview.summary.invalid === 0,
   );
 
   function resetImportPanel() {
+    importFileReadSeq.current += 1;
+    importCsvRef.current = "";
+    importPolicyRef.current = "skip";
     setImportCsv("");
     setImportPolicy("skip");
     setImportPreview(null);
+    setImportPreviewSource(null);
+    setImportFileReading(false);
     setImportIssues([]);
     setImportError(null);
     if (importFileRef.current) importFileRef.current.value = "";
@@ -446,15 +463,19 @@ export function CatalogScreen() {
   }
 
   function changeImportCsv(value: string) {
+    importCsvRef.current = value;
     setImportCsv(value);
     setImportPreview(null);
+    setImportPreviewSource(null);
     setImportIssues([]);
     setImportError(null);
   }
 
   function changeImportPolicy(value: CatalogImportPolicy) {
+    importPolicyRef.current = value;
     setImportPolicy(value);
     setImportPreview(null);
+    setImportPreviewSource(null);
     setImportIssues([]);
     setImportError(null);
   }
@@ -462,15 +483,23 @@ export function CatalogScreen() {
   async function handleImportFile(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
+    event.target.value = "";
     if (file.size > CATALOG_CSV_MAX_BYTES) {
       changeImportCsv("");
       setImportError(t("catalog.import.error.tooLarge"));
       return;
     }
+    const seq = ++importFileReadSeq.current;
+    setImportFileReading(true);
     try {
-      changeImportCsv(await file.text());
+      const text = await file.text();
+      if (seq !== importFileReadSeq.current) return;
+      changeImportCsv(text);
     } catch {
+      if (seq !== importFileReadSeq.current) return;
       setImportError(t("catalog.import.error.preview"));
+    } finally {
+      if (seq === importFileReadSeq.current) setImportFileReading(false);
     }
   }
 
@@ -495,17 +524,33 @@ export function CatalogScreen() {
       setImportError(t("catalog.import.error.empty"));
       return;
     }
+    const csvSnapshot = importCsv;
+    const policySnapshot = importPolicy;
     setImportPreviewPending(true);
     setImportPreview(null);
+    setImportPreviewSource(null);
     setImportError(null);
     setImportIssues([]);
     try {
       const response = await api<CatalogImportPreview>("catalog/import/preview", {
         method: "POST",
-        body: { csv: importCsv, duplicatePolicy: importPolicy },
+        body: { csv: csvSnapshot, duplicatePolicy: policySnapshot },
       });
+      if (
+        importCsvRef.current !== csvSnapshot ||
+        importPolicyRef.current !== policySnapshot
+      ) {
+        return;
+      }
       setImportPreview(response);
+      setImportPreviewSource({ csv: csvSnapshot, policy: policySnapshot });
     } catch (cause) {
+      if (
+        importCsvRef.current !== csvSnapshot ||
+        importPolicyRef.current !== policySnapshot
+      ) {
+        return;
+      }
       setImportIssues(issuesFromBody(cause));
       setImportError(t("catalog.import.error.preview"));
     } finally {
@@ -514,7 +559,9 @@ export function CatalogScreen() {
   }
 
   async function commitCatalogImport() {
-    if (importBusy || !canCommitImport) return;
+    if (importBusy || !canCommitImport || !importPreview || !importPreviewSource) {
+      return;
+    }
     setImportCommitPending(true);
     setImportError(null);
     setImportIssues([]);
@@ -525,7 +572,11 @@ export function CatalogScreen() {
         items: CatalogItem[];
       }>("catalog/import/commit", {
         method: "POST",
-        body: { csv: importCsv, duplicatePolicy: importPolicy },
+        body: {
+          csv: importPreviewSource.csv,
+          duplicatePolicy: importPreviewSource.policy,
+          defaultCurrency: importPreview.defaultCurrency,
+        },
       });
       setNotice(
         t("catalog.import.notice", {
@@ -814,6 +865,23 @@ export function CatalogScreen() {
                               </span>
                             ) : null}
                           </div>
+                          {row.data ? (
+                            <p className="text-xs text-muted-foreground">
+                              {t("catalog.import.previewAvailability", {
+                                value:
+                                  row.data.available === false
+                                    ? t("catalog.availability.unavailable")
+                                    : t("catalog.availability.available"),
+                              })}
+                              {" · "}
+                              {t("catalog.import.previewAllergens", {
+                                value:
+                                  row.data.allergens && row.data.allergens.length > 0
+                                    ? row.data.allergens.join(", ")
+                                    : t("catalog.allergens.unknown"),
+                              })}
+                            </p>
+                          ) : null}
                           {row.duplicate ? (
                             <p className="text-xs text-muted-foreground">
                               {row.duplicate.kind === "existing"

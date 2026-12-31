@@ -2,13 +2,13 @@
 
 ## Endpoints
 
-- `POST /api/catalog/import/preview` — body `{ csv, duplicatePolicy? }`; parses/validates and returns `{ ok, summary, rows }` without writing. Malformed CSV/headers/row limits return `422 { error: "import_invalid", issues }`; CSV over 200,000 bytes returns `413 { error: "import_too_large" }`.
-- `POST /api/catalog/import/commit` — body `{ csv, duplicatePolicy: "skip" | "append" | "merge" }`; re-parses/re-validates server-side. Any invalid row or zero valid rows returns 422 with zero writes. All valid writes happen in one transaction; each created/updated item gets audit (`catalog.item_created` / `catalog.item_updated` with `source: "csv_import"`) plus `catalog.import_committed` summary `{ created, updated, skipped, policy }`.
+- `POST /api/catalog/import/preview` — body `{ csv, duplicatePolicy? }`; parses/validates and returns `{ ok, summary, rows, defaultCurrency }` without writing. `defaultCurrency` is the resolved tenant currency the preview used. Malformed CSV/headers/row limits return `422 { error: "import_invalid", issues }`; CSV over 200,000 bytes returns `413 { error: "import_too_large" }`.
+- `POST /api/catalog/import/commit` — body `{ csv, duplicatePolicy: "skip" | "append" | "merge", defaultCurrency }`; locks the tenant row and reloads catalog/config inside the transaction, re-parses/re-validates with fresh state. If `defaultCurrency` no longer matches the current resolved tenant currency, returns 409 `import_preview_stale` and requires a new preview. Any invalid row or zero valid rows returns 422 with zero writes; concurrent commits are serialized per tenant so a duplicate create cannot happen. All valid writes happen in one transaction; each created/updated item gets audit (`catalog.item_created` / `catalog.item_updated` with `source: "csv_import"`) plus `catalog.import_committed` summary `{ created, updated, skipped, policy }`.
 - Both routes are tenant-authenticated and limited to 20 preview/commit calls per tenant user per minute (429 with `retry-after`). Request JSON body limit is 512 KB; CSV content limit is 200,000 bytes.
 
 ## CSV format
 
-UTF-8 (BOM stripped), RFC 4180 CSV with comma delimiter, header row required and case-insensitive/trimmed exact set:
+UTF-8 (BOM stripped), RFC 4180 CSV with comma delimiter, header row required and case-insensitive/trimmed exact set **in canonical order**:
 
 `name,category,description,price,currency,available,service_period,dietary_tags,allergens,allergens_reviewed,seasonal_until`
 
@@ -22,7 +22,7 @@ UTF-8 (BOM stripped), RFC 4180 CSV with comma delimiter, header row required and
 
 - `skip` (default): skip duplicate rows (existing tenant items or later within-file duplicates).
 - `append`: insert every valid row regardless of duplicates.
-- `merge`: update existing tenant item matched by duplicate key with the full mapped row; within-file duplicates after the first matching row are skipped. Cross-tenant items are never matched or updated.
+- `merge`: update existing tenant item matched by duplicate key with the full mapped row (blank cells clear/reset saved values, including allergens and availability); later within-file occurrences of the same key are classified as file duplicates and skipped. Cross-tenant items are never matched or updated.
 
 ## Roadmap follow-ups
 

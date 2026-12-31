@@ -450,14 +450,14 @@ export function analyzeCatalogCsv(input: {
       message: "CSV headers must be unique",
     });
   }
-  const expectedSet = new Set<string>(expected);
-  const missing = expected.filter((header) => !normalizedHeaders.includes(header));
-  const unknown = normalizedHeaders.filter((header) => !expectedSet.has(header));
-  if (missing.length > 0 || unknown.length > 0 || normalizedHeaders.length !== expected.length) {
+  if (
+    normalizedHeaders.length !== expected.length ||
+    normalizedHeaders.some((header, index) => header !== expected[index])
+  ) {
     headerIssues.push({
       line: headerRecord.line,
       path: "headers",
-      message: `CSV headers must be exactly: ${expected.join(",")}`,
+      message: `CSV headers must be in canonical order: ${expected.join(",")}`,
     });
   }
   if (headerIssues.length > 0) {
@@ -490,13 +490,14 @@ export function analyzeCatalogCsv(input: {
   for (const row of rows) {
     if (!row.data) continue;
     const key = normalizeCatalogDuplicateKey(row.data.name, row.data.category);
+    if (seenInFile.has(key)) {
+      row.duplicate = { kind: "file", line: seenInFile.get(key) };
+      continue;
+    }
+    seenInFile.set(key, row.line);
     const existingId = existingByKey.get(key);
     if (existingId) {
       row.duplicate = { kind: "existing", itemId: existingId };
-    } else if (seenInFile.has(key)) {
-      row.duplicate = { kind: "file", line: seenInFile.get(key) };
-    } else {
-      seenInFile.set(key, row.line);
     }
   }
 

@@ -115,6 +115,16 @@ describe("catalog CSV parser and validation", () => {
       ok: false,
       failure: { kind: "headers" },
     });
+    const swappedHeaders = HEADER.replace(
+      "dietary_tags,allergens",
+      "allergens,dietary_tags",
+    );
+    expect(
+      analyze(`${swappedHeaders}\n${simpleRow({ 0: "Tacos", 1: "mains", 4: "MXN" })}`),
+    ).toMatchObject({
+      ok: false,
+      failure: { kind: "headers" },
+    });
     expect(analyze("")).toMatchObject({ ok: false, failure: { kind: "headers" } });
 
     const invalid = analyze(
@@ -196,8 +206,8 @@ describe("catalog CSV parser and validation", () => {
       itemId: "existing-1",
     });
     expect(result.analysis.rows[1]?.duplicate).toEqual({
-      kind: "existing",
-      itemId: "existing-1",
+      kind: "file",
+      line: 2,
     });
     expect(result.analysis.rows[2]?.duplicate).toBeUndefined();
 
@@ -239,7 +249,7 @@ describe("catalog CSV parser and validation", () => {
     ).toEqual(["create", "create", "create"]);
     expect(
       planCatalogCsvImport(rows, "merge").map((op) => op.kind),
-    ).toEqual(["update", "update", "create"]);
+    ).toEqual(["update", "skip", "create"]);
 
     const fileDupRows = fileDup.analysis.rows;
     expect(

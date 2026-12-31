@@ -2,6 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import {
   auditLogs,
   catalogItems,
+  configVersions,
   createDb,
   runMigrations,
   tenants,
@@ -139,6 +140,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("catalog CSV import API", () => 
     expect(response.statusCode).toBe(200);
     const body = response.json() as {
       ok: boolean;
+      defaultCurrency: string;
       summary: { total: number; valid: number; invalid: number; duplicates: number };
       rows: Array<{
         line: number;
@@ -146,6 +148,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("catalog CSV import API", () => 
         duplicate?: { kind: string; itemId?: string };
       }>;
     };
+    expect(body.defaultCurrency).toBe("MXN");
     expect(body.ok).toBe(false);
     expect(body.summary).toEqual({
       total: 2,
@@ -179,6 +182,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("catalog CSV import API", () => 
         simpleRow({ 0: "Invalido", 1: "mains", 3: "abc", 4: "MXN" }),
       ),
       duplicatePolicy: "skip",
+      defaultCurrency: "MXN",
     });
     expect(invalidCommit.statusCode).toBe(422);
     expect((invalidCommit.json() as { error: string }).error).toBe("import_invalid");
@@ -198,6 +202,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("catalog CSV import API", () => 
     const badPolicy = await post("/api/catalog/import/commit", tokenA, {
       csv: csv(simpleRow({ 0: "Valido", 1: "mains", 4: "MXN" })),
       duplicatePolicy: "replace",
+      defaultCurrency: "MXN",
     });
     expect(badPolicy.statusCode).toBe(422);
 
@@ -242,6 +247,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("catalog CSV import API", () => 
     const skip = await post("/api/catalog/import/commit", tokenA, {
       csv: csvRows,
       duplicatePolicy: "skip",
+      defaultCurrency: "MXN",
     });
     expect(skip.statusCode).toBe(200);
     expect((skip.json() as { summary: unknown }).summary).toEqual({
@@ -270,6 +276,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("catalog CSV import API", () => 
         simpleRow({ 0: "mismo archivo ", 1: " MAINS ", 4: "MXN" }),
       ),
       duplicatePolicy: "merge",
+      defaultCurrency: "MXN",
     });
     expect(merge.statusCode).toBe(200);
     expect((merge.json() as { summary: unknown }).summary).toEqual({
@@ -289,6 +296,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("catalog CSV import API", () => 
     const append = await post("/api/catalog/import/commit", tokenA, {
       csv: csv(simpleRow({ 0: "Tacos", 1: "mains", 4: "MXN" })),
       duplicatePolicy: "append",
+      defaultCurrency: "MXN",
     });
     expect(append.statusCode).toBe(200);
     expect((append.json() as { summary: unknown }).summary).toEqual({
@@ -333,6 +341,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("catalog CSV import API", () => 
     const commit = await post("/api/catalog/import/commit", tokenA, {
       csv: csv(simpleRow({ 0: "Secreto", 1: "mains", 3: "10", 4: "MXN" })),
       duplicatePolicy: "merge",
+      defaultCurrency: "MXN",
     });
     expect(commit.statusCode).toBe(200);
     expect((commit.json() as { summary: unknown }).summary).toEqual({
@@ -357,6 +366,106 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("catalog CSV import API", () => 
     expect(tenantBItems).toHaveLength(1);
   });
 
+  it("rejects a commit when the reviewed default currency changed", async () => {
+    const csvText = csv(
+      simpleRow({ 0: "Moneda", 1: "mains", 3: "100" }),
+    );
+    const preview = await post("/api/catalog/import/preview", tokenB, {
+      csv: csvText,
+    });
+    expect(preview.statusCode).toBe(200);
+    expect((preview.json() as { defaultCurrency: string }).defaultCurrency).toBe(
+      "MXN",
+    );
+
+    const configRows = await db
+      .select({ id: configVersions.id, config: configVersions.config })
+      .from(configVersions)
+      .where(
+        and(
+          eq(configVersions.tenantId, tenantB),
+          eq(configVersions.status, "published"),
+        ),
+      );
+    const current = configRows[0]!;
+    const currentConfig = current.config as {
+      business?: Record<string, unknown>;
+    };
+    await db
+      .update(configVersions)
+      .set({
+        config: {
+          ...currentConfig,
+          business: { ...(currentConfig.business ?? {}), currency: "USD" },
+        },
+      })
+      .where(eq(configVersions.id, current.id));
+
+    const stale = await post("/api/catalog/import/commit", tokenB, {
+      csv: csvText,
+      duplicatePolicy: "skip",
+      defaultCurrency: "MXN",
+    });
+    expect(stale.statusCode).toBe(409);
+    expect((stale.json() as { error: string }).error).toBe(
+      "import_preview_stale",
+    );
+    const afterStale = await db
+      .select({ id: catalogItems.id })
+      .from(catalogItems)
+      .where(and(eq(catalogItems.tenantId, tenantB), eq(catalogItems.name, "Moneda")));
+    expect(afterStale).toEqual([]);
+
+    const freshPreview = await post("/api/catalog/import/preview", tokenB, {
+      csv: csvText,
+    });
+    expect((freshPreview.json() as { defaultCurrency: string }).defaultCurrency).toBe(
+      "USD",
+    );
+    const committed = await post("/api/catalog/import/commit", tokenB, {
+      csv: csvText,
+      duplicatePolicy: "skip",
+      defaultCurrency: "USD",
+    });
+    expect(committed.statusCode).toBe(200);
+    const rows = await db
+      .select({ currency: catalogItems.currency })
+      .from(catalogItems)
+      .where(and(eq(catalogItems.tenantId, tenantB), eq(catalogItems.name, "Moneda")));
+    expect(rows).toEqual([{ currency: "USD" }]);
+  });
+
+  it("serializes concurrent commits per tenant to avoid duplicate creates", async () => {
+    const body = {
+      csv: csv(simpleRow({ 0: "Concurrente", 1: "mains", 4: "MXN" })),
+      duplicatePolicy: "skip",
+      defaultCurrency: "MXN",
+    };
+    const [first, second] = await Promise.all([
+      post("/api/catalog/import/commit", tokenA, body),
+      post("/api/catalog/import/commit", tokenA, body),
+    ]);
+    expect(first.statusCode).toBe(200);
+    expect(second.statusCode).toBe(200);
+    const summaries = [
+      (first.json() as { summary: { created: number; skipped: number } }).summary,
+      (second.json() as { summary: { created: number; skipped: number } }).summary,
+    ].sort((left, right) => right.created - left.created);
+    expect(summaries[0]).toMatchObject({ created: 1, skipped: 0 });
+    expect(summaries[1]).toMatchObject({ created: 0, skipped: 1 });
+
+    const rows = await db
+      .select({ id: catalogItems.id })
+      .from(catalogItems)
+      .where(
+        and(
+          eq(catalogItems.tenantId, tenantA),
+          eq(catalogItems.name, "Concurrente"),
+        ),
+      );
+    expect(rows).toHaveLength(1);
+  });
+
   it("rate limits preview/commit per tenant user", async () => {
     const row = simpleRow({ 0: "Rate limit", 1: "mains", 4: "MXN" });
     const body = { csv: csv(row) };
@@ -377,6 +486,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("catalog CSV import API", () => 
     const response = await post("/api/catalog/import/commit", tokenA, {
       csv: HEADER,
       duplicatePolicy: "skip",
+      defaultCurrency: "MXN",
     });
     expect(response.statusCode).toBe(422);
   });

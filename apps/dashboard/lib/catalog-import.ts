@@ -37,6 +37,7 @@ export interface CatalogImportRowData {
   price?: number | null;
   currency?: string;
   available?: boolean;
+  allergens?: string[];
 }
 
 export interface CatalogImportRow {
@@ -57,4 +58,5 @@ export interface CatalogImportPreview {
   ok: boolean;
   summary: CatalogImportSummary;
   rows: CatalogImportRow[];
+  defaultCurrency: string;
 }

@@ -16,3 +16,20 @@
 Re-checked stateless preview/commit consistency, parser/limits, duplicate matrix,
 allergen safety, tenant/audit/rate-limit, UI error/mobile states and roadmap
 deliverables. No further findings.
+
+
+## Round 3 — CodeRabbit review fixes
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | Preview/commit currency mismatch (reviewed MXN but commit used changed USD). | **Fixed:** preview returns resolved `defaultCurrency`; commit requires it, locks/reloads tenant config inside transaction, returns 409 `import_preview_stale` on mismatch; integration test changes config currency between preview/commit. |
+| 2 | Concurrent commits could create duplicate items because duplicate planning happened before transaction. | **Fixed:** commit locks tenant row `for update`, reloads items/config, revalidates/plans inside transaction; concurrency integration test sends two commits and verifies one create. |
+| 3 | Reordered headers accepted but fields read by position. | **Fixed:** canonical header order enforced; unit test swaps dietary_tags/allergens and expects headers failure. |
+| 4 | Two CSV rows matching an existing item both became existing duplicates under merge, allowing two updates. | **Fixed:** seenInFile tracks every first key; later occurrences are file duplicates/skipped (docs/tests updated). |
+| 5 | File input kept value so reselecting same path did not trigger change. | **Fixed:** input value cleared immediately after capturing File. |
+| 6 | File read not part of busy state/stale preview completions could confirm wrong CSV. | **Fixed:** `importFileReading` contributes to `importBusy`, read sequence cancels stale reads, preview source snapshot guards preview/confirm; stale preview responses ignored. |
+| 7 | Commit error text claimed no changes saved even on ambiguous network outcome. | **Fixed:** ES/EN wording now says outcome could not be confirmed and instructs refreshing catalog before retry. |
+| 8 | Merge help did not warn blank cells clear/reset saved values including allergens. | **Fixed:** ES/EN policy help explains full-row replacement/blank resets; preview rows show resulting availability and allergens. |
+| 9 | E2E CSV fixtures had 10 fields and mock accepted short rows. | **Fixed:** fixtures use explicit 11-column helper; mock rejects mismatched column counts. |
+
+No further findings.

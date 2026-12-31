@@ -116,6 +116,10 @@ function initialState(): CatalogState {
   };
 }
 
+function csvRow(overrides: Record<number, string> = {}): string {
+  return Array.from({ length: 11 }, (_, index) => overrides[index] ?? "").join(",");
+}
+
 function makeItem(overrides: Partial<CatalogItemFixture> = {}): CatalogItemFixture {
   return {
     id: `cat-${Date.now()}`,
@@ -159,6 +163,28 @@ function parseMockImportCsv(csv: string): MockImportRow[] {
     .filter((line) => line.trim().length > 0);
   return lines.slice(1).map((line, index) => {
     const fields = line.split(",");
+    if (fields.length !== 11) {
+      return {
+        line: index + 2,
+        name: "",
+        category: "",
+        description: null,
+        price: null,
+        currency: "MXN",
+        available: true,
+        servicePeriod: null,
+        dietaryTags: [],
+        allergens: [],
+        allergensReviewed: false,
+        seasonalUntil: null,
+        issues: [
+          {
+            path: "row",
+            message: `Expected 11 columns, received ${fields.length}`,
+          },
+        ],
+      };
+    }
     const name = (fields[0] ?? "").trim();
     const category = (fields[1] ?? "").trim();
     const priceText = (fields[3] ?? "").trim();
@@ -331,6 +357,7 @@ async function mockApi(page: Page, state: CatalogState): Promise<void> {
           duplicates,
         },
         rows: previewRows,
+        defaultCurrency: "MXN",
       });
     }
     if (path === "catalog/import/commit" && method === "POST") {
@@ -762,7 +789,7 @@ test("catalog CSV import previews files, blocks invalid rows and commits without
 
   const header =
     "name,category,description,price,currency,available,service_period,dietary_tags,allergens,allergens_reviewed,seasonal_until";
-  const badCsv = `${header}\nTacos,mains,Descripción,120,MXN,true,,,,\nMal,Mains,Descripción,precio,MXN,true,,,,`;
+  const badCsv = `${header}\n${csvRow({ 0: "Tacos", 1: "mains", 2: "Descripción", 3: "120", 4: "MXN", 5: "true" })}\n${csvRow({ 0: "Mal", 1: "Mains", 2: "Descripción", 3: "precio", 4: "MXN", 5: "true" })}`;
   await panel.getByLabel("Archivo CSV").setInputFiles({
     name: "menu.csv",
     mimeType: "text/csv",
@@ -790,7 +817,7 @@ test("catalog CSV import previews files, blocks invalid rows and commits without
   const confirm = panel.getByRole("button", { name: "Confirmar importación" });
   await expect(confirm).toBeDisabled();
 
-  const goodCsv = `${header}\nTacos,mains,Descripción,120,MXN,true,,,,\nBebida,drinks,Bebida fría,45,MXN,true,,,,`;
+  const goodCsv = `${header}\n${csvRow({ 0: "Tacos", 1: "mains", 2: "Descripción", 3: "120", 4: "MXN", 5: "true" })}\n${csvRow({ 0: "Bebida", 1: "drinks", 2: "Bebida fría", 3: "45", 4: "MXN", 5: "true" })}`;
   await panel.getByLabel("Contenido CSV").fill(goodCsv);
   await expect(panel.locator('[data-slot="catalog-import-preview"]')).toHaveCount(0);
   await expect(confirm).toBeDisabled();
@@ -804,6 +831,7 @@ test("catalog CSV import previews files, blocks invalid rows and commits without
   expect(state.lastImportCommit).toEqual({
     csv: goodCsv,
     duplicatePolicy: "skip",
+    defaultCurrency: "MXN",
   });
   await expect(
     page.getByText("Importación completada: 2 creados, 0 actualizados, 0 omitidos."),
@@ -864,7 +892,7 @@ test("catalog CSV import applies duplicate policy and keeps preview on commit er
   const panel = page.locator('[data-slot="catalog-import"]');
   const header =
     "name,category,description,price,currency,available,service_period,dietary_tags,allergens,allergens_reviewed,seasonal_until";
-  const mergeCsv = `${header}\nTacos,mains,Actualizado,200,MXN,true,,,,\nNuevo,mains,Nuevo item,50,MXN,true,,,,`;
+  const mergeCsv = `${header}\n${csvRow({ 0: "Tacos", 1: "mains", 2: "Actualizado", 3: "200", 4: "MXN", 5: "true" })}\n${csvRow({ 0: "Nuevo", 1: "mains", 2: "Nuevo item", 3: "50", 4: "MXN", 5: "true" })}`;
   await panel.getByLabel("Contenido CSV").fill(mergeCsv);
   await panel.getByRole("button", { name: "Vista previa" }).click();
   await expect(
@@ -887,7 +915,10 @@ test("catalog CSV import applies duplicate policy and keeps preview on commit er
   await expect(
     panel
       .getByRole("alert")
-      .filter({ hasText: "No se pudo importar el catálogo. No se guardaron cambios." }),
+      .filter({
+        hasText:
+          "No se pudo confirmar la importación. Actualiza el catálogo antes de reintentar",
+      }),
   ).toBeVisible();
   await expect(panel).toBeVisible();
   await expect(panel.locator('[data-slot="catalog-import-preview"]')).toBeVisible();
@@ -895,6 +926,7 @@ test("catalog CSV import applies duplicate policy and keeps preview on commit er
   expect(state.lastImportCommit).toEqual({
     csv: mergeCsv,
     duplicatePolicy: "merge",
+    defaultCurrency: "MXN",
   });
   await expect(confirm).toBeEnabled();
 

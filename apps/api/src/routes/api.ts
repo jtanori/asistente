@@ -156,6 +156,7 @@ const catalogImportPreviewSchema = z.object({
 const catalogImportCommitSchema = z.object({
   csv: z.string().min(1),
   duplicatePolicy: z.enum(["skip", "append", "merge"]).default("skip"),
+  defaultCurrency: z.string().trim().regex(/^[A-Z]{3}$/),
 });
 
 const catalogBulkAvailabilitySchema = z.object({
@@ -1001,6 +1002,7 @@ export function registerApiRoutes(
             ok: result.analysis.ok,
             summary: result.analysis.summary,
             rows: result.analysis.rows,
+            defaultCurrency: context.defaultCurrency,
           };
         },
       );
@@ -1018,34 +1020,77 @@ export function registerApiRoutes(
               .send({ error: "validation_failed", issues: parsed.error.issues });
           }
           const policy = parsed.data.duplicatePolicy as CatalogCsvDuplicatePolicy;
-          const context = await loadCatalogImportContext(auth.tenantId);
-          const result = analyzeCatalogCsv({
-            csv: parsed.data.csv,
-            existingItems: context.existingItems,
-            defaultCurrency: context.defaultCurrency,
-          });
-          if (!result.ok) return catalogImportFailureReply(reply, result.failure);
-          const analysis = result.analysis;
-          if (analysis.summary.invalid > 0 || analysis.summary.valid === 0) {
-            const issues = analysis.rows.flatMap((row) => row.issues);
-            if (issues.length === 0) {
-              issues.push({
-                path: "rows",
-                message: "CSV must include at least one valid data row",
-              });
-            }
-            return reply.code(422).send({
-              error: "import_invalid",
-              issues,
-              summary: analysis.summary,
-              rows: analysis.rows,
-            });
-          }
-
-          const operations = planCatalogCsvImport(analysis.rows, policy);
-          const now = new Date();
+          const csv = parsed.data.csv;
+          const reviewedCurrency = parsed.data.defaultCurrency;
           try {
-            const committed = await db.transaction(async (tx) => {
+            const outcome = await db.transaction(async (tx) => {
+              const tenantRows = await tx
+                .select({ id: tenants.id })
+                .from(tenants)
+                .where(eq(tenants.id, auth.tenantId))
+                .for("update")
+                .limit(1);
+              if (!tenantRows[0]) throw new NotFoundError("tenant not found");
+
+              const existingItems = await tx
+                .select({
+                  id: catalogItems.id,
+                  name: catalogItems.name,
+                  category: catalogItems.category,
+                })
+                .from(catalogItems)
+                .where(eq(catalogItems.tenantId, auth.tenantId));
+              const configRows = await tx
+                .select({
+                  config: configVersions.config,
+                  status: configVersions.status,
+                  version: configVersions.version,
+                })
+                .from(configVersions)
+                .where(eq(configVersions.tenantId, auth.tenantId))
+                .orderBy(desc(configVersions.version))
+                .limit(2);
+              const chosen =
+                configRows.find((row) => row.status === "draft") ??
+                configRows.find((row) => row.status === "published");
+              let defaultCurrency = "MXN";
+              if (chosen) {
+                const validated = validateDraftConfig(chosen.config);
+                if (validated.ok) {
+                  defaultCurrency = validated.config.business.currency ?? "MXN";
+                }
+              }
+              if (reviewedCurrency !== defaultCurrency) {
+                return { kind: "currency_mismatch" as const };
+              }
+
+              const result = analyzeCatalogCsv({
+                csv,
+                existingItems,
+                defaultCurrency,
+              });
+              if (!result.ok) {
+                return { kind: "failure" as const, failure: result.failure };
+              }
+              const analysis = result.analysis;
+              if (analysis.summary.invalid > 0 || analysis.summary.valid === 0) {
+                const issues = analysis.rows.flatMap((row) => row.issues);
+                if (issues.length === 0) {
+                  issues.push({
+                    path: "rows",
+                    message: "CSV must include at least one valid data row",
+                  });
+                }
+                return {
+                  kind: "invalid" as const,
+                  issues,
+                  summary: analysis.summary,
+                  rows: analysis.rows,
+                };
+              }
+
+              const operations = planCatalogCsvImport(analysis.rows, policy);
+              const now = new Date();
               let created = 0;
               let updated = 0;
               let skipped = 0;
@@ -1121,16 +1166,34 @@ export function registerApiRoutes(
                   policy,
                 },
               });
-              return { created, updated, skipped, rowsOut };
+              return {
+                kind: "ok" as const,
+                summary: { created, updated, skipped },
+                items: rowsOut.map(serializeCatalogItem),
+              };
             });
+
+            if (outcome.kind === "currency_mismatch") {
+              return reply.code(409).send({
+                error: "import_preview_stale",
+                message: "catalog currency changed; preview again",
+              });
+            }
+            if (outcome.kind === "failure") {
+              return catalogImportFailureReply(reply, outcome.failure);
+            }
+            if (outcome.kind === "invalid") {
+              return reply.code(422).send({
+                error: "import_invalid",
+                issues: outcome.issues,
+                summary: outcome.summary,
+                rows: outcome.rows,
+              });
+            }
             return {
               ok: true,
-              summary: {
-                created: committed.created,
-                updated: committed.updated,
-                skipped: committed.skipped,
-              },
-              items: committed.rowsOut.map(serializeCatalogItem),
+              summary: outcome.summary,
+              items: outcome.items,
             };
           } catch (error) {
             if (error instanceof NotFoundError) return notFound(reply);
