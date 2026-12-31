@@ -9,6 +9,7 @@ import {
   contacts,
   conversations,
   events,
+  knowledgeGapDispositions,
   knowledgeItems,
   leads,
   messages,
@@ -32,6 +33,8 @@ import {
   createPreviewRateLimiter,
 } from "../services/assistant-preview.ts";
 import { PreviewCapacityError } from "../services/llm-capacity.ts";
+import { knowledgeGapKey } from "../services/knowledge-gap-disposition.ts";
+import { normalizeKnowledgeGapQuestion } from "../services/knowledge-gap-service.ts";
 import { resolveTenantTimeZone } from "../services/tenant-timezone.ts";
 import {
   AuditWriteError,
@@ -88,6 +91,16 @@ const patchKnowledgeSchema = createKnowledgeSchema.omit({ pairId: true }).partia
 
 const knowledgeGapsQuerySchema = z.object({
   days: z.coerce.number().int().min(1).max(365).default(30),
+});
+
+const knowledgeGapDispositionSchema = z.object({
+  normalizedQuestion: z.string().trim().min(1).max(500),
+  locale: z.preprocess(
+    (value) => (value === "" ? null : value),
+    z.enum(["es", "en"]).nullable(),
+  ),
+  disposition: z.enum(["resolved", "dismissed", "linked"]),
+  knowledgeItemId: z.string().uuid().optional(),
 });
 
 const catalogTagListSchema = z
@@ -464,11 +477,26 @@ export function registerApiRoutes(
                   nullif(btrim((l.payload || l.reservation)->>'party_size'), '')
                 ) ~ '^[0-9]+([.][0-9]+)?$') as pending_reservations,
             (select count(*)::int from (
-              select 1 from events e
-              where e.tenant_id = ${tenantId}
-                and e.type = 'knowledge.gap'
-                and e.occurred_at >= now() - interval '30 days'
-              group by e.payload->>'normalizedQuestion', e.payload->>'locale'
+              select 1
+              from (
+                select e.payload->>'normalizedQuestion' as normalized_question,
+                       e.payload->>'locale' as locale,
+                       max(e.occurred_at) as last_seen,
+                       encode(sha256(
+                         convert_to(coalesce(e.payload->>'normalizedQuestion', ''), 'UTF8')
+                         || decode('00', 'hex')
+                         || convert_to(coalesce(e.payload->>'locale', ''), 'UTF8')
+                       ), 'hex') as gap_key
+                from events e
+                where e.tenant_id = ${tenantId}
+                  and e.type = 'knowledge.gap'
+                  and e.occurred_at >= now() - interval '30 days'
+                group by 1, 2, 4
+              ) gap_groups
+              left join knowledge_gap_dispositions d
+                on d.tenant_id = ${tenantId}
+               and d.gap_key = gap_groups.gap_key
+              where d.id is null or gap_groups.last_seen > d.resolved_at
             ) gap_rows) as knowledge_gaps,
             (select count(*)::int from knowledge_items k
               where k.tenant_id = ${tenantId} and k.status = 'draft') as knowledge_drafts,
@@ -1326,17 +1354,43 @@ export function registerApiRoutes(
         }
 
         const rows = await db.execute(sql`
-          select payload->>'normalizedQuestion' as normalized_question,
-                 (array_agg(payload->>'question' order by occurred_at desc))[1] as sample_question,
-                 payload->>'locale' as locale,
-                 count(*)::int as count,
-                 max(occurred_at) as last_seen
-          from events
-          where tenant_id = ${tenantId}
-            and type = 'knowledge.gap'
-            and occurred_at >= now() - make_interval(days => ${parsed.data.days}::int)
-          group by 1, 3
-          order by count desc, last_seen desc
+          with gap_events as (
+            select payload->>'normalizedQuestion' as normalized_question,
+                   payload->>'question' as question,
+                   payload->>'locale' as locale,
+                   occurred_at,
+                   encode(sha256(
+                     convert_to(coalesce(payload->>'normalizedQuestion', ''), 'UTF8')
+                     || decode('00', 'hex')
+                     || convert_to(coalesce(payload->>'locale', ''), 'UTF8')
+                   ), 'hex') as gap_key
+            from events
+            where tenant_id = ${tenantId}
+              and type = 'knowledge.gap'
+              and occurred_at >= now() - make_interval(days => ${parsed.data.days}::int)
+          ),
+          grouped as (
+            select normalized_question,
+                   locale,
+                   gap_key,
+                   (array_agg(question order by occurred_at desc))[1] as sample_question,
+                   count(*)::int as count,
+                   max(occurred_at) as last_seen
+            from gap_events
+            group by normalized_question, locale, gap_key
+          )
+          select g.normalized_question,
+                 g.sample_question,
+                 g.locale,
+                 g.count,
+                 g.last_seen
+          from grouped g
+          left join knowledge_gap_dispositions d
+            on d.tenant_id = ${tenantId}
+           and d.gap_key = g.gap_key
+          where d.id is null
+             or g.last_seen > d.resolved_at
+          order by g.count desc, g.last_seen desc
           limit 100
         `);
         const resultRows = rows as unknown as Array<Record<string, unknown>>;
@@ -1355,6 +1409,118 @@ export function registerApiRoutes(
                   ? new Date(row.last_seen).toISOString()
                   : null,
           })),
+        };
+      });
+
+      api.patch("/knowledge-gaps/disposition", async (request, reply) => {
+        const auth = authOf(request);
+        const parsed = knowledgeGapDispositionSchema.safeParse(request.body ?? {});
+        if (!parsed.success) {
+          return reply
+            .code(422)
+            .send({ error: "validation_failed", issues: parsed.error.issues });
+        }
+
+        const normalizedQuestion = normalizeKnowledgeGapQuestion(
+          parsed.data.normalizedQuestion,
+        );
+        if (!normalizedQuestion) {
+          return reply.code(422).send({
+            error: "validation_failed",
+            issues: [{ path: "normalizedQuestion", message: "Required" }],
+          });
+        }
+
+        const { disposition, locale, knowledgeItemId } = parsed.data;
+        let linkedItemId: string | null = null;
+
+        if (disposition === "linked") {
+          if (!knowledgeItemId) {
+            return reply.code(422).send({
+              error: "validation_failed",
+              issues: [{ path: "knowledgeItemId", message: "Required when linking" }],
+            });
+          }
+          const itemRows = await db
+            .select({
+              id: knowledgeItems.id,
+              status: knowledgeItems.status,
+              locale: knowledgeItems.locale,
+            })
+            .from(knowledgeItems)
+            .where(
+              and(
+                eq(knowledgeItems.id, knowledgeItemId),
+                eq(knowledgeItems.tenantId, auth.tenantId),
+              ),
+            )
+            .limit(1);
+          const item = itemRows[0];
+          if (!item) return notFound(reply);
+          if (item.status !== "published") {
+            return reply.code(422).send({
+              error: "validation_failed",
+              issues: [{ path: "knowledgeItemId", message: "Must be published" }],
+            });
+          }
+          if (locale !== null && item.locale !== locale) {
+            return reply.code(422).send({
+              error: "validation_failed",
+              issues: [{ path: "knowledgeItemId", message: "Locale mismatch" }],
+            });
+          }
+          linkedItemId = item.id;
+        } else if (knowledgeItemId !== undefined) {
+          return reply.code(422).send({
+            error: "validation_failed",
+            issues: [{ path: "knowledgeItemId", message: "Not allowed for this disposition" }],
+          });
+        }
+
+        const gapKey = knowledgeGapKey(normalizedQuestion, locale);
+        const now = new Date();
+        await db.transaction(async (tx) => {
+          await tx
+            .insert(knowledgeGapDispositions)
+            .values({
+              tenantId: auth.tenantId,
+              gapKey,
+              locale,
+              status: disposition,
+              knowledgeItemId: linkedItemId,
+              resolvedBy: auth.userId,
+              resolvedAt: now,
+              updatedAt: now,
+            })
+            .onConflictDoUpdate({
+              target: [knowledgeGapDispositions.tenantId, knowledgeGapDispositions.gapKey],
+              set: {
+                locale,
+                status: disposition,
+                knowledgeItemId: linkedItemId,
+                resolvedBy: auth.userId,
+                resolvedAt: now,
+                updatedAt: now,
+              },
+            });
+          await writeAudit(tx, {
+            tenantId: auth.tenantId,
+            actorUserId: auth.userId,
+            action: `knowledge_gap.${disposition}`,
+            entityType: "knowledge_gap",
+            entityId: gapKey,
+            details: {
+              disposition,
+              locale,
+              ...(linkedItemId ? { knowledgeItemId: linkedItemId } : {}),
+            },
+          });
+        });
+
+        return {
+          ok: true,
+          disposition,
+          ...(linkedItemId ? { linkedKnowledgeItemId: linkedItemId } : {}),
         };
       });
 

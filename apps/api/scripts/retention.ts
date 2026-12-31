@@ -1,5 +1,11 @@
 import { and, eq, lt, sql } from "drizzle-orm";
-import { configVersions, events, messages, tenants } from "@ab/database";
+import {
+  configVersions,
+  events,
+  knowledgeGapDispositions,
+  messages,
+  tenants,
+} from "@ab/database";
 import { createDb } from "@ab/database";
 import { validatePublishConfig } from "@ab/config";
 import { writeAudit } from "../src/audit.ts";
@@ -8,9 +14,10 @@ import { loadScriptEnv } from "./load-env.ts";
 loadScriptEnv();
 
 /**
- * Retention (B8 / 10.1): deletes messages and events older than each tenant's
- * `retentionDays` window (default 90, min 7). Never touches leads, config or
- * knowledge. Safe to run concurrently — an advisory lock serialises runs.
+ * Retention (B8 / 10.1): deletes messages, events and knowledge-gap
+ * dispositions older than each tenant's `retentionDays` window (default 90,
+ * min 7). Never touches leads, config or knowledge. Safe to run concurrently —
+ * an advisory lock serialises runs.
  *
  *   pnpm --filter @ab/api exec tsx scripts/retention.ts
  */
@@ -40,7 +47,7 @@ if (!url) throw new Error("DATABASE_URL is not set");
 const db = createDb(url);
 
 async function main(): Promise<void> {
-  const totalDeleted = { messages: 0, events: 0 };
+  const totalDeleted = { messages: 0, events: 0, dispositions: 0 };
 
   // One run at a time (10.1: concurrent runs must not double-count).
   await db.transaction(async (tx) => {
@@ -62,8 +69,19 @@ async function main(): Promise<void> {
         .where(and(eq(events.tenantId, tenant.id), lt(events.occurredAt, cutoff)))
         .returning({ id: events.id });
 
+      const deletedDispositions = await tx
+        .delete(knowledgeGapDispositions)
+        .where(
+          and(
+            eq(knowledgeGapDispositions.tenantId, tenant.id),
+            lt(knowledgeGapDispositions.resolvedAt, cutoff),
+          ),
+        )
+        .returning({ id: knowledgeGapDispositions.id });
+
       totalDeleted.messages += deletedMessages.length;
       totalDeleted.events += deletedEvents.length;
+      totalDeleted.dispositions += deletedDispositions.length;
 
       await writeAudit(tx, {
         tenantId: tenant.id,
@@ -76,17 +94,18 @@ async function main(): Promise<void> {
           cutoff: cutoff.toISOString(),
           messagesDeleted: deletedMessages.length,
           eventsDeleted: deletedEvents.length,
+          dispositionsDeleted: deletedDispositions.length,
         },
       });
 
       console.log(
-        `[retention] ${tenant.name}: window=${days}d, messages=${deletedMessages.length}, events=${deletedEvents.length}`,
+        `[retention] ${tenant.name}: window=${days}d, messages=${deletedMessages.length}, events=${deletedEvents.length}, dispositions=${deletedDispositions.length}`,
       );
     }
   });
 
   console.log(
-    `[retention] done: ${totalDeleted.messages} messages, ${totalDeleted.events} events deleted`,
+    `[retention] done: ${totalDeleted.messages} messages, ${totalDeleted.events} events, ${totalDeleted.dispositions} dispositions deleted`,
   );
 }
 

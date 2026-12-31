@@ -366,6 +366,42 @@ export const marketingInquiryStatusEnum = pgEnum("marketing_inquiry_status", [
   "closed",
 ]);
 
+export const knowledgeGapDispositionStatusEnum = pgEnum(
+  "knowledge_gap_disposition_status",
+  ["resolved", "dismissed", "linked"],
+);
+
+export const knowledgeGapDispositions = pgTable(
+  "knowledge_gap_dispositions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    gapKey: text("gap_key").notNull(),
+    locale: varchar("locale", { length: 2 }),
+    status: knowledgeGapDispositionStatusEnum("status").notNull(),
+    knowledgeItemId: uuid("knowledge_item_id").references(() => knowledgeItems.id, {
+      onDelete: "set null",
+    }),
+    resolvedBy: uuid("resolved_by"),
+    resolvedAt: timestamp("resolved_at", { mode: "date" }).notNull().defaultNow(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex("knowledge_gap_dispositions_tenant_gap_unique").on(
+      table.tenantId,
+      table.gapKey,
+    ),
+    index("knowledge_gap_dispositions_tenant_status_resolved_idx").on(
+      table.tenantId,
+      table.status,
+      table.resolvedAt,
+    ),
+  ],
+);
+
 export const marketingInquiries = pgTable(
   "marketing_inquiries",
   {

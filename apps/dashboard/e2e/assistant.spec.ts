@@ -56,6 +56,8 @@ interface MockState {
   }>;
   gapsErrorRemaining: number;
   gapsRequests: string[];
+  gapPatchFailRemaining: number;
+  gapPatchDelayMs: number;
   settings: {
     published: Record<string, unknown> | null;
     publishedVersion: number | null;
@@ -120,6 +122,8 @@ function initialState(): MockState {
     ],
     gapsErrorRemaining: 0,
     gapsRequests: [],
+    gapPatchFailRemaining: 0,
+    gapPatchDelayMs: 0,
     settings: {
       published: {
         schemaVersion: 1,
@@ -397,6 +401,47 @@ async function mockApi(page: Page, state: MockState): Promise<void> {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({ leads: [] }),
+      });
+      return;
+    }
+
+    if (path === "knowledge-gaps/disposition" && method === "PATCH") {
+      const body = request.postDataJSON() as {
+        normalizedQuestion?: string;
+        locale?: string | null;
+        disposition?: string;
+        knowledgeItemId?: string;
+      };
+      state.knowledgeRequests.push({ method, path, body });
+      if (state.gapPatchDelayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, state.gapPatchDelayMs));
+      }
+      if (state.gapPatchFailRemaining > 0) {
+        state.gapPatchFailRemaining -= 1;
+        await route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "unavailable" }),
+        });
+        return;
+      }
+      state.gaps = state.gaps.filter(
+        (gap) =>
+          !(
+            gap.normalizedQuestion === body.normalizedQuestion &&
+            (gap.locale ?? null) === (body.locale ?? null)
+          ),
+      );
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          ok: true,
+          disposition: body.disposition,
+          ...(body.knowledgeItemId
+            ? { linkedKnowledgeItemId: body.knowledgeItemId }
+            : {}),
+        }),
       });
       return;
     }
@@ -1878,6 +1923,261 @@ test("knowledge validation summary focuses mapped fields and previews answers re
   await expect(page.locator("#err-question")).toHaveText("Required");
   await expect(preview.locator("button, input, textarea")).toHaveCount(0);
 
+  const noOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  );
+  expect(noOverflow).toBe(true);
+});
+
+test("knowledge gaps resolve with pending/error states and dismiss requires confirmation", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.gapPatchDelayMs = 800;
+  state.gapPatchFailRemaining = 1;
+  state.gaps = [
+    {
+      normalizedQuestion: "tienen estacionamiento",
+      sampleQuestion: "¿Tienen estacionamiento?",
+      locale: "es",
+      count: 3,
+      lastSeen: NOW,
+    },
+    {
+      normalizedQuestion: "pregunta sin idioma",
+      sampleQuestion: "Pregunta sin idioma",
+      locale: null,
+      count: 1,
+      lastSeen: NOW,
+    },
+  ];
+  await mockApi(page, state);
+  await page.goto("/knowledge?view=gaps");
+
+  const panel = page.locator("#knowledge-panel-gaps");
+  const esItem = panel.locator("li").filter({ hasText: "¿Tienen estacionamiento?" });
+  const nullItem = panel.locator("li").filter({ hasText: "Pregunta sin idioma" });
+  const dispositionRequests = () =>
+    state.knowledgeRequests.filter((entry) => entry.path === "knowledge-gaps/disposition");
+
+  const resolveButton = esItem.getByRole("button", {
+    name: /Resolver pregunta sin respuesta/,
+  });
+  await resolveButton.click();
+  await expect(esItem.getByText("Guardando…")).toBeVisible();
+  await expect(resolveButton).toBeDisabled();
+  await expect(
+    panel
+      .getByRole("alert")
+      .filter({ hasText: "No se pudo actualizar la pregunta sin respuesta." }),
+  ).toBeVisible();
+  await expect(esItem).toBeVisible();
+  await expect(resolveButton).toBeEnabled();
+  expect(dispositionRequests()).toHaveLength(1);
+
+  await resolveButton.click();
+  await expect.poll(() => dispositionRequests().length).toBe(2);
+  await expect(
+    panel.getByRole("status").filter({ hasText: "Pregunta sin respuesta marcada como resuelta." }),
+  ).toBeVisible();
+  await expect(esItem).toHaveCount(0);
+  await expect(nullItem).toBeVisible();
+  expect(dispositionRequests().at(-1)?.body).toEqual({
+    normalizedQuestion: "tienen estacionamiento",
+    locale: "es",
+    disposition: "resolved",
+  });
+
+  const dismissButton = nullItem.getByRole("button", {
+    name: /Descartar pregunta sin respuesta/,
+  });
+  await dismissButton.click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole("heading", { name: "Descartar pregunta sin respuesta" }),
+  ).toBeVisible();
+  await expect(dialog).toContainText(
+    "volverá a aparecer si un cliente hace una pregunta similar",
+  );
+  expect(dispositionRequests()).toHaveLength(2);
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(nullItem).toBeVisible();
+  await expect(dismissButton).toBeFocused();
+
+  await dismissButton.click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Descartar" })
+    .click();
+  await expect.poll(() => dispositionRequests().length).toBe(3);
+  expect(dispositionRequests().at(-1)?.body).toEqual({
+    normalizedQuestion: "pregunta sin idioma",
+    locale: null,
+    disposition: "dismissed",
+  });
+  await expect(
+    panel.getByText("Sin preguntas sin respuesta en los últimos 30 días."),
+  ).toBeVisible();
+});
+
+test("knowledge gaps link to published same-locale FAQs and null-locale gaps to any published FAQ", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.gaps = [
+    {
+      normalizedQuestion: "tienen estacionamiento",
+      sampleQuestion: "¿Tienen estacionamiento?",
+      locale: "es",
+      count: 3,
+      lastSeen: NOW,
+    },
+    {
+      normalizedQuestion: "pregunta sin idioma",
+      sampleQuestion: "Pregunta sin idioma",
+      locale: null,
+      count: 1,
+      lastSeen: NOW,
+    },
+  ];
+  state.knowledge.push({
+    id: "kn-3",
+    locale: "en",
+    category: "Parking",
+    question: "Do you have parking?",
+    answer: "Yes, we do.",
+    status: "published",
+    updatedAt: NOW,
+  });
+  await mockApi(page, state);
+  await page.goto("/knowledge?view=gaps");
+
+  const panel = page.locator("#knowledge-panel-gaps");
+  const esItem = panel.locator("li").filter({ hasText: "¿Tienen estacionamiento?" });
+  const nullItem = panel.locator("li").filter({ hasText: "Pregunta sin idioma" });
+  const dispositionRequests = () =>
+    state.knowledgeRequests.filter((entry) => entry.path === "knowledge-gaps/disposition");
+
+  await esItem
+    .getByRole("button", { name: /Vincular pregunta sin respuesta/ })
+    .click();
+  let dialog = page.getByRole("alertdialog");
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole("heading", { name: "Vincular a pregunta publicada" }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("radio", { name: /¿A qué hora es el check-in\?/ }),
+  ).toBeVisible();
+  await expect(dialog).not.toContainText("Do you have parking?");
+  await dialog.getByRole("button", { name: "Vincular" }).click();
+  await expect.poll(() => dispositionRequests().length).toBe(1);
+  expect(dispositionRequests().at(-1)?.body).toEqual({
+    normalizedQuestion: "tienen estacionamiento",
+    locale: "es",
+    disposition: "linked",
+    knowledgeItemId: "kn-1",
+  });
+  await expect(
+    panel.getByRole("status").filter({ hasText: "Pregunta sin respuesta vinculada a una pregunta publicada." }),
+  ).toBeVisible();
+  await expect(esItem).toHaveCount(0);
+  await expect(nullItem).toBeVisible();
+
+  await nullItem
+    .getByRole("button", { name: /Vincular pregunta sin respuesta/ })
+    .click();
+  dialog = page.getByRole("alertdialog");
+  await expect(
+    dialog.getByRole("radio", { name: /¿A qué hora es el check-in\?/ }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("radio", { name: /Do you have parking\?/ }),
+  ).toBeVisible();
+  await expect(dialog).not.toContainText("Is parking included?");
+  const confirm = dialog.getByRole("button", { name: "Vincular" });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole("radio", { name: /Do you have parking\?/ }).check();
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await expect.poll(() => dispositionRequests().length).toBe(2);
+  expect(dispositionRequests().at(-1)?.body).toEqual({
+    normalizedQuestion: "pregunta sin idioma",
+    locale: null,
+    disposition: "linked",
+    knowledgeItemId: "kn-3",
+  });
+  await expect(
+    panel.getByText("Sin preguntas sin respuesta en los últimos 30 días."),
+  ).toBeVisible();
+});
+
+test("knowledge gap actions honor session guard", async ({ page }) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/knowledge?view=gaps");
+
+  state.meTenantId = "tenant-2";
+  await page
+    .getByRole("button", { name: /Resolver pregunta sin respuesta/ })
+    .click();
+  await expect(
+    page
+      .getByRole("alert")
+      .filter({ hasText: "Tu sesión cambió. Recarga la página para continuar." }),
+  ).toBeVisible();
+  expect(
+    state.knowledgeRequests.filter(
+      (entry) => entry.path === "knowledge-gaps/disposition",
+    ),
+  ).toHaveLength(0);
+});
+
+test("knowledge gap actions render in English on mobile without overflow", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.addInitScript(() => {
+    window.localStorage.setItem("ab.ui.locale.v1", "en");
+  });
+  const state = initialState();
+  state.gaps = [
+    {
+      normalizedQuestion: "tienen estacionamiento",
+      sampleQuestion: "¿Tienen estacionamiento?",
+      locale: "es",
+      count: 3,
+      lastSeen: NOW,
+    },
+    {
+      normalizedQuestion: "do you have parking",
+      sampleQuestion: "Do you have parking?",
+      locale: "en",
+      count: 1,
+      lastSeen: NOW,
+    },
+  ];
+  await mockApi(page, state);
+  await page.goto("/knowledge?view=gaps");
+
+  const panel = page.locator("#knowledge-panel-gaps");
+  await expect(
+    panel.getByRole("button", { name: /Resolve unanswered question/ }).first(),
+  ).toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: /Dismiss unanswered question/ }).first(),
+  ).toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: /Link unanswered question/ }).first(),
+  ).toBeEnabled();
+  await expect(
+    panel.getByText("No matching published questions. Publish or create one first."),
+  ).toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: /Link unanswered question.*Do you have parking/ }),
+  ).toBeDisabled();
   const noOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,
   );
