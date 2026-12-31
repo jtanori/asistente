@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import {
+  contactPath,
   industryAlternates,
   industryPath,
   type MarketingIndustrySlug,
   type MarketingLocale,
 } from "./marketing-routes";
+import { contactAlternates } from "./marketing-contact-content";
 
 export const DEFAULT_MARKETING_SITE_URL = "https://app.wasistant.com";
 
@@ -31,6 +33,46 @@ export function buildIndustryMetadata({
 }): Metadata {
   const canonical = industryPath(slug, locale);
   const alternates = industryAlternates(slug);
+  return buildMetadata({
+    canonical,
+    locale,
+    title,
+    description,
+    alternates,
+  });
+}
+
+export function buildContactMetadata({
+  locale,
+  title,
+  description,
+}: {
+  locale: MarketingLocale;
+  title: string;
+  description: string;
+}): Metadata {
+  return buildMetadata({
+    canonical: contactPath(locale),
+    locale,
+    title,
+    description,
+    alternates: contactAlternates(),
+  });
+}
+
+function buildMetadata({
+  canonical,
+  locale,
+  title,
+  description,
+  alternates,
+}: {
+  canonical: string;
+  locale: MarketingLocale;
+  title: string;
+  description: string;
+  alternates: { es: string; en: string; xDefault: string };
+}): Metadata {
   return {
     metadataBase: new URL(getMarketingSiteUrl()),
     title,
