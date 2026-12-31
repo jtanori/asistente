@@ -15,6 +15,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { HelpTip } from "@/components/help/help-tip";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -970,9 +971,18 @@ export function KnowledgeScreen() {
           >
             <div className="grid min-w-0 gap-4">
               <section className="grid gap-3">
-                <h2 className="text-base font-semibold">
-                  {form.id ? t("knowledge.heading.edit") : t("knowledge.heading.new")}
-                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-semibold">
+                    {form.id ? t("knowledge.heading.edit") : t("knowledge.heading.new")}
+                  </h2>
+                  <HelpTip
+                    label={t("knowledge.help.faq.label")}
+                    title={t("knowledge.help.faq.title")}
+                    moreHref="/help#knowledge-faq"
+                  >
+                    {t("knowledge.help.faq.body")}
+                  </HelpTip>
+                </div>
 
                 {activeConflict ? (
                   <div
@@ -1470,9 +1480,18 @@ export function KnowledgeScreen() {
               <section className="grid gap-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="grid gap-1">
-                    <h2 className="text-base font-semibold">
-                      {t("knowledge.gaps.title")}
-                    </h2>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-base font-semibold">
+                        {t("knowledge.gaps.title")}
+                      </h2>
+                      <HelpTip
+                        label={t("knowledge.help.gaps.label")}
+                        title={t("knowledge.help.gaps.title")}
+                        moreHref="/help#knowledge-gaps"
+                      >
+                        {t("knowledge.help.gaps.body")}
+                      </HelpTip>
+                    </div>
                     <p className="text-xs text-muted-foreground">
                       {t("knowledge.gaps.description")}
                     </p>

@@ -230,7 +230,35 @@ test("contextual help tips support keyboard, focus, Escape and real links", asyn
   await expect(infoPanel).toContainText("se aplican al publicar");
   await expect(
     infoPanel.getByRole("link", { name: "Más en Ayuda" }),
-  ).toHaveAttribute("href", "/help#policies");
+  ).toHaveAttribute("href", "/help#knowledge-information");
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("tab", { name: "Preguntas" }).click();
+  const faqTrigger = page.getByRole("button", {
+    name: "Ayuda sobre preguntas frecuentes",
+  });
+  await faqTrigger.click();
+  const faqPanel = page.getByRole("region", {
+    name: "Duplicados, validación y vista previa",
+  });
+  await expect(faqPanel).toContainText("avisa");
+  await expect(
+    faqPanel.getByRole("link", { name: "Más en Ayuda" }),
+  ).toHaveAttribute("href", "/help#knowledge-faq");
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("tab", { name: "Por enseñar" }).click();
+  const gapsTrigger = page.getByRole("button", {
+    name: "Ayuda sobre preguntas sin respuesta",
+  });
+  await gapsTrigger.click();
+  const gapsPanel = page.getByRole("region", {
+    name: "Resolver preguntas sin respuesta",
+  });
+  await expect(gapsPanel).toContainText("Descartar");
+  await expect(
+    gapsPanel.getByRole("link", { name: "Más en Ayuda" }),
+  ).toHaveAttribute("href", "/help#knowledge-gaps");
 
   await page.goto("/settings#integraciones");
   await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
@@ -244,5 +272,82 @@ test("contextual help tips support keyboard, focus, Escape and real links", asyn
   await expect(integrationsPanel).toContainText("webhook de traspaso");
   await expect(
     integrationsPanel.getByRole("link", { name: "Más en Ayuda" }),
-  ).toHaveAttribute("href", "/help#handoff");
+  ).toHaveAttribute("href", "/help#settings-integrations");
+});
+
+test("help sections cover shipped guidance anchors with live targets and section links", async ({
+  page,
+}) => {
+  await mockApi(page);
+  await page.goto("/help");
+
+  const nav = page.getByRole("navigation", { name: "Secciones de ayuda" });
+  const links = nav.getByRole("link");
+  const count = await links.count();
+  expect(count).toBe(19);
+  for (let index = 0; index < count; index += 1) {
+    const href = await links.nth(index).getAttribute("href");
+    expect(href).toMatch(/^#[a-z0-9-]+$/);
+    const id = href!.slice(1);
+    await expect(page.locator(`#${id}`)).toBeVisible();
+    const targetHref = await page
+      .locator(`#${id} a`)
+      .first()
+      .getAttribute("href");
+    expect(targetHref?.startsWith("/")).toBe(true);
+  }
+
+  await nav.getByRole("link", { name: "Tipo de negocio y paquete" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/help#settings-pack`);
+  await expect(
+    page.getByRole("heading", { name: "Tipo de negocio y paquete" }),
+  ).toBeVisible();
+
+  for (const [id, href] of [
+    ["knowledge-translations", "/knowledge?view=translations"],
+    ["knowledge-gaps", "/knowledge?view=gaps"],
+    ["assistant-safety", "/assistant?tab=atencion-humana"],
+    ["settings-notifications", "/settings#avisos"],
+    ["settings-integrations", "/settings#integraciones"],
+  ] as const) {
+    await expect(page.locator(`#${id} a`).first()).toHaveAttribute(
+      "href",
+      href,
+    );
+  }
+});
+
+test("screen help tips deep-link to specific shipped Help anchors", async ({
+  page,
+}) => {
+  await mockApi(page);
+  await page.goto("/settings");
+
+  const expectations: Array<[string, string, string]> = [
+    ["Ayuda sobre tu negocio", "Datos del negocio", "/help#settings-pack"],
+    ["Ayuda sobre avisos", "Avisos al dueño", "/help#settings-notifications"],
+    [
+      "Ayuda sobre integraciones",
+      "Webhooks e integraciones",
+      "/help#settings-integrations",
+    ],
+  ];
+  for (const [triggerName, regionName, href] of expectations) {
+    const trigger = page.getByRole("button", { name: triggerName });
+    await trigger.click();
+    const panel = page.getByRole("region", { name: regionName });
+    await expect(panel.getByRole("link", { name: "Más en Ayuda" })).toHaveAttribute(
+      "href",
+      href,
+    );
+    await page.keyboard.press("Escape");
+  }
+
+  await page.goto("/assistant?tab=reservas");
+  await page.getByRole("button", { name: "Ayuda sobre reservas" }).click();
+  await expect(
+    page
+      .getByRole("region", { name: "Datos que pide el asistente" })
+      .getByRole("link", { name: "Más en Ayuda" }),
+  ).toHaveAttribute("href", "/help#assistant-lead-fields");
 });

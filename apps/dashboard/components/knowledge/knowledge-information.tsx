@@ -94,7 +94,7 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
             <HelpTip
               label={t("knowledge.help.information.label")}
               title={t("knowledge.help.information.title")}
-              moreHref="/help#policies"
+              moreHref="/help#knowledge-information"
             >
               {t("knowledge.help.information.body")}
             </HelpTip>

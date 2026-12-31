@@ -339,13 +339,13 @@ test("whatsapp section shows real guidance, status details and help links", asyn
   );
   await expect(whatsapp.getByRole("link", { name: "Más en Ayuda" })).toHaveAttribute(
     "href",
-    "/help#whatsapp",
+    "/help#settings-integrations",
   );
   await expect(whatsapp.getByRole("button", { name: /conectar/i })).toHaveCount(0);
   const integrations = page.locator("#integraciones");
   await expect(
     integrations.getByRole("link", { name: "Ver guía de integraciones en Ayuda" }),
-  ).toHaveAttribute("href", "/help#whatsapp");
+  ).toHaveAttribute("href", "/help#settings-integrations");
   await expect(
     integrations.getByText("Obligatorio al publicar si el traspaso a una persona está activo."),
   ).toBeVisible();

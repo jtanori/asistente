@@ -615,7 +615,7 @@ test("unsupported onboarding sections are visibly disabled without fake controls
   await expect(lockedRules.getByText("Bloqueada").first()).toBeVisible();
   await expect(
     lockedRules.getByRole("link", { name: "Más en Ayuda" }),
-  ).toHaveAttribute("href", "/help#assistant");
+  ).toHaveAttribute("href", "/help#assistant-safety");
   await expect(lockedRules).toContainText(
     "No se pueden desactivar en Ajustes, en el JSON avanzado ni en la API",
   );

@@ -347,7 +347,7 @@ export function AssistantConfig({
           <HelpTip
             label={t("assistant.help.reservations.label")}
             title={t("assistant.help.reservations.title")}
-            moreHref="/help#assistant"
+            moreHref="/help#assistant-lead-fields"
           >
             {t("assistant.help.reservations.body", {
               leads: leadPack.vocabulary.leads[locale],

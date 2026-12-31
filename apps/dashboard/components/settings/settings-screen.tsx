@@ -545,7 +545,7 @@ export function SettingsScreen() {
         <HelpTip
           label={t("settings.help.business.label")}
           title={t("settings.help.business.title")}
-          moreHref="/help#setup"
+          moreHref="/help#settings-pack"
         >
           {t("settings.help.business.body")}
         </HelpTip>
@@ -773,7 +773,7 @@ export function SettingsScreen() {
         <HelpTip
           label={t("settings.help.whatsapp.label")}
           title={t("settings.help.whatsapp.title")}
-          moreHref="/help#whatsapp"
+          moreHref="/help#settings-integrations"
         >
           {t("settings.help.whatsapp.body")}
         </HelpTip>
@@ -787,7 +787,7 @@ export function SettingsScreen() {
         <HelpTip
           label={t("settings.help.notifications.label")}
           title={t("settings.help.notifications.title")}
-          moreHref="/help#whatsapp"
+          moreHref="/help#settings-notifications"
         >
           {t("settings.help.notifications.body")}
         </HelpTip>
@@ -932,7 +932,7 @@ export function SettingsScreen() {
         <HelpTip
           label={t("settings.help.integrations.label")}
           title={t("settings.help.integrations.title")}
-          moreHref="/help#handoff"
+          moreHref="/help#settings-integrations"
         >
           {t("settings.help.integrations.body")}
         </HelpTip>
@@ -943,7 +943,7 @@ export function SettingsScreen() {
           <IntegrationCapabilities config={config} />
           <p>
             <Link
-              href="/help#whatsapp"
+              href="/help#settings-integrations"
               className="text-sm font-medium text-primary underline underline-offset-2"
             >
               {t("settings.integrations.helpLink")}
@@ -1071,7 +1071,7 @@ export function SettingsScreen() {
         <HelpTip
           label={t("settings.help.advanced.label")}
           title={t("settings.help.advanced.title")}
-          moreHref="/help#setup"
+          moreHref="/help#settings-validation"
         >
           {t("settings.help.advanced.body")}
         </HelpTip>

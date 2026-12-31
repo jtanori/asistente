@@ -4,75 +4,7 @@ import { GuardedLink as Link } from "@/components/guarded-link";
 import { useAppShell } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
 import { PageCard, PageLayout } from "@/components/acme/page";
-import type { MessageKey } from "@/lib/i18n";
-
-interface HelpSection {
-  id: string;
-  titleKey: MessageKey;
-  bodyKey: MessageKey;
-  nextKey: MessageKey;
-  linkKey: MessageKey;
-  href: string;
-}
-
-const HELP_SECTIONS: readonly HelpSection[] = [
-  {
-    id: "setup",
-    titleKey: "help.section.setup.title",
-    bodyKey: "help.section.setup.body",
-    nextKey: "help.section.setup.next",
-    linkKey: "help.section.setup.link",
-    href: "/onboarding",
-  },
-  {
-    id: "knowledge",
-    titleKey: "help.section.knowledge.title",
-    bodyKey: "help.section.knowledge.body",
-    nextKey: "help.section.knowledge.next",
-    linkKey: "help.section.knowledge.link",
-    href: "/knowledge",
-  },
-  {
-    id: "assistant",
-    titleKey: "help.section.assistant.title",
-    bodyKey: "help.section.assistant.body",
-    nextKey: "help.section.assistant.next",
-    linkKey: "help.section.assistant.link",
-    href: "/assistant",
-  },
-  {
-    id: "handoff",
-    titleKey: "help.section.handoff.title",
-    bodyKey: "help.section.handoff.body",
-    nextKey: "help.section.handoff.next",
-    linkKey: "help.section.handoff.link",
-    href: "/assistant?tab=atencion-humana",
-  },
-  {
-    id: "policies",
-    titleKey: "help.section.policies.title",
-    bodyKey: "help.section.policies.body",
-    nextKey: "help.section.policies.next",
-    linkKey: "help.section.policies.link",
-    href: "/knowledge",
-  },
-  {
-    id: "whatsapp",
-    titleKey: "help.section.whatsapp.title",
-    bodyKey: "help.section.whatsapp.body",
-    nextKey: "help.section.whatsapp.next",
-    linkKey: "help.section.whatsapp.link",
-    href: "/settings#whatsapp",
-  },
-  {
-    id: "account",
-    titleKey: "help.section.account.title",
-    bodyKey: "help.section.account.body",
-    nextKey: "help.section.account.next",
-    linkKey: "help.section.account.link",
-    href: "/settings#cuenta",
-  },
-];
+import { HELP_SECTIONS } from "@/lib/help-sections";
 
 export function HelpScreen() {
   const { t } = useI18n();
