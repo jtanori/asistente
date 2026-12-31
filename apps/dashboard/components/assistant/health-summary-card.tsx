@@ -7,63 +7,19 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDateTime, formatNumber } from "@/lib/format";
-import type { MessageKey, Translator } from "@/lib/i18n";
-import type { DashboardHealth, HealthReason, HealthStatus } from "@/lib/types";
+import {
+  HEALTH_STATUS_LABEL_KEYS,
+  healthAlertDetail,
+  healthReasonText,
+  whatsappHealthLabel,
+} from "@/lib/health";
+import type { HealthStatus } from "@/lib/types";
 
 const STATUS_TONE: Record<HealthStatus, "successSoft" | "warningSoft" | "destructiveSoft"> = {
   operational: "successSoft",
   attention: "warningSoft",
   disconnected: "destructiveSoft",
 };
-
-const STATUS_LABEL_KEYS: Record<HealthStatus, MessageKey> = {
-  operational: "health.card.status.operational",
-  attention: "health.card.status.attention",
-  disconnected: "health.card.status.disconnected",
-};
-
-const REASON_KEYS: Record<HealthReason, MessageKey> = {
-  database_unavailable: "health.card.reason.database_unavailable",
-  channel_missing: "health.card.reason.channel_missing",
-  channel_inactive: "health.card.reason.channel_inactive",
-  recent_failure: "health.card.reason.recent_failure",
-  llm_offline: "health.card.reason.llm_offline",
-  pending_handoffs: "health.card.reason.pending_handoffs",
-};
-
-function whatsappLabel(health: DashboardHealth, t: Translator): string {
-  if (health.whatsapp.active) return t("health.card.whatsapp.active");
-  if (health.whatsapp.configured) return t("health.card.whatsapp.inactive");
-  return t("health.card.whatsapp.none");
-}
-
-function reasonText(reason: HealthReason, health: DashboardHealth, t: Translator): string {
-  if (reason === "recent_failure" && health.lastAlert?.action) {
-    return `${t(REASON_KEYS.recent_failure)} ${health.lastAlert.action}`;
-  }
-  return t(REASON_KEYS[reason]);
-}
-
-function alertDetail(
-  health: DashboardHealth,
-  timeZone: string,
-  locale: string,
-  t: Translator,
-): string {
-  const parts: string[] = [];
-  if (health.lastFailureAt) {
-    parts.push(
-      t("health.card.alertDetail.lastFailure", {
-        date: formatDateTime(health.lastFailureAt, timeZone, locale),
-      }),
-    );
-  }
-  if (health.lastAlert) {
-    parts.push(t("health.card.alertDetail.alert", { reason: health.lastAlert.reason }));
-    if (health.lastAlert.errorCode) parts.push(health.lastAlert.errorCode);
-  }
-  return parts.length > 0 ? parts.join(" · ") : t("health.card.alertDetail.noFailures");
-}
 
 export function HealthSummaryCard() {
   const { locale, t } = useI18n();
@@ -83,7 +39,7 @@ export function HealthSummaryCard() {
           {health ? (
             <p className="flex flex-wrap items-center gap-2" aria-live="polite">
               <Badge variant={STATUS_TONE[health.status]} className="rounded-md">
-                {t(STATUS_LABEL_KEYS[health.status])}
+                {t(HEALTH_STATUS_LABEL_KEYS[health.status])}
               </Badge>
               <span className="text-xs text-muted-foreground">
                 {t("health.card.updatedAt", {
@@ -119,7 +75,7 @@ export function HealthSummaryCard() {
           {health.reasons.length > 0 ? (
             <ul className="grid list-disc gap-1 pl-5 text-sm">
               {health.reasons.map((reason) => (
-                <li key={reason}>{reasonText(reason, health, t)}</li>
+                <li key={reason}>{healthReasonText(reason, health, t)}</li>
               ))}
             </ul>
           ) : (
@@ -131,7 +87,7 @@ export function HealthSummaryCard() {
           <dl className="grid gap-3 text-sm sm:grid-cols-2">
             <div className="grid gap-0.5">
               <dt className="text-xs text-muted-foreground">WhatsApp</dt>
-              <dd>{whatsappLabel(health, t)}</dd>
+              <dd>{whatsappHealthLabel(health, t)}</dd>
             </div>
             <div className="grid gap-0.5">
               <dt className="text-xs text-muted-foreground">LLM</dt>
@@ -178,7 +134,7 @@ export function HealthSummaryCard() {
             <div className="grid gap-0.5">
               <dt className="text-xs text-muted-foreground">{t("health.card.lastFailure")}</dt>
               <dd>
-                {alertDetail(health, tenantTimezone, locale, t)}
+                {healthAlertDetail(health, tenantTimezone, locale, t)}
                 {health.lastAlert ? historicalSuffix : ""}
               </dd>
             </div>

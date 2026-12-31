@@ -324,6 +324,49 @@ test("whatsapp section reports inactive real channel health without a connect co
   await expect(page.locator("#estado").getByText(/canal está inactivo/)).toBeVisible();
 });
 
+test("whatsapp section shows real guidance, status details and help links", async ({ page }) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/settings");
+
+  const whatsapp = page.locator("#whatsapp");
+  await expect(whatsapp.getByText(/El canal está activo/)).toBeVisible();
+  await expect(whatsapp.getByText(/Estado general: Operativo/)).toBeVisible();
+  await expect(whatsapp.getByText(/Último envío exitoso/)).toBeVisible();
+  await expect(whatsapp.getByRole("link", { name: "Ver detalle en Estado del servicio" })).toHaveAttribute(
+    "href",
+    "#estado",
+  );
+  await expect(whatsapp.getByRole("link", { name: "Más en Ayuda" })).toHaveAttribute(
+    "href",
+    "/help#whatsapp",
+  );
+  await expect(whatsapp.getByRole("button", { name: /conectar/i })).toHaveCount(0);
+  const integrations = page.locator("#integraciones");
+  await expect(
+    integrations.getByRole("link", { name: "Ver guía de integraciones en Ayuda" }),
+  ).toHaveAttribute("href", "/help#whatsapp");
+  await expect(
+    integrations.getByText("Obligatorio al publicar si el traspaso a una persona está activo."),
+  ).toBeVisible();
+});
+
+test("whatsapp section reports inactive guidance without a connect action", async ({ page }) => {
+  const state = initialState();
+  state.health = INACTIVE_WHATSAPP_HEALTH;
+  await mockApi(page, state);
+  await page.goto("/settings");
+
+  const whatsapp = page.locator("#whatsapp");
+  await expect(whatsapp.getByText(/configurado pero inactivo/)).toBeVisible();
+  await expect(whatsapp.getByText(/WhatsApp no está conectado; el canal está inactivo/)).toBeVisible();
+  await expect(whatsapp.getByText(/Estado general: Requiere atención/)).toBeVisible();
+  const capabilityWhatsapp = page.locator(
+    '#integraciones [data-slot="capability-whatsapp"]',
+  );
+  await expect(capabilityWhatsapp.getByText(/Siguiente paso: revisa Estado del servicio/)).toBeVisible();
+});
+
 test("settings saves draft, publishes and validates owner alerts and webhooks", async ({
   page,
 }) => {

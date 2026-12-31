@@ -28,6 +28,14 @@ import { Label } from "@/components/ui/label";
 import { SelectField } from "@/components/ui/select-field";
 import { Textarea } from "@/components/ui/textarea";
 import { getVerticalPack, type VerticalId } from "@ab/config";
+import { useTenantTimezone } from "@/components/app-shell-provider";
+import { formatDateTime } from "@/lib/format";
+import {
+  healthAlertDetail,
+  healthReasonText,
+  HEALTH_STATUS_LABEL_KEYS,
+  whatsappHealthLabel,
+} from "@/lib/health";
 import {
   CONFIG_LOCALES,
   VERTICAL_OPTIONS,
@@ -161,7 +169,8 @@ function SettingsErrorSummary({
 }
 
 function WhatsAppSection() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const tenantTimezone = useTenantTimezone();
   const { health, loading, error, refresh } = useShellHealth();
 
   if (!health) {
@@ -175,38 +184,79 @@ function WhatsAppSection() {
     );
   }
 
-  const statusLabel = health.whatsapp.active
-    ? t("health.card.whatsapp.active")
-    : health.whatsapp.configured
-      ? t("health.card.whatsapp.inactive")
-      : t("health.card.whatsapp.none");
+  const statusLabel = whatsappHealthLabel(health, t);
   const statusVariant = health.whatsapp.active
     ? "successSoft"
     : health.whatsapp.configured
       ? "warningSoft"
       : "outline";
+  const guidanceKey = health.whatsapp.active
+    ? "settings.whatsapp.guidance.active"
+    : health.whatsapp.configured
+      ? "settings.whatsapp.guidance.inactive"
+      : "settings.whatsapp.guidance.notConfigured";
 
   return (
-    <div className="grid gap-2">
-      <p className="text-sm font-medium text-foreground">
-        {t("settings.whatsapp.status")}
-      </p>
-      <p>
-        <Badge variant={statusVariant} className="rounded-md">
-          {statusLabel}
-        </Badge>
-      </p>
-      <p className="text-xs text-muted-foreground">
-        {t("settings.whatsapp.help")}
-      </p>
-      <p>
+    <div className="grid gap-3">
+      <div className="grid gap-2">
+        <p className="text-sm font-medium text-foreground">
+          {t("settings.whatsapp.status")}
+        </p>
+        <p className="flex flex-wrap items-center gap-2">
+          <Badge variant={statusVariant} className="rounded-md">
+            {statusLabel}
+          </Badge>
+          <span className="text-xs text-muted-foreground">
+            {t("settings.whatsapp.overallStatus", {
+              status: t(HEALTH_STATUS_LABEL_KEYS[health.status]),
+            })}
+          </span>
+        </p>
+        <p className="text-sm text-foreground">{t(guidanceKey)}</p>
+        <p className="text-xs text-muted-foreground">
+          {t("settings.whatsapp.help")}
+        </p>
+      </div>
+
+      {health.reasons.length > 0 ? (
+        <ul className="grid list-disc gap-1 pl-5 text-xs text-muted-foreground">
+          {health.reasons.map((reason) => (
+            <li key={reason}>{healthReasonText(reason, health, t)}</li>
+          ))}
+        </ul>
+      ) : null}
+
+      <dl className="grid gap-1 text-xs text-muted-foreground">
+        <div className="flex flex-wrap gap-1">
+          <dt className="font-medium">{t("health.card.lastSuccess")}:</dt>
+          <dd>
+            {health.lastSuccessAt
+              ? formatDateTime(health.lastSuccessAt, tenantTimezone, locale)
+              : t("health.card.noRecentMessages")}
+          </dd>
+        </div>
+        {health.status !== "operational" || health.lastAlert ? (
+          <div className="flex flex-wrap gap-1">
+            <dt className="font-medium">{t("health.card.lastFailure")}:</dt>
+            <dd>{healthAlertDetail(health, tenantTimezone, locale, t)}</dd>
+          </div>
+        ) : null}
+      </dl>
+
+      <div className="flex flex-wrap items-center gap-3 text-sm">
         <a
           href="#estado"
-          className="text-sm font-medium text-primary underline underline-offset-2"
+          className="font-medium text-primary underline underline-offset-2"
         >
           {t("settings.whatsapp.openStatus")}
         </a>
-      </p>
+        <Link
+          href="/help#whatsapp"
+          className="font-medium text-primary underline underline-offset-2"
+        >
+          {t("help.more")}
+        </Link>
+      </div>
     </div>
   );
 }
@@ -776,6 +826,14 @@ export function SettingsScreen() {
       content: (
         <div className="grid gap-4">
           <IntegrationCapabilities config={config} />
+          <p>
+            <Link
+              href="/help#whatsapp"
+              className="text-sm font-medium text-primary underline underline-offset-2"
+            >
+              {t("settings.integrations.helpLink")}
+            </Link>
+          </p>
           <SectionFieldset>
             <FormField
               label={t("settings.handoff.webhook")}
