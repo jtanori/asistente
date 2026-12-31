@@ -140,6 +140,18 @@ const catalogPriceSchema = z
   .nullable()
   .optional();
 
+const catalogBulkAvailabilitySchema = z.object({
+  ids: z
+    .array(z.string().uuid())
+    .min(1)
+    .max(100)
+    .refine(
+      (ids) => new Set(ids).size === ids.length,
+      "ids must be unique",
+    ),
+  available: z.boolean(),
+});
+
 const catalogItemFields = {
   name: z.string().trim().min(1).max(120),
   description: catalogOptionalText(1000),
@@ -882,6 +894,54 @@ export function registerApiRoutes(
         });
         if (!created) return reply.code(500).send({ error: "create_failed" });
         return reply.code(201).send({ item: serializeCatalogItem(created) });
+      });
+
+      api.patch("/catalog/bulk-availability", async (request, reply) => {
+        const auth = authOf(request);
+        const parsed = catalogBulkAvailabilitySchema.safeParse(request.body ?? {});
+        if (!parsed.success) {
+          return reply
+            .code(422)
+            .send({ error: "validation_failed", issues: parsed.error.issues });
+        }
+        const { ids, available } = parsed.data;
+        const now = new Date();
+        try {
+          const rows = await db.transaction(async (tx) => {
+            const updated = await tx
+              .update(catalogItems)
+              .set({ available, updatedAt: now })
+              .where(
+                and(
+                  eq(catalogItems.tenantId, auth.tenantId),
+                  inArray(catalogItems.id, ids),
+                ),
+              )
+              .returning();
+            if (updated.length !== ids.length) {
+              throw new NotFoundError("catalog item not found");
+            }
+            for (const row of updated) {
+              await writeAudit(tx, {
+                tenantId: auth.tenantId,
+                actorUserId: auth.userId,
+                action: "catalog.item_availability_updated",
+                entityType: "catalog_item",
+                entityId: row.id,
+                details: { available, source: "bulk" },
+              });
+            }
+            return updated;
+          });
+          return {
+            ok: true,
+            updatedIds: rows.map((row) => row.id),
+            items: rows.map(serializeCatalogItem),
+          };
+        } catch (error) {
+          if (error instanceof NotFoundError) return notFound(reply);
+          throw error;
+        }
       });
 
       api.patch("/catalog/:id", async (request, reply) => {

@@ -6,15 +6,33 @@ import { PageCard, PageLayout } from "@/components/acme/page";
 import { useAppShell } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { SelectField } from "@/components/ui/select-field";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError, api, issuesFromBody, messageFromBody } from "@/lib/api";
+import {
+  EMPTY_CATALOG_FILTERS,
+  filterCatalogItems,
+  isCatalogFilterActive,
+  type CatalogAvailabilityFilter,
+  type CatalogFilters,
+} from "@/lib/catalog-filters";
 import { normalizeLoadedConfig, type TenantConfig } from "@/lib/config-model";
 import type { ApiIssue, CatalogItem, SettingsResponse } from "@/lib/types";
 
@@ -114,6 +132,12 @@ export function CatalogScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [filters, setFilters] = useState<CatalogFilters>({ ...EMPTY_CATALOG_FILTERS });
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkTarget, setBulkTarget] = useState<boolean | null>(null);
+  const [bulkPending, setBulkPending] = useState(false);
+  const [bulkError, setBulkError] = useState<string | null>(null);
+  const [bulkReturnFocusId, setBulkReturnFocusId] = useState<string | null>(null);
   const formId = "catalog-item-form";
 
   const loadCatalog = useCallback(() => {
@@ -131,6 +155,9 @@ export function CatalogScreen() {
           ),
         );
         setItems(catalogData.items);
+        setSelectedIds((previous) =>
+          previous.filter((id) => catalogData.items.some((item) => item.id === id)),
+        );
       })
       .catch((cause: unknown) => {
         if (cancelled) return;
@@ -277,6 +304,7 @@ export function CatalogScreen() {
       setItems((previous) =>
         previous ? previous.filter((item) => item.id !== id) : previous,
       );
+      setSelectedIds((previous) => previous.filter((selected) => selected !== id));
       setDeleteId(null);
       if (editingId === id) closeForm();
       setNotice(t("catalog.notice.deleted"));
@@ -284,6 +312,92 @@ export function CatalogScreen() {
       setLoadError(messageFromBody(cause, t("catalog.error.delete")));
     } finally {
       setPendingDeleteId(null);
+    }
+  }
+
+  const categories = Array.from(
+    new Set((items ?? []).map((item) => item.category)),
+  ).sort((left, right) => left.localeCompare(right));
+  const filteredItems = items ? filterCatalogItems(items, filters) : null;
+  const filtersActive = isCatalogFilterActive(filters);
+  const selectedItems = (items ?? []).filter((item) =>
+    selectedIds.includes(item.id),
+  );
+
+  function resetCatalogFilters() {
+    setFilters({ ...EMPTY_CATALOG_FILTERS });
+  }
+
+  function toggleSelected(id: string, checked: boolean) {
+    setSelectedIds((previous) =>
+      checked
+        ? Array.from(new Set([...previous, id]))
+        : previous.filter((value) => value !== id),
+    );
+  }
+
+  function selectVisibleCatalogItems() {
+    if (!filteredItems) return;
+    setSelectedIds((previous) =>
+      Array.from(new Set([...previous, ...filteredItems.map((item) => item.id)])),
+    );
+  }
+
+  function clearCatalogSelection() {
+    setSelectedIds([]);
+  }
+
+  function openBulkConfirm(nextAvailable: boolean) {
+    if (selectedItems.length === 0) return;
+    setBulkError(null);
+    setNotice(null);
+    setBulkReturnFocusId(
+      nextAvailable ? "catalog-bulk-available" : "catalog-bulk-unavailable",
+    );
+    setBulkTarget(nextAvailable);
+  }
+
+  async function confirmBulkAvailability() {
+    const target = bulkTarget;
+    if (target === null) return;
+    const ids = selectedItems.map((item) => item.id);
+    if (ids.length === 0) {
+      setBulkTarget(null);
+      return;
+    }
+    setBulkTarget(null);
+    setBulkPending(true);
+    setBulkError(null);
+    setNotice(null);
+    try {
+      const response = await api<{
+        ok: true;
+        updatedIds: string[];
+        items: CatalogItem[];
+      }>("catalog/bulk-availability", {
+        method: "PATCH",
+        body: { ids, available: target },
+      });
+      const updatedById = new Map(
+        response.items.map((item) => [item.id, item]),
+      );
+      setItems((previous) =>
+        previous
+          ? previous.map((item) => updatedById.get(item.id) ?? item)
+          : previous,
+      );
+      setSelectedIds([]);
+      setNotice(
+        t(
+          target
+            ? "catalog.bulk.noticeAvailable"
+            : "catalog.bulk.noticeUnavailable",
+        ),
+      );
+    } catch {
+      setBulkError(t("catalog.bulk.error"));
+    } finally {
+      setBulkPending(false);
     }
   }
 
@@ -505,6 +619,185 @@ export function CatalogScreen() {
         </PageCard>
       ) : null}
 
+      {items && items.length > 0 ? (
+        <>
+          <div
+            role="group"
+            aria-label={t("catalog.filters.aria")}
+            className="grid gap-3 rounded-xl border border-border bg-background/60 p-3"
+          >
+            <div className="grid gap-1.5">
+              <Label htmlFor="catalog-filter-query">
+                {t("catalog.filters.searchLabel")}
+              </Label>
+              <Input
+                id="catalog-filter-query"
+                type="search"
+                value={filters.query}
+                placeholder={t("catalog.filters.searchPlaceholder")}
+                onChange={(event) =>
+                  setFilters((previous) => ({
+                    ...previous,
+                    query: event.target.value,
+                  }))
+                }
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <Label htmlFor="catalog-filter-category">
+                  {t("catalog.filters.categoryLabel")}
+                </Label>
+                <SelectField
+                  id="catalog-filter-category"
+                  value={filters.category}
+                  options={[
+                    { value: "all", label: t("catalog.filters.allCategories") },
+                    ...categories.map((category) => ({
+                      value: category,
+                      label: category,
+                    })),
+                  ]}
+                  onValueChange={(value) =>
+                    setFilters((previous) => ({
+                      ...previous,
+                      category: value,
+                    }))
+                  }
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="catalog-filter-availability">
+                  {t("catalog.filters.availabilityLabel")}
+                </Label>
+                <SelectField
+                  id="catalog-filter-availability"
+                  value={filters.availability}
+                  options={[
+                    {
+                      value: "all",
+                      label: t("catalog.filters.allAvailability"),
+                    },
+                    {
+                      value: "available",
+                      label: t("catalog.filters.available"),
+                    },
+                    {
+                      value: "unavailable",
+                      label: t("catalog.filters.unavailable"),
+                    },
+                  ]}
+                  onValueChange={(value) =>
+                    setFilters((previous) => ({
+                      ...previous,
+                      availability: value as CatalogAvailabilityFilter,
+                    }))
+                  }
+                />
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground" aria-live="polite">
+                {filteredItems
+                  ? t("catalog.filters.count", {
+                      shown: filteredItems.length,
+                      total: items.length,
+                    })
+                  : ""}
+              </p>
+              {filtersActive ? (
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  className="h-auto p-0"
+                  onClick={resetCatalogFilters}
+                >
+                  {t("catalog.filters.reset")}
+                </Button>
+              ) : null}
+            </div>
+          </div>
+
+          {bulkError ? (
+            <Alert variant="destructive">
+              <AlertDescription>{bulkError}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          <div
+            data-slot="catalog-bulk-toolbar"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background/60 p-3"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-medium" aria-live="polite">
+                {t("catalog.bulk.selected", { count: selectedItems.length })}
+              </span>
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                className="h-auto p-0"
+                disabled={
+                  !filteredItems ||
+                  filteredItems.length === 0 ||
+                  bulkPending ||
+                  pending ||
+                  pendingDeleteId !== null
+                }
+                onClick={selectVisibleCatalogItems}
+              >
+                {t("catalog.bulk.selectVisible")}
+              </Button>
+              {selectedItems.length > 0 ? (
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  className="h-auto p-0"
+                  disabled={bulkPending}
+                  onClick={clearCatalogSelection}
+                >
+                  {t("catalog.bulk.clear")}
+                </Button>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                id="catalog-bulk-available"
+                variant="secondary"
+                size="sm"
+                disabled={
+                  selectedItems.length === 0 ||
+                  bulkPending ||
+                  pending ||
+                  pendingDeleteId !== null
+                }
+                onClick={() => openBulkConfirm(true)}
+              >
+                {t("catalog.bulk.markAvailable")}
+              </Button>
+              <Button
+                type="button"
+                id="catalog-bulk-unavailable"
+                variant="outline"
+                size="sm"
+                disabled={
+                  selectedItems.length === 0 ||
+                  bulkPending ||
+                  pending ||
+                  pendingDeleteId !== null
+                }
+                onClick={() => openBulkConfirm(false)}
+              >
+                {t("catalog.bulk.markUnavailable")}
+              </Button>
+            </div>
+          </div>
+        </>
+      ) : null}
+
       {loading && !items ? (
         <div
           role="status"
@@ -523,9 +816,26 @@ export function CatalogScreen() {
             </Button>
           </div>
         </PageCard>
-      ) : items ? (
+      ) : items && filteredItems && filteredItems.length === 0 ? (
+        <PageCard>
+          <div className="grid gap-3 text-center">
+            <p className="text-sm text-muted-foreground">
+              {t("catalog.filters.emptyFiltered")}
+            </p>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="mx-auto"
+              onClick={resetCatalogFilters}
+            >
+              {t("catalog.filters.reset")}
+            </Button>
+          </div>
+        </PageCard>
+      ) : items && filteredItems ? (
         <div className="grid gap-4 md:grid-cols-2">
-          {items.map((item) => {
+          {filteredItems.map((item) => {
             const allergensLabel =
               item.allergens.length === 0
                 ? t("catalog.allergens.unknown")
@@ -534,11 +844,25 @@ export function CatalogScreen() {
               <PageCard key={item.id} data-slot="catalog-item">
                 <div className="grid gap-2">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h2 className="text-base font-semibold">{item.name}</h2>
-                      <p className="text-xs text-muted-foreground">
-                        {item.category}
-                      </p>
+                    <div className="flex min-w-0 items-start gap-2">
+                      <div className="pt-1">
+                        <Checkbox
+                          aria-label={t("catalog.bulk.selectItem", {
+                            name: item.name,
+                          })}
+                          checked={selectedIds.includes(item.id)}
+                          disabled={bulkPending}
+                          onCheckedChange={(value) =>
+                            toggleSelected(item.id, value === true)
+                          }
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <h2 className="text-base font-semibold">{item.name}</h2>
+                        <p className="text-xs text-muted-foreground">
+                          {item.category}
+                        </p>
+                      </div>
                     </div>
                     <Badge variant={item.available ? "successSoft" : "outline"} className="rounded-md">
                       {item.available
@@ -598,7 +922,7 @@ export function CatalogScreen() {
                       type="button"
                       variant="secondary"
                       size="sm"
-                      disabled={pending || pendingDeleteId !== null}
+                      disabled={pending || bulkPending || pendingDeleteId !== null}
                       onClick={() => openEdit(item)}
                     >
                       {t("catalog.edit")}
@@ -610,7 +934,7 @@ export function CatalogScreen() {
                           variant="destructive"
                           size="sm"
                           loading={pendingDeleteId === item.id}
-                          disabled={pendingDeleteId !== null}
+                          disabled={pendingDeleteId !== null || bulkPending}
                           onClick={() => void deleteItem(item.id)}
                         >
                           {t("catalog.confirmDelete")}
@@ -619,7 +943,7 @@ export function CatalogScreen() {
                           type="button"
                           variant="ghost"
                           size="sm"
-                          disabled={pendingDeleteId !== null}
+                          disabled={pendingDeleteId !== null || bulkPending}
                           onClick={() => setDeleteId(null)}
                         >
                           {t("catalog.cancel")}
@@ -630,7 +954,7 @@ export function CatalogScreen() {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        disabled={pending || pendingDeleteId !== null}
+                        disabled={pending || bulkPending || pendingDeleteId !== null}
                         onClick={() => setDeleteId(item.id)}
                       >
                         {t("catalog.delete")}
@@ -643,6 +967,53 @@ export function CatalogScreen() {
           })}
         </div>
       ) : null}
+
+      <AlertDialog
+        open={bulkTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setBulkTarget(null);
+        }}
+      >
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (bulkReturnFocusId) {
+              document.getElementById(bulkReturnFocusId)?.focus();
+            }
+          }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {bulkTarget
+                ? t("catalog.bulk.confirmAvailableTitle")
+                : t("catalog.bulk.confirmUnavailableTitle")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("catalog.bulk.confirmDescription", {
+                count: selectedItems.length,
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <p className="break-words text-sm text-foreground">
+            {selectedItems
+              .slice(0, 5)
+              .map((item) => item.name)
+              .join(", ")}
+            {selectedItems.length > 5 ? "…" : ""}
+          </p>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("catalog.bulk.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault();
+                void confirmBulkAvailability();
+              }}
+            >
+              {t("catalog.bulk.confirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </PageLayout>
   );
 }
