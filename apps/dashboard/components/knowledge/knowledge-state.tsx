@@ -4,6 +4,7 @@ import type { RefObject } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/components/i18n-provider";
+import { knowledgeIssueFieldId } from "@/lib/knowledge-faq";
 import type { ApiIssue } from "@/lib/types";
 
 export function KnowledgeLoading({
@@ -73,16 +74,44 @@ export function KnowledgeErrorSummary({
   issues: ApiIssue[];
 }) {
   if (issues.length === 0) return null;
+
+  function focusIssueField(fieldId: string) {
+    const field = document.getElementById(fieldId);
+    if (!field) return;
+    field.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+      block: "center",
+    });
+    field.focus({ preventScroll: true });
+  }
+
   return (
     <div ref={innerRef} tabIndex={-1} className="rounded-lg outline-none">
       <Alert variant="destructive">
         <AlertDescription>
           <ul className="grid list-disc gap-1 pl-4">
-            {issues.map((issue, index) => (
-              <li key={`${issue.path}:${issue.message}:${index}`}>
-                {issue.path}: {issue.message}
-              </li>
-            ))}
+            {issues.map((issue, index) => {
+              const fieldId = knowledgeIssueFieldId(issue.path);
+              return (
+                <li key={`${issue.path}:${issue.message}:${index}`}>
+                  {fieldId ? (
+                    <button
+                      type="button"
+                      className="text-left font-medium underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                      onClick={() => focusIssueField(fieldId)}
+                    >
+                      {issue.path}: {issue.message}
+                    </button>
+                  ) : (
+                    <span>
+                      {issue.path}: {issue.message}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </AlertDescription>
       </Alert>

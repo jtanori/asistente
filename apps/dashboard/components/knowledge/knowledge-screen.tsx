@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ApiError, api, issuesFromBody, messageFromBody } from "@/lib/api";
 import { PageLayout } from "@/components/acme/page";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +29,10 @@ import {
   type KnowledgeLocaleFilter,
   type KnowledgeStatusFilter,
 } from "@/lib/knowledge-filters";
+import {
+  findDuplicateKnowledgeItems,
+  knowledgeFormSnapshotKey,
+} from "@/lib/knowledge-faq";
 import { useAppShell } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
 import { useSessionGuard } from "@/components/session-guard-provider";
@@ -139,13 +143,26 @@ export function KnowledgeScreen() {
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [restoringId, setRestoringId] = useState<string | null>(null);
-  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [form, setFormState] = useState<FormState>(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
   const [issues, setIssues] = useState<ApiIssue[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [publishingId, setPublishingId] = useState<string | null>(null);
   const [conflict, setConflict] = useState<KnowledgeConflict | null>(null);
+  const [duplicateWarning, setDuplicateWarning] = useState<{
+    key: string;
+    matches: KnowledgeItem[];
+  } | null>(null);
+  const [confirmedDuplicateKey, setConfirmedDuplicateKey] = useState<string | null>(
+    null,
+  );
+
+  function setForm(updater: FormState | ((previous: FormState) => FormState)) {
+    setDuplicateWarning(null);
+    setConfirmedDuplicateKey(null);
+    setFormState(updater);
+  }
 
   const [gapDays, setGapDays] = useState("30");
   const [gaps, setGaps] = useState<KnowledgeGap[] | null>(null);
@@ -334,9 +351,7 @@ export function KnowledgeScreen() {
     setNotice(null);
   }
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    const submittedForm = form;
+  async function persistForm(submittedForm: FormState) {
     setPending(true);
     clearFeedback();
 
@@ -431,6 +446,43 @@ export function KnowledgeScreen() {
     } finally {
       if (mountedRef.current) setPending(false);
     }
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (pending) return;
+    const submittedForm = form;
+    clearFeedback();
+    const matches = findDuplicateKnowledgeItems(items ?? [], {
+      question: submittedForm.question,
+      locale: submittedForm.locale,
+      excludeId: submittedForm.id,
+    });
+    const snapshot = knowledgeFormSnapshotKey(submittedForm);
+    if (matches.length > 0 && confirmedDuplicateKey !== snapshot) {
+      setDuplicateWarning({ key: snapshot, matches });
+      return;
+    }
+    setDuplicateWarning(null);
+    await persistForm(submittedForm);
+  }
+
+  function keepEditingDuplicate() {
+    setDuplicateWarning(null);
+    questionInputRef.current?.focus();
+  }
+
+  function confirmDuplicateSave() {
+    if (!duplicateWarning || pending) return;
+    const key = duplicateWarning.key;
+    const current = formRef.current;
+    if (knowledgeFormSnapshotKey(current) !== key) {
+      setDuplicateWarning(null);
+      return;
+    }
+    setConfirmedDuplicateKey(key);
+    setDuplicateWarning(null);
+    void persistForm(current);
   }
 
   async function archive(item: KnowledgeItem) {
@@ -834,6 +886,45 @@ export function KnowledgeScreen() {
                 <form onSubmit={submit} className="grid gap-4">
                   <KnowledgeErrorSummary innerRef={errorSummaryRef} issues={issues} />
 
+                  {duplicateWarning ? (
+                    <Alert variant="warning">
+                      <AlertTitle>{t("knowledge.duplicate.title")}</AlertTitle>
+                      <AlertDescription className="grid gap-2">
+                        <p>{t("knowledge.duplicate.message")}</p>
+                        <ul className="grid list-disc gap-1 pl-4">
+                          {duplicateWarning.matches.map((match) => (
+                            <li key={match.id} className="break-words">
+                              <span className="font-medium">{match.question}</span>
+                              <span className="text-muted-foreground">
+                                {" · "}
+                                {statusLabel(match.status, t)} · {match.category || "—"}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={pending}
+                            onClick={keepEditingDuplicate}
+                          >
+                            {t("knowledge.duplicate.keepEditing")}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={pending}
+                            onClick={confirmDuplicateSave}
+                          >
+                            {t("knowledge.duplicate.saveAnyway")}
+                          </Button>
+                        </div>
+                      </AlertDescription>
+                    </Alert>
+                  ) : null}
+
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="grid gap-1.5">
                       <Label htmlFor="categoria">
@@ -942,6 +1033,50 @@ export function KnowledgeScreen() {
                     ) : null}
                   </div>
                 </form>
+
+                <section
+                  data-slot="knowledge-answer-preview"
+                  aria-labelledby="knowledge-preview-title"
+                  className="grid min-w-0 gap-2 rounded-lg border border-border bg-muted/30 p-3"
+                >
+                  <h3 id="knowledge-preview-title" className="text-sm font-semibold">
+                    {t("knowledge.preview.title")}
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {t("knowledge.preview.note")}
+                  </p>
+                  {!form.question.trim() && !form.answer.trim() ? (
+                    <p className="text-sm text-muted-foreground">
+                      {t("knowledge.preview.empty")}
+                    </p>
+                  ) : (
+                    <div className="grid min-w-0 gap-2">
+                      <p className="text-xs text-muted-foreground">
+                        {t("knowledge.form.language")}:{" "}
+                        {form.locale === "en"
+                          ? t("config.locale.en")
+                          : t("config.locale.es")}
+                      </p>
+                      <div className="grid gap-1">
+                        <p className="text-xs font-medium text-foreground">
+                          {t("knowledge.form.question")}
+                        </p>
+                        <p className="whitespace-pre-wrap break-words text-sm">
+                          {form.question.trim() ||
+                            t("knowledge.preview.questionEmpty")}
+                        </p>
+                      </div>
+                      <div className="grid gap-1">
+                        <p className="text-xs font-medium text-foreground">
+                          {t("knowledge.form.answer")}
+                        </p>
+                        <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
+                          {form.answer.trim() || t("knowledge.preview.answerEmpty")}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </section>
               </section>
 
               <hr className="border-border" />
