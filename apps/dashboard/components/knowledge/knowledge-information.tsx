@@ -4,6 +4,14 @@ import { useId, useState } from "react";
 import { HelpTip } from "@/components/help/help-tip";
 import { useI18n } from "@/components/i18n-provider";
 import { useTenantConfigDraft } from "@/components/settings/use-tenant-config";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { SelectField } from "@/components/ui/select-field";
+import { Textarea } from "@/components/ui/textarea";
 import { ensurePackHours, type ConfigLocale } from "@/lib/config-model";
 import { POLICY_FIELDS } from "@/lib/policy-fields";
 import { WEEKDAY_LABELS, packHoursLabel } from "@/lib/schedule-labels";
@@ -30,13 +38,27 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
 
   if (error && !config) {
     return (
-      <p role="alert" className="error-text">
-        {error}
-      </p>
+      <Alert variant="destructive">
+        <AlertDescription className="flex flex-wrap items-center gap-2">
+          <span>{error}</span>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={retrySettings}
+          >
+            {t("common.retry")}
+          </Button>
+        </AlertDescription>
+      </Alert>
     );
   }
   if (!config) {
-    return <p className="muted">{loading ? t("settings.loading") : t("settings.empty")}</p>;
+    return (
+      <p className="text-sm text-muted-foreground">
+        {loading ? t("settings.loading") : t("settings.empty")}
+      </p>
+    );
   }
 
   const hours = ensurePackHours(config);
@@ -46,48 +68,68 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
   const policiesHelpId = `${formId}-policies-help`;
 
   return (
-    <div className="stack">
-      <div>
-        <h2 className="section-title flush">{t("knowledge.information.title")}</h2>
-        <p className="meta flush">
-          {settings?.draftVersion
-            ? t("preview.config.draftVersion", { version: settings.draftVersion })
-            : settings?.publishedVersion
-              ? t("preview.config.published")
-              : t("knowledge.information.help")}
-        </p>
-        {dirty ? (
-          <span className="badge badge-draft">{t("settings.status.unsaved")}</span>
-        ) : null}
-        <HelpTip
-          label={t("knowledge.help.information.label")}
-          title={t("knowledge.help.information.title")}
-          moreHref="/help#policies"
-        >
-          {t("knowledge.help.information.body")}
-        </HelpTip>
+    <div className="grid min-w-0 gap-4">
+      <div className="grid gap-1">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="grid gap-1">
+            <h2 className="text-base font-semibold">
+              {t("knowledge.information.title")}
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              {settings?.draftVersion
+                ? t("preview.config.draftVersion", {
+                    version: settings.draftVersion,
+                  })
+                : settings?.publishedVersion
+                  ? t("preview.config.published")
+                  : t("knowledge.information.help")}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {dirty ? (
+              <Badge variant="warningSoft" className="rounded-md">
+                {t("settings.status.unsaved")}
+              </Badge>
+            ) : null}
+            <HelpTip
+              label={t("knowledge.help.information.label")}
+              title={t("knowledge.help.information.title")}
+              moreHref="/help#policies"
+            >
+              {t("knowledge.help.information.body")}
+            </HelpTip>
+          </div>
+        </div>
       </div>
       {notice ? (
-        <p role="status" className="notice">
-          {notice}
-        </p>
+        <Alert variant="success">
+          <AlertDescription className="text-foreground">
+            {notice}
+          </AlertDescription>
+        </Alert>
       ) : null}
       {error ? (
-        <p role="alert" className="error-text">
-          {error}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       ) : null}
       {issues.length > 0 ? (
-        <div role="alert" className="error-box">
-          {issues.map((issue) => (
-            <p key={`${issue.path}:${issue.message}`} className="flush">
-              {issue.path}: {issue.message}
-            </p>
-          ))}
-        </div>
+        <Alert variant="destructive">
+          <AlertDescription>
+            <ul className="grid list-disc gap-1 pl-4">
+              {issues.map((issue, index) => (
+                <li key={`${issue.path}:${issue.message}:${index}`}>
+                  {issue.path}: {issue.message}
+                </li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
       ) : null}
-      <fieldset className="config-fieldset">
-        <legend className="config-legend">{t("knowledge.information.hours")}</legend>
+      <fieldset className="grid min-w-0 gap-4 rounded-xl border border-border bg-background/60 p-4">
+        <legend className="px-1 text-sm font-semibold text-foreground">
+          {t("knowledge.information.hours")}
+        </legend>
         {hours.blocks.map((block, index) => {
           const blockLabel = packHoursLabel(
             config.business.verticalId,
@@ -95,106 +137,115 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
             locale,
           );
           return (
-          <div key={`${block.key}:${index}`} className="field">
-            <label className="label">
-              <input
-                type="checkbox"
-                checked={block.enabled}
-                disabled={disabled}
-                onChange={(event) =>
-                  updateConfig((draft) => {
-                    const nextHours = ensurePackHours(draft);
-                    const target = nextHours.blocks[index];
-                    if (target) target.enabled = event.target.checked;
-                    draft.hours = nextHours;
-                  })
-                }
-              />{" "}
-              {blockLabel} · {block.open}–{block.close}
-            </label>
-            <div className="field-row">
-              <label className="label" htmlFor={`${formId}-${index}-open`}>
-                {t("knowledge.information.open")}
-                <input
-                  id={`${formId}-${index}-open`}
-                  className="input"
-                  type="time"
-                  value={block.open}
-                  disabled={disabled}
-                  onChange={(event) =>
-                    updateConfig((draft) => {
-                      const nextHours = ensurePackHours(draft);
-                      const target = nextHours.blocks[index];
-                      if (target) target.open = event.target.value;
-                      draft.hours = nextHours;
-                    })
-                  }
-                />
-              </label>
-              <label className="label" htmlFor={`${formId}-${index}-close`}>
-                {t("knowledge.information.close")}
-                <input
-                  id={`${formId}-${index}-close`}
-                  className="input"
-                  type="time"
-                  value={block.close}
-                  disabled={disabled}
-                  onChange={(event) =>
-                    updateConfig((draft) => {
-                      const nextHours = ensurePackHours(draft);
-                      const target = nextHours.blocks[index];
-                      if (target) target.close = event.target.value;
-                      draft.hours = nextHours;
-                    })
-                  }
-                />
-              </label>
-            </div>
             <div
-              className="row"
-              role="group"
-              aria-label={`${blockLabel} ${t("onboarding.schedule.days")}`}
+              key={`${block.key}:${index}`}
+              className="grid gap-3 rounded-lg border border-border bg-card p-3"
             >
-              {WEEKDAY_LABELS.map((day) => (
-                <label key={day.key} className="label">
-                  <input
-                    type="checkbox"
-                    checked={block.days.includes(day.key as never)}
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+                <Checkbox
+                  checked={block.enabled}
+                  disabled={disabled}
+                  onCheckedChange={(value) =>
+                    updateConfig((draft) => {
+                      const nextHours = ensurePackHours(draft);
+                      const target = nextHours.blocks[index];
+                      if (target) target.enabled = value === true;
+                      draft.hours = nextHours;
+                    })
+                  }
+                />
+                {blockLabel} · {block.open}–{block.close}
+              </label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-1.5">
+                  <Label htmlFor={`${formId}-${index}-open`}>
+                    {t("knowledge.information.open")}
+                  </Label>
+                  <Input
+                    id={`${formId}-${index}-open`}
+                    type="time"
+                    value={block.open}
                     disabled={disabled}
                     onChange={(event) =>
                       updateConfig((draft) => {
                         const nextHours = ensurePackHours(draft);
                         const target = nextHours.blocks[index];
-                        if (!target) return;
-                        if (event.target.checked) {
-                          if (!target.days.includes(day.key as never)) {
-                            target.days = [...target.days, day.key as never];
-                          }
-                        } else {
-                          target.days = target.days.filter((value) => value !== day.key);
-                        }
+                        if (target) target.open = event.target.value;
                         draft.hours = nextHours;
                       })
                     }
                   />
-                  <span aria-hidden="true">{day.labels[locale]}</span>
-                  <span className="sr-only">{day.fullLabels[locale]}</span>
-                </label>
-              ))}
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor={`${formId}-${index}-close`}>
+                    {t("knowledge.information.close")}
+                  </Label>
+                  <Input
+                    id={`${formId}-${index}-close`}
+                    type="time"
+                    value={block.close}
+                    disabled={disabled}
+                    onChange={(event) =>
+                      updateConfig((draft) => {
+                        const nextHours = ensurePackHours(draft);
+                        const target = nextHours.blocks[index];
+                        if (target) target.close = event.target.value;
+                        draft.hours = nextHours;
+                      })
+                    }
+                  />
+                </div>
+              </div>
+              <div
+                className="flex flex-wrap gap-2"
+                role="group"
+                aria-label={`${blockLabel} ${t("onboarding.schedule.days")}`}
+              >
+                {WEEKDAY_LABELS.map((day) => (
+                  <label
+                    key={day.key}
+                    className="flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs"
+                  >
+                    <Checkbox
+                      checked={block.days.includes(day.key as never)}
+                      disabled={disabled}
+                      onCheckedChange={(value) =>
+                        updateConfig((draft) => {
+                          const nextHours = ensurePackHours(draft);
+                          const target = nextHours.blocks[index];
+                          if (!target) return;
+                          if (value === true) {
+                            if (!target.days.includes(day.key as never)) {
+                              target.days = [...target.days, day.key as never];
+                            }
+                          } else {
+                            target.days = target.days.filter(
+                              (item) => item !== day.key,
+                            );
+                          }
+                          draft.hours = nextHours;
+                        })
+                      }
+                    />
+                    <span aria-hidden="true">{day.labels[locale]}</span>
+                    <span className="sr-only">{day.fullLabels[locale]}</span>
+                  </label>
+                ))}
+              </div>
+              {errorFor("hours.blocks") ? (
+                <p className="text-xs text-destructive">
+                  {errorFor("hours.blocks")}
+                </p>
+              ) : null}
             </div>
-            {errorFor("hours.blocks") ? (
-              <p className="error-text">{errorFor("hours.blocks")}</p>
-            ) : null}
-          </div>
           );
         })}
-        <div className="field">
-          <label className="label" htmlFor={`${formId}-last-seating`}>
+        <div className="grid gap-1.5">
+          <Label htmlFor={`${formId}-last-seating`}>
             {t("knowledge.information.lastSeating")}
-          </label>
-          <input
+          </Label>
+          <Input
             id={`${formId}-last-seating`}
-            className="input"
             type="number"
             min={0}
             max={240}
@@ -204,22 +255,22 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
             onChange={(event) =>
               updateConfig((draft) => {
                 const nextHours = ensurePackHours(draft);
-                nextHours.lastSeatingMinutesBeforeClose = Number(event.target.value) || 0;
+                nextHours.lastSeatingMinutesBeforeClose =
+                  Number(event.target.value) || 0;
                 draft.hours = nextHours;
               })
             }
           />
-          <p id={lastSeatingHelpId} className="meta flush">
+          <p id={lastSeatingHelpId} className="text-xs text-muted-foreground">
             {t("knowledge.information.lastSeatingHelp")}
           </p>
         </div>
-        <div className="field">
-          <label className="label" htmlFor={`${formId}-holidays`}>
+        <div className="grid gap-1.5">
+          <Label htmlFor={`${formId}-holidays`}>
             {t("knowledge.information.holidays")}
-          </label>
-          <textarea
+          </Label>
+          <Textarea
             id={`${formId}-holidays`}
-            className="textarea"
             value={holidaysText ?? hours.holidayClosures.join("\n")}
             disabled={disabled}
             aria-describedby={holidaysHelpId}
@@ -239,28 +290,44 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
               });
             }}
           />
-          <p id={holidaysHelpId} className="meta flush">
+          <p id={holidaysHelpId} className="text-xs text-muted-foreground">
             {t("knowledge.information.holidaysHelp")}
           </p>
         </div>
       </fieldset>
 
-      <fieldset className="config-fieldset">
-        <legend className="config-legend">{t("knowledge.information.policies")}</legend>
-        <p id={policiesHelpId} className="meta flush">
+      <fieldset className="grid min-w-0 gap-4 rounded-xl border border-border bg-background/60 p-4">
+        <legend className="px-1 text-sm font-semibold text-foreground">
+          {t("knowledge.information.policies")}
+        </legend>
+        <p id={policiesHelpId} className="text-xs text-muted-foreground">
           {t("knowledge.information.policiesHelp")}
         </p>
-        <div className="field">
-          <label className="label" htmlFor={`${formId}-reservations`}>
+        <div className="grid gap-1.5">
+          <Label htmlFor={`${formId}-reservations`}>
             {t("knowledge.information.policy.reservations")}
-          </label>
-          <select
+          </Label>
+          <SelectField
             id={`${formId}-reservations`}
-            className="select"
             value={policies.reservations ?? ""}
             disabled={disabled}
-            onChange={(event) => {
-              const value = event.target.value as
+            options={[
+              { value: "", label: "—" },
+              {
+                value: "recommended",
+                label: t("onboarding.schedule.policy.recommended"),
+              },
+              {
+                value: "required",
+                label: t("onboarding.schedule.policy.required"),
+              },
+              {
+                value: "walk_in_only",
+                label: t("onboarding.schedule.policy.walk_in_only"),
+              },
+            ]}
+            onValueChange={(value) => {
+              const next = value as
                 | "recommended"
                 | "required"
                 | "walk_in_only"
@@ -268,31 +335,27 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
               updateConfig((draft) => {
                 draft.policies = {
                   ...(draft.policies ?? {}),
-                  reservations: value || undefined,
+                  reservations: next || undefined,
                 };
               });
             }}
-          >
-            <option value="">—</option>
-            <option value="recommended">{t("onboarding.schedule.policy.recommended")}</option>
-            <option value="required">{t("onboarding.schedule.policy.required")}</option>
-            <option value="walk_in_only">{t("onboarding.schedule.policy.walk_in_only")}</option>
-          </select>
+          />
           {errorFor("policies.reservations") ? (
-            <p className="error-text">{errorFor("policies.reservations")}</p>
+            <p className="text-xs text-destructive">
+              {errorFor("policies.reservations")}
+            </p>
           ) : null}
         </div>
         {POLICY_FIELDS.map((field) => {
           const fieldError = errorFor(`policies.${field.key}`);
           const errorId = `${formId}-${field.key}-error`;
           return (
-            <div className="field" key={field.key}>
-              <label className="label" htmlFor={`${formId}-${field.key}`}>
+            <div className="grid gap-1.5" key={field.key}>
+              <Label htmlFor={`${formId}-${field.key}`}>
                 {t(field.labelKey)}
-              </label>
-              <textarea
+              </Label>
+              <Textarea
                 id={`${formId}-${field.key}`}
-                className="textarea"
                 value={policies[field.key] ?? ""}
                 placeholder={t(field.placeholderKey)}
                 disabled={disabled}
@@ -310,7 +373,7 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
                 }
               />
               {fieldError ? (
-                <p id={errorId} className="error-text">
+                <p id={errorId} className="text-xs text-destructive">
                   {fieldError}
                 </p>
               ) : null}
@@ -319,23 +382,28 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
         })}
       </fieldset>
 
-      <div className="row action-row">
-        <button
+      <div className="flex flex-wrap gap-2">
+        <Button
           type="button"
-          className="btn btn-secondary"
+          variant="secondary"
           disabled={disabled}
+          loading={pending === "draft"}
           onClick={() => void save(false)}
         >
-          {pending === "draft" ? t("settings.actions.savingDraft") : t("settings.actions.saveDraft")}
-        </button>
-        <button
+          {pending === "draft"
+            ? t("settings.actions.savingDraft")
+            : t("settings.actions.saveDraft")}
+        </Button>
+        <Button
           type="button"
-          className="btn btn-primary"
           disabled={disabled}
+          loading={pending === "publish"}
           onClick={() => void save(true)}
         >
-          {pending === "publish" ? t("settings.actions.publishing") : t("settings.actions.publish")}
-        </button>
+          {pending === "publish"
+            ? t("settings.actions.publishing")
+            : t("settings.actions.publish")}
+        </Button>
       </div>
     </div>
   );

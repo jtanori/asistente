@@ -587,7 +587,7 @@ test("knowledge route exposes active FAQ/gaps views and disabled upcoming sectio
     "true",
   );
   await expect(page.getByRole("tabpanel")).toContainText("Preguntas sin respuesta");
-  await expect(page.getByLabel("Periodo")).toHaveValue("30");
+  await expect(page.getByLabel("Periodo")).toHaveText("Últimos 30 días");
   await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
 
   await tabs.getByRole("tab", { name: "Preguntas" }).click();
@@ -657,9 +657,9 @@ test("knowledge list filters/search and restores archived questions as drafts", 
   await page.goto("/knowledge");
 
   await expect(page.getByLabel("Buscar", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Estado")).toHaveValue("active");
-  await expect(page.getByLabel("Lengua")).toHaveValue("all");
-  await expect(page.getByLabel("Tema")).toHaveValue("all");
+  await expect(page.getByLabel("Estado")).toHaveText("Activas");
+  await expect(page.getByLabel("Lengua")).toHaveText("Todos los idiomas");
+  await expect(page.getByLabel("Tema")).toHaveText("Todas las categorías");
 
   await page.getByLabel("Buscar", { exact: true }).fill("parking");
   await expect(page.getByRole("row", { name: /Is parking included\?/ })).toBeVisible();
@@ -667,15 +667,15 @@ test("knowledge list filters/search and restores archived questions as drafts", 
   await page.getByRole("button", { name: "Limpiar filtros" }).click();
   await expect(page.getByRole("row", { name: /¿A qué hora es el check-in\?/ })).toBeVisible();
 
-  await page.getByLabel("Estado").selectOption("published");
+  await selectRadixOption(page, "Estado", "Publicadas");
   await expect(page.getByRole("row", { name: /¿A qué hora es el check-in\?/ })).toBeVisible();
   await expect(page.getByRole("row", { name: /Is parking included\?/ })).toHaveCount(0);
-  await page.getByLabel("Estado").selectOption("draft");
+  await selectRadixOption(page, "Estado", "Borradores");
   await expect(page.getByRole("row", { name: /Is parking included\?/ })).toBeVisible();
   await expect(page.getByRole("row", { name: /¿A qué hora es el check-in\?/ })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Limpiar filtros" }).click();
-  await page.getByLabel("Estado").selectOption("archived");
+  await selectRadixOption(page, "Estado", "Archivadas");
   await expect(page.getByText("Mostrando 1 pregunta(s)")).toBeVisible();
   const archivedRow = page.getByRole("row", { name: /¿Rentan sillas de ruedas\?/ });
   await expect(archivedRow).toBeVisible();
@@ -783,13 +783,13 @@ test("knowledge route manages FAQ CRUD, publishes drafts and prefills from gaps"
   await expect(replaceDialog).toHaveCount(0);
   await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("¿Tienen estacionamiento?");
   await expect(page.getByLabel("Categoría")).toHaveValue("");
-  await expect(page.getByLabel("Idioma")).toHaveValue("es");
+  await expect(page.getByLabel("Idioma")).toHaveText("Español");
   expect(
     state.knowledgeRequests.filter((entry) => entry.method === "POST").length,
   ).toBe(1);
 
   await page.getByRole("tab", { name: "Por enseñar" }).click();
-  await page.getByLabel("Periodo").selectOption("7");
+  await selectRadixOption(page, "Periodo", "Últimos 7 días");
   await expect.poll(() => state.gapsRequests.at(-1)).toContain("days=7");
   await expect(
     page.getByText("Sin preguntas sin respuesta en los últimos 7 días."),
