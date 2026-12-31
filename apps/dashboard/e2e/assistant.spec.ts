@@ -1482,3 +1482,106 @@ test("assistant reservations tab uses agency pack vocabulary without party-size 
   await expect(page.getByLabel("Servicio", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Personas", { exact: true })).not.toBeChecked();
 });
+
+test("vacation rental lead fields show pack-aware guidance and save contract", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.settings.published = {
+    ...state.settings.published,
+    business: {
+      name: "Casa Prueba",
+      timezone: "America/Hermosillo",
+      languages: ["es", "en"],
+      defaultLanguage: "es",
+      verticalId: "vacationRental",
+      packVersion: "1.0.0",
+    },
+    lead: { requiredFields: ["name", "service", "date", "partySize"] },
+  };
+  await mockApi(page, state);
+  await page.goto("/assistant?tab=reservas");
+
+  const tabs = page.getByRole("tablist", { name: "Secciones de Asistente" });
+  await expect(tabs.getByRole("tab", { name: "Solicitudes" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(
+    page.getByText(
+      "Marca los datos que el asistente pedirá cuando falten al registrar Solicitud.",
+      { exact: false },
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "Recomendado por el paquete: Nombre, Propiedad, Fecha, Personas",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText("Recomendado", { exact: true })).toHaveCount(4);
+
+  const property = page.getByLabel("Propiedad", { exact: true });
+  await expect(property).toBeChecked();
+  await expect(property).toHaveAttribute(
+    "aria-describedby",
+    "assistant-lead-field-service-description",
+  );
+  const description = page.locator("#assistant-lead-field-service-description");
+  await expect(description).toContainText("Propiedad que solicita la persona.");
+  await expect(description).toContainText("Ejemplo: Propiedad para dos personas.");
+  await expect(description).toContainText(
+    "Si lo marcas, el asistente lo pedirá cuando falte; si no, no será obligatorio.",
+  );
+
+  await property.uncheck();
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await expect.poll(() => state.lastDraftPut).toBeTruthy();
+  const body = state.lastDraftPut as { config: { lead: { requiredFields: string[] } } };
+  expect(body.config.lead.requiredFields).toEqual(["name", "date", "partySize"]);
+});
+
+test("tours lead fields render English guidance without mobile overflow", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.addInitScript(() => {
+    window.localStorage.setItem("ab.ui.locale.v1", "en");
+  });
+  const state = initialState();
+  state.settings.published = {
+    ...state.settings.published,
+    business: {
+      name: "Casa Prueba",
+      timezone: "America/Hermosillo",
+      languages: ["es", "en"],
+      defaultLanguage: "en",
+      verticalId: "tours",
+      packVersion: "1.0.0",
+    },
+    lead: { requiredFields: ["name", "service", "date", "partySize"] },
+  };
+  await mockApi(page, state);
+  await page.goto("/assistant?tab=reservas");
+
+  const tablist = page.getByRole("tablist", { name: "Assistant sections" });
+  await expect(tablist.getByRole("tab", { name: "Requests" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(
+    page.getByText("Recommended by the pack: Name, Tour, Date, Guests"),
+  ).toBeVisible();
+  const tour = page.getByLabel("Tour", { exact: true });
+  await expect(tour).toBeChecked();
+  const description = page.locator("#assistant-lead-field-service-description");
+  await expect(description).toContainText(
+    "Requested Tour: what the person is asking about.",
+  );
+  await expect(description).toContainText(
+    "If you mark it, the assistant asks for it when missing; if not, it is not required.",
+  );
+  const noOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  );
+  expect(noOverflow).toBe(true);
+});
