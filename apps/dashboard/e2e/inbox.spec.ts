@@ -456,7 +456,7 @@ test("filters conversations by owner and opens thread with lead context", async 
 
   await page.getByRole("button", { name: "Requieren atención" }).click();
   await expect(page).toHaveURL(/owner=handoff_requested/);
-  await expect(page.getByText("María López")).toBeVisible();
+  await expect(page.getByText("María López", { exact: true })).toBeVisible();
   await expect(page.getByText("Carlos Ruiz")).toHaveCount(0);
   expect(state.lastConversationsUrl).toContain("owner=handoff_requested");
 
@@ -524,8 +524,8 @@ test("leads page updates status and opens conversation or lead detail without co
   await expect(page).toHaveURL(`${BASE_URL}/leads`);
   await expect(page.getByRole("heading", { name: "Clientes" })).toBeVisible();
   await expect(page.getByText("2 clientes")).toBeVisible();
-  await expect(page.getByText("María López")).toBeVisible();
-  await expect(page.getByText("Carlos Ruiz")).toBeVisible();
+  await expect(page.getByText("María López", { exact: true })).toBeVisible();
+  await expect(page.getByText("Carlos Ruiz", { exact: true })).toBeVisible();
 
   const statusSelect = page.getByLabel("Estado de Carlos Ruiz");
   await selectRadixOption(page, "Estado de Carlos Ruiz", "Convertido");
@@ -613,7 +613,7 @@ test("leads page recovers from failed load with retry", async ({ page }) => {
     .filter({ hasText: "No se pudieron cargar los clientes." });
   await expect(error).toBeVisible();
   await error.getByRole("button", { name: "Reintentar" }).click();
-  await expect(page.getByText("María López")).toBeVisible();
+  await expect(page.getByText("María López", { exact: true })).toBeVisible();
 });
 
 test("leads detail recovers conversation match after failed request", async ({
