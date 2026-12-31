@@ -5,6 +5,10 @@ import {
 import { contactPath } from "@/lib/marketing-routes";
 import type { IndustryPageContent } from "./content-types";
 import { ConversationDemo } from "./conversation-demo";
+import {
+  getDemoScenario,
+  type MarketingDemoScenarioId,
+} from "./demo-scenarios";
 import { FinalCTA } from "./final-cta";
 import { HowItWorks } from "./how-it-works";
 import { IndustryBenefits } from "./industry-benefits";
@@ -20,16 +24,23 @@ export function IndustryLandingPage({
   content,
   demoWhatsAppNumber = getDemoWhatsAppNumber(),
   inquiryHref = contactPath(content.locale),
+  demoScenarioId,
 }: {
   content: IndustryPageContent;
   demoWhatsAppNumber?: string | null;
   inquiryHref?: string;
+  demoScenarioId?: MarketingDemoScenarioId;
 }) {
   const chrome = getMarketingChrome(content.slug, content.locale);
+  const scenario = demoScenarioId
+    ? getDemoScenario(demoScenarioId, content.locale)
+    : null;
+  const demoContent = scenario ?? content.demo;
   const demoMessage =
-    content.locale === "en"
+    scenario?.whatsAppMessage ??
+    (content.locale === "en"
       ? "Hello, I would like to learn about Wasistant for my business."
-      : "Hola, quiero conocer Wasistant para mi negocio.";
+      : "Hola, quiero conocer Wasistant para mi negocio.");
   const demoHref = buildWhatsAppLink(demoWhatsAppNumber, demoMessage);
 
   return (
@@ -49,7 +60,7 @@ export function IndustryLandingPage({
           items={content.benefits.items}
         />
         <ProductShowcase showcase={content.showcase} />
-        <ConversationDemo content={content.demo} whatsAppHref={demoHref} />
+        <ConversationDemo content={demoContent} whatsAppHref={demoHref} />
         <HowItWorks
           eyebrow={content.howItWorks.eyebrow}
           title={content.howItWorks.title}

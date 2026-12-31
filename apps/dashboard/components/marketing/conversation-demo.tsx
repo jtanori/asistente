@@ -21,6 +21,7 @@ export function ConversationDemo({
     <section
       id="demo"
       data-slot="conversation-demo"
+      aria-labelledby="demo-heading"
       className="scroll-mt-24 border-y border-border bg-card py-20 sm:py-24"
     >
       <div className="mx-auto grid w-full max-w-7xl items-center gap-10 px-4 sm:px-8 lg:grid-cols-12">
@@ -31,7 +32,10 @@ export function ConversationDemo({
           >
             {content.badge}
           </Badge>
-          <h2 className="text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl lg:text-5xl">
+          <h2
+            id="demo-heading"
+            className="text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl lg:text-5xl"
+          >
             {content.title}
           </h2>
           <p className="text-base leading-relaxed text-muted-foreground">
@@ -50,7 +54,12 @@ export function ConversationDemo({
               </p>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">{content.disclaimer}</p>
+          <p
+            data-slot="conversation-disclaimer"
+            className="text-xs text-muted-foreground"
+          >
+            {content.disclaimer}
+          </p>
         </div>
 
         <div className="lg:col-span-6">

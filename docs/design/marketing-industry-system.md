@@ -15,6 +15,7 @@ tokens and ACME primitives.
 | `IndustryBenefits` | `industry-benefits.tsx` | Three outcome-oriented benefits with mapped icons. |
 | `ProductShowcase` | `product-showcase.tsx` | Capability bands with copy, bullets and illustrative UI panels. |
 | `ConversationDemo` | `conversation-demo.tsx` | Shared presentational WhatsApp demonstration boundary; scenarios supplied by the consumer (#260). |
+| Demo scenarios | `demo-scenarios.ts` | Typed scenario catalog (`agency` first, `restaurant` ready for #259) for ES/EN with visible illustrative disclaimer, pending status and localized WhatsApp prefill messages. |
 | `HowItWorks` | `how-it-works.tsx` | Accompanied setup steps. |
 | `TrustSection` | `trust-section.tsx` | Approved-information rules and escalation example. |
 | `IndustryFAQ` | `industry-faq.tsx` | Accessible native disclosure FAQ. |
