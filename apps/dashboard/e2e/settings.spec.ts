@@ -473,6 +473,9 @@ test("settings validation summary jumps to local fields and off-page destination
   const offPageLink = publishAlert.getByRole("link", { name: /Política de reservas/ });
   await expect(offPageLink).toHaveAttribute("href", "/knowledge?view=information");
   await offPageLink.click();
+  const guard = page.getByRole("dialog", { name: "Cambios sin guardar" });
+  await expect(guard).toBeVisible();
+  await guard.getByRole("button", { name: "Descartar y salir" }).click();
   await expect(page).toHaveURL(`${BASE_URL}/knowledge?view=information`);
 });
 

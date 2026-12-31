@@ -157,9 +157,11 @@ function SettingsErrorSummary({
 
   function jumpToField(sectionId: string, fieldPath: string) {
     const section = document.getElementById(sectionId);
-    const field = section?.querySelector<HTMLElement>(
-      `[data-field-path="${fieldPath.replace(/"/g, '\\"')}"]`,
-    );
+    const field = section
+      ? Array.from(
+          section.querySelectorAll<HTMLElement>("[data-field-path]"),
+        ).find((element) => element.dataset.fieldPath === fieldPath)
+      : undefined;
     const target = field ?? section;
     target?.scrollIntoView({
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
