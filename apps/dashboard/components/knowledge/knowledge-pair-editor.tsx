@@ -3,6 +3,12 @@
 import { useCallback, useMemo, useState } from "react";
 import { ApiError, api, issuesFromBody, messageFromBody } from "@/lib/api";
 import { useI18n } from "@/components/i18n-provider";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useSessionGuard } from "@/components/session-guard-provider";
 import { useUnsavedChanges, useUnsavedChangesGuard } from "@/components/unsaved-changes-provider";
 import type { MessageKey, Translator } from "@/lib/i18n";
@@ -212,35 +218,50 @@ export function KnowledgePairEditor({
   }
 
   return (
-    <section className="stack" aria-label={t("knowledge.pair.title")}>
-      <div className="row-between">
-        <div>
-          <h2 className="section-title flush">{t("knowledge.pair.title")}</h2>
-          <p className="meta flush">{t("knowledge.pair.description")}</p>
+    <section className="grid min-w-0 gap-4" aria-label={t("knowledge.pair.title")}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="grid gap-1">
+          <h2 className="text-base font-semibold">{t("knowledge.pair.title")}</h2>
+          <p className="text-xs text-muted-foreground">
+            {t("knowledge.pair.description")}
+          </p>
         </div>
-        <button
+        <Button
           type="button"
-          className="btn-link"
+          variant="outline"
+          size="sm"
           disabled={pending}
           onClick={() => confirmDiscard(() => setDraft(EMPTY_PAIR))}
         >
           {t("knowledge.pair.new")}
-        </button>
+        </Button>
       </div>
-      {error ? <p role="alert" className="error-text">{error}</p> : null}
-      {notice ? <p role="status" className="notice">{notice}</p> : null}
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+      {notice ? (
+        <Alert variant="success">
+          <AlertDescription className="text-foreground">{notice}</AlertDescription>
+        </Alert>
+      ) : null}
       {issues.length > 0 ? (
-        <div role="alert" className="error-box">
-          {issues.map((issue) => (
-            <p className="flush" key={`${issue.path}:${issue.message}`}>
-              {issue.path}: {issue.message}
-            </p>
-          ))}
-        </div>
+        <Alert variant="destructive">
+          <AlertDescription>
+            <ul className="grid list-disc gap-1 pl-4">
+              {issues.map((issue, index) => (
+                <li key={`${issue.path}:${issue.message}:${index}`}>
+                  {issue.path}: {issue.message}
+                </li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
       ) : null}
 
-      <div className="row-between">
-        <p className="meta flush">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">
           {items === null
             ? t("common.loading")
             : t("knowledge.pair.summary", {
@@ -250,156 +271,199 @@ export function KnowledgePairEditor({
         </p>
         {items !== null ? (
           <div
-            className="row row-tight"
+            className="flex flex-wrap gap-2"
             role="group"
             aria-label={t("knowledge.pair.filterLabel")}
           >
-            <button
+            <Button
               type="button"
-              className={`btn ${filter === "all" ? "btn-primary" : "btn-secondary"}`}
+              size="sm"
+              variant={filter === "all" ? "default" : "secondary"}
               aria-pressed={filter === "all"}
               disabled={pending}
               onClick={() => setFilter("all")}
             >
               {t("knowledge.pair.filter.all")}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className={`btn ${filter === "missing" ? "btn-primary" : "btn-secondary"}`}
+              size="sm"
+              variant={filter === "missing" ? "default" : "secondary"}
               aria-pressed={filter === "missing"}
               disabled={pending}
               onClick={() => setFilter("missing")}
             >
               {t("knowledge.pair.filter.missing")}
-            </button>
+            </Button>
           </div>
         ) : null}
       </div>
 
       {items !== null && visiblePairs.length === 0 ? (
-        <p className="muted flush">
+        <p className="text-sm text-muted-foreground">
           {pairs.length === 0
             ? t("knowledge.pair.emptyAll")
             : t("knowledge.pair.emptyMissing")}
         </p>
       ) : null}
 
-      <ul className="knowledge-pair-list" aria-label={t("knowledge.pair.listAria")}>
+      <ul
+        className="grid gap-2"
+        aria-label={t("knowledge.pair.listAria")}
+      >
         {visiblePairs.map((pair) => (
-          <li className="knowledge-pair-card" key={pair.pairId}>
-            <div className="row-between">
-              <strong>{pair.es?.question ?? pair.en?.question ?? pair.category}</strong>
-              <span className="row row-tight">
-                <span className={`badge ${pair.es ? `badge-${pair.es.status}` : "badge badge-draft"}`}>
+          <li
+            key={pair.pairId}
+            className="grid gap-2 rounded-xl border border-border bg-background/60 p-3"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <strong className="break-words text-sm">
+                {pair.es?.question ?? pair.en?.question ?? pair.category}
+              </strong>
+              <span className="flex flex-wrap items-center gap-1.5">
+                <Badge
+                  variant={
+                    pair.es?.status === "published"
+                      ? "successSoft"
+                      : pair.es?.status === "archived"
+                        ? "secondarySoft"
+                        : "warningSoft"
+                  }
+                  className="rounded-md"
+                >
                   ES · {statusOf(pair.es, t)}
-                </span>
-                <span className={`badge ${pair.en ? `badge-${pair.en.status}` : "badge badge-draft"}`}>
+                </Badge>
+                <Badge
+                  variant={
+                    pair.en?.status === "published"
+                      ? "successSoft"
+                      : pair.en?.status === "archived"
+                        ? "secondarySoft"
+                        : "warningSoft"
+                  }
+                  className="rounded-md"
+                >
                   EN · {statusOf(pair.en, t)}
-                </span>
+                </Badge>
               </span>
             </div>
             {!pair.es || !pair.en ? (
-              <p className="meta flush">{t("knowledge.pair.missingTranslation")}</p>
+              <p className="text-xs text-muted-foreground">
+                {t("knowledge.pair.missingTranslation")}
+              </p>
             ) : null}
-            <button
+            <Button
               type="button"
-              className="btn btn-secondary"
+              variant="secondary"
+              size="sm"
+              className="w-fit"
               disabled={pending}
               onClick={() => loadPair(pair.pairId)}
             >
               {t("knowledge.pair.edit")}
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
 
-      <form className="stack" onSubmit={(event) => event.preventDefault()}>
-        <div className="field">
-          <label className="label" htmlFor="pair-category">
-            {t("knowledge.pair.category")}
-          </label>
-          <input
+      <form
+        className="grid min-w-0 gap-4 rounded-xl border border-border bg-background/60 p-4"
+        onSubmit={(event) => event.preventDefault()}
+      >
+        <div className="grid gap-1.5">
+          <Label htmlFor="pair-category">{t("knowledge.pair.category")}</Label>
+          <Input
             id="pair-category"
-            className="input"
             value={draft.category}
             disabled={pending}
             onChange={(event) => setDraft({ ...draft, category: event.target.value })}
           />
         </div>
-        <div className="field-row">
-          <div className="stack">
-            <h3 className="context-title">{t("config.locale.es")}</h3>
-            <label className="label" htmlFor="pair-es-question">
-              {t("knowledge.pair.questionEs")}
-            </label>
-            <input
-              id="pair-es-question"
-              className="input"
-              value={draft.esQuestion}
-              disabled={pending}
-              onChange={(event) => setDraft({ ...draft, esQuestion: event.target.value })}
-            />
-            <label className="label" htmlFor="pair-es-answer">
-              {t("knowledge.pair.answerEs")}
-            </label>
-            <textarea
-              id="pair-es-answer"
-              className="textarea"
-              value={draft.esAnswer}
-              disabled={pending}
-              onChange={(event) => setDraft({ ...draft, esAnswer: event.target.value })}
-            />
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-3">
+            <h3 className="text-sm font-semibold">{t("config.locale.es")}</h3>
+            <div className="grid gap-1.5">
+              <Label htmlFor="pair-es-question">
+                {t("knowledge.pair.questionEs")}
+              </Label>
+              <Input
+                id="pair-es-question"
+                value={draft.esQuestion}
+                disabled={pending}
+                onChange={(event) =>
+                  setDraft({ ...draft, esQuestion: event.target.value })
+                }
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="pair-es-answer">
+                {t("knowledge.pair.answerEs")}
+              </Label>
+              <Textarea
+                id="pair-es-answer"
+                value={draft.esAnswer}
+                disabled={pending}
+                onChange={(event) =>
+                  setDraft({ ...draft, esAnswer: event.target.value })
+                }
+              />
+            </div>
           </div>
-          <div className="stack">
-            <h3 className="context-title">{t("config.locale.en")}</h3>
-            <label className="label" htmlFor="pair-en-question">
-              {t("knowledge.pair.questionEn")}
-            </label>
-            <input
-              id="pair-en-question"
-              className="input"
-              value={draft.enQuestion}
-              disabled={pending}
-              onChange={(event) => setDraft({ ...draft, enQuestion: event.target.value })}
-            />
-            <label className="label" htmlFor="pair-en-answer">
-              {t("knowledge.pair.answerEn")}
-            </label>
-            <textarea
-              id="pair-en-answer"
-              className="textarea"
-              value={draft.enAnswer}
-              disabled={pending}
-              onChange={(event) => setDraft({ ...draft, enAnswer: event.target.value })}
-            />
+          <div className="grid gap-3">
+            <h3 className="text-sm font-semibold">{t("config.locale.en")}</h3>
+            <div className="grid gap-1.5">
+              <Label htmlFor="pair-en-question">
+                {t("knowledge.pair.questionEn")}
+              </Label>
+              <Input
+                id="pair-en-question"
+                value={draft.enQuestion}
+                disabled={pending}
+                onChange={(event) =>
+                  setDraft({ ...draft, enQuestion: event.target.value })
+                }
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="pair-en-answer">
+                {t("knowledge.pair.answerEn")}
+              </Label>
+              <Textarea
+                id="pair-en-answer"
+                value={draft.enAnswer}
+                disabled={pending}
+                onChange={(event) =>
+                  setDraft({ ...draft, enAnswer: event.target.value })
+                }
+              />
+            </div>
           </div>
         </div>
-        <div className="row action-row">
-          <button
+        <div className="flex flex-wrap gap-2">
+          <Button
             type="button"
-            className="btn btn-secondary"
+            variant="secondary"
             disabled={pending}
             onClick={() => void savePair(false)}
           >
             {t("knowledge.pair.saveDraft")}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btn btn-primary"
             disabled={pending}
             onClick={() => void savePair(true)}
           >
             {t("knowledge.pair.publish")}
-          </button>
+          </Button>
           {draft.pairId ? (
-            <button
+            <Button
               type="button"
-              className="btn-link"
+              variant="link"
               disabled={pending}
               onClick={() => setDraft(EMPTY_PAIR)}
             >
               {t("knowledge.form.cancel")}
-            </button>
+            </Button>
           ) : null}
         </div>
       </form>

@@ -540,7 +540,7 @@ test("critical routes do not overflow and keep actions usable at 360 and 390 px"
       ready: async () => {
         await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
         await expect(page.getByLabel("Pregunta", { exact: true })).toBeVisible();
-        await expect(page.locator(".knowledge-cards")).toBeVisible();
+        await expect(page.locator('[data-slot="knowledge-cards"]')).toBeVisible();
         await expect(page.getByRole("button", { name: "Guardar" })).toBeVisible();
       },
     },
