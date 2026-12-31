@@ -660,8 +660,16 @@ test("business type preview cancel leaves the draft unchanged", async ({ page })
   await dialog.getByRole("button", { name: "Cancelar" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByLabel("Tipo de negocio")).toHaveText("Otro negocio");
+  await expect(page.getByLabel("Tipo de negocio")).toBeFocused();
   await expect(page.getByText("Cambios sin guardar")).toHaveCount(0);
   expect(state.lastDraftPut).toBeUndefined();
+
+  await selectRadixOption(page, "Tipo de negocio", "Restaurante");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel("Tipo de negocio")).toHaveText("Otro negocio");
+  await expect(page.getByLabel("Tipo de negocio")).toBeFocused();
 });
 
 test("business type preview preserves customized values and summaries", async ({ page }) => {

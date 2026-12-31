@@ -385,6 +385,7 @@ export function SettingsScreen() {
   const [pendingVerticalId, setPendingVerticalId] = useState<VerticalId | null>(
     null,
   );
+  const verticalTriggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (issues.length > 0) errorSummaryRef.current?.focus();
@@ -457,6 +458,7 @@ export function SettingsScreen() {
             <SelectField
               value={config.business.verticalId}
               disabled={disabled}
+              triggerRef={verticalTriggerRef}
               options={VERTICAL_OPTIONS.map((option) => ({
                 value: option.id,
                 label: option.name[locale],
@@ -1138,7 +1140,13 @@ export function SettingsScreen() {
         if (!open) setPendingVerticalId(null);
       }}
     >
-      <AlertDialogContent className="max-h-[85svh] overflow-y-auto">
+      <AlertDialogContent
+        className="max-h-[85svh] overflow-y-auto"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          verticalTriggerRef.current?.focus();
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>
             {pendingToPack

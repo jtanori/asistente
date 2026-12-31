@@ -1,5 +1,6 @@
 "use client";
 
+import type * as React from "react";
 import {
   Select,
   SelectContent,
@@ -32,6 +33,7 @@ export function SelectField({
   placeholder,
   name,
   "aria-label": ariaLabel,
+  triggerRef,
 }: {
   value: string;
   onValueChange: (value: string) => void;
@@ -45,6 +47,7 @@ export function SelectField({
   placeholder?: string;
   name?: string;
   "aria-label"?: string;
+  triggerRef?: React.Ref<HTMLButtonElement>;
 }) {
   return (
     <Select
@@ -58,6 +61,7 @@ export function SelectField({
     >
       <SelectTrigger
         id={id}
+        ref={triggerRef}
         aria-label={ariaLabel}
         aria-invalid={ariaInvalid || undefined}
         aria-describedby={ariaDescribedBy}
