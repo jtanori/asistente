@@ -43,9 +43,11 @@ pnpm --filter @ab/ui test
 - Radius scale: xs 4 px (checkbox), sm 6 px, md 8 px (badges), lg 8 px
   (buttons/inputs), xl 12 px (cards/surfaces). Typography stays Plus Jakarta
   Sans only.
-- Chart tokens, landing gradients, and `--tc-resources-width` are intentionally
-  optional/excluded until a real consumer exists. Monospace UI (`font-mono`) is
-  excluded by product direction (`Kbd` omitted).
+- Chart tokens and landing gradients are intentionally optional/excluded until a
+  real consumer exists. `--tc-resources-width` is set inline at runtime by the
+  adopted `three-column` block and is recognized as a runtime custom property
+  by the parity gate. Monospace UI (`font-mono`) is excluded by product direction
+  (`Kbd` omitted).
 - When updating ACME-UI, resync `acme-contract.json` to the new pinned commit
   and rerun the parity gate and tests. See
   `docs/design/wasistant-acme-adoption-plan.md` for the canonical strategy.

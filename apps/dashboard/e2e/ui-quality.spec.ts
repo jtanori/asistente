@@ -463,7 +463,7 @@ test("keyboard navigation exposes skip link, account menu and mobile context dia
   await expect(contextButton).toBeFocused();
 });
 
-test("Warm Precision tokens meet AA contrast for key text and status pairs", async ({
+test("ACME theme tokens meet AA contrast for key text and status pairs", async ({
   page,
 }) => {
   await mockApi(page, initialState());
@@ -472,14 +472,13 @@ test("Warm Precision tokens meet AA contrast for key text and status pairs", asy
   const tokens = await page.evaluate(() => {
     const style = getComputedStyle(document.documentElement);
     const names = [
-      "--bg",
-      "--surface",
-      "--text",
-      "--text-muted",
-      "--text-faint",
-      "--danger",
-      "--attention",
-      "--ok",
+      "--ws-ink",
+      "--ws-canvas",
+      "--ws-muted",
+      "--ws-surface",
+      "--ws-danger",
+      "--ws-attention-ink",
+      "--ws-success",
     ];
     return Object.fromEntries(
       names.map((name) => [name, style.getPropertyValue(name).trim()]),
@@ -487,13 +486,12 @@ test("Warm Precision tokens meet AA contrast for key text and status pairs", asy
   });
 
   const pairs: Array<[string, string]> = [
-    ["--text", "--bg"],
-    ["--text-muted", "--bg"],
-    ["--text-faint", "--bg"],
-    ["--text-muted", "--surface"],
-    ["--danger", "--surface"],
-    ["--attention", "--surface"],
-    ["--ok", "--surface"],
+    ["--ws-ink", "--ws-canvas"],
+    ["--ws-muted", "--ws-canvas"],
+    ["--ws-muted", "--ws-surface"],
+    ["--ws-danger", "--ws-surface"],
+    ["--ws-attention-ink", "--ws-surface"],
+    ["--ws-success", "--ws-surface"],
   ];
 
   for (const [foreground, background] of pairs) {
