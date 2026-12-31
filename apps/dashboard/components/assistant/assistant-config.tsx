@@ -123,7 +123,7 @@ export function AssistantConfig({
           <p className="text-sm text-muted-foreground">{t("settings.description")}</p>
           <div className="flex flex-wrap items-center gap-2" aria-live="polite">
             {settings?.publishedVersion ? (
-              <Badge variant="success">
+              <Badge variant="successSoft" className="rounded-md">
                 {t("settings.status.publishedVersion", {
                   version: settings.publishedVersion,
                 })}
@@ -132,13 +132,13 @@ export function AssistantConfig({
               <Badge variant="secondary">{t("settings.status.unpublished")}</Badge>
             )}
             {settings?.draftVersion ? (
-              <Badge variant="warning">
+              <Badge variant="warningSoft" className="rounded-md">
                 {t("settings.status.draftVersion", {
                   version: settings.draftVersion,
                 })}
               </Badge>
             ) : null}
-            {dirty ? <Badge variant="warning">{t("settings.status.unsaved")}</Badge> : null}
+            {dirty ? <Badge variant="warningSoft" className="rounded-md">{t("settings.status.unsaved")}</Badge> : null}
           </div>
         </div>
       </div>
@@ -410,7 +410,8 @@ export function AssistantConfig({
                     <li className="flex flex-wrap items-center gap-2 text-sm">
                       <span>{t("config.module.humanHandoff")}</span>
                       <Badge
-                        variant={config.modules.humanHandoff ? "success" : "secondary"}
+                        variant={config.modules.humanHandoff ? "successSoft" : "secondarySoft"}
+                        className="rounded-md"
                       >
                         {t(
                           config.modules.humanHandoff
@@ -435,7 +436,8 @@ export function AssistantConfig({
                     <li className="flex flex-wrap items-center gap-2 text-sm">
                       <span>{t("config.field.handoff.notifyWebhookUrl")}</span>
                       <Badge
-                        variant={config.handoff.notifyWebhookUrl ? "success" : "secondary"}
+                        variant={config.handoff.notifyWebhookUrl ? "successSoft" : "secondarySoft"}
+                        className="rounded-md"
                       >
                         {t(
                           config.handoff.notifyWebhookUrl

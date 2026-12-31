@@ -1,11 +1,25 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-function Spinner({ className, ...props }: React.ComponentProps<"svg">) {
+export type SpinnerMessages = {
+  loading: string;
+};
+
+export const defaultSpinnerMessages: SpinnerMessages = {
+  loading: "Cargando",
+};
+
+function Spinner({
+  className,
+  messages,
+  "aria-label": ariaLabel,
+  ...props
+}: React.ComponentProps<"svg"> & { messages?: Partial<SpinnerMessages> }) {
+  const t = { ...defaultSpinnerMessages, ...messages };
   return (
     <svg
       role="status"
-      aria-label="Cargando"
+      aria-label={ariaLabel ?? t.loading}
       data-slot="spinner"
       viewBox="0 0 24 24"
       fill="none"

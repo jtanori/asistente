@@ -92,7 +92,12 @@ const DEFAULT_COPY = {
   successFallbackDescription: "Operación completada.",
 } as const;
 
-export type AuthCopy = Partial<Record<keyof typeof DEFAULT_COPY, string>>;
+export type AuthMessages = Record<keyof typeof DEFAULT_COPY, string>;
+
+export const defaultAuthMessages: AuthMessages = { ...DEFAULT_COPY };
+
+/** @deprecated Usa `messages`; se mantiene como alias legacy. */
+export type AuthCopy = Partial<AuthMessages>;
 
 const MODE_COPY_KEYS: Record<
   AuthMode,
@@ -130,11 +135,20 @@ const MODE_COPY_KEYS: Record<
   },
 };
 
-function resolveCopy(copy?: AuthCopy): Record<keyof typeof DEFAULT_COPY, string> {
-  const result: Record<keyof typeof DEFAULT_COPY, string> = { ...DEFAULT_COPY };
+function resolveCopy(
+  copy?: AuthCopy,
+  messages?: Partial<AuthMessages>
+): Record<keyof typeof DEFAULT_COPY, string> {
+  const result: Record<keyof typeof DEFAULT_COPY, string> = { ...defaultAuthMessages };
   if (copy) {
     for (const key of Object.keys(copy) as Array<keyof AuthCopy>) {
       const value = copy[key];
+      if (value !== undefined) result[key as keyof typeof DEFAULT_COPY] = value;
+    }
+  }
+  if (messages) {
+    for (const key of Object.keys(messages) as Array<keyof AuthMessages>) {
+      const value = messages[key];
       if (value !== undefined) result[key as keyof typeof DEFAULT_COPY] = value;
     }
   }
@@ -226,6 +240,8 @@ type AuthBlockProps = {
   defaultValues?: Partial<AuthValues>;
   /** Optional copy overrides; defaults are Spanish. */
   copy?: AuthCopy;
+  /** Preferred copy catalog; defaults are Spanish. Overrides `copy` if both are passed. */
+  messages?: Partial<AuthMessages>;
 };
 
 export function AuthBlock({
@@ -250,6 +266,7 @@ export function AuthBlock({
   legal,
   defaultValues,
   copy,
+  messages,
 }: AuthBlockProps) {
   const isLogin = mode === "login";
   const isRegister = mode === "register";
@@ -260,7 +277,7 @@ export function AuthBlock({
   const [internalRemember, setInternalRemember] = React.useState(false);
   const rememberValue = rememberMe ?? internalRemember;
   const rememberId = `auth-remember-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const text = resolveCopy(copy);
+  const text = resolveCopy(copy, messages);
   const modeKeys = MODE_COPY_KEYS[mode];
   const title = text[modeKeys.title];
   const description = text[modeKeys.description];

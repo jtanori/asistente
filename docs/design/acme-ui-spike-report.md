@@ -162,10 +162,10 @@ Optional upstream radius/variant follow-up remains non-blocking.
 
 ### 7. `public-pages` Spanish labels — expected upstream friction
 
-`PublicPageLayout` still hardcodes `aria-label="Páginas públicas"` and meta
-prefixes (`Actualizado:`, `Vigente:`, `Versión:`). The block works for legal
-pages with the current ES-first composition; strict EN localization is a
-known upstream/consumer follow-up and not a blocker for #157.
+At spike time `PublicPageLayout` hardcoded `aria-label="Páginas públicas"` and
+meta prefixes (`Actualizado:`, `Vigente:`, `Versión:`). Resolved upstream by
+`83b29a9` (`PublicPagesMessages`/`navLabel`/meta-prefix props), adopted and
+wired ES/EN in Wasistant #276.
 
 ### 8. `AuthBlock` contract differences — expected wrapper composition
 

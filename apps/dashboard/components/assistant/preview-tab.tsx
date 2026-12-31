@@ -151,7 +151,8 @@ function ResponseMeta({
                 <span>{source.question}</span>{" "}
                 {acme ? (
                   <Badge
-                    variant={source.status === "draft" ? "warning" : "success"}
+                    variant={source.status === "draft" ? "warningSoft" : "successSoft"}
+                    className="rounded-md"
                   >
                     {source.status === "draft"
                       ? t("knowledge.status.draft")
@@ -411,8 +412,9 @@ export function PreviewTab({
             <>
               <Badge
                 variant={
-                  preflightStatus.source === "draft" ? "warning" : "success"
+                  preflightStatus.source === "draft" ? "warningSoft" : "successSoft"
                 }
+                className="rounded-md"
               >
                 {statusLabel}
               </Badge>

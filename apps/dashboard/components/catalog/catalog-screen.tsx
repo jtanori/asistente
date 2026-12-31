@@ -551,7 +551,7 @@ export function CatalogScreen() {
                         {item.category}
                       </p>
                     </div>
-                    <Badge variant={item.available ? "success" : "outline"}>
+                    <Badge variant={item.available ? "successSoft" : "outline"} className="rounded-md">
                       {item.available
                         ? t("catalog.availability.available")
                         : t("catalog.availability.unavailable")}

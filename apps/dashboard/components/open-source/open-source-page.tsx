@@ -67,6 +67,12 @@ export function OpenSourcePage() {
       }
       nav={nav}
       linkComponent={Link}
+      messages={{
+        navLabel: t("publicPages.navLabel"),
+        metaUpdatedPrefix: t("publicPages.metaUpdated"),
+        metaEffectivePrefix: t("publicPages.metaEffective"),
+        metaVersionPrefix: t("publicPages.metaVersion"),
+      }}
       title={t("openSource.title")}
       description={t("openSource.description")}
       className="open-source-public-page"

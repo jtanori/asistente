@@ -186,6 +186,12 @@ export function LegalDocumentView({
       }
       nav={nav}
       linkComponent={Link}
+      messages={{
+        navLabel: t("publicPages.navLabel"),
+        metaUpdatedPrefix: t("publicPages.metaUpdated"),
+        metaEffectivePrefix: t("publicPages.metaEffective"),
+        metaVersionPrefix: t("publicPages.metaVersion"),
+      }}
       title={t(HEADING_KEYS[docKey])}
       meta={updatedAt ? { updatedAt } : undefined}
       className="legal-public-page"

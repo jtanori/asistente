@@ -11,7 +11,13 @@ const Label = React.forwardRef<
     data-slot="label"
     className={cn(
       "flex select-none items-center gap-2 text-sm font-medium leading-none",
-      "peer-disabled:cursor-not-allowed peer-disabled:opacity-50 group-data-[disabled=true]:opacity-50",
+      "peer-disabled:cursor-not-allowed peer-disabled:opacity-50",
+      // Grupo deshabilitado: se matchean los dos valores con los que se marca
+      // un control deshabilitado — el atributo vacío que emite Radix
+      // (`data-disabled=""`) y el "true" explícito. Un `data-disabled="false"`
+      // (React serializa los `data-*` booleanos como texto) no debe atenuar
+      // una etiqueta habilitada.
+      "group-data-[disabled=\"\"]:opacity-50 group-data-[disabled=\"true\"]:opacity-50",
       className
     )}
     {...props}

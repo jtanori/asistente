@@ -37,9 +37,9 @@ const STATUS_BADGE_VARIANT: Record<
   HealthStatus,
   NonNullable<BadgeProps["variant"]>
 > = {
-  operational: "success",
-  attention: "warning",
-  disconnected: "destructive",
+  operational: "successSoft",
+  attention: "warningSoft",
+  disconnected: "destructiveSoft",
 };
 
 export function healthReasonText(
@@ -81,7 +81,7 @@ export function HomeHealthCard() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {health ? (
-            <Badge variant={STATUS_BADGE_VARIANT[health.status]}>
+            <Badge variant={STATUS_BADGE_VARIANT[health.status]} className="rounded-md">
               {t(HEALTH_STATUS_KEYS[health.status])}
             </Badge>
           ) : null}
