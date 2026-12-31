@@ -98,6 +98,8 @@ interface CatalogState {
   lastPost?: unknown;
   lastPatch?: unknown;
   lastDelete?: string;
+  lastBulk?: unknown;
+  bulkFailRemaining: number;
   nextId: number;
 }
 
@@ -105,6 +107,7 @@ function initialState(): CatalogState {
   return {
     items: [],
     catalogFailRemaining: 0,
+    bulkFailRemaining: 0,
     nextId: 1,
   };
 }
@@ -192,6 +195,27 @@ async function mockApi(page: Page, state: CatalogState): Promise<void> {
       });
       state.items.push(item);
       return json(201, { item });
+    }
+    if (path === "catalog/bulk-availability" && method === "PATCH") {
+      const body = request.postDataJSON() as {
+        ids: string[];
+        available: boolean;
+      };
+      state.lastBulk = body;
+      if (state.bulkFailRemaining > 0) {
+        state.bulkFailRemaining -= 1;
+        return json(500, { error: "unavailable" });
+      }
+      const owned = state.items.filter((item) => body.ids.includes(item.id));
+      if (owned.length !== body.ids.length) {
+        return json(404, { error: "not_found" });
+      }
+      for (const item of owned) item.available = body.available;
+      return json(200, {
+        ok: true,
+        updatedIds: owned.map((item) => item.id),
+        items: owned,
+      });
     }
     if (path.startsWith("catalog/")) {
       const id = path.slice("catalog/".length);
@@ -364,8 +388,159 @@ test("catalog stays usable on mobile without horizontal overflow", async ({ page
   await expect(card.locator('[data-slot="catalog-allergens"]')).toContainText(
     "Alérgenos: pescado",
   );
+  await expect(
+    page.getByRole("group", { name: "Filtros de catálogo" }),
+  ).toBeVisible();
   const noOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,
   );
   expect(noOverflow).toBe(true);
+});
+
+test("catalog filters by search, category and availability with reset and visible selection", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.items = [
+    makeItem({
+      id: "cat-1",
+      name: "Tacos de pescado",
+      category: "mains",
+      price: 180,
+      description: "Con col y salsa verde",
+      dietaryTags: ["vegetariano"],
+      available: true,
+    }),
+    makeItem({
+      id: "cat-2",
+      name: "Agua de horchata",
+      category: "drinks",
+      price: 45,
+      description: "Bebida fría",
+      dietaryTags: ["vegetariano"],
+      available: false,
+    }),
+    makeItem({
+      id: "cat-3",
+      name: "Ensalada césar",
+      category: "mains",
+      price: 150,
+      description: "Con aderezo cremoso",
+      available: true,
+    }),
+  ];
+  await mockApi(page, state);
+  await page.goto("/catalog");
+
+  const filters = page.getByRole("group", { name: "Filtros de catálogo" });
+  await expect(filters.getByLabel("Buscar en el catálogo")).toBeVisible();
+  await expect(page.getByText("Mostrando 3 de 3 elementos")).toBeVisible();
+  const cards = page.locator('[data-slot="catalog-item"]');
+  await expect(cards).toHaveCount(3);
+
+  await filters.getByLabel("Buscar en el catálogo").fill("salsa verde");
+  await expect(page.getByText("Mostrando 1 de 3 elementos")).toBeVisible();
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText("Tacos de pescado");
+
+  await filters.getByLabel("Buscar en el catálogo").fill("cesar");
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText("Ensalada césar");
+
+  await filters.getByLabel("Buscar en el catálogo").fill("vegetariano");
+  await expect(cards).toHaveCount(2);
+  await filters.getByRole("button", { name: "Limpiar filtros" }).click();
+  await expect(cards).toHaveCount(3);
+
+  await selectRadixOption(page, "Filtrar por categoría", "mains");
+  await expect(page.getByText("Mostrando 2 de 3 elementos")).toBeVisible();
+  await expect(cards).toHaveCount(2);
+  await selectRadixOption(page, "Filtrar por disponibilidad", "No disponibles");
+  await expect(
+    page.getByText("No hay elementos que coincidan con los filtros."),
+  ).toBeVisible();
+  await expect(cards).toHaveCount(0);
+  await filters.getByRole("button", { name: "Limpiar filtros" }).click();
+  await expect(cards).toHaveCount(3);
+
+  await page
+    .getByRole("checkbox", { name: "Seleccionar Tacos de pescado" })
+    .check();
+  await expect(page.getByText("1 seleccionados")).toBeVisible();
+  await selectRadixOption(page, "Filtrar por categoría", "drinks");
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText("Agua de horchata");
+  await expect(page.getByText("1 seleccionados")).toBeVisible();
+  await page.getByRole("button", { name: "Limpiar selección" }).click();
+  await expect(page.getByText("0 seleccionados")).toBeVisible();
+});
+
+test("catalog bulk availability requires confirmation, handles errors and updates after success", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.bulkFailRemaining = 1;
+  state.items = [
+    makeItem({ id: "cat-1", name: "Tacos al pastor", category: "mains", available: true }),
+    makeItem({ id: "cat-2", name: "Agua de horchata", category: "drinks", available: true }),
+  ];
+  await mockApi(page, state);
+  await page.goto("/catalog");
+
+  await page.getByRole("checkbox", { name: "Seleccionar Tacos al pastor" }).check();
+  await page.getByRole("checkbox", { name: "Seleccionar Agua de horchata" }).check();
+  await expect(page.getByText("2 seleccionados")).toBeVisible();
+
+  await page.getByRole("button", { name: "Marcar no disponibles" }).click();
+  let dialog = page.getByRole("alertdialog");
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole("heading", { name: "Marcar como no disponibles" }),
+  ).toBeVisible();
+  await expect(dialog).toContainText("2 elementos seleccionados");
+  await expect(dialog).toContainText("Tacos al pastor");
+  await expect(dialog).toContainText("Agua de horchata");
+  expect(state.lastBulk).toBeUndefined();
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.getByRole("checkbox", { name: "Seleccionar Tacos al pastor" }),
+  ).toBeChecked();
+  expect(state.lastBulk).toBeUndefined();
+
+  await page.getByRole("button", { name: "Marcar no disponibles" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Confirmar" })
+    .click();
+  await expect.poll(() => state.lastBulk).toBeTruthy();
+  await expect(
+    page
+      .getByRole("alert")
+      .filter({ hasText: "No se pudo actualizar la disponibilidad." }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("checkbox", { name: "Seleccionar Tacos al pastor" }),
+  ).toBeChecked();
+  expect(state.items.every((item) => item.available)).toBe(true);
+
+  await page.getByRole("button", { name: "Marcar no disponibles" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Confirmar" })
+    .click();
+  await expect.poll(() => state.items.every((item) => !item.available)).toBe(true);
+  expect(state.lastBulk).toEqual({
+    ids: ["cat-1", "cat-2"],
+    available: false,
+  });
+  await expect(page.getByText("Elementos marcados como no disponibles.")).toBeVisible();
+  await expect(page.getByText("0 seleccionados")).toBeVisible();
+  await expect(
+    page.getByRole("checkbox", { name: "Seleccionar Tacos al pastor" }),
+  ).not.toBeChecked();
+  const cards = page.locator('[data-slot="catalog-item"]');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first()).toContainText("No disponible");
+  await expect(cards.nth(1)).toContainText("No disponible");
 });
