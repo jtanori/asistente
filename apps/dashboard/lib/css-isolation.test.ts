@@ -42,6 +42,17 @@ test("route-group root layouts scope legacy styles below ACME shell utilities", 
   expect(legacyLayout).toContain('import "../globals.css"');
   expect(legacyLayout).toContain('import "../acme.css"');
 
+  for (const [layout, lang] of [
+    ["(marketing-es)/layout.tsx", "es"],
+    ["(marketing-en)/layout.tsx", "en"],
+  ] as const) {
+    const marketingLayout = appFile(layout);
+    expect(marketingLayout, layout).toContain('import "../acme.css"');
+    expect(marketingLayout, layout).not.toContain("globals.css");
+    expect(marketingLayout, layout).toContain(`lang="${lang}"`);
+    expect(marketingLayout, layout).toContain("withI18n={false}");
+  }
+
   const legacyCss = appFile("globals.css");
   expect(legacyCss).toContain("@layer theme, base, components, legacy, utilities;");
   expect(legacyCss).toContain("@layer legacy {");

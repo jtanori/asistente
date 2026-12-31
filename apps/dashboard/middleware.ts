@@ -5,6 +5,10 @@ import {
   resolvePostLoginDestination,
 } from "./lib/auth-redirect";
 import {
+  isPublicMarketingPath,
+  normalizePathname,
+} from "./lib/marketing-routes";
+import {
   ONBOARDING_PASSWORD_CHANGE_PATH,
   ONBOARDING_ROOT_HEADER_VALUE,
   ONBOARDING_ROOT_REQUEST_HEADER,
@@ -54,8 +58,9 @@ export async function middleware(request: NextRequest) {
   const { pathname, search, searchParams } = request.nextUrl;
   // Trailing slashes are not part of the canonical route names (/terms/ must
   // not fall through to the login redirect).
-  const normalizedPath =
-    pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  const normalizedPath = normalizePathname(pathname);
+  const isPublicRoute =
+    PUBLIC_PATHS.has(normalizedPath) || isPublicMarketingPath(normalizedPath);
 
   // /landing is an internal render target for the public root, never a second
   // public URL. Canonicalize direct requests (anonymous or signed in) to `/`.
@@ -67,7 +72,7 @@ export async function middleware(request: NextRequest) {
     if (normalizedPath === "/") {
       return NextResponse.rewrite(new URL(`/landing${search}`, request.url));
     }
-    if (!PUBLIC_PATHS.has(normalizedPath)) {
+    if (!isPublicRoute) {
       const loginPath = buildLoginRedirectPath(pathname, search);
       return NextResponse.redirect(new URL(loginPath, request.url));
     }
@@ -84,7 +89,7 @@ export async function middleware(request: NextRequest) {
     normalizedPath === "/settings" ||
     normalizedPath === "/help" ||
     normalizedPath === "/catalog" ||
-    PUBLIC_PATHS.has(normalizedPath)
+    isPublicRoute
   ) {
     return NextResponse.next();
   }

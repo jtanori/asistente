@@ -35,6 +35,12 @@ describe("dashboard middleware auth gate", () => {
       "/terms",
       "/data-rights",
       "/terms/",
+      "/services",
+      "/services/",
+      "/en/services",
+      "/en/services/",
+      "/contact",
+      "/en/contact",
     ]) {
       const response = await middleware(request(path));
       expect(response.status, path).toBe(200);
@@ -89,6 +95,12 @@ describe("dashboard middleware auth gate", () => {
       (await middleware(request("/inbox?c=conv-1")))
         .headers.get("location"),
     ).toBe("http://localhost/login?next=%2Finbox%3Fc%3Dconv-1");
+    for (const path of ["/en/unknown", "/en", "/es/services", "/services-extra"]) {
+      expect(
+        (await middleware(request(path))).headers.get("location"),
+        path,
+      ).toBe(`http://localhost/login?next=${encodeURIComponent(path)}`);
+    }
   });
 
   it("redirects authenticated login to safe next or root", async () => {
@@ -171,6 +183,10 @@ describe("dashboard middleware onboarding gate", () => {
       "/privacy-policy",
       "/terms",
       "/data-rights",
+      "/services",
+      "/en/services",
+      "/contact",
+      "/en/contact",
     ]) {
       const response = await middleware(request(path, "token"));
       expect(response.status, path).toBe(200);
