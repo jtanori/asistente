@@ -7,8 +7,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-
-const EMPTY_VALUE = "__empty__";
+import {
+  decodeSelectValue,
+  encodeSelectValue,
+  selectOptionKey,
+} from "@/lib/select-value";
 
 export type SelectFieldOption = {
   value: string;
@@ -41,12 +44,14 @@ export function SelectField({
   placeholder?: string;
   name?: string;
 }) {
-  const mappedValue = value === "" ? EMPTY_VALUE : value;
   return (
     <Select
       name={name}
-      value={mappedValue}
-      onValueChange={(next) => onValueChange(next === EMPTY_VALUE ? "" : next)}
+      value={encodeSelectValue(value, options)}
+      onValueChange={(next) => {
+        const decoded = decodeSelectValue(next, options);
+        if (decoded !== null) onValueChange(decoded);
+      }}
       disabled={disabled}
     >
       <SelectTrigger
@@ -59,18 +64,15 @@ export function SelectField({
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
-        {options.map((option) => {
-          const optionValue = option.value === "" ? EMPTY_VALUE : option.value;
-          return (
-            <SelectItem
-              key={optionValue}
-              value={optionValue}
-              disabled={option.disabled}
-            >
-              {option.label}
-            </SelectItem>
-          );
-        })}
+        {options.map((option, index) => (
+          <SelectItem
+            key={selectOptionKey(index)}
+            value={selectOptionKey(index)}
+            disabled={option.disabled}
+          >
+            {option.label}
+          </SelectItem>
+        ))}
       </SelectContent>
     </Select>
   );
