@@ -1,6 +1,7 @@
 "use client";
 
 import { LOCKED_SAFETY_RULES } from "@ab/config";
+import { GuardedLink as Link } from "@/components/guarded-link";
 import { useI18n } from "@/components/i18n-provider";
 import { Badge } from "@/components/ui/badge";
 
@@ -24,6 +25,12 @@ export function LockedSafetyRules() {
         <p className="text-xs text-muted-foreground">
           {t("assistant.safety.description")}
         </p>
+        <Link
+          href="/help#assistant"
+          className="w-fit text-xs font-medium text-primary underline underline-offset-2"
+        >
+          {t("help.more")}
+        </Link>
       </div>
       <ul className="grid gap-2 text-xs text-muted-foreground">
         {LOCKED_SAFETY_RULES.map((rule) => (
