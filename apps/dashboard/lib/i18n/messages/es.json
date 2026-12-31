@@ -282,8 +282,6 @@
   "assistant.tabs.fallback": "Si no sabe",
   "assistant.contentLabel": "Contenido del asistente",
   "assistant.fallbackHelp": "Qué hace el asistente cuando no tiene una respuesta aprobada.",
-  "assistant.unsupported.restaurantFieldsTitle": "Campos del paquete de restaurante",
-  "assistant.unsupported.restaurantFieldsDescription": "Los campos específicos de restaurante se habilitarán cuando esté disponible el paquete de negocio.",
   "common.noName": "Sin nombre",
   "common.cancel": "Cancelar",
   "common.close": "Cerrar",

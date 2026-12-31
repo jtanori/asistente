@@ -282,8 +282,6 @@
   "assistant.tabs.fallback": "If it doesn't know",
   "assistant.contentLabel": "Assistant content",
   "assistant.fallbackHelp": "What the assistant does when it has no approved answer.",
-  "assistant.unsupported.restaurantFieldsTitle": "Restaurant pack fields",
-  "assistant.unsupported.restaurantFieldsDescription": "Restaurant-specific fields will be enabled when the business pack is available.",
   "common.noName": "No name",
   "common.cancel": "Cancel",
   "common.close": "Close",

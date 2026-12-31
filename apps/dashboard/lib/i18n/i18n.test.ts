@@ -13,6 +13,23 @@ describe("i18n dictionaries", () => {
     expect(Object.keys(en).sort()).toEqual(Object.keys(es).sort());
   });
 
+  it("omits stale unsupported/coming-soon keys while keeping active disabled copy", () => {
+    const stalePrefixes = [
+      "assistant.unsupported.",
+      "preview.upcoming.",
+      "home.planned.",
+      "knowledge.comingSoon",
+      "knowledge.translation.",
+    ];
+    for (const dictionary of [es, en] as Array<Record<string, string>>) {
+      const keys = Object.keys(dictionary);
+      for (const prefix of stalePrefixes) {
+        expect(keys.filter((key) => key.startsWith(prefix))).toEqual([]);
+      }
+      expect(dictionary["settings.capabilities.comingSoon"]).toBeTruthy();
+    }
+  });
+
   it("normalizes unknown or empty locales to Spanish", () => {
     expect(normalizeLocale("es")).toBe("es");
     expect(normalizeLocale("en")).toBe("en");
