@@ -22,7 +22,10 @@ const packageRoot = path.resolve(here, "..");
 const defaults = {
   themePath: path.join(packageRoot, "src/theme.css"),
   manifestPath: path.join(packageRoot, "acme-contract.json"),
-  componentRoots: [path.join(packageRoot, "src")],
+  componentRoots: [
+    path.join(packageRoot, "src"),
+    path.resolve(packageRoot, "../../apps/dashboard/components"),
+  ],
 };
 
 const DARK_CLASS = /\.dark(?![a-zA-Z0-9_-])/;
@@ -322,7 +325,7 @@ export function scanComponents(roots, themePaths, parsed, manifest = {}) {
         const utility = match[0];
         let suffix = match[1];
         if (suffix.startsWith("[") || suffix.startsWith("(") || /^\d/.test(suffix)) continue;
-        if (/^(?:opacity|gradient|clip|origin|repeat|size|position|blend)-/.test(suffix)) continue;
+        if (/^(?:opacity|gradient|linear|radial|conic|clip|origin|repeat|size|position|blend)-/.test(suffix)) continue;
         if (suffix.startsWith("offset-")) suffix = suffix.slice("offset-".length);
         suffix = normalizeColorSuffix(suffix);
         if (/^\d/.test(suffix) || /^offset-\d+$/.test(suffix)) continue;

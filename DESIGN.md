@@ -116,22 +116,20 @@ recipes are:
   `text-xs` and `font-mono`; do not reintroduce shortcut hints without
   reconciling that with the product's no-monospace and no-global-⌘K rules.
 
-ACME-UI was re-checked at `8448a17` (superseding `0bb0a17`, `51db31a`,
-`e9ef033`, `ed57e14`, and the earlier `8ec509d` note); the stable Railway
-registry at `https://acme-ui-docs-production.up.railway.app/r/` matches its 58
-local registry items. `shell`/`crud` are router-neutral, `SidebarProvider`
-supports controlled state, registry dependencies are namespaced,
-`header`/`navbar`/`footer` are configurable/honest, and `SettingsLayout`
-provides a controlled layout/save bar for custom settings. Upstream also
-publishes a consumer theme contract/checker; our theme covers all 116 required
-tokens, ink darkened to `#1E2126` gives `--background`/`--foreground` 15.14:1,
-and official `check-theme --light-only` passes. `SettingsBlock` default values
-and `dashboard` remain limited, so those blocks are not finished Wasistant
-pages. The deployed ACME `auth` block has since expanded (upstream `61cfcde`,
-deployed from `5cbec58`) with login/change-password modes and password
-visibility controls; Wasistant's Login and Change password pages use that
-centered auth composition. The full route/view review, third-party integration
-contract, and gated CI plan are in `docs/design/wasistant-acme-adoption-plan.md`.
+ACME-UI was re-checked at `83b29a9` (2026-12-31, superseding the pinned
+`8448a17`; `contractsVersion` 3.0.0); the registry has 61 items. The upstream
+theme contract is unchanged from `8448a17`, so our theme still covers all 116
+required tokens (ink `#1E2126` gives `--background`/`--foreground` 15.14:1
+and official `check-theme --light-only` passes). Wasistant keeps its compact
+radii, palette, Plus Jakarta Sans, and light-only policy rather than adopting
+upstream's visual-coherence defaults. `shell`/`crud` remain router-neutral,
+`SidebarProvider` has controlled state plus submenu/flyout primitives,
+`header`/`navbar`/`footer` are configurable/honest, `public-pages` now accepts
+localizable messages, and components/blocks expose optional `*Messages`
+catalogs. `SettingsBlock` defaults and `dashboard` remain limited, so they are
+not finished Wasistant pages. The full route/view review, third-party
+integration contract, and gated CI plan are in
+`docs/design/wasistant-acme-adoption-plan.md`.
 
 Do not copy ACME-UI's demo content. Use its component language, not its Acme,
 Panel, Usuarios, Documentos, project, or generic chart examples.

@@ -182,7 +182,12 @@ Global onboarding requirements for every step spec:
 Source: `jtanori/acme-ui`, `packages/registry/blocks` and the corresponding
 contracts/docs. These are archetypes/demos, not Wasistant-specific pages.
 
-### Revision check — `8448a17` (supersedes `0bb0a17`, `51db31a`, `e9ef033`, `ed57e14`, and `8ec509d`)
+> **Current pin (2026-12-31):** the plan is now pinned to ACME-UI `83b29a9`
+> (`contractsVersion` 3.0.0, 61 registry items); the `8448a17` revision check
+> below is retained as historical reference. Theme contract unchanged; see
+> `wasistant-acme-adoption-plan.md` for the current audit.
+
+### Revision check — `8448a17` (historical; supersedes `0bb0a17`, `51db31a`, `e9ef033`, `ed57e14`, and `8ec509d`)
 
 Re-fetched `jtanori/acme-ui` `origin/main` at `8448a17`; the earlier
 comparison is historical, and the Railway registry (`https://acme-ui-docs-production.up.railway.app/r/`)
