@@ -782,6 +782,7 @@ test("knowledge route manages FAQ CRUD, publishes drafts and prefills from gaps"
   await replaceDialog.getByRole("button", { name: "Descartar y salir" }).click();
   await expect(replaceDialog).toHaveCount(0);
   await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("¿Tienen estacionamiento?");
+  await expect(page.getByLabel("Pregunta", { exact: true })).toBeFocused();
   await expect(page.getByLabel("Categoría")).toHaveValue("");
   await expect(page.getByLabel("Idioma")).toHaveText("Español");
   expect(
@@ -1012,10 +1013,6 @@ test("knowledge form confirms before discarding unsaved changes on navigation", 
   await expect(dialog).toHaveCount(0);
   await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("Borrador sin guardar");
 
-  await page
-    .getByRole("navigation", { name: "Secciones" })
-    .getByRole("button", { name: "Asistente" })
-    .click();
   await page
     .getByRole("navigation", { name: "Secciones" })
     .getByRole("link", { name: "Personalidad" })

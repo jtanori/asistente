@@ -153,6 +153,7 @@ export function KnowledgeScreen() {
   const [gapsLoading, setGapsLoading] = useState(true);
 
   const questionInputRef = useRef<HTMLInputElement>(null);
+  const pendingQuestionFocusRef = useRef(false);
   const errorSummaryRef = useRef<HTMLDivElement>(null);
   const formRef = useRef(form);
   const mountedRef = useRef(true);
@@ -172,6 +173,15 @@ export function KnowledgeScreen() {
   useEffect(() => {
     if (issues.length > 0) errorSummaryRef.current?.focus();
   }, [issues]);
+
+  useEffect(() => {
+    if (activeView !== "questions" || !pendingQuestionFocusRef.current) return;
+    const input = questionInputRef.current;
+    if (!input) return;
+    pendingQuestionFocusRef.current = false;
+    input.scrollIntoView({ block: "center", behavior: "smooth" });
+    input.focus();
+  }, [activeView]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -517,16 +527,13 @@ export function KnowledgeScreen() {
     const applyGap = () => {
       clearFeedback();
       setConflict(null);
+      pendingQuestionFocusRef.current = true;
       router.replace(knowledgeViewHref("questions"), { scroll: false });
       setForm((previous) => ({
         ...EMPTY_FORM,
         locale: gap.locale === "en" ? "en" : gap.locale === "es" ? "es" : previous.locale,
         question,
       }));
-      requestAnimationFrame(() => {
-        questionInputRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
-        questionInputRef.current?.focus();
-      });
     };
     if (dirty) confirmDiscard(applyGap);
     else applyGap();
