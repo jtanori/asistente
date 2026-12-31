@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { selectRadixOption } from "./select-helpers";
 import { contrastRatio } from "../lib/contrast";
 
 const BASE_URL = "http://127.0.0.1:3010";
@@ -377,18 +378,18 @@ test("clients status update announces error and success accessibly", async ({ pa
   await page.goto("/leads");
 
   const select = page.getByLabel("Estado de María López");
-  await select.selectOption("contacted");
+  await selectRadixOption(page, "Estado de María López", "Contactado");
   await expect(
     page
       .getByRole("alert")
       .filter({ hasText: "No se pudo actualizar el estado del cliente." }),
   ).toBeVisible();
 
-  await select.selectOption("contacted");
+  await selectRadixOption(page, "Estado de María López", "Contactado");
   await expect(
     page.getByRole("status").filter({ hasText: "Estado del cliente actualizado." }),
   ).toBeVisible();
-  await expect(select).toHaveValue("contacted");
+  await expect(select).toHaveText("Contactado");
 });
 
 test("knowledge validation normalizes array paths and marks the field", async ({ page }) => {

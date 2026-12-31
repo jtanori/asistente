@@ -2,6 +2,8 @@
 
 import type { ReactNode } from "react";
 import { useI18n } from "@/components/i18n-provider";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 interface ErrorStateProps {
   title?: string;
@@ -22,15 +24,24 @@ export function ErrorState({
   const resolvedRetryLabel = retryLabel ?? t("common.retry");
   return (
     <div
-      className={`error-box state-error${className ? ` ${className}` : ""}`}
+      className={cn(
+        "error-box state-error grid gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm text-foreground",
+        className,
+      )}
       role="alert"
     >
-      {title ? <p className="state-title flush">{title}</p> : null}
-      <p className={title ? "state-message" : "flush"}>{message}</p>
+      {title ? <p className="state-title font-semibold">{title}</p> : null}
+      <p className={title ? "state-message" : undefined}>{message}</p>
       {onRetry ? (
-        <button type="button" className="btn btn-secondary mt-8" onClick={onRetry}>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="w-fit"
+          onClick={onRetry}
+        >
           {resolvedRetryLabel}
-        </button>
+        </Button>
       ) : null}
     </div>
   );
