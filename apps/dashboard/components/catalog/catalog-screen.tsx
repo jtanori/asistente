@@ -33,6 +33,13 @@ import {
   type CatalogAvailabilityFilter,
   type CatalogFilters,
 } from "@/lib/catalog-filters";
+import {
+  CATALOG_CSV_HEADERS,
+  CATALOG_CSV_MAX_BYTES,
+  CATALOG_CSV_TEMPLATE,
+  type CatalogImportPolicy,
+  type CatalogImportPreview,
+} from "@/lib/catalog-import";
 import { normalizeLoadedConfig, type TenantConfig } from "@/lib/config-model";
 import type { ApiIssue, CatalogItem, SettingsResponse } from "@/lib/types";
 
@@ -138,6 +145,15 @@ export function CatalogScreen() {
   const [bulkPending, setBulkPending] = useState(false);
   const [bulkError, setBulkError] = useState<string | null>(null);
   const [bulkReturnFocusId, setBulkReturnFocusId] = useState<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importCsv, setImportCsv] = useState("");
+  const [importPolicy, setImportPolicy] = useState<CatalogImportPolicy>("skip");
+  const [importPreview, setImportPreview] = useState<CatalogImportPreview | null>(null);
+  const [importIssues, setImportIssues] = useState<ApiIssue[]>([]);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importPreviewPending, setImportPreviewPending] = useState(false);
+  const [importCommitPending, setImportCommitPending] = useState(false);
+  const importFileRef = useRef<HTMLInputElement>(null);
   const formId = "catalog-item-form";
 
   const loadCatalog = useCallback(() => {
@@ -401,6 +417,134 @@ export function CatalogScreen() {
     }
   }
 
+  const importBusy = importPreviewPending || importCommitPending;
+  const canCommitImport = Boolean(
+    importPreview &&
+      importPreview.ok &&
+      importPreview.summary.valid > 0 &&
+      importPreview.summary.invalid === 0,
+  );
+
+  function resetImportPanel() {
+    setImportCsv("");
+    setImportPolicy("skip");
+    setImportPreview(null);
+    setImportIssues([]);
+    setImportError(null);
+    if (importFileRef.current) importFileRef.current.value = "";
+  }
+
+  function openImportPanel() {
+    resetImportPanel();
+    setNotice(null);
+    setImportOpen(true);
+  }
+
+  function closeImportPanel() {
+    setImportOpen(false);
+    resetImportPanel();
+  }
+
+  function changeImportCsv(value: string) {
+    setImportCsv(value);
+    setImportPreview(null);
+    setImportIssues([]);
+    setImportError(null);
+  }
+
+  function changeImportPolicy(value: CatalogImportPolicy) {
+    setImportPolicy(value);
+    setImportPreview(null);
+    setImportIssues([]);
+    setImportError(null);
+  }
+
+  async function handleImportFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > CATALOG_CSV_MAX_BYTES) {
+      changeImportCsv("");
+      setImportError(t("catalog.import.error.tooLarge"));
+      return;
+    }
+    try {
+      changeImportCsv(await file.text());
+    } catch {
+      setImportError(t("catalog.import.error.preview"));
+    }
+  }
+
+  function downloadCatalogTemplate() {
+    const blob = new Blob([CATALOG_CSV_TEMPLATE], {
+      type: "text/csv;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "catalog-template.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  async function previewCatalogImport() {
+    if (importBusy) return;
+    if (!importCsv.trim()) {
+      setImportPreview(null);
+      setImportError(t("catalog.import.error.empty"));
+      return;
+    }
+    setImportPreviewPending(true);
+    setImportPreview(null);
+    setImportError(null);
+    setImportIssues([]);
+    try {
+      const response = await api<CatalogImportPreview>("catalog/import/preview", {
+        method: "POST",
+        body: { csv: importCsv, duplicatePolicy: importPolicy },
+      });
+      setImportPreview(response);
+    } catch (cause) {
+      setImportIssues(issuesFromBody(cause));
+      setImportError(t("catalog.import.error.preview"));
+    } finally {
+      setImportPreviewPending(false);
+    }
+  }
+
+  async function commitCatalogImport() {
+    if (importBusy || !canCommitImport) return;
+    setImportCommitPending(true);
+    setImportError(null);
+    setImportIssues([]);
+    try {
+      const response = await api<{
+        ok: true;
+        summary: { created: number; updated: number; skipped: number };
+        items: CatalogItem[];
+      }>("catalog/import/commit", {
+        method: "POST",
+        body: { csv: importCsv, duplicatePolicy: importPolicy },
+      });
+      setNotice(
+        t("catalog.import.notice", {
+          created: response.summary.created,
+          updated: response.summary.updated,
+          skipped: response.summary.skipped,
+        }),
+      );
+      setImportOpen(false);
+      resetImportPanel();
+      refreshCatalog();
+    } catch (cause) {
+      setImportIssues(issuesFromBody(cause));
+      setImportError(t("catalog.import.error.commit"));
+    } finally {
+      setImportCommitPending(false);
+    }
+  }
+
   const servicePeriodOptions: Array<{ value: string; label: string }> = [
     { value: "", label: "—" },
     { value: "all_day", label: t("catalog.servicePeriod.allDay") },
@@ -432,11 +576,25 @@ export function CatalogScreen() {
               size="sm"
               onClick={refreshCatalog}
               loading={loading && Boolean(items)}
-              disabled={loading && !items}
+              disabled={(loading && !items) || importBusy}
             >
               {t("catalog.refresh")}
             </Button>
-            <Button type="button" size="sm" onClick={openCreate}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={openImportPanel}
+              disabled={importBusy}
+            >
+              {t("catalog.import.button")}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={openCreate}
+              disabled={importBusy}
+            >
               {t("catalog.add", { item: itemLabel })}
             </Button>
           </>
@@ -462,6 +620,227 @@ export function CatalogScreen() {
             </Button>
           </AlertDescription>
         </Alert>
+      ) : null}
+
+      {importOpen ? (
+        <PageCard data-slot="catalog-import">
+          <div className="grid gap-4">
+            <div className="grid gap-1">
+              <h2 className="text-base font-semibold">
+                {t("catalog.import.title")}
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                {t("catalog.import.description")}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={importBusy}
+                onClick={downloadCatalogTemplate}
+              >
+                {t("catalog.import.template")}
+              </Button>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="catalog-import-file">
+                {t("catalog.import.fileLabel")}
+              </Label>
+              <Input
+                ref={importFileRef}
+                id="catalog-import-file"
+                type="file"
+                accept=".csv,text/csv"
+                disabled={importBusy}
+                onChange={handleImportFile}
+              />
+              <p className="text-xs text-muted-foreground">
+                {t("catalog.import.fileHelp")}
+              </p>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="catalog-import-csv">
+                {t("catalog.import.csvLabel")}
+              </Label>
+              <Textarea
+                id="catalog-import-csv"
+                value={importCsv}
+                rows={6}
+                placeholder={CATALOG_CSV_HEADERS.join(",")}
+                disabled={importBusy}
+                className="font-mono text-xs"
+                onChange={(event) => changeImportCsv(event.target.value)}
+              />
+            </div>
+            <div className="grid gap-1.5 sm:max-w-xs">
+              <Label htmlFor="catalog-import-policy">
+                {t("catalog.import.policyLabel")}
+              </Label>
+              <SelectField
+                id="catalog-import-policy"
+                value={importPolicy}
+                disabled={importBusy}
+                options={[
+                  { value: "skip", label: t("catalog.import.policy.skip") },
+                  { value: "append", label: t("catalog.import.policy.append") },
+                  { value: "merge", label: t("catalog.import.policy.merge") },
+                ]}
+                onValueChange={(value) =>
+                  changeImportPolicy(value as CatalogImportPolicy)
+                }
+              />
+              <p className="text-xs text-muted-foreground">
+                {t("catalog.import.policyHelp")}
+              </p>
+            </div>
+            {importError ? (
+              <Alert variant="destructive">
+                <AlertDescription className="grid gap-1">
+                  <span>{importError}</span>
+                  {importIssues.length > 0 ? (
+                    <ul className="grid list-disc gap-0.5 pl-4 text-xs">
+                      {importIssues.map((issue, index) => (
+                        <li key={`${issue.path}:${issue.message}:${index}`}>
+                          {issue.path}: {issue.message}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                loading={importPreviewPending}
+                disabled={importBusy || !importCsv.trim()}
+                onClick={() => void previewCatalogImport()}
+              >
+                {importPreviewPending
+                  ? t("catalog.import.previewing")
+                  : t("catalog.import.preview")}
+              </Button>
+              <Button
+                type="button"
+                loading={importCommitPending}
+                disabled={!canCommitImport || importBusy}
+                onClick={() => void commitCatalogImport()}
+              >
+                {importCommitPending
+                  ? t("catalog.import.confirming")
+                  : t("catalog.import.confirm")}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={importBusy}
+                onClick={closeImportPanel}
+              >
+                {t("catalog.import.cancel")}
+              </Button>
+            </div>
+            {importPreview ? (
+              <div data-slot="catalog-import-preview" className="grid gap-2">
+                <p className="text-sm font-medium" aria-live="polite">
+                  {t("catalog.import.summary", {
+                    total: importPreview.summary.total,
+                    valid: importPreview.summary.valid,
+                    invalid: importPreview.summary.invalid,
+                    duplicates: importPreview.summary.duplicates,
+                  })}
+                </p>
+                {!importPreview.ok || importPreview.summary.invalid > 0 ? (
+                  <p className="text-xs text-destructive">
+                    {t("catalog.import.noValid")}
+                  </p>
+                ) : null}
+                {importPreview.summary.total === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    {t("catalog.import.noRows")}
+                  </p>
+                ) : null}
+                {importPreview.rows.length > 0 ? (
+                  <ul
+                    className="grid gap-2"
+                    aria-label={t("catalog.import.previewAria")}
+                  >
+                    {importPreview.rows.map((row) => {
+                      const invalid = row.issues.length > 0;
+                      const statusLabel = invalid
+                        ? t("catalog.import.rowInvalid")
+                        : row.duplicate
+                          ? t("catalog.import.rowDuplicate")
+                          : t("catalog.import.rowValid");
+                      const variant = invalid
+                        ? ("destructiveSoft" as const)
+                        : row.duplicate
+                          ? ("warningSoft" as const)
+                          : ("successSoft" as const);
+                      return (
+                        <li
+                          key={row.line}
+                          className="grid gap-1 rounded-lg border border-border bg-background/60 p-3 text-sm"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs text-muted-foreground">
+                              {t("catalog.import.rowLine", { line: row.line })}
+                            </span>
+                            <Badge variant={variant} className="rounded-md">
+                              {statusLabel}
+                            </Badge>
+                          </div>
+                          <div className="flex flex-wrap gap-2 text-sm">
+                            <span className="font-medium">
+                              {row.data?.name ?? "—"}
+                            </span>
+                            {row.data?.category ? (
+                              <span className="text-muted-foreground">
+                                · {row.data.category}
+                              </span>
+                            ) : null}
+                            {row.data?.price !== null &&
+                            row.data?.price !== undefined ? (
+                              <span className="text-muted-foreground">
+                                ·{" "}
+                                {formatPrice(
+                                  row.data.price,
+                                  row.data.currency ?? "MXN",
+                                  locale,
+                                  t("catalog.priceMissing"),
+                                )}
+                              </span>
+                            ) : null}
+                          </div>
+                          {row.duplicate ? (
+                            <p className="text-xs text-muted-foreground">
+                              {row.duplicate.kind === "existing"
+                                ? t("catalog.import.duplicateExisting")
+                                : t("catalog.import.duplicateFile", {
+                                    line: row.duplicate.line ?? "—",
+                                  })}
+                            </p>
+                          ) : null}
+                          {invalid ? (
+                            <ul className="grid list-disc gap-0.5 pl-4 text-xs text-destructive">
+                              {row.issues.map((issue, index) => (
+                                <li key={`${issue.path}:${issue.message}:${index}`}>
+                                  {issue.path}: {issue.message}
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </PageCard>
       ) : null}
 
       {formOpen && form && config ? (
