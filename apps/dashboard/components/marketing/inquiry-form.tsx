@@ -199,7 +199,12 @@ export function InquiryForm({ content }: { content: ContactPageContent }) {
       </div>
 
       {formError || hasFieldErrors ? (
-        <div ref={summaryRef} tabIndex={-1} className="rounded-lg outline-none">
+        <div
+          ref={summaryRef}
+          tabIndex={-1}
+          data-slot="inquiry-error-summary"
+          className="rounded-lg outline-none"
+        >
           <Alert variant="destructive">
             <AlertTitle>{alertTitle}</AlertTitle>
             {errorList.length > 0 ? (
