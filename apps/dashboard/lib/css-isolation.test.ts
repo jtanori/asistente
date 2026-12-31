@@ -77,6 +77,10 @@ test("route-group root layouts scope legacy styles below ACME shell utilities", 
     "(acme)/(public)/data-rights/page.tsx",
     "(acme)/(public)/open-source/page.tsx",
     "(acme)/(public)/landing/page.tsx",
+    "(marketing-es)/services/page.tsx",
+    "(marketing-en)/en/services/page.tsx",
+    "(marketing-es)/contact/page.tsx",
+    "(marketing-en)/en/contact/page.tsx",
   ]) {
     const source = appFile(page);
     expect(source, page).not.toContain("globals.css");

@@ -66,6 +66,17 @@ Images/social cards are deferred to #270.
   `IndustryLandingPage` accepts `inquiryHref` and defaults to the locale's
   contact path.
 
+## First industry consumer — `/services` (#265)
+
+`components/marketing/industries/services-content.ts` supplies the ES/EN agency
+content config. `app/(marketing-es)/services/page.tsx` and
+`app/(marketing-en)/en/services/page.tsx` render it through
+`IndustryLandingPage` with the agency demo scenario (#260), the real inquiry
+CTA at `/contact` or `/en/contact` (#261), locale canonical/hreflang metadata,
+and the marketing root layouts (`lang` + ACME-only CSS). `e2e/services.spec.ts`
+covers the route, demo disclaimer/WhatsApp CTA, inquiry links, metadata,
+public auth gate and mobile overflow.
+
 ## Tests
 
 - `lib/marketing-routes.test.ts` covers locale paths, alternates, language
