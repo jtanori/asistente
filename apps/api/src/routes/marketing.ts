@@ -77,34 +77,54 @@ export function registerMarketingRoutes(app: FastifyInstance, deps: AppDeps): vo
       const { name, businessName, email, phone, industry, message, locale, sourcePath } =
         parsed.data;
       const now = new Date();
-      const [inquiry] = await deps.db
-        .insert(marketingInquiries)
-        .values({
-          locale,
-          name,
-          businessName,
-          email,
-          phone: phone ?? null,
-          industry,
-          message,
-          sourcePath: sourcePath ?? null,
-          status: "new",
-          consentAt: now,
-        })
-        .returning({ id: marketingInquiries.id });
-
-      if (!inquiry) {
-        return reply.code(503).send({ error: "inquiry_not_saved" });
+      let inquiry: { id: string } | undefined;
+      try {
+        [inquiry] = await deps.db
+          .insert(marketingInquiries)
+          .values({
+            locale,
+            name,
+            businessName,
+            email,
+            phone: phone ?? null,
+            industry,
+            message,
+            sourcePath: sourcePath ?? null,
+            status: "new",
+            consentAt: now,
+          })
+          .returning({ id: marketingInquiries.id });
+      } catch (error) {
+        // Never log the driver error: DrizzleQueryError includes bound params (PII).
+        deps.logger.error(
+          { errorName: error instanceof Error ? error.name : "unknown" },
+          "marketing inquiry insert failed",
+        );
+        return reply.code(503).send({ error: "inquiry_unavailable" });
       }
 
-      // Audit without PII: reference/id, industry and locale only.
-      await writeAudit(deps.db, {
-        tenantId: null,
-        action: "marketing.inquiry.received",
-        entityType: "marketing_inquiry",
-        entityId: inquiry.id,
-        details: { industry, locale, sourcePath: sourcePath ?? null },
-      });
+      if (!inquiry) {
+        return reply.code(503).send({ error: "inquiry_unavailable" });
+      }
+
+      // Audit failure must not fail a stored submission; emit a PII-free alert.
+      try {
+        await writeAudit(deps.db, {
+          tenantId: null,
+          action: "marketing.inquiry.received",
+          entityType: "marketing_inquiry",
+          entityId: inquiry.id,
+          details: { industry, locale, sourcePath: sourcePath ?? null },
+        });
+      } catch (error) {
+        deps.logger.error(
+          {
+            inquiryId: inquiry.id,
+            errorName: error instanceof Error ? error.name : "unknown",
+          },
+          "[ALERT] marketing inquiry audit failed",
+        );
+      }
 
       deps.logger.info(
         { inquiryId: inquiry.id, industry, locale },

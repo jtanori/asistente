@@ -40,6 +40,7 @@ const SERVER_FIELD_KEYS: Record<string, FieldKey> = {
 export function InquiryForm({ content }: { content: ContactPageContent }) {
   const idPrefix = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const summaryRef = useRef<HTMLDivElement>(null);
+  const successRef = useRef<HTMLDivElement>(null);
   const [name, setName] = useState("");
   const [businessName, setBusinessName] = useState("");
   const [email, setEmail] = useState("");
@@ -58,6 +59,10 @@ export function InquiryForm({ content }: { content: ContactPageContent }) {
       summaryRef.current.focus();
     }
   }, [formError, errors]);
+
+  useEffect(() => {
+    if (submitted) successRef.current?.focus();
+  }, [submitted]);
 
   function validate(): FieldErrors {
     const next: FieldErrors = {};
@@ -144,7 +149,13 @@ export function InquiryForm({ content }: { content: ContactPageContent }) {
 
   if (submitted) {
     return (
-      <div id="inquiry-form" data-slot="inquiry-form">
+      <div
+        id="inquiry-form"
+        data-slot="inquiry-form"
+        ref={successRef}
+        tabIndex={-1}
+        className="scroll-mt-24 outline-none"
+      >
         <Alert variant="success" role="status" data-slot="inquiry-success">
           <AlertTitle>{content.success.title}</AlertTitle>
           <AlertDescription>{content.success.description}</AlertDescription>
@@ -167,7 +178,7 @@ export function InquiryForm({ content }: { content: ContactPageContent }) {
       data-slot="inquiry-form"
       noValidate
       onSubmit={handleSubmit}
-      className="grid gap-5"
+      className="grid scroll-mt-24 gap-5"
     >
       <div className="grid gap-1">
         <h2 className="text-2xl font-bold tracking-tight text-foreground">

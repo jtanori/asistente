@@ -5,12 +5,44 @@ import {
 } from "@/lib/marketing-rate-limit";
 
 const API_BASE = process.env.API_BASE_URL ?? "http://localhost:3001";
-const MAX_BODY_CHARS = 12_000;
+const MAX_BODY_BYTES = 12_000;
 
 function jsonNoStore(body: unknown, status = 200): NextResponse {
   const response = NextResponse.json(body, { status });
   response.headers.set("Cache-Control", "no-store");
   return response;
+}
+
+async function readBodyWithLimit(
+  request: Request,
+  maxBytes: number,
+): Promise<{ ok: true; text: string } | { ok: false }> {
+  const declaredLength = Number(request.headers.get("content-length") ?? "");
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    return { ok: false };
+  }
+  if (!request.body) return { ok: true, text: "" };
+
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let total = 0;
+  let text = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return { ok: false };
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+    return { ok: true, text };
+  } catch {
+    return { ok: false };
+  }
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -21,10 +53,11 @@ export async function POST(request: Request): Promise<Response> {
     return response;
   }
 
-  const rawText = await request.text().catch(() => "");
-  if (rawText.length > MAX_BODY_CHARS) {
+  const read = await readBodyWithLimit(request, MAX_BODY_BYTES);
+  if (!read.ok) {
     return jsonNoStore({ error: "payload_too_large" }, 413);
   }
+  const rawText = read.text;
 
   let raw: Record<string, unknown>;
   try {
