@@ -299,7 +299,7 @@ function WhatsAppSection() {
           {t("settings.whatsapp.openStatus")}
         </a>
         <Link
-          href="/help#whatsapp"
+          href="/help#settings-integrations"
           className="font-medium text-primary underline underline-offset-2"
         >
           {t("help.more")}

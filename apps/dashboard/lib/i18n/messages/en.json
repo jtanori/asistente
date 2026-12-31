@@ -942,7 +942,7 @@
   "help.section.assistantPreview.title": "Test the assistant",
   "help.section.assistantPreview.body": "The test is a local simulation: it does not send WhatsApp messages or save conversations. It uses saved configuration (draft if present or published) and allowed knowledge details; unsaved changes are not included.",
   "help.section.assistantPreview.next": "Save a draft to test recent changes and use the Test assistant button.",
-  "help.section.assistantPreview.link": "Open assistant preview",
+  "help.section.assistantPreview.link": "Open simulation",
   "help.section.assistantSafety.title": "Locked safety rules",
   "help.section.assistantSafety.body": "These rules run on the server before normal replies and cannot be disabled in Settings, advanced JSON or the API. When human handoff is active the conversation goes to a person; otherwise the assistant replies with a safety refusal.",
   "help.section.assistantSafety.next": "Review locked categories in Assistant › Human attention and configure handoff if you want those cases routed.",

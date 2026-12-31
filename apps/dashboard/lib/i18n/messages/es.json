@@ -942,7 +942,7 @@
   "help.section.assistantPreview.title": "Probar el asistente",
   "help.section.assistantPreview.body": "La prueba es una simulación local: no envía mensajes por WhatsApp ni guarda conversaciones. Usa la configuración guardada (borrador si existe o publicada) y el detalle de conocimiento permitido; los cambios sin guardar no entran en la prueba.",
   "help.section.assistantPreview.next": "Guarda un borrador si quieres probar cambios recientes y usa el botón Probar asistente.",
-  "help.section.assistantPreview.link": "Abrir prueba del asistente",
+  "help.section.assistantPreview.link": "Abrir simulación",
   "help.section.assistantSafety.title": "Reglas de seguridad bloqueadas",
   "help.section.assistantSafety.body": "Estas reglas se aplican en el servidor antes de las respuestas normales y no se pueden desactivar en Ajustes, en el JSON avanzado ni en la API. Si el traspaso a una persona está activo, la conversación pasa a una persona; si no, el asistente responde con un rechazo de seguridad.",
   "help.section.assistantSafety.next": "Revisa las categorías bloqueadas en Asistente › Atención humana y configura el traspaso si quieres derivar esos casos.",
