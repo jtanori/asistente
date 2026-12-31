@@ -1762,7 +1762,7 @@ test("knowledge duplicate warning requires explicit override and resets on edits
     .filter({ hasText: "Posible pregunta duplicada" });
   await expect(warning).toBeVisible();
   await expect(warning).toContainText("¿A qué hora es el check-in?");
-  await expect(warning).toContainText("Publicada · Horarios");
+  await expect(warning).toContainText("Publicada · Check-in");
   expect(
     state.knowledgeRequests.filter((entry) => entry.method === "POST"),
   ).toHaveLength(0);
