@@ -1067,9 +1067,10 @@ test("browser forward history stays available after a knowledge form becomes dir
   await expect(page.getByLabel("Pregunta", { exact: true })).toBeVisible();
   await page
     .getByRole("navigation", { name: "Secciones" })
-    .getByRole("link", { name: "Bandeja" })
+    .getByRole("link", { name: "Ayuda" })
     .click();
-  await expect(page).toHaveURL(`${BASE_URL}/inbox`);
+  await expect(page).toHaveURL(`${BASE_URL}/help`);
+  await expect(page.getByRole("heading", { name: "Ayuda" })).toBeVisible();
 
   await page.goBack();
   await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
@@ -1090,8 +1091,8 @@ test("browser forward history stays available after a knowledge form becomes dir
   await page.goForward();
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Descartar y salir" }).click();
-  await expect(page).toHaveURL(`${BASE_URL}/inbox`);
-  await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
+  await expect(page).toHaveURL(`${BASE_URL}/help`);
+  await expect(page.getByRole("heading", { name: "Ayuda" })).toBeVisible();
 });
 
 test("browser back guard can save an assistant config draft before leaving", async ({
