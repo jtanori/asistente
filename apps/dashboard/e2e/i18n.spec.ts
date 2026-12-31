@@ -225,7 +225,11 @@ test("defaults to Spanish, switches to English, persists and keeps unsaved forms
 
   await page
     .getByRole("navigation", { name: "Sections" })
-    .getByRole("link", { name: "Assistant" })
+    .getByRole("button", { name: "Assistant" })
+    .click();
+  await page
+    .getByRole("navigation", { name: "Sections" })
+    .getByRole("link", { name: "Personality" })
     .click();
   const dialog = page.getByRole("dialog", { name: "Unsaved changes" });
   await expect(dialog).toBeVisible();
@@ -270,9 +274,13 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
 
   await page
     .getByRole("navigation", { name: "Sections" })
-    .getByRole("link", { name: "Assistant" })
+    .getByRole("button", { name: "Assistant" })
     .click();
-  await expect(page).toHaveURL(`${BASE_URL}/assistant`);
+  await page
+    .getByRole("navigation", { name: "Sections" })
+    .getByRole("link", { name: "Personality" })
+    .click();
+  await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=personalidad`);
   await expect(page.getByRole("heading", { name: "Assistant" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Personality" })).toHaveAttribute(
     "aria-selected",
@@ -299,9 +307,13 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
   await expect(page.getByRole("status")).toContainText("Draft saved");
   await page
     .getByRole("navigation", { name: "Sections" })
-    .getByRole("link", { name: "Assistant" })
+    .getByRole("button", { name: "Assistant" })
     .click();
-  await expect(page).toHaveURL(`${BASE_URL}/assistant`);
+  await page
+    .getByRole("navigation", { name: "Sections" })
+    .getByRole("link", { name: "Personality" })
+    .click();
+  await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=personalidad`);
   await expect(page.getByRole("heading", { name: "Assistant" })).toBeVisible();
   await page.getByRole("button", { name: "Test assistant" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();

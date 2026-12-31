@@ -13,6 +13,8 @@
   "nav.catalog": "Catalog",
   "nav.toggleSidebar": "Toggle navigation",
   "nav.toggleSidebarTitle": "Toggle navigation (⌘B / Ctrl+B)",
+  "nav.settingsSystem": "System",
+  "nav.settingsLegal": "Legal",
   "header.wordmarkAria": "{name}, go to Home",
   "header.account": "Account",
   "header.menu.password": "Change password",

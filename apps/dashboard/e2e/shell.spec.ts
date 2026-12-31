@@ -38,7 +38,10 @@ const SUMMARY = {
   lastEventAt: null,
 };
 
-async function mockApi(page: Page): Promise<void> {
+async function mockApi(
+  page: Page,
+  platformRole: "admin" | "legal" | null = null,
+): Promise<void> {
   await page.route("**/api/backend/**", async (route) => {
     const path = new URL(route.request().url()).pathname.replace(/^\/api\/backend\//, "");
     const json = async (body: unknown) => {
@@ -48,7 +51,9 @@ async function mockApi(page: Page): Promise<void> {
         body: JSON.stringify(body),
       });
     };
-    if (path === "me") return json(ME);
+    if (path === "me") {
+      return json({ user: { ...ME.user, platformRole } });
+    }
     if (path === "dashboard/health") return json(HEALTH);
     if (path === "dashboard/summary") return json(SUMMARY);
     if (path === "settings") {
@@ -61,6 +66,16 @@ async function mockApi(page: Page): Promise<void> {
     }
     if (path === "knowledge") return json({ items: [] });
     if (path === "knowledge-gaps") return json({ gaps: [] });
+    if (path === "platform/legal") {
+      return json({
+        platformRole: platformRole ?? "admin",
+        content: null,
+        status: "draft",
+        approvalMode: null,
+        approvedAt: null,
+        analysis: { unknown: [], unresolved: [], missingDocuments: [] },
+      });
+    }
     return json({ ok: true });
   });
 }
@@ -99,12 +114,15 @@ test("desktop shell exposes sidebar navigation, health, catalog and compact acco
     ["Bandeja", "/inbox"],
     ["Clientes", "/leads"],
     ["Catálogo", "/catalog"],
-    ["Conocimiento", "/knowledge"],
-    ["Asistente", "/assistant"],
     ["Ayuda", "/help"],
-    ["Ajustes", "/settings"],
   ] as const) {
     await expect(nav.getByRole("link", { name })).toHaveAttribute("href", href);
+  }
+  for (const parent of ["Conocimiento", "Asistente", "Ajustes"] as const) {
+    await expect(nav.getByRole("button", { name: parent })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
   }
   await expect(page.getByRole("searchbox")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /buscar/i })).toHaveCount(0);
@@ -190,8 +208,11 @@ test("desktop sidebar collapsed state persists across links, route groups and re
   await expect(page).toHaveURL(`${BASE_URL}/`);
   await expect(wrapper).toHaveAttribute("data-state", "collapsed");
 
-  // Navigate into legacy settings from the collapsed sidebar.
-  await nav.getByRole("link", { name: "Ajustes" }).click();
+  // Navigate into settings from the collapsed sidebar flyout.
+  await nav.getByRole("button", { name: "Ajustes" }).click();
+  const settingsFlyout = page.getByRole("dialog", { name: "Ajustes" });
+  await expect(settingsFlyout.getByRole("link", { name: "Sistema" })).toBeVisible();
+  await settingsFlyout.getByRole("link", { name: "Sistema" }).click();
   await expect(page).toHaveURL(`${BASE_URL}/settings`);
   await expect(wrapper).toHaveAttribute("data-state", "collapsed");
 
@@ -215,6 +236,146 @@ test("desktop sidebar collapsed state persists across links, route groups and re
     .toBe("true");
   await page.reload();
   await expect(wrapper).toHaveAttribute("data-state", "expanded");
+});
+
+test("sidebar submenus navigate deep links and roll up active parent/child state", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockApi(page, "admin");
+  await page.goto("/knowledge");
+
+  const nav = page.getByRole("navigation", { name: "Secciones" });
+  const knowledgeParent = nav.getByRole("button", { name: "Conocimiento" });
+  await expect(knowledgeParent).toHaveAttribute("aria-expanded", "true");
+  await expect(knowledgeParent).toHaveAttribute("data-active", "true");
+  const questionsLink = nav.getByRole("link", { name: "Preguntas" });
+  await expect(questionsLink).toHaveAttribute("href", "/knowledge");
+  await expect(questionsLink).toHaveAttribute("aria-current", "page");
+
+  await nav.getByRole("link", { name: "Por enseñar" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge?view=gaps`);
+  await expect(knowledgeParent).toHaveAttribute("data-active", "true");
+  await expect(nav.getByRole("link", { name: "Por enseñar" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(questionsLink).not.toHaveAttribute("aria-current", "page");
+
+  const assistantParent = nav.getByRole("button", { name: "Asistente" });
+  await expect(assistantParent).toHaveAttribute("aria-expanded", "false");
+  await assistantParent.click();
+  await expect(assistantParent).toHaveAttribute("aria-expanded", "true");
+  await expect(nav.getByRole("link", { name: "Reservas" })).toHaveAttribute(
+    "href",
+    "/assistant?tab=reservas",
+  );
+  await nav.getByRole("link", { name: "Reservas" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=reservas`);
+  await expect(assistantParent).toHaveAttribute("data-active", "true");
+  await expect(nav.getByRole("link", { name: "Reservas" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+
+  const settingsParent = nav.getByRole("button", { name: "Ajustes" });
+  await settingsParent.click();
+  await expect(nav.getByRole("link", { name: "Sistema" })).toHaveAttribute(
+    "href",
+    "/settings",
+  );
+  await expect(nav.getByRole("link", { name: "Legal" })).toHaveAttribute(
+    "href",
+    "/settings/legal",
+  );
+  await nav.getByRole("link", { name: "Sistema" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/settings`);
+  await expect(settingsParent).toHaveAttribute("data-active", "true");
+  await expect(nav.getByRole("link", { name: "Sistema" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+
+  await nav.getByRole("link", { name: "Legal" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/settings/legal`);
+  await expect(page.getByRole("heading", { name: "Contenido legal" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Legal" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+});
+
+test("sidebar settings submenu hides Legal for non-platform roles", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockApi(page);
+  await page.goto("/");
+
+  const nav = page.getByRole("navigation", { name: "Secciones" });
+  await nav.getByRole("button", { name: "Ajustes" }).click();
+  await expect(nav.getByRole("link", { name: "Sistema" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Legal" })).toHaveCount(0);
+});
+
+test("sidebar knowledge submenu guards unsaved form changes before navigating", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockApi(page);
+  await page.goto("/knowledge");
+  await expect(page.getByLabel("Pregunta", { exact: true })).toBeVisible();
+  await page.getByLabel("Pregunta", { exact: true }).fill("Borrador sin guardar");
+
+  const nav = page.getByRole("navigation", { name: "Secciones" });
+  await nav.getByRole("link", { name: "Por enseñar" }).click();
+  let dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
+  await dialog.getByRole("button", { name: "Seguir editando" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue(
+    "Borrador sin guardar",
+  );
+
+  await nav.getByRole("link", { name: "Por enseñar" }).click();
+  dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Descartar y salir" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge?view=gaps`);
+  await expect(page.getByRole("tab", { name: "Por enseñar" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+});
+
+test("collapsed sidebar submenu opens a keyboard-accessible flyout", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockApi(page);
+  await page.goto("/assistant?tab=reservas");
+
+  await page.getByRole("button", { name: "Alternar navegación" }).click();
+  await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute(
+    "data-state",
+    "collapsed",
+  );
+  const nav = page.getByRole("navigation", { name: "Secciones" });
+  const assistantParent = nav.getByRole("button", { name: "Asistente" });
+  await assistantParent.click();
+  const flyout = page.getByRole("dialog", { name: "Asistente" });
+  await expect(flyout).toBeVisible();
+  await expect(flyout.getByRole("link", { name: "Personalidad" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(flyout.getByRole("link", { name: "Reservas" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(flyout).toHaveCount(0);
+  await expect(assistantParent).toBeFocused();
+
+  await assistantParent.click();
+  await expect(flyout).toBeVisible();
+  await flyout.getByRole("link", { name: "Si no sabe" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=si-no-sabe`);
+  await expect(flyout).toHaveCount(0);
 });
 
 test("keyboard shortcut toggles controlled sidebar and persists the cookie", async ({
@@ -279,6 +440,14 @@ test("mobile shell exposes bottom navigation and accessible off-canvas drawer", 
   await expect(drawer.getByRole("link", { name: "Catálogo" })).toHaveAttribute(
     "href",
     "/catalog",
+  );
+  await expect(drawer.getByRole("button", { name: "Asistente" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect(drawer.getByRole("link", { name: "Reservas" })).toHaveAttribute(
+    "href",
+    "/assistant?tab=reservas",
   );
   await page.keyboard.press("Escape");
   await expect(drawer).toHaveAttribute("data-state", "closed");

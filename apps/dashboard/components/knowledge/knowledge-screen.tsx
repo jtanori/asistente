@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ApiError, api, issuesFromBody, messageFromBody } from "@/lib/api";
 import { PageLayout } from "@/components/acme/page";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -11,6 +12,11 @@ import { Label } from "@/components/ui/label";
 import { SelectField } from "@/components/ui/select-field";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDateTime, formatNumber } from "@/lib/format";
+import {
+  knowledgeViewHref,
+  parseKnowledgeView,
+  type KnowledgeView,
+} from "@/lib/knowledge-views";
 import { cn } from "@/lib/utils";
 import {
   clearKnowledgeDraft,
@@ -58,7 +64,6 @@ const DAYS_OPTIONS: ReadonlyArray<{ value: string; label: MessageKey }> = [
   { value: "90", label: "knowledge.days.90" },
 ];
 
-type KnowledgeView = "questions" | "translations" | "information" | "gaps";
 
 interface KnowledgeConflict {
   itemId: string;
@@ -117,11 +122,14 @@ function statusLabel(status: string, t: Translator): string {
 export function KnowledgeScreen() {
   const { locale, t } = useI18n();
   const { user, tenantTimezone } = useAppShell();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const viewParam = parseKnowledgeView(searchParams.get("view"));
   const tRef = useRef(t);
   useEffect(() => {
     tRef.current = t;
   }, [t]);
-  const [activeView, setActiveView] = useState<KnowledgeView>("questions");
+  const activeView = viewParam;
   const [items, setItems] = useState<KnowledgeItem[] | null>(null);
   const [archivedItems, setArchivedItems] = useState<KnowledgeItem[] | null>(null);
   const [archivedLoading, setArchivedLoading] = useState(false);
@@ -294,16 +302,20 @@ export function KnowledgeScreen() {
     loadGaps();
   }, [loadGaps]);
 
+  function applyView(next: KnowledgeView) {
+    router.replace(knowledgeViewHref(next), { scroll: false });
+  }
+
   function changeView(next: KnowledgeView) {
     if (next === activeView) return;
     if (
       (activeView === "information" || activeView === "translations") &&
       next !== activeView
     ) {
-      confirmDiscard(() => setActiveView(next));
+      confirmDiscard(() => applyView(next));
       return;
     }
-    setActiveView(next);
+    applyView(next);
   }
 
   function clearFeedback() {
@@ -505,7 +517,7 @@ export function KnowledgeScreen() {
     const applyGap = () => {
       clearFeedback();
       setConflict(null);
-      setActiveView("questions");
+      router.replace(knowledgeViewHref("questions"), { scroll: false });
       setForm((previous) => ({
         ...EMPTY_FORM,
         locale: gap.locale === "en" ? "en" : gap.locale === "es" ? "es" : previous.locale,
