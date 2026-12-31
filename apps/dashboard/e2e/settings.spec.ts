@@ -523,9 +523,9 @@ test("integrations separate handoff and lead/alert webhooks with clear copy", as
     integrations.getByText("Ambas URLs son opcionales; se usan cuando estén configuradas."),
   ).toBeVisible();
   await expect(
-    integrations.getByText(
-      "Opcional; URL para el webhook de clientes nuevos cuando esté configurado.",
-    ),
+    integrations
+      .locator('[data-slot="form-message"]')
+      .filter({ hasText: "Opcional; URL para el webhook de clientes nuevos" }),
   ).toBeVisible();
 });
 
