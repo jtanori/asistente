@@ -63,7 +63,7 @@ test("contact form shows accessible client validation errors without calling the
   const alert = page.getByRole("alert").first();
   await expect(alert).toContainText("Revisa los campos marcados.");
   await expect(alert).toContainText("Escribe tu nombre.");
-  await expect(alert).toContainText("Escribe un correo electrónico.");
+  await expect(alert).toContainText("Escribe tu correo electrónico.");
   await expect(alert).toContainText("Acepta el uso de tus datos para contactarte.");
   await expect(alert).toBeFocused();
   expect(apiCalled).toBe(false);

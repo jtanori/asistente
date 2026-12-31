@@ -143,8 +143,17 @@ export function InquiryForm({ content }: { content: ContactPageContent }) {
     }
   }
 
+  const hasFieldErrors = Object.keys(errors).length > 0;
+  const alertTitle = hasFieldErrors
+    ? content.errors.formTitle
+    : (formError ?? content.errors.formTitle);
   const errorList = Array.from(
-    new Set([...Object.values(errors).filter(Boolean), formError].filter(Boolean) as string[]),
+    new Set([
+      ...Object.values(errors).filter(Boolean),
+      ...(hasFieldErrors && formError && formError !== content.errors.formTitle
+        ? [formError]
+        : []),
+    ].filter(Boolean) as string[]),
   );
 
   if (submitted) {
@@ -189,17 +198,19 @@ export function InquiryForm({ content }: { content: ContactPageContent }) {
         </p>
       </div>
 
-      {errorList.length > 0 ? (
+      {formError || hasFieldErrors ? (
         <div ref={summaryRef} tabIndex={-1} className="rounded-lg outline-none">
           <Alert variant="destructive">
-            <AlertTitle>{content.errors.formTitle}</AlertTitle>
-            <AlertDescription>
-              <ul className="mt-1 list-disc pl-5">
-                {errorList.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </AlertDescription>
+            <AlertTitle>{alertTitle}</AlertTitle>
+            {errorList.length > 0 ? (
+              <AlertDescription>
+                <ul className="mt-1 list-disc pl-5">
+                  {errorList.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </AlertDescription>
+            ) : null}
           </Alert>
         </div>
       ) : null}
