@@ -8,13 +8,15 @@ import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 import { logoutAndRedirect } from "@/lib/logout";
 import { HelpTip } from "@/components/help/help-tip";
 import { HealthSummaryCard } from "@/components/assistant/health-summary-card";
-import {
-  EmptyState,
-  ErrorState,
-  FormErrorSummary,
-  InlineNotice,
-  LoadingState,
-} from "@/components/ui";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FormField } from "@/components/ui/form-field";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { SelectField } from "@/components/ui/select-field";
+import { Textarea } from "@/components/ui/textarea";
 import { getVerticalPack, type VerticalId } from "@ab/config";
 import {
   CONFIG_LOCALES,
@@ -38,12 +40,112 @@ const LANGUAGE_OPTION_KEYS: Record<ConfigLocale, MessageKey> = {
   en: "language.en",
 };
 
-function FieldError({ id, message }: { id: string; message?: string }) {
-  if (!message) return null;
+function SectionFieldset({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <p id={id} className="error-text">
-      {message}
+    <fieldset
+      className={["grid min-w-0 gap-4 border-0 p-0", className]
+        .filter(Boolean)
+        .join(" ")}
+    >
+      {children}
+    </fieldset>
+  );
+}
+
+function SettingsLoading({
+  label,
+  block = false,
+}: {
+  label: string;
+  block?: boolean;
+}) {
+  return (
+    <p
+      role="status"
+      aria-busy="true"
+      className={
+        block
+          ? "rounded-lg border border-border bg-muted/30 p-4 text-sm text-muted-foreground"
+          : "text-sm text-muted-foreground"
+      }
+    >
+      {label}
     </p>
+  );
+}
+
+function SettingsErrorState({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry?: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div
+      role="alert"
+      className="grid gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-foreground"
+    >
+      <p>{message}</p>
+      {onRetry ? (
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="w-fit"
+          onClick={onRetry}
+        >
+          {t("common.retry")}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+function SettingsEmptyState({ description }: { description: string }) {
+  return (
+    <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+      {description}
+    </div>
+  );
+}
+
+function SettingsErrorSummary({
+  innerRef,
+  title,
+  ariaLabel,
+  issues,
+  formatIssue,
+}: {
+  innerRef: React.RefObject<HTMLDivElement | null>;
+  title?: string;
+  ariaLabel?: string;
+  issues: Array<{ path: string; message: string }>;
+  formatIssue: (issue: { path: string; message: string }) => string;
+}) {
+  if (issues.length === 0) return null;
+  return (
+    <div ref={innerRef} tabIndex={-1} className="rounded-lg outline-none">
+      <Alert variant="destructive" aria-label={ariaLabel}>
+        {title ? <AlertTitle>{title}</AlertTitle> : null}
+        <AlertDescription>
+          <ul className="grid list-disc gap-1 pl-4">
+            {issues.map((issue, index) => (
+              <li key={`${issue.path}:${issue.message}:${index}`}>
+                {formatIssue(issue)}
+              </li>
+            ))}
+          </ul>
+        </AlertDescription>
+      </Alert>
+    </div>
   );
 }
 
@@ -53,9 +155,9 @@ function WhatsAppSection() {
 
   if (!health) {
     return loading ? (
-      <LoadingState label={t("health.card.loading")} />
+      <SettingsLoading label={t("health.card.loading")} />
     ) : (
-      <ErrorState
+      <SettingsErrorState
         message={error ?? t("health.card.loadError")}
         onRetry={refresh}
       />
@@ -67,21 +169,30 @@ function WhatsAppSection() {
     : health.whatsapp.configured
       ? t("health.card.whatsapp.inactive")
       : t("health.card.whatsapp.none");
-  const statusClass = health.whatsapp.active
-    ? "badge badge-published"
+  const statusVariant = health.whatsapp.active
+    ? "successSoft"
     : health.whatsapp.configured
-      ? "badge badge-draft"
-      : "badge";
+      ? "warningSoft"
+      : "outline";
 
   return (
-    <div className="stack">
-      <p className="label flush">{t("settings.whatsapp.status")}</p>
-      <p className="flush">
-        <span className={statusClass}>{statusLabel}</span>
+    <div className="grid gap-2">
+      <p className="text-sm font-medium text-foreground">
+        {t("settings.whatsapp.status")}
       </p>
-      <p className="meta flush">{t("settings.whatsapp.help")}</p>
-      <p className="flush">
-        <a href="#estado" className="btn-link">
+      <p>
+        <Badge variant={statusVariant} className="rounded-md">
+          {statusLabel}
+        </Badge>
+      </p>
+      <p className="text-xs text-muted-foreground">
+        {t("settings.whatsapp.help")}
+      </p>
+      <p>
+        <a
+          href="#estado"
+          className="text-sm font-medium text-primary underline underline-offset-2"
+        >
           {t("settings.whatsapp.openStatus")}
         </a>
       </p>
@@ -109,24 +220,30 @@ function AccountSection() {
   }
 
   return (
-    <div className="stack">
-      <section className="settings-account-block">
-        <h3 className="context-title">{t("settings.account.profile")}</h3>
+    <div className="grid gap-3">
+      <section className="grid gap-2 rounded-lg border border-border p-4">
+        <h3 className="text-sm font-semibold text-foreground">
+          {t("settings.account.profile")}
+        </h3>
         {user ? (
-          <dl className="context-facts context-facts-compact">
+          <dl className="grid gap-1 text-sm sm:grid-cols-2">
             <div>
-              <dt>{t("settings.account.name")}</dt>
+              <dt className="text-xs text-muted-foreground">
+                {t("settings.account.name")}
+              </dt>
               <dd>{user.fullName}</dd>
             </div>
             <div>
-              <dt>{t("settings.account.email")}</dt>
+              <dt className="text-xs text-muted-foreground">
+                {t("settings.account.email")}
+              </dt>
               <dd>{user.email}</dd>
             </div>
           </dl>
         ) : loading ? (
-          <LoadingState label={t("common.loading")} />
+          <SettingsLoading label={t("common.loading")} />
         ) : (
-          <ErrorState
+          <SettingsErrorState
             message={error ?? t("settings.account.loadError")}
             onRetry={() => {
               void refresh();
@@ -135,65 +252,97 @@ function AccountSection() {
         )}
       </section>
 
-      <section className="settings-account-block">
-        <h3 className="context-title">{t("settings.account.language")}</h3>
+      <section className="grid gap-2 rounded-lg border border-border p-4">
+        <h3 className="text-sm font-semibold text-foreground">
+          {t("settings.account.language")}
+        </h3>
         <div
-          className="row"
+          className="flex flex-wrap gap-2"
           role="group"
           aria-label={t("header.language")}
         >
           {CONFIG_LOCALES.map((option) => (
-            <button
+            <Button
               key={option}
               type="button"
-              className={`chip${locale === option ? " active" : ""}`}
+              size="sm"
+              variant={locale === option ? "default" : "outline"}
               aria-pressed={locale === option}
               onClick={() => setLocale(option)}
             >
               {t(LANGUAGE_OPTION_KEYS[option])}
-            </button>
+            </Button>
           ))}
         </div>
       </section>
 
-      <section className="settings-account-block">
-        <h3 className="context-title">{t("settings.account.password")}</h3>
-        <p className="flush">
-          <Link href={passwordHref} className="btn btn-secondary">
+      <section className="grid gap-2 rounded-lg border border-border p-4">
+        <h3 className="text-sm font-semibold text-foreground">
+          {t("settings.account.password")}
+        </h3>
+        <p>
+          <Link
+            href={passwordHref}
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
+          >
             {t("settings.account.password")}
           </Link>
         </p>
       </section>
 
-      <section className="settings-account-block">
-        <h3 className="context-title">{t("settings.account.legal")}</h3>
-        <ul className="settings-link-list">
+      <section className="grid gap-2 rounded-lg border border-border p-4">
+        <h3 className="text-sm font-semibold text-foreground">
+          {t("settings.account.legal")}
+        </h3>
+        <ul className="grid gap-1 text-sm">
           <li>
-            <Link href="/privacy-policy">{t("link.privacy")}</Link>
+            <Link
+              href="/privacy-policy"
+              className="text-primary underline underline-offset-2"
+            >
+              {t("link.privacy")}
+            </Link>
           </li>
           <li>
-            <Link href="/terms">{t("link.terms")}</Link>
+            <Link
+              href="/terms"
+              className="text-primary underline underline-offset-2"
+            >
+              {t("link.terms")}
+            </Link>
           </li>
           <li>
-            <Link href="/data-rights">{t("link.dataRights")}</Link>
+            <Link
+              href="/data-rights"
+              className="text-primary underline underline-offset-2"
+            >
+              {t("link.dataRights")}
+            </Link>
           </li>
           {canSeeLegal ? (
             <li>
-              <Link href="/settings/legal">{t("header.menu.legal")}</Link>
+              <Link
+                href="/settings/legal"
+                className="text-primary underline underline-offset-2"
+              >
+                {t("header.menu.legal")}
+              </Link>
             </li>
           ) : null}
         </ul>
       </section>
 
-      <section className="settings-account-block">
-        <button
+      <section className="grid gap-2 rounded-lg border border-border p-4">
+        <Button
           type="button"
-          className="btn btn-secondary"
+          variant="secondary"
+          className="w-fit"
           onClick={logout}
           disabled={loggingOut}
+          loading={loggingOut}
         >
           {loggingOut ? t("header.menu.loggingOut") : t("header.menu.logout")}
-        </button>
+        </Button>
       </section>
     </div>
   );
@@ -248,6 +397,7 @@ export function SettingsScreen() {
 
   const sections: SettingsLayoutSection[] = [];
   if (config) {
+    const pack = getVerticalPack(config.business.verticalId);
     sections.push(
     {
       id: "negocio",
@@ -262,18 +412,14 @@ export function SettingsScreen() {
         </HelpTip>
       ),
       content: (
-        <fieldset className="config-fieldset settings-fieldset">
-          <div className="field">
-            <label className="label" htmlFor="config-business-name">
-              {t("settings.business.name")}
-            </label>
-            <input
-              id="config-business-name"
-              className="input"
+        <SectionFieldset>
+          <FormField
+            label={t("settings.business.name")}
+            error={errorFor("business.name")}
+          >
+            <Input
               value={config.business.name}
               disabled={disabled}
-              aria-invalid={errorFor("business.name") ? true : undefined}
-              aria-describedby={errorFor("business.name") ? "err-business-name" : undefined}
               onChange={(event) => {
                 const value = event.target.value;
                 updateConfig((draft) => {
@@ -281,59 +427,43 @@ export function SettingsScreen() {
                 });
               }}
             />
-            <FieldError id="err-business-name" message={errorFor("business.name")} />
-          </div>
+          </FormField>
 
-          <div className="field">
-            <label className="label" htmlFor="config-business-vertical">
-              {t("settings.business.verticalId")}
-            </label>
-            <select
-              id="config-business-vertical"
-              className="select"
+          <FormField
+            label={t("settings.business.verticalId")}
+            hint={`${t("settings.business.verticalHelp")} ${pack.description[locale]}`}
+          >
+            <SelectField
               value={config.business.verticalId}
               disabled={disabled}
-              aria-describedby="config-business-vertical-help"
-              onChange={(event) => {
-                const verticalId = event.target.value as VerticalId;
+              options={VERTICAL_OPTIONS.map((option) => ({
+                value: option.id,
+                label: option.name[locale],
+              }))}
+              onValueChange={(value) => {
+                const verticalId = value as VerticalId;
                 const next = applyVerticalSelection(config, verticalId);
                 updateConfig((draft) => {
                   Object.assign(draft, next);
                 });
               }}
-            >
-              {VERTICAL_OPTIONS.map((pack) => (
-                <option key={pack.id} value={pack.id}>
-                  {pack.name[locale]}
-                </option>
-              ))}
-            </select>
-            <p id="config-business-vertical-help" className="meta flush">
-              {t("settings.business.verticalHelp")}{" "}
-              {getVerticalPack(config.business.verticalId).description[locale]}
-            </p>
-            <p className="meta flush">
-              {t("settings.business.packVocabulary", {
-                leads: getVerticalPack(config.business.verticalId).vocabulary.leads[locale],
-                catalog: getVerticalPack(config.business.verticalId).vocabulary.catalog[locale],
-              })}
-            </p>
-          </div>
+            />
+          </FormField>
+          <p className="text-xs text-muted-foreground">
+            {t("settings.business.packVocabulary", {
+              leads: pack.vocabulary.leads[locale],
+              catalog: pack.vocabulary.catalog[locale],
+            })}
+          </p>
 
-          <div className="field">
-            <label className="label" htmlFor="config-business-address">
-              {t("settings.business.address")}
-            </label>
-            <input
-              id="config-business-address"
-              className="input"
+          <FormField
+            label={t("settings.business.address")}
+            error={errorFor("business.address")}
+          >
+            <Input
               value={config.business.address ?? ""}
               disabled={disabled}
               placeholder={t("settings.business.addressPlaceholder")}
-              aria-invalid={errorFor("business.address") ? true : undefined}
-              aria-describedby={
-                errorFor("business.address") ? "err-business-address" : undefined
-              }
               onChange={(event) => {
                 const value = event.target.value;
                 updateConfig((draft) => {
@@ -341,25 +471,18 @@ export function SettingsScreen() {
                 });
               }}
             />
-            <FieldError id="err-business-address" message={errorFor("business.address")} />
-          </div>
+          </FormField>
 
-          <div className="field-row">
-            <div className="field">
-              <label className="label" htmlFor="config-business-maps-url">
-                {t("settings.business.mapsUrl")}
-              </label>
-              <input
-                id="config-business-maps-url"
-                className="input"
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              label={t("settings.business.mapsUrl")}
+              error={errorFor("business.mapsUrl")}
+            >
+              <Input
                 type="url"
                 value={config.business.mapsUrl ?? ""}
                 disabled={disabled}
                 placeholder={t("settings.business.mapsUrlPlaceholder")}
-                aria-invalid={errorFor("business.mapsUrl") ? true : undefined}
-                aria-describedby={
-                  errorFor("business.mapsUrl") ? "err-business-maps-url" : undefined
-                }
                 onChange={(event) => {
                   const value = event.target.value;
                   updateConfig((draft) => {
@@ -367,53 +490,40 @@ export function SettingsScreen() {
                   });
                 }}
               />
-              <FieldError id="err-business-maps-url" message={errorFor("business.mapsUrl")} />
-            </div>
+            </FormField>
 
-            <div className="field">
-              <label className="label" htmlFor="config-business-currency">
-                {t("settings.business.currency")}
-              </label>
-              <select
-                id="config-business-currency"
-                className="select"
+            <FormField
+              label={t("settings.business.currency")}
+              error={errorFor("business.currency")}
+            >
+              <SelectField
                 value={config.business.currency ?? ""}
                 disabled={disabled}
-                aria-invalid={errorFor("business.currency") ? true : undefined}
-                onChange={(event) => {
-                  const value = event.target.value;
+                options={[
+                  { value: "", label: "—" },
+                  ...pack.currencies.map((currency) => ({
+                    value: currency,
+                    label: currency,
+                  })),
+                ]}
+                onValueChange={(value) => {
                   updateConfig((draft) => {
                     draft.business.currency = value;
                   });
                 }}
-              >
-                <option value="">—</option>
-                {getVerticalPack(config.business.verticalId).currencies.map((currency) => (
-                  <option key={currency} value={currency}>
-                    {currency}
-                  </option>
-                ))}
-              </select>
-              <FieldError id="err-business-currency" message={errorFor("business.currency")} />
-            </div>
+              />
+            </FormField>
           </div>
 
-          <div className="field">
-            <label className="label" htmlFor="config-business-timezone">
-              {t("settings.business.timezone")}
-            </label>
-            <input
-              id="config-business-timezone"
-              className="input"
+          <FormField
+            label={t("settings.business.timezone")}
+            hint={t("settings.business.timezoneHelp")}
+            error={errorFor("business.timezone")}
+          >
+            <Input
               value={config.business.timezone}
               disabled={disabled}
               placeholder="America/Hermosillo"
-              aria-invalid={errorFor("business.timezone") ? true : undefined}
-              aria-describedby={
-                errorFor("business.timezone")
-                  ? "config-timezone-help err-business-timezone"
-                  : "config-timezone-help"
-              }
               onChange={(event) => {
                 const value = event.target.value;
                 updateConfig((draft) => {
@@ -421,97 +531,90 @@ export function SettingsScreen() {
                 });
               }}
             />
-            <p id="config-timezone-help" className="meta flush">
-              {t("settings.business.timezoneHelp")}
-            </p>
-            <FieldError id="err-business-timezone" message={errorFor("business.timezone")} />
-          </div>
+          </FormField>
 
-          <fieldset className="config-subfieldset">
-            <legend className="label">{t("settings.business.languages")}</legend>
-            <div className="checkbox-list">
-              {CONFIG_LOCALES.map((locale) => {
-                const checked = config.business.languages.includes(locale);
-                const lastOne = checked && config.business.languages.length === 1;
+          <fieldset className="grid min-w-0 gap-2 border-0 p-0">
+            <legend className="text-sm font-medium text-foreground">
+              {t("settings.business.languages")}
+            </legend>
+            <div className="flex flex-wrap gap-x-6 gap-y-2">
+              {CONFIG_LOCALES.map((language) => {
+                const checked = config.business.languages.includes(language);
+                const lastOne =
+                  checked && config.business.languages.length === 1;
+                const inputId = `settings-language-${language}`;
                 return (
-                  <label className="checkbox-item" key={locale}>
-                    <input
-                      type="checkbox"
+                  <label
+                    key={language}
+                    htmlFor={inputId}
+                    className="flex cursor-pointer items-center gap-2 text-sm"
+                  >
+                    <Checkbox
+                      id={inputId}
                       checked={checked}
                       disabled={disabled || lastOne}
-                      onChange={(event) => toggleLanguage(locale, event.target.checked)}
+                      onCheckedChange={(value) =>
+                        toggleLanguage(language, value === true)
+                      }
                     />
-                    {t(LOCALE_LABEL_KEYS[locale])}
+                    {t(LOCALE_LABEL_KEYS[language])}
                   </label>
                 );
               })}
             </div>
-            <FieldError id="err-business-languages" message={errorFor("business.languages")} />
+            {errorFor("business.languages") ? (
+              <p className="text-xs text-destructive">
+                {errorFor("business.languages")}
+              </p>
+            ) : null}
           </fieldset>
 
-          <div className="field">
-            <label className="label" htmlFor="config-default-language">
-              {t("settings.business.defaultLanguage")}
-            </label>
-            <select
-              id="config-default-language"
-              className="select"
+          <FormField
+            label={t("settings.business.defaultLanguage")}
+            error={errorFor("business.defaultLanguage")}
+          >
+            <SelectField
               value={config.business.defaultLanguage}
               disabled={disabled}
-              aria-invalid={errorFor("business.defaultLanguage") ? true : undefined}
-              aria-describedby={
-                errorFor("business.defaultLanguage") ? "err-business-default-language" : undefined
-              }
-              onChange={(event) => {
-                const value = event.target.value as ConfigLocale;
+              options={config.business.languages.map((language) => ({
+                value: language,
+                label: t(LOCALE_LABEL_KEYS[language]),
+              }))}
+              onValueChange={(value) => {
+                const next = value as ConfigLocale;
                 updateConfig((draft) => {
-                  draft.business.defaultLanguage = value;
+                  draft.business.defaultLanguage = next;
                 });
               }}
-            >
-              {config.business.languages.map((locale) => (
-                <option key={locale} value={locale}>
-                  {t(LOCALE_LABEL_KEYS[locale])}
-                </option>
-              ))}
-            </select>
-            <FieldError
-              id="err-business-default-language"
-              message={errorFor("business.defaultLanguage")}
             />
-          </div>
+          </FormField>
 
-          <div className="field">
-            <label className="label" htmlFor="config-retention-days">
-              {t("settings.business.retentionDays")}
-            </label>
-            <input
-              id="config-retention-days"
+          <FormField
+            label={t("settings.business.retentionDays")}
+            hint={t("settings.business.retentionHelp")}
+            error={errorFor("retentionDays")}
+          >
+            <Input
               type="number"
               min={7}
               max={3650}
-              className="input"
-              value={Number.isFinite(config.retentionDays) ? config.retentionDays : ""}
-              disabled={disabled}
-              aria-invalid={errorFor("retentionDays") ? true : undefined}
-              aria-describedby={
-                errorFor("retentionDays")
-                  ? "config-retention-help err-retention-days"
-                  : "config-retention-help"
+              value={
+                Number.isFinite(config.retentionDays)
+                  ? config.retentionDays
+                  : ""
               }
+              disabled={disabled}
               onChange={(event) => {
                 const value = Number(event.target.value);
                 updateConfig((draft) => {
-                  draft.retentionDays = Number.isFinite(value) ? value : Number.NaN;
+                  draft.retentionDays = Number.isFinite(value)
+                    ? value
+                    : Number.NaN;
                 });
               }}
             />
-            <p id="config-retention-help" className="meta flush">
-              {t("settings.business.retentionHelp")}
-            </p>
-            <FieldError id="err-retention-days" message={errorFor("retentionDays")} />
-          </div>
-        </fieldset>
+          </FormField>
+        </SectionFieldset>
       ),
     },
     {
@@ -542,46 +645,43 @@ export function SettingsScreen() {
       ),
       description: t("settings.section.notificationsDescription"),
       content: (
-        <fieldset className="config-fieldset settings-fieldset">
-          <fieldset className="config-subfieldset">
-            <legend className="label">{t("settings.notifications.ownerAlertsLegend")}</legend>
-            <div className="checkbox-list">
-              <label className="checkbox-item">
-                <input
-                  type="checkbox"
-                  checked={config.notifications.ownerAlerts?.enabled ?? false}
-                  disabled={disabled}
-                  onChange={(event) => {
-                    const value = event.target.checked;
-                    updateConfig((draft) => {
-                      draft.notifications.ownerAlerts = {
-                        ...(draft.notifications.ownerAlerts ?? {}),
-                        enabled: value,
-                      };
-                    });
-                  }}
-                />
-                {t("settings.notifications.ownerAlertsEnabled")}
-              </label>
-            </div>
-            <p className="meta flush">{t("settings.notifications.ownerAlertsHelp")}</p>
+        <SectionFieldset>
+          <fieldset className="grid min-w-0 gap-3 border-0 p-0">
+            <legend className="text-sm font-semibold text-foreground">
+              {t("settings.notifications.ownerAlertsLegend")}
+            </legend>
+            <label
+              htmlFor="settings-owner-alerts-enabled"
+              className="flex cursor-pointer items-center gap-2 text-sm"
+            >
+              <Checkbox
+                id="settings-owner-alerts-enabled"
+                checked={config.notifications.ownerAlerts?.enabled ?? false}
+                disabled={disabled}
+                onCheckedChange={(value) => {
+                  const checked = value === true;
+                  updateConfig((draft) => {
+                    draft.notifications.ownerAlerts = {
+                      ...(draft.notifications.ownerAlerts ?? {}),
+                      enabled: checked,
+                    };
+                  });
+                }}
+              />
+              {t("settings.notifications.ownerAlertsEnabled")}
+            </label>
+            <p className="text-xs text-muted-foreground">
+              {t("settings.notifications.ownerAlertsHelp")}
+            </p>
 
-            <div className="field">
-              <label className="label" htmlFor="config-owner-alert-phone">
-                {t("settings.notifications.ownerPhone")}
-              </label>
-              <input
-                id="config-owner-alert-phone"
-                className="input"
+            <FormField
+              label={t("settings.notifications.ownerPhone")}
+              error={errorFor("notifications.ownerAlerts.phone")}
+            >
+              <Input
                 value={config.notifications.ownerAlerts?.phone ?? ""}
                 disabled={disabled}
                 placeholder="+521555000000"
-                aria-invalid={errorFor("notifications.ownerAlerts.phone") ? true : undefined}
-                aria-describedby={
-                  errorFor("notifications.ownerAlerts.phone")
-                    ? "err-owner-alert-phone"
-                    : undefined
-                }
                 onChange={(event) => {
                   const value = event.target.value;
                   updateConfig((draft) => {
@@ -592,31 +692,17 @@ export function SettingsScreen() {
                   });
                 }}
               />
-              <FieldError
-                id="err-owner-alert-phone"
-                message={errorFor("notifications.ownerAlerts.phone")}
-              />
-            </div>
+            </FormField>
 
-            <div className="field-row">
-              <div className="field">
-                <label className="label" htmlFor="config-owner-alert-template">
-                  {t("settings.notifications.templateName")}
-                </label>
-                <input
-                  id="config-owner-alert-template"
-                  className="input"
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField
+                label={t("settings.notifications.templateName")}
+                error={errorFor("notifications.ownerAlerts.templateName")}
+              >
+                <Input
                   value={config.notifications.ownerAlerts?.templateName ?? ""}
                   disabled={disabled}
                   placeholder="owner_alert"
-                  aria-invalid={
-                    errorFor("notifications.ownerAlerts.templateName") ? true : undefined
-                  }
-                  aria-describedby={
-                    errorFor("notifications.ownerAlerts.templateName")
-                      ? "err-owner-alert-template"
-                      : undefined
-                  }
                   onChange={(event) => {
                     const value = event.target.value;
                     updateConfig((draft) => {
@@ -627,30 +713,18 @@ export function SettingsScreen() {
                     });
                   }}
                 />
-                <FieldError
-                  id="err-owner-alert-template"
-                  message={errorFor("notifications.ownerAlerts.templateName")}
-                />
-              </div>
+              </FormField>
 
-              <div className="field">
-                <label className="label" htmlFor="config-owner-alert-language">
-                  {t("settings.notifications.templateLanguage")}
-                </label>
-                <input
-                  id="config-owner-alert-language"
-                  className="input"
+              <FormField
+                label={t("settings.notifications.templateLanguage")}
+                error={errorFor("notifications.ownerAlerts.templateLanguage")}
+              >
+                <Input
                   value={config.notifications.ownerAlerts?.templateLanguage ?? ""}
                   disabled={disabled}
-                  placeholder={t("settings.notifications.templateLanguagePlaceholder")}
-                  aria-invalid={
-                    errorFor("notifications.ownerAlerts.templateLanguage") ? true : undefined
-                  }
-                  aria-describedby={
-                    errorFor("notifications.ownerAlerts.templateLanguage")
-                      ? "err-owner-alert-language"
-                      : undefined
-                  }
+                  placeholder={t(
+                    "settings.notifications.templateLanguagePlaceholder",
+                  )}
                   onChange={(event) => {
                     const value = event.target.value;
                     updateConfig((draft) => {
@@ -661,14 +735,10 @@ export function SettingsScreen() {
                     });
                   }}
                 />
-                <FieldError
-                  id="err-owner-alert-language"
-                  message={errorFor("notifications.ownerAlerts.templateLanguage")}
-                />
-              </div>
+              </FormField>
             </div>
           </fieldset>
-        </fieldset>
+        </SectionFieldset>
       ),
     },
     {
@@ -687,98 +757,67 @@ export function SettingsScreen() {
       content: (
         <div className="grid gap-4">
           <IntegrationCapabilities config={config} />
-          <fieldset className="config-fieldset settings-fieldset">
-          <div className="field">
-            <label className="label" htmlFor="config-handoff-webhook">
-              {t("settings.handoff.webhook")}
-            </label>
-            <input
-              id="config-handoff-webhook"
-              className="input"
-              type="url"
-              value={config.handoff.notifyWebhookUrl ?? ""}
-              disabled={disabled}
-              placeholder={t("settings.handoff.webhookPlaceholder")}
-              aria-invalid={errorFor("handoff.notifyWebhookUrl") ? true : undefined}
-              aria-describedby={
-                errorFor("handoff.notifyWebhookUrl")
-                  ? "err-handoff-webhook"
-                  : "config-handoff-help"
-              }
-              onChange={(event) => {
-                const value = event.target.value;
-                updateConfig((draft) => {
-                  draft.handoff.notifyWebhookUrl = value;
-                });
-              }}
-            />
-            <p id="config-handoff-help" className="meta flush">
-              {t("settings.handoff.help")}
-            </p>
+          <SectionFieldset>
+            <FormField
+              label={t("settings.handoff.webhook")}
+              hint={t("settings.handoff.help")}
+              error={errorFor("handoff.notifyWebhookUrl")}
+            >
+              <Input
+                type="url"
+                value={config.handoff.notifyWebhookUrl ?? ""}
+                disabled={disabled}
+                placeholder={t("settings.handoff.webhookPlaceholder")}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  updateConfig((draft) => {
+                    draft.handoff.notifyWebhookUrl = value;
+                  });
+                }}
+              />
+            </FormField>
             {config.handoff.enabled && !config.handoff.notifyWebhookUrl?.trim() ? (
-              <p className="meta flush" role="status">
+              <p className="text-xs text-muted-foreground" role="status">
                 {t("settings.handoff.webhookRequiredActive")}
               </p>
             ) : null}
-            <FieldError id="err-handoff-webhook" message={errorFor("handoff.notifyWebhookUrl")} />
-          </div>
 
-          <div className="field">
-            <label className="label" htmlFor="config-lead-webhook">
-              {t("settings.notifications.leadWebhook")}
-            </label>
-            <input
-              id="config-lead-webhook"
-              className="input"
-              type="url"
-              value={config.notifications.leadWebhookUrl ?? ""}
-              disabled={disabled}
-              placeholder={t("settings.notifications.leadWebhookPlaceholder")}
-              aria-invalid={errorFor("notifications.leadWebhookUrl") ? true : undefined}
-              aria-describedby={
-                errorFor("notifications.leadWebhookUrl") ? "err-lead-webhook" : undefined
-              }
-              onChange={(event) => {
-                const value = event.target.value;
-                updateConfig((draft) => {
-                  draft.notifications.leadWebhookUrl = value;
-                });
-              }}
-            />
-            <FieldError
-              id="err-lead-webhook"
-              message={errorFor("notifications.leadWebhookUrl")}
-            />
-          </div>
+            <FormField
+              label={t("settings.notifications.leadWebhook")}
+              error={errorFor("notifications.leadWebhookUrl")}
+            >
+              <Input
+                type="url"
+                value={config.notifications.leadWebhookUrl ?? ""}
+                disabled={disabled}
+                placeholder={t("settings.notifications.leadWebhookPlaceholder")}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  updateConfig((draft) => {
+                    draft.notifications.leadWebhookUrl = value;
+                  });
+                }}
+              />
+            </FormField>
 
-          <div className="field">
-            <label className="label" htmlFor="config-alert-webhook">
-              {t("settings.notifications.alertWebhook")}
-            </label>
-            <input
-              id="config-alert-webhook"
-              className="input"
-              type="url"
-              value={config.notifications.alertWebhookUrl ?? ""}
-              disabled={disabled}
-              placeholder={t("settings.notifications.alertWebhookPlaceholder")}
-              aria-invalid={errorFor("notifications.alertWebhookUrl") ? true : undefined}
-              aria-describedby={
-                errorFor("notifications.alertWebhookUrl") ? "err-alert-webhook" : undefined
-              }
-              onChange={(event) => {
-                const value = event.target.value;
-                updateConfig((draft) => {
-                  draft.notifications.alertWebhookUrl = value;
-                });
-              }}
-            />
-            <FieldError
-              id="err-alert-webhook"
-              message={errorFor("notifications.alertWebhookUrl")}
-            />
-          </div>
-          </fieldset>
+            <FormField
+              label={t("settings.notifications.alertWebhook")}
+              error={errorFor("notifications.alertWebhookUrl")}
+            >
+              <Input
+                type="url"
+                value={config.notifications.alertWebhookUrl ?? ""}
+                disabled={disabled}
+                placeholder={t("settings.notifications.alertWebhookPlaceholder")}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  updateConfig((draft) => {
+                    draft.notifications.alertWebhookUrl = value;
+                  });
+                }}
+              />
+            </FormField>
+          </SectionFieldset>
         </div>
       ),
     },
@@ -830,15 +869,17 @@ export function SettingsScreen() {
         </HelpTip>
       ),
       content: (
-        <div className="stack">
-          <p className="meta flush">{t("settings.advanced.help")}</p>
-          <div className="field">
-            <label className="label" htmlFor="config-json">
+        <div className="grid gap-4">
+          <p className="text-xs text-muted-foreground">
+            {t("settings.advanced.help")}
+          </p>
+          <div className="grid gap-1.5">
+            <Label htmlFor="config-json">
               {t("settings.advanced.label")}
-            </label>
-            <textarea
+            </Label>
+            <Textarea
               id="config-json"
-              className="textarea config-textarea"
+              className="min-h-56 font-mono"
               value={jsonText}
               spellCheck={false}
               disabled={pending !== null}
@@ -847,21 +888,27 @@ export function SettingsScreen() {
               onChange={(event) => changeJson(event.target.value)}
             />
             {jsonError ? (
-              <p id="config-json-error" className="error-text" role="alert">
+              <p
+                id="config-json-error"
+                className="text-xs text-destructive"
+                role="alert"
+              >
                 {jsonError}
               </p>
             ) : null}
           </div>
           {jsonError ? (
-            <div className="row">
-              <button
+            <div className="flex flex-wrap gap-2">
+              <Button
                 type="button"
-                className="btn btn-secondary"
+                variant="secondary"
+                size="sm"
+                className="w-fit"
                 disabled={pending !== null}
                 onClick={discardJson}
               >
                 {t("settings.advanced.discardJson")}
-              </button>
+              </Button>
             </div>
           ) : null}
         </div>
@@ -894,60 +941,80 @@ export function SettingsScreen() {
       headerAside={
         config ? (
           <>
-          <p className="config-status flush" aria-live="polite">
-            {settings?.publishedVersion ? (
-              <span className="badge badge-published">
-                {t("settings.status.publishedVersion", {
-                  version: settings.publishedVersion,
-                })}
-              </span>
-            ) : (
-              <span className="badge">{t("settings.status.unpublished")}</span>
-            )}
-            {settings?.draftVersion ? (
-              <span className="badge badge-draft">
-                {t("settings.status.draftVersion", {
-                  version: settings.draftVersion,
-                })}
-              </span>
-            ) : null}
-            {dirty ? (
-              <span className="badge badge-draft">{t("settings.status.unsaved")}</span>
-            ) : null}
-          </p>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={disabled}
-            onClick={() => {
-              void save(true);
-            }}
-          >
-            {pending === "publish"
-              ? t("settings.actions.publishing")
-              : t("settings.actions.publish")}
-          </button>
+            <div
+              className="flex flex-wrap items-center gap-2"
+              aria-live="polite"
+            >
+              {settings?.publishedVersion ? (
+                <Badge variant="successSoft" className="rounded-md">
+                  {t("settings.status.publishedVersion", {
+                    version: settings.publishedVersion,
+                  })}
+                </Badge>
+              ) : (
+                <Badge variant="secondarySoft" className="rounded-md">
+                  {t("settings.status.unpublished")}
+                </Badge>
+              )}
+              {settings?.draftVersion ? (
+                <Badge variant="warningSoft" className="rounded-md">
+                  {t("settings.status.draftVersion", {
+                    version: settings.draftVersion,
+                  })}
+                </Badge>
+              ) : null}
+              {dirty ? (
+                <Badge variant="warningSoft" className="rounded-md">
+                  {t("settings.status.unsaved")}
+                </Badge>
+              ) : null}
+            </div>
+            <Button
+              type="button"
+              disabled={disabled}
+              loading={pending === "publish"}
+              onClick={() => {
+                void save(true);
+              }}
+            >
+              {pending === "publish"
+                ? t("settings.actions.publishing")
+                : t("settings.actions.publish")}
+            </Button>
           </>
         ) : undefined
       }
       feedback={
         <>
           {!config && loading && !error ? (
-            <LoadingState label={t("settings.loading")} variant="block" />
+            <SettingsLoading label={t("settings.loading")} block />
           ) : null}
           {!config && !loading && !error ? (
-            <EmptyState description={t("settings.empty")} />
+            <SettingsEmptyState description={t("settings.empty")} />
           ) : null}
-          {error ? <ErrorState message={error} onRetry={!config ? retrySettings : undefined} /> : null}
-          {jsonError ? <ErrorState message={t("settings.jsonErrorBanner")} /> : null}
-          <FormErrorSummary
-            ref={errorSummaryRef}
+          {error ? (
+            <SettingsErrorState
+              message={error}
+              onRetry={!config ? retrySettings : undefined}
+            />
+          ) : null}
+          {jsonError ? (
+            <SettingsErrorState message={t("settings.jsonErrorBanner")} />
+          ) : null}
+          <SettingsErrorSummary
+            innerRef={errorSummaryRef}
             issues={issues}
             title={t("settings.issues.title")}
             ariaLabel={t("settings.issues.aria")}
             formatIssue={(issue) => issueLabel(issue, t)}
           />
-          {notice ? <InlineNotice tone="success">{notice}</InlineNotice> : null}
+          {notice ? (
+            <Alert variant="success">
+              <AlertDescription className="text-foreground">
+                {notice}
+              </AlertDescription>
+            </Alert>
+          ) : null}
         </>
       }
     />
