@@ -51,7 +51,7 @@
     so counts/empty states update. (Document response remains compatible plus
     maybe `disposition` omitted; no client breaking change.)
   - `PATCH /api/knowledge-gaps/disposition` (authenticated tenant user) body
-    `{ normalizedQuestion: string (1..500), locale: "es"|"en"|null,
+    `{ normalizedQuestion: string (trimmed/normalized, no arbitrary length cap so stored identities remain actionable), locale: "es"|"en"|null,
     disposition: "resolved"|"dismissed"|"linked", knowledgeItemId?: uuid }`:
     - validate schema/zod; normalize/trim question server-side using same
       normalizer (or require exact normalized string from GET, still normalize for

@@ -94,7 +94,7 @@ const knowledgeGapsQuerySchema = z.object({
 });
 
 const knowledgeGapDispositionSchema = z.object({
-  normalizedQuestion: z.string().trim().min(1).max(500),
+  normalizedQuestion: z.string().trim().min(1),
   locale: z.preprocess(
     (value) => (value === "" ? null : value),
     z.enum(["es", "en"]).nullable(),
@@ -1502,6 +1502,7 @@ export function registerApiRoutes(
                 resolvedAt: now,
                 updatedAt: now,
               },
+              setWhere: sql`excluded.resolved_at >= ${knowledgeGapDispositions.resolvedAt}`,
             });
           await writeAudit(tx, {
             tenantId: auth.tenantId,

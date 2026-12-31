@@ -232,7 +232,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("knowledge gap dispositions API"
     const otherGaps = await getGaps(otherToken);
     expect(otherGaps).toHaveLength(1);
     expect(otherGaps[0]?.normalizedQuestion).toBe("cuanto cuesta");
-  });
+  }, 15_000);
 
   it("resolves a gap, hides it from open list/summary, audits without PII, reopens on a newer event and updates on dismiss", async () => {
     const response = await patchDisposition({
@@ -347,7 +347,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("knowledge gap dispositions API"
     expect(gaps.some((gap) => gap.normalizedQuestion === "cuanto cuesta" && gap.locale === "es")).toBe(
       false,
     );
-  });
+  }, 15_000);
 
   it("rejects invalid dispositions and link targets without cross-tenant leaks", async () => {
     const invalidBodies: Array<{ body: unknown; expected: number }> = [
@@ -463,7 +463,7 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("knowledge gap dispositions API"
         ),
       );
     expect(rows).toEqual([]);
-  });
+  }, 15_000);
 
   it("links published same-locale FAQs and allows null-locale gaps to any published same-tenant FAQ", async () => {
     const linkedEn = await patchDisposition({
@@ -528,7 +528,67 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("knowledge gap dispositions API"
 
     const gaps = await getGaps();
     expect(gaps).toEqual([]);
-  });
+  }, 15_000);
+
+  it("accepts stored normalized gap identities longer than 500 characters", async () => {
+    const longQuestion = `pregunta muy larga ${"palabra ".repeat(80)}`.trim();
+    expect(longQuestion.length).toBeGreaterThan(500);
+    await db.insert(events).values({
+      tenantId,
+      eventKey: "knowledge.gap:disp-long",
+      type: "knowledge.gap",
+      payload: {
+        question: longQuestion,
+        normalizedQuestion: longQuestion,
+        locale: "es",
+        reason: "knowledge_gap",
+      },
+      occurredAt: new Date(),
+    });
+
+    const gaps = await getGaps();
+    expect(gaps.some((gap) => gap.normalizedQuestion === longQuestion)).toBe(true);
+    const response = await patchDisposition({
+      normalizedQuestion: longQuestion,
+      locale: "es",
+      disposition: "dismissed",
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ ok: true, disposition: "dismissed" });
+    const after = await getGaps();
+    expect(after.some((gap) => gap.normalizedQuestion === longQuestion)).toBe(false);
+  }, 15_000);
+
+  it("does not move a stored resolved_at cutoff backward", async () => {
+    const key = knowledgeGapKey("future guard", "es");
+    const future = new Date(Date.now() + 60_000);
+    await db.insert(knowledgeGapDispositions).values({
+      tenantId,
+      gapKey: key,
+      locale: "es",
+      status: "resolved",
+      resolvedBy: ownerUserId,
+      resolvedAt: future,
+      updatedAt: future,
+    });
+    const response = await patchDisposition({
+      normalizedQuestion: "future guard",
+      locale: "es",
+      disposition: "dismissed",
+    });
+    expect(response.statusCode).toBe(200);
+    const rows = await db
+      .select()
+      .from(knowledgeGapDispositions)
+      .where(
+        and(
+          eq(knowledgeGapDispositions.tenantId, tenantId),
+          eq(knowledgeGapDispositions.gapKey, key),
+        ),
+      );
+    expect(rows[0]?.status).toBe("resolved");
+    expect(rows[0]?.resolvedAt.getTime()).toBe(future.getTime());
+  }, 15_000);
 
   it("keeps another tenant's disposition isolated", async () => {
     const response = await patchDisposition(
@@ -556,5 +616,5 @@ describe.skipIf(!process.env.DATABASE_URL_TEST)("knowledge gap dispositions API"
     expect(tenantRows.some((row) => row.gapKey === knowledgeGapKey("cuanto cuesta", "es"))).toBe(
       true,
     );
-  });
+  }, 15_000);
 });

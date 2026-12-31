@@ -31,3 +31,18 @@ findings. Implementation may start only after contract approval.
   cutoff and audit count; no raw question text in dispositions or audit details.
 
 No further findings.
+
+
+## Round 4 — CodeRabbit review fixes
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | PATCH capped normalizedQuestion at 500 chars while producer stores full messages, making long stored gaps unactionable. | **Fixed:** removed arbitrary max; server still normalizes/trims and rejects empty; integration test lists and dismisses >500-char stored gap. |
+| 2 | Concurrent dispositions could move `resolved_at` backward because conflict update wrote captured now unconditionally. | **Fixed:** conflict update `setWhere excluded.resolved_at >= existing resolved_at`; integration test verifies a future stored cutoff is not overwritten. |
+| 3 | Successful action for one gap unconditionally closed another gap's open dialog. | **Fixed:** removed success-path dialog cleanup; confirmation handlers own closing their dialog. |
+| 4 | Pending action completion called stale captured `loadGaps`, potentially showing old period results. | **Fixed:** success refreshes through `loadGapsRef` updated to current loader/period. |
+| 5 | Disposition guard disabled existing “Usar como pregunta” for punctuation-only normalized questions with usable sample text. | **Fixed:** preserved existing condition (`!question || pending`) for “Usar como pregunta”; disposition actions retain nonempty normalized-question guard. |
+| 6 | Confirmed dismiss/link moved focus to disabled trigger, dropping focus to body. | **Fixed:** close-focus helper uses trigger if still enabled, otherwise focuses an enabled control in the gap panel. |
+| 7 | Session-guard E2E could capture tenant-2 as initial session. | **Fixed:** test waits for shell/session bootstrap before switching mocked tenant (`cf98d20`). |
+
+No further findings.

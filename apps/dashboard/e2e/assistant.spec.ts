@@ -2117,7 +2117,12 @@ test("knowledge gaps link to published same-locale FAQs and null-locale gaps to 
 test("knowledge gap actions honor session guard", async ({ page }) => {
   const state = initialState();
   await mockApi(page, state);
+  const initialMe = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/backend/me") && response.ok(),
+  );
   await page.goto("/knowledge?view=gaps");
+  await initialMe;
   await expect(
     page.getByRole("button", { name: /Resolver pregunta sin respuesta/ }),
   ).toBeVisible();

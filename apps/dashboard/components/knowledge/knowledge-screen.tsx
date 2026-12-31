@@ -343,6 +343,11 @@ export function KnowledgeScreen() {
       });
   }, [gapDays]);
 
+  const loadGapsRef = useRef(loadGaps);
+  useEffect(() => {
+    loadGapsRef.current = loadGaps;
+  }, [loadGaps]);
+
   useEffect(() => {
     loadItems();
   }, [loadItems]);
@@ -660,6 +665,24 @@ export function KnowledgeScreen() {
     );
   }
 
+  function focusGapControlAfterDialog(preferredId: string | null) {
+    const preferred = preferredId
+      ? document.getElementById(preferredId)
+      : null;
+    if (
+      preferred instanceof HTMLElement &&
+      !preferred.matches(":disabled, [aria-disabled='true']")
+    ) {
+      preferred.focus();
+      return;
+    }
+    const panel = document.getElementById("knowledge-panel-gaps");
+    const fallback = panel?.querySelector<HTMLElement>(
+      'button:not([disabled]), [role="combobox"]:not([disabled]), input:not([disabled]), select:not([disabled])',
+    );
+    fallback?.focus();
+  }
+
   function publishedItemsForGap(gap: KnowledgeGap): KnowledgeItem[] {
     const locale =
       gap.locale === "es" || gap.locale === "en" ? gap.locale : null;
@@ -706,10 +729,7 @@ export function KnowledgeScreen() {
               : "knowledge.gaps.notice.linked",
         ),
       );
-      setDismissGap(null);
-      setLinkGap(null);
-      setLinkGapItemId(null);
-      loadGaps();
+      loadGapsRef.current();
     } catch {
       if (!mountedRef.current) return;
       setGapActionError(t("knowledge.gaps.actionError"));
@@ -1548,7 +1568,7 @@ export function KnowledgeScreen() {
                               type="button"
                               variant="secondary"
                               size="sm"
-                              disabled={!question || pending || actionDisabled}
+                              disabled={!question || pending}
                               onClick={() => applyGapAsQuestion(gap)}
                             >
                               {t("knowledge.gaps.useAsQuestion")}
@@ -1621,9 +1641,7 @@ export function KnowledgeScreen() {
         <AlertDialogContent
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            if (dismissReturnFocusId) {
-              document.getElementById(dismissReturnFocusId)?.focus();
-            }
+            focusGapControlAfterDialog(dismissReturnFocusId);
           }}
         >
           <AlertDialogHeader>
@@ -1664,9 +1682,7 @@ export function KnowledgeScreen() {
           className="max-h-[85svh] overflow-y-auto"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            if (linkReturnFocusId) {
-              document.getElementById(linkReturnFocusId)?.focus();
-            }
+            focusGapControlAfterDialog(linkReturnFocusId);
           }}
         >
           <AlertDialogHeader>
