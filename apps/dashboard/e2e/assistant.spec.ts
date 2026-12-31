@@ -2118,6 +2118,12 @@ test("knowledge gap actions honor session guard", async ({ page }) => {
   const state = initialState();
   await mockApi(page, state);
   await page.goto("/knowledge?view=gaps");
+  await expect(
+    page.getByRole("button", { name: /Resolver pregunta sin respuesta/ }),
+  ).toBeVisible();
+  await expect(
+    page.locator('[data-slot="sidebar"]').getByText("Casa Prueba"),
+  ).toBeVisible();
 
   state.meTenantId = "tenant-2";
   await page
