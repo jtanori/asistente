@@ -6,6 +6,11 @@ import { useTenantTimezone } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
 import { EmptyState, ErrorState, InlineNotice, LoadingState } from "@/components/ui";
 import { PageLayout } from "@/components/acme/page";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { SelectField } from "@/components/ui/select-field";
+import { cn } from "@/lib/utils";
 import { ApiError, api, messageFromBody } from "@/lib/api";
 import { formatDateTime, formatNumber, intentLabel, LEAD_STATUS_OPTIONS } from "@/lib/format";
 import { formatLeadPayload, inboxHref } from "@/lib/inbox";
@@ -229,30 +234,41 @@ export function LeadsScreen() {
       title={t("clients.title")}
       description={leadsDescription}
       actions={
-        <div className="flex items-center gap-1" role="tablist" aria-label={t("clients.viewsAria")}>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={viewMode === "list"}
-            className={`chip${viewMode === "list" ? " active" : ""}`}
-            onClick={() => setViewMode("list")}
-          >
-            {t("clients.view.list")}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={viewMode === "board"}
-            className={`chip${viewMode === "board" ? " active" : ""}`}
-            onClick={() => setViewMode("board")}
-          >
-            {t("clients.view.board")}
-          </button>
+        <div
+          className="flex items-center gap-1"
+          role="tablist"
+          aria-label={t("clients.viewsAria")}
+        >
+          {(
+            [
+              { id: "list", label: t("clients.view.list") },
+              { id: "board", label: t("clients.view.board") },
+            ] as const
+          ).map((tab) => {
+            const active = viewMode === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className={cn(
+                  "inline-flex items-center rounded-md px-3 py-1.5 text-sm transition-colors motion-reduce:transition-none",
+                  active
+                    ? "bg-background font-medium text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+                onClick={() => setViewMode(tab.id)}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
       }
       contentClassName="gap-4"
     >
-    <section className="clients-view" aria-label={t("clients.aria")}>
+    <section className="grid min-w-0 gap-4" aria-label={t("clients.aria")}>
       {actionError ? <InlineNotice tone="error">{actionError}</InlineNotice> : null}
       {notice ? <InlineNotice tone="success">{notice}</InlineNotice> : null}
 
@@ -265,29 +281,45 @@ export function LeadsScreen() {
       ) : null}
 
       {displayLeads && displayLeads.length > 0 && viewMode === "board" ? (
-        <div className="clients-board" role="tabpanel" aria-label={t("clients.view.board")}>
+        <div
+          className="grid gap-3 md:grid-cols-2 xl:grid-cols-4"
+          role="tabpanel"
+          aria-label={t("clients.view.board")}
+        >
           {LEAD_STATUS_OPTIONS.map((option) => {
             const column = displayLeads.filter((lead) => lead.status === option.value);
             return (
-              <section className="client-column" key={option.value} aria-label={t(option.labelKey)}>
-                <h2 className="section-title flush">
+              <section
+                className="grid content-start gap-2 rounded-xl border border-border bg-background/60 p-3"
+                key={option.value}
+                aria-label={t(option.labelKey)}
+              >
+                <h2 className="text-sm font-semibold">
                   {t(option.labelKey)} · {formatNumber(column.length, locale)}
                 </h2>
-                <ul className="clients-list">
+                <ul className="grid gap-2">
                   {column.map((lead) => (
-                    <li className="client-card" key={lead.id}>
-                      <strong>{leadName(lead, t)}</strong>
-                      <span className="meta">
+                    <li
+                      className="grid gap-1 rounded-lg border border-border bg-card p-2"
+                      key={lead.id}
+                    >
+                      <strong className="break-words text-sm">
+                        {leadName(lead, t)}
+                      </strong>
+                      <span className="text-xs text-muted-foreground">
                         {lead.reservation?.date ?? String(lead.payload.date ?? "—")}
-                        {lead.reservation?.time ?? (lead.payload.time ? ` ${String(lead.payload.time)}` : "")}
+                        {lead.reservation?.time ??
+                          (lead.payload.time ? ` ${String(lead.payload.time)}` : "")}
                       </span>
-                      <button
+                      <Button
                         type="button"
-                        className="btn-link"
+                        variant="link"
+                        size="sm"
+                        className="h-auto w-fit p-0"
                         onClick={() => setSelectedLeadId(lead.id)}
                       >
                         {t("clients.viewDetail")}
-                      </button>
+                      </Button>
                     </li>
                   ))}
                 </ul>
@@ -298,12 +330,15 @@ export function LeadsScreen() {
       ) : null}
 
       {displayLeads && displayLeads.length > 0 && viewMode === "list" ? (
-        <div className="clients-layout" data-has-detail={selectedLead ? "true" : "false"}>
-          <div className="clients-list-column">
+        <div
+          className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]"
+          data-has-detail={selectedLead ? "true" : "false"}
+        >
+          <div className="grid min-w-0 gap-4">
           {displayLeads.some(isComplete) ? (
-            <section aria-label={t("clients.completeRequests")}>
-              <h2 className="section-title flush">{t("clients.completeRequests")}</h2>
-              <ul className="clients-list">
+            <section className="grid gap-2" aria-label={t("clients.completeRequests")}>
+              <h2 className="text-sm font-semibold">{t("clients.completeRequests")}</h2>
+              <ul className="grid gap-2">
             {displayLeads.filter(isComplete).map((lead) => {
               const name = leadName(lead, t);
               const hasConversation = Boolean(matchingConversation(lead));
@@ -311,12 +346,19 @@ export function LeadsScreen() {
                 typeof lead.payload.intent === "string"
                   ? intentLabel(lead.payload.intent, t)
                   : t("clients.defaultIntent");
+              const statusLabel = t("clients.statusAria", { name });
+              const statusId = `client-status-${lead.id}`;
               return (
-                <li className="client-card" key={lead.id}>
-                  <div className="client-card-main">
-                    <button
+                <li
+                  className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-border bg-background/60 p-3"
+                  key={lead.id}
+                >
+                  <div className="grid min-w-0 gap-1">
+                    <Button
                       type="button"
-                      className="btn-link client-open"
+                      variant="link"
+                      size="sm"
+                      className="h-auto w-fit justify-start p-0 text-sm font-medium"
                       aria-label={
                         hasConversation
                           ? t("clients.openConversationAria", { name })
@@ -325,35 +367,38 @@ export function LeadsScreen() {
                       onClick={() => openLead(lead)}
                     >
                       {name}
-                    </button>
-                    <span className="meta">{lead.phone}</span>
-                    <span className="meta">
+                    </Button>
+                    <span className="text-xs text-muted-foreground">{lead.phone}</span>
+                    <span className="text-xs text-muted-foreground">
                       {formatDateTime(lead.createdAt, tenantTimezone, locale)} · {intent}
                     </span>
                   </div>
-                  <select
-                    className="select select-status"
-                    aria-label={t("clients.statusAria", { name })}
-                    value={lead.status}
-                    disabled={pendingLeadId !== null}
-                    onChange={(event) => changeStatus(lead.id, event.target.value)}
-                  >
-                    {LEAD_STATUS_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {t(option.labelKey)}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="grid gap-1">
+                    <Label htmlFor={statusId} className="sr-only">
+                      {statusLabel}
+                    </Label>
+                    <SelectField
+                      id={statusId}
+                      className="h-8 w-auto min-w-32"
+                      value={lead.status}
+                      disabled={pendingLeadId !== null}
+                      options={LEAD_STATUS_OPTIONS.map((option) => ({
+                        value: option.value,
+                        label: t(option.labelKey),
+                      }))}
+                      onValueChange={(value) => changeStatus(lead.id, value)}
+                    />
+                  </div>
                 </li>
               );
             })}
-          </ul>
+              </ul>
             </section>
           ) : null}
           {displayLeads.some((lead) => !isComplete(lead)) ? (
-            <section aria-label={t("clients.incompleteRequests")}>
-              <h2 className="section-title flush">{t("clients.incompleteRequests")}</h2>
-              <ul className="clients-list clients-list-incomplete">
+            <section className="grid gap-2" aria-label={t("clients.incompleteRequests")}>
+              <h2 className="text-sm font-semibold">{t("clients.incompleteRequests")}</h2>
+              <ul className="grid gap-2">
                 {displayLeads.filter((lead) => !isComplete(lead)).map((lead) => {
                   const name = leadName(lead, t);
                   const hasConversation = Boolean(matchingConversation(lead));
@@ -361,12 +406,19 @@ export function LeadsScreen() {
                     typeof lead.payload.intent === "string"
                       ? intentLabel(lead.payload.intent, t)
                       : t("clients.defaultIntent");
+                  const statusLabel = t("clients.statusAria", { name });
+                  const statusId = `client-status-${lead.id}`;
                   return (
-                    <li className="client-card" key={lead.id}>
-                      <div className="client-card-main">
-                        <button
+                    <li
+                      className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-border bg-background/60 p-3"
+                      key={lead.id}
+                    >
+                      <div className="grid min-w-0 gap-1">
+                        <Button
                           type="button"
-                          className="btn-link client-open"
+                          variant="link"
+                          size="sm"
+                          className="h-auto w-fit justify-start p-0 text-sm font-medium"
                           aria-label={
                             hasConversation
                               ? t("clients.openConversationAria", { name })
@@ -375,26 +427,29 @@ export function LeadsScreen() {
                           onClick={() => openLead(lead)}
                         >
                           {name}
-                        </button>
-                        <span className="meta">{lead.phone}</span>
-                        <span className="meta">
-                          {formatDateTime(lead.createdAt, tenantTimezone, locale)} · {intent} ·{" "}
-                          {t("clients.incompleteBadge")}
+                        </Button>
+                        <span className="text-xs text-muted-foreground">{lead.phone}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {formatDateTime(lead.createdAt, tenantTimezone, locale)} · {intent}{" "}
+                          · {t("clients.incompleteBadge")}
                         </span>
                       </div>
-                      <select
-                        className="select select-status"
-                        aria-label={t("clients.statusAria", { name })}
-                        value={lead.status}
-                        disabled={pendingLeadId !== null}
-                        onChange={(event) => changeStatus(lead.id, event.target.value)}
-                      >
-                        {LEAD_STATUS_OPTIONS.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {t(option.labelKey)}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="grid gap-1">
+                        <Label htmlFor={statusId} className="sr-only">
+                          {statusLabel}
+                        </Label>
+                        <SelectField
+                          id={statusId}
+                          className="h-8 w-auto min-w-32"
+                          value={lead.status}
+                          disabled={pendingLeadId !== null}
+                          options={LEAD_STATUS_OPTIONS.map((option) => ({
+                            value: option.value,
+                            label: t(option.labelKey),
+                          }))}
+                          onValueChange={(value) => changeStatus(lead.id, value)}
+                        />
+                      </div>
                     </li>
                   );
                 })}
@@ -403,80 +458,171 @@ export function LeadsScreen() {
           ) : null}
           </div>
 
-          <aside className="client-detail" aria-label={t("clients.detailAria")}>
+          <aside
+            className="grid content-start gap-3 rounded-xl border border-border bg-card p-4"
+            aria-label={t("clients.detailAria")}
+          >
             {selectedLead ? (
-              <div className="stack">
-                <button
+              <div className="grid gap-3">
+                <Button
                   type="button"
-                  className="btn-link"
+                  variant="link"
+                  size="sm"
+                  className="h-auto w-fit p-0"
                   onClick={() => setSelectedLeadId(null)}
                 >
                   {t("clients.back")}
-                </button>
-                <div>
-                  <h2 className="section-title flush">{leadName(selectedLead, t)}</h2>
-                  <p className="meta mt-4">{selectedLead.phone}</p>
+                </Button>
+                <div className="grid gap-1">
+                  <h2 className="text-base font-semibold">
+                    {leadName(selectedLead, t)}
+                  </h2>
+                  <p className="text-xs text-muted-foreground">{selectedLead.phone}</p>
                 </div>
-                <div className="field">
-                  <label className="label" htmlFor="client-detail-status">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="client-detail-status">
                     {t("context.statusAria")}
-                  </label>
-                  <select
+                  </Label>
+                  <SelectField
                     id="client-detail-status"
-                    className="select select-status"
+                    className="w-full"
                     value={selectedLead.status}
                     disabled={pendingLeadId !== null}
-                    onChange={(event) => changeStatus(selectedLead.id, event.target.value)}
-                  >
-                    {LEAD_STATUS_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {t(option.labelKey)}
-                      </option>
-                    ))}
-                  </select>
+                    options={LEAD_STATUS_OPTIONS.map((option) => ({
+                      value: option.value,
+                      label: t(option.labelKey),
+                    }))}
+                    onValueChange={(value) =>
+                      changeStatus(selectedLead.id, value)
+                    }
+                  />
                 </div>
-                <dl className="context-facts context-facts-compact">
+                <dl className="grid gap-1 text-sm">
                   {formatLeadPayload(selectedLead.payload, t).map((field) => (
                     <div key={field.label}>
-                      <dt>{field.label}</dt>
+                      <dt className="text-xs text-muted-foreground">{field.label}</dt>
                       <dd>{field.value}</dd>
                     </div>
                   ))}
                 </dl>
                 {selectedLead.reservation ? (
-                  <section className="stack" aria-label={t("clients.reservation.title")}>
-                    <h3 className="context-title">{t("clients.reservation.title")}</h3>
-                    <dl className="context-facts context-facts-compact">
-                      <div><dt>{t("clients.reservation.date")}</dt><dd>{selectedLead.reservation.date ?? "—"}</dd></div>
-                      <div><dt>{t("clients.reservation.time")}</dt><dd>{selectedLead.reservation.time ?? "—"}</dd></div>
-                      <div><dt>{t("clients.reservation.partySize")}</dt><dd>{selectedLead.reservation.partySize ?? "—"}</dd></div>
-                      {selectedLead.reservation.area ? <div><dt>{t("clients.reservation.area")}</dt><dd>{selectedLead.reservation.area}</dd></div> : null}
-                      {selectedLead.reservation.notes ? <div><dt>{t("clients.reservation.notes")}</dt><dd>{selectedLead.reservation.notes}</dd></div> : null}
-                      {selectedLead.reservation.proposedTime ? <div><dt>{t("clients.reservation.proposedTime")}</dt><dd>{selectedLead.reservation.proposedTime}</dd></div> : null}
+                  <section
+                    className="grid gap-3 rounded-xl border border-border bg-background/60 p-3"
+                    aria-label={t("clients.reservation.title")}
+                  >
+                    <h3 className="text-sm font-semibold">
+                      {t("clients.reservation.title")}
+                    </h3>
+                    <dl className="grid gap-1 text-sm">
+                      <div>
+                        <dt className="text-xs text-muted-foreground">
+                          {t("clients.reservation.date")}
+                        </dt>
+                        <dd>{selectedLead.reservation.date ?? "—"}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">
+                          {t("clients.reservation.time")}
+                        </dt>
+                        <dd>{selectedLead.reservation.time ?? "—"}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">
+                          {t("clients.reservation.partySize")}
+                        </dt>
+                        <dd>{selectedLead.reservation.partySize ?? "—"}</dd>
+                      </div>
+                      {selectedLead.reservation.area ? (
+                        <div>
+                          <dt className="text-xs text-muted-foreground">
+                            {t("clients.reservation.area")}
+                          </dt>
+                          <dd>{selectedLead.reservation.area}</dd>
+                        </div>
+                      ) : null}
+                      {selectedLead.reservation.notes ? (
+                        <div>
+                          <dt className="text-xs text-muted-foreground">
+                            {t("clients.reservation.notes")}
+                          </dt>
+                          <dd>{selectedLead.reservation.notes}</dd>
+                        </div>
+                      ) : null}
+                      {selectedLead.reservation.proposedTime ? (
+                        <div>
+                          <dt className="text-xs text-muted-foreground">
+                            {t("clients.reservation.proposedTime")}
+                          </dt>
+                          <dd>{selectedLead.reservation.proposedTime}</dd>
+                        </div>
+                      ) : null}
                     </dl>
-                    <div className="row action-row">
-                      <button type="button" className="btn btn-primary" disabled={pendingLeadId !== null} onClick={() => void performAction(selectedLead.id, "confirm")}>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={pendingLeadId !== null}
+                        onClick={() => void performAction(selectedLead.id, "confirm")}
+                      >
                         {t("clients.action.confirm")}
-                      </button>
-                      <button type="button" className="btn btn-secondary" disabled={pendingLeadId !== null} onClick={() => { setProposeLeadId(selectedLead.id); setProposedTime(""); }}>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={pendingLeadId !== null}
+                        onClick={() => {
+                          setProposeLeadId(selectedLead.id);
+                          setProposedTime("");
+                        }}
+                      >
                         {t("clients.action.proposeTime")}
-                      </button>
-                      <button type="button" className="btn-link" disabled={pendingLeadId !== null} onClick={() => void performAction(selectedLead.id, "decline")}>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        className="h-auto p-0"
+                        disabled={pendingLeadId !== null}
+                        onClick={() => void performAction(selectedLead.id, "decline")}
+                      >
                         {t("clients.action.decline")}
-                      </button>
+                      </Button>
                     </div>
                     {proposeLeadId === selectedLead.id ? (
-                      <div className="row">
-                        <label className="label" htmlFor="proposed-time">{t("clients.reservation.proposedTime")}</label>
-                        <input id="proposed-time" className="input" type="time" value={proposedTime} onChange={(event) => setProposedTime(event.target.value)} />
-                        <button type="button" className="btn btn-primary" disabled={!proposedTime || pendingLeadId !== null} onClick={() => void performAction(selectedLead.id, "propose_time", proposedTime)}>
+                      <div className="flex flex-wrap items-end gap-2">
+                        <div className="grid gap-1.5">
+                          <Label htmlFor="proposed-time">
+                            {t("clients.reservation.proposedTime")}
+                          </Label>
+                          <Input
+                            id="proposed-time"
+                            type="time"
+                            value={proposedTime}
+                            onChange={(event) => setProposedTime(event.target.value)}
+                          />
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={!proposedTime || pendingLeadId !== null}
+                          onClick={() =>
+                            void performAction(
+                              selectedLead.id,
+                              "propose_time",
+                              proposedTime,
+                            )
+                          }
+                        >
                           {t("clients.action.sendProposal")}
-                        </button>
+                        </Button>
                       </div>
                     ) : null}
                     {selectedLead.statusHistory?.length ? (
-                      <p className="meta flush">
-                        {t("clients.history.count", { count: selectedLead.statusHistory.length })}
+                      <p className="text-xs text-muted-foreground">
+                        {t("clients.history.count", {
+                          count: selectedLead.statusHistory.length,
+                        })}
                       </p>
                     ) : null}
                   </section>
@@ -489,19 +635,23 @@ export function LeadsScreen() {
                 ) : conversations === null ? (
                   <LoadingState label={t("inbox.list.loading")} />
                 ) : !matchingConversation(selectedLead) ? (
-                  <p className="muted flush">{t("clients.noConversation")}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {t("clients.noConversation")}
+                  </p>
                 ) : (
-                  <button
+                  <Button
                     type="button"
-                    className="btn btn-primary"
+                    className="w-fit"
                     onClick={() => openLead(selectedLead)}
                   >
                     {t("clients.openConversation")}
-                  </button>
+                  </Button>
                 )}
               </div>
             ) : (
-              <p className="empty flush">{t("clients.selectPrompt")}</p>
+              <p className="text-sm text-muted-foreground">
+                {t("clients.selectPrompt")}
+              </p>
             )}
           </aside>
         </div>

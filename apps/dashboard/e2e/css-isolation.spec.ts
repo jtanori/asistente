@@ -299,9 +299,7 @@ test("settings legal route loads ACME theme without legacy globals", async ({
   );
 });
 
-test("legacy app to change-password navigation swaps to ACME layout cleanly", async ({
-  page,
-}) => {
+test("leads route loads ACME theme without legacy globals", async ({ page }) => {
   await page.context().addCookies([
     { name: "ab_token", value: "e2e-session", url: BASE_URL },
   ]);
@@ -329,20 +327,9 @@ test("legacy app to change-password navigation swaps to ACME layout cleanly", as
   });
 
   await page.goto("/leads");
-  await expect(page.getByRole("button", { name: "Cuenta" })).toBeVisible();
-  const legacyTokens = await routeTokens(page);
-  expect(legacyTokens.acmeCanvas).toBe("#f7f8f4");
-  expect(legacyTokens.legacyAccent).toBe("#c8103e");
-
-  await page.getByRole("button", { name: "Cuenta" }).click();
-  await page.getByRole("menuitem", { name: "Ajustes" }).click();
-  await expect(page).toHaveURL(`${BASE_URL}/settings#cuenta`);
-  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
-  await page.getByRole("link", { name: "Cambiar contraseña" }).click();
-  await expect(page).toHaveURL(`${BASE_URL}/cambiar-password?email=owner%40demo.local`);
-  await expect(page.getByRole("heading", { name: "Cambiar contraseña" })).toBeVisible();
-  const acmeTokens = await routeTokens(page);
-  expect(acmeTokens.acmeCanvas).toBe("#f7f8f4");
-  expect(acmeTokens.legacyAccent).toBe("");
-  expect(acmeTokens.bodyFont).toContain("Plus Jakarta Sans");
+  await expect(page.getByRole("heading", { name: "Clientes" })).toBeVisible();
+  const tokens = await routeTokens(page);
+  expect(tokens.acmeCanvas).toBe("#f7f8f4");
+  expect(tokens.legacyAccent).toBe("");
+  expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
 });

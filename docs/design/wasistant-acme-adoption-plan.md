@@ -37,16 +37,12 @@
 > **CSS/layout isolation update (2026-12-27, issue #160):** the dashboard now
 > uses two top-level route-group root layouts (no `app/layout.tsx`):
 > `app/(acme)/layout.tsx` owns `app/acme.css` → canonical `@ab/ui/theme.css`
-> (currently `/login`, `/cambiar-password`, and the focused `/onboarding`
-> flow), and `app/(legacy)/layout.tsx` owns legacy `app/globals.css` for the remaining
-> `(legacy)/(app)` routes. Navigation between root
-> layouts is a full document transition, so route CSS cannot leak across
-> migrated/legacy boundaries. **Legacy removal sequence:** each page issue
-> moves its route into `(acme)` and removes its legacy page; after operator
-> pages (#156/#158/#161–#166) and public legal pages (#157, done) migrate,
-> delete the `(legacy)/(app)` group, remove `app/(legacy)/layout.tsx` and
-> `app/globals.css`, and remove legacy CSS references from README/tests. Until
-> then legacy app routes remain unchanged.
+> for all auth, onboarding, app and public legal routes, with localized
+> marketing root layouts for public marketing pages. **Legacy retirement
+> (#278, done):** `/settings` (#229), `/knowledge` (#230), `/inbox` (#272) and
+> `/leads` (#278) now live under `(acme)/(app)`; the `(legacy)` route group,
+> `app/(legacy)/layout.tsx` and `app/globals.css` were removed, and legacy CSS
+> references/tests/README pointers were updated.
 >
 > **Onboarding delivery update (2026-12-27, issue #156):** `/onboarding` is
 > now a focused top-level route under `app/(acme)/onboarding`, outside the
@@ -160,8 +156,8 @@ wrappers will live in that package in later implementation work.
 `design-system/tokens.css` is **not** promoted; it has been reduced to a
 deprecated pointer, and its former manual subset is not a synced theme. There
 must not be two parallel production themes. The legacy
-`apps/dashboard/app/globals.css` remains the current crimson implementation
-baseline until a separately approved migration, not a design-system source.
+`apps/dashboard/app/globals.css` was retired in #278 after all routes migrated
+to ACME root layouts; the legacy crimson baseline no longer exists.
 
 Other sources of truth are explicitly demoted:
 
@@ -171,7 +167,7 @@ Other sources of truth are explicitly demoted:
 | `docs/design/wasistant-acme-adoption-plan.md` | Canonical strategy text. |
 | `design-system/*`, `DESIGN.md`, `STITCH-PROMPTS.md` | Exploration/reference only. |
 | `design-system/preview/`, Stitch output | Exploratory visual artifacts; not acceptance proof. |
-| `apps/dashboard/app/globals.css` | Legacy implementation baseline pending migration. |
+| `apps/dashboard/app/globals.css` | Removed in #278; legacy baseline retired after full route migration. |
 
 ## 2. Sources and reconciliation
 
@@ -180,7 +176,7 @@ Other sources of truth are explicitly demoted:
 | `STITCH-PROMPTS.md` and `DESIGN.md` | Exploration reference for the restaurant-first **Warm Hospitality Operations** visual sequence (evolved from Warm Operational SaaS), teal/warm palette, shared shell, ten logical route groups, and the desktop-only Prompt 19/20 centered ACME auth pages. Not production authority. |
 | Six files in `/tmp/arena-coding-uploads` | Detailed restaurant pack, Home, onboarding, navigation, and settings requirements. Early tour-company examples are treated as legacy mock content, not the V1 restaurant content. |
 | `design-system/` | Design specification and exploration harness only: tokens spec, recipes, and static fixtures. Not an installed package, not a verified theme, and not acceptance proof. |
-| `apps/dashboard` | Implementation baseline to preserve where real: session/auth, inbox, knowledge, settings draft/publish, health, preview client, onboarding, and legal pages. `apps/dashboard/app/globals.css` is legacy crimson styling, not a design-system source. |
+| `apps/dashboard` | Implementation baseline to preserve where real: session/auth, inbox, knowledge, settings draft/publish, health, preview client, onboarding, and legal pages. Legacy `globals.css` styling was removed in #278; all routes now use the ACME theme. |
 | Older design-review documents | They contain conflicting Warm Precision/crimson and two-section proposals. Those alternatives are recorded as open decisions, not silently merged into this restaurant-first plan. |
 | ACME-UI `83b29a9` / Railway registry | Pinned `origin/main` reference (`contractsVersion` 3.0.0; 61 registry items) and stable deployed endpoint `https://acme-ui-docs-production.up.railway.app`. The theme contract is unchanged from `8448a17`; our parity gate scans installed dashboard components and passes, and official theme checker passes with ink `#1E2126` on `#F7F8F4` (15.14:1). |
 | `jtanori/rust-admin` `c364e43` | Tooling recipe for npm-hosted Rust/browser provisioning in restricted sandboxes; browser recipe inspected and its npm Chromium approach was verified separately. |

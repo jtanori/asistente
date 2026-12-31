@@ -5,8 +5,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * ACME root layout owns the canonical theme for migrated routes; legacy
- * globals.css lives in a separate root layout and is never loaded here.
+ * ACME root layouts own the canonical theme for all authenticated, auth and
+ * marketing routes; the legacy stylesheet was retired in #278.
  * Keep explicit auth-shell token defaults for the centered auth wrapper.
  */
 .auth-shell {
