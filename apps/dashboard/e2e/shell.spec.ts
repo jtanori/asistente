@@ -217,6 +217,31 @@ test("desktop sidebar collapsed state persists across links, route groups and re
   await expect(wrapper).toHaveAttribute("data-state", "expanded");
 });
 
+test("keyboard shortcut toggles controlled sidebar and persists the cookie", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockApi(page);
+  await page.goto("/");
+
+  const wrapper = page.locator('[data-slot="sidebar-wrapper"]');
+  const cookie = async () => {
+    const cookies = await page.context().cookies(BASE_URL);
+    return cookies.find((item) => item.name === "sidebar_state")?.value;
+  };
+  await expect(wrapper).toHaveAttribute("data-state", "expanded");
+
+  await page.keyboard.press("Control+b");
+  await expect(wrapper).toHaveAttribute("data-state", "collapsed");
+  await expect.poll(cookie).toBe("false");
+  await page.reload();
+  await expect(wrapper).toHaveAttribute("data-state", "collapsed");
+
+  await page.keyboard.press("Control+b");
+  await expect(wrapper).toHaveAttribute("data-state", "expanded");
+  await expect.poll(cookie).toBe("true");
+});
+
 test("mobile shell exposes bottom navigation and accessible off-canvas drawer", async ({
   page,
 }) => {

@@ -22,7 +22,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { SelectField } from "@/components/ui/select-field";
 import { Textarea } from "@/components/ui/textarea";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -264,23 +264,21 @@ function BusinessStep({
               : ""
           }`}
         >
-          <Select
+          <SelectField
             value={config.business.verticalId}
             disabled={saving}
-            onChange={(event) => {
-              const verticalId = event.target.value as VerticalId;
+            options={VERTICAL_OPTIONS.map((pack) => ({
+              value: pack.id,
+              label: pack.name[locale],
+            }))}
+            onValueChange={(value) => {
+              const verticalId = value as VerticalId;
               const next = applyVerticalSelection(config, verticalId);
               updateConfig((draft) => {
                 Object.assign(draft, next);
               });
             }}
-          >
-            {VERTICAL_OPTIONS.map((pack) => (
-              <option key={pack.id} value={pack.id}>
-                {pack.name[locale]}
-              </option>
-            ))}
-          </Select>
+          />
         </FormField>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -302,23 +300,21 @@ function BusinessStep({
             />
           </FormField>
           <FormField label={t("onboarding.business.currency")}>
-            <Select
+            <SelectField
               value={config.business.currency ?? ""}
               disabled={saving}
-              onChange={(event) => {
-                const value = event.target.value;
+              options={[
+                { value: "", label: "—" },
+                ...getVerticalPack(config.business.verticalId).currencies.map(
+                  (currency) => ({ value: currency, label: currency }),
+                ),
+              ]}
+              onValueChange={(value) => {
                 updateConfig((draft) => {
                   draft.business.currency = value;
                 });
               }}
-            >
-              <option value="">—</option>
-              {getVerticalPack(config.business.verticalId).currencies.map((currency) => (
-                <option key={currency} value={currency}>
-                  {currency}
-                </option>
-              ))}
-            </Select>
+            />
           </FormField>
         </div>
 
@@ -394,22 +390,19 @@ function BusinessStep({
           label={t("settings.business.defaultLanguage")}
           error={errorFor("business.defaultLanguage")}
         >
-          <Select
+          <SelectField
             value={config.business.defaultLanguage}
             disabled={saving}
-            onChange={(event) => {
-              const value = event.target.value as ConfigLocale;
+            options={config.business.languages.map((locale) => ({
+              value: locale,
+              label: t(LOCALE_LABEL_KEYS[locale]),
+            }))}
+            onValueChange={(value) => {
               updateConfig((draft) => {
-                draft.business.defaultLanguage = value;
+                draft.business.defaultLanguage = value as ConfigLocale;
               });
             }}
-          >
-            {config.business.languages.map((locale) => (
-              <option key={locale} value={locale}>
-                {t(LOCALE_LABEL_KEYS[locale])}
-              </option>
-            ))}
-          </Select>
+          />
         </FormField>
       </SectionCard>
 
@@ -573,11 +566,21 @@ function ScheduleStep({
           error={errorFor("policies.reservations")}
           required={config.business.verticalId === "restaurant"}
         >
-          <Select
+          <SelectField
             value={reservations ?? ""}
             disabled={saving}
-            onChange={(event) => {
-              const value = event.target.value as
+            options={[
+              {
+                value: "",
+                label: t("onboarding.schedule.reservationPolicyPlaceholder"),
+              },
+              ...RESERVATION_POLICY_OPTIONS.map((option) => ({
+                value: option.value,
+                label: t(option.labelKey),
+              })),
+            ]}
+            onValueChange={(value) => {
+              const next = value as
                 | "recommended"
                 | "required"
                 | "walk_in_only"
@@ -585,18 +588,13 @@ function ScheduleStep({
               updateConfig((draft) => {
                 draft.policies = {
                   ...(draft.policies ?? {}),
-                  ...(value ? { reservations: value } : { reservations: undefined }),
+                  ...(next
+                    ? { reservations: next }
+                    : { reservations: undefined }),
                 };
               });
             }}
-          >
-            <option value="">{t("onboarding.schedule.reservationPolicyPlaceholder")}</option>
-            {RESERVATION_POLICY_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {t(option.labelKey)}
-              </option>
-            ))}
-          </Select>
+          />
         </FormField>
       </SectionCard>
 
@@ -771,19 +769,20 @@ function KnowledgeStep({
               />
             </FormField>
             <FormField label={t("knowledge.form.language")}>
-              <Select
+              <SelectField
                 value={faq.locale}
                 disabled={creatingFaq}
-                onChange={(event) =>
+                options={[
+                  { value: "es", label: t("config.locale.es") },
+                  { value: "en", label: t("config.locale.en") },
+                ]}
+                onValueChange={(value) =>
                   setFaq({
                     ...faq,
-                    locale: event.target.value as ConfigLocale,
+                    locale: value as ConfigLocale,
                   })
                 }
-              >
-                <option value="es">{t("config.locale.es")}</option>
-                <option value="en">{t("config.locale.en")}</option>
-              </Select>
+              />
             </FormField>
           </div>
           <FormField label={t("onboarding.faq.question")} required>
@@ -911,43 +910,37 @@ function BehaviorStep({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label={t("settings.assistant.tone")}>
-            <Select
+            <SelectField
               value={config.assistant.tone}
               disabled={saving}
-              onChange={(event) => {
-                const value = event.target.value as AssistantTone;
+              options={TONE_OPTIONS.map((option) => ({
+                value: option.value,
+                label: t(option.labelKey),
+              }))}
+              onValueChange={(value) => {
                 updateConfig((draft) => {
-                  draft.assistant.tone = value;
+                  draft.assistant.tone = value as AssistantTone;
                 });
               }}
-            >
-              {TONE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {t(option.labelKey)}
-                </option>
-              ))}
-            </Select>
+            />
           </FormField>
           <FormField
             label={t("settings.assistant.fallback")}
             error={errorFor("assistant.fallback")}
           >
-            <Select
+            <SelectField
               value={config.assistant.fallback}
               disabled={saving}
-              onChange={(event) => {
-                const value = event.target.value as AssistantFallback;
+              options={FALLBACK_OPTIONS.map((option) => ({
+                value: option.value,
+                label: t(option.labelKey),
+              }))}
+              onValueChange={(value) => {
                 updateConfig((draft) => {
-                  setAssistantFallback(draft, value);
+                  setAssistantFallback(draft, value as AssistantFallback);
                 });
               }}
-            >
-              {FALLBACK_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {t(option.labelKey)}
-                </option>
-              ))}
-            </Select>
+            />
           </FormField>
         </div>
 

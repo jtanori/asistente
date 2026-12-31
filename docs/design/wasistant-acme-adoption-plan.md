@@ -211,6 +211,57 @@ Local inventory/audit notes:
 - Parity gate now scans `apps/dashboard/components`; it found/fixed `text-danger` → `text-destructive` in `conversation-thread.tsx` and a `bg-linear-to-r` gradient false-positive in the scanner.
 - Breaking upstream note: `ToggleGroup` `default` variant removed (not installed); replace with `segmented`/`outline` if ever adopted.
 
+### Registry inventory — ADOPT / DEFER / REJECT (`83b29a9`, 61 items)
+
+The upstream registry has 61 items (55 `registry:ui`/`lib`/`theme` +
+6 `registry:block`). This is the complete disposition inventory; items not
+installed stay out of `apps/dashboard` until a product issue adopts them.
+
+**ADOPTED (installed and kept in sync with `83b29a9`)**
+
+- Foundations: `theme-base` (consumer theme in `packages/ui`), `utils`
+  (`@/lib/utils`).
+- Primitives: `button`, `input`, `textarea`, `label`, `badge`, `spinner`,
+  `skeleton`, `separator`, `checkbox`, `input-group`, `form-field`, `select`,
+  `card`, `popover`, `tooltip`, `alert-dialog`, `alert`, `dropdown-menu`,
+  `sheet`, `tabs`, `collapsible`, `sidebar`.
+- Data-state helpers: `empty`, `error-state`, `data-state`, `skeleton`.
+- Blocks/compositions adopted with consumer adapters: `auth` (`auth-block.tsx`
+  + `auth-shell.tsx`), `public-pages` (`public-pages-block.tsx`), `shell`
+  (`WasistantShell`; upstream `header`/`navbar`/`footer` intentionally not
+  used), `page` (`components/acme/page.tsx` consumer `PageLayout`/`PageCard`),
+  `settings-layout` (`components/settings/settings-layout.tsx` consumer
+  composition).
+- Sidebar/select reconciliation (#277): `select.tsx` is now the upstream Radix
+  `Select` (native `<select>` fork removed); `SidebarMenuCollapsible` /
+  `SidebarMenuSub*` and flyouts are available from the synced `sidebar.tsx`,
+  with `collapsible`/`popover` dependencies. Only local deviation in
+  `sidebar.tsx`: optional chaining on four indexed focus targets so the
+  dashboard's `noUncheckedIndexedAccess` typecheck passes. `WasistantShell`
+  owns controlled desktop state and persists `sidebar_state` via
+  `lib/sidebar-state`; `SelectField` is a consumer adapter over the Radix
+  primitive.
+
+**DEFER (not installed yet; adopt when a screen needs it)**
+
+- `calendar`, `combobox`, `command`, `kbd`, `breadcrumb`, `avatar`, `switch`,
+  `dialog`, `table`, `sonner`, `radio-group`, `pagination`,
+  `navigation-menu`, `form`, `toggle`, `toggle-group`, `slider`, `progress`,
+  `scroll-area`, `accordion`.
+- `master-detail`, `three-column`: evaluate as structural blocks in #272
+  (inbox); never install as finished product pages.
+- `navbar`, `footer`: deferred; the public/marketing experience uses the
+  editorial header/footer from #255/#258.
+
+**REJECT (as finished product pages or global chrome)**
+
+- `dashboard`, `crud`, `empty-first`, `settings` block: reject as finished
+  pages; Wasistant owns real data, workflows and consumer compositions.
+- `header` block: reject for the custom shell; `WasistantShell` composes the
+  synced sidebar and local account/health chrome.
+- `shell` block itself is not installed wholesale; only `sidebar` and the
+  use of ACME primitives are adopted.
+
 ### Previous upstream re-check — `8448a17`
 
 `origin/main` advanced from `0bb0a17` to `8448a17` through three commits; the

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { SelectField } from "@/components/ui/select-field";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError, api, issuesFromBody, messageFromBody } from "@/lib/api";
@@ -405,34 +405,23 @@ export function CatalogScreen() {
                 />
               </FormField>
               <FormField label={t("catalog.field.currency")}>
-                <Select
+                <SelectField
                   value={form.currency}
                   disabled={pending}
-                  onChange={(event) =>
-                    updateForm({ currency: event.target.value })
-                  }
-                >
-                  {pack?.currencies.map((currency) => (
-                    <option key={currency} value={currency}>
-                      {currency}
-                    </option>
-                  ))}
-                </Select>
+                  options={(pack?.currencies ?? []).map((currency) => ({
+                    value: currency,
+                    label: currency,
+                  }))}
+                  onValueChange={(value) => updateForm({ currency: value })}
+                />
               </FormField>
               <FormField label={t("catalog.field.servicePeriod")}>
-                <Select
+                <SelectField
                   value={form.servicePeriod}
                   disabled={pending}
-                  onChange={(event) =>
-                    updateForm({ servicePeriod: event.target.value })
-                  }
-                >
-                  {servicePeriodOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </Select>
+                  options={servicePeriodOptions}
+                  onValueChange={(value) => updateForm({ servicePeriod: value })}
+                />
               </FormField>
               <FormField label={t("catalog.field.seasonalUntil")}>
                 <Input

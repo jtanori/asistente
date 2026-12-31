@@ -2,14 +2,11 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva } from "class-variance-authority";
-import { PanelLeft } from "lucide-react";
+import { ChevronRight, PanelLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
-import {
-  SIDEBAR_STATE_COOKIE,
-  SIDEBAR_STATE_MAX_AGE_SECONDS,
-  sidebarCookieValue,
-} from "@/lib/sidebar-state";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
@@ -73,6 +70,10 @@ type SidebarContextValue = {
   sidebarId: string;
 };
 const SidebarContext = React.createContext<SidebarContextValue | null>(null);
+const SidebarFlyoutContext = React.createContext<{
+  openFlyoutId: string | null;
+  setOpenFlyoutId: React.Dispatch<React.SetStateAction<string | null>>;
+} | null>(null);
 
 function useSidebar() {
   const ctx = React.useContext(SidebarContext);
@@ -104,6 +105,7 @@ function SidebarProvider({
   // sitio para un panel permanente, y abrirlo taparía el contenido (y en un
   // preview embebido, el overlay se comería todos los clics).
   const [uncontrolledMobileOpen, setUncontrolledMobileOpen] = React.useState(false);
+  const [openFlyoutId, setOpenFlyoutId] = React.useState<string | null>(null);
   const open = openProp ?? uncontrolledOpen;
   const mobileOpen = mobileOpenProp ?? uncontrolledMobileOpen;
   const isMobile = useIsMobile();
@@ -168,7 +170,7 @@ function SidebarProvider({
   React.useEffect(() => {
     if (openProp !== undefined) return;
     try {
-      document.cookie = `${SIDEBAR_STATE_COOKIE}=${sidebarCookieValue(open)}; path=/; max-age=${SIDEBAR_STATE_MAX_AGE_SECONDS}; SameSite=Lax`;
+      document.cookie = `sidebar_state=${open}; path=/; max-age=604800; SameSite=Lax`;
     } catch {
       // Storage unavailable: the sidebar keeps working, it just forgets.
     }
@@ -190,7 +192,9 @@ function SidebarProvider({
     <SidebarContext.Provider
       value={{ state, open, setOpen, mobileOpen, setMobileOpen, toggle, isMobile, sidebarId }}
     >
-      <TooltipProvider delayDuration={0}>{children}</TooltipProvider>
+      <SidebarFlyoutContext.Provider value={{ openFlyoutId, setOpenFlyoutId }}>
+        <TooltipProvider delayDuration={0}>{children}</TooltipProvider>
+      </SidebarFlyoutContext.Provider>
     </SidebarContext.Provider>
   );
 }
@@ -302,13 +306,7 @@ function SidebarMenuButton({
   const Comp = asChild ? Slot : "button";
   const { state, isMobile } = useSidebar();
   const button = (
-    <Comp
-      data-slot="sidebar-menu-button"
-      data-active={isActive || undefined}
-      aria-label={tooltip}
-      className={cn(sidebarMenuButtonVariants(), className)}
-      {...props}
-    />
+    <Comp data-slot="sidebar-menu-button" data-active={isActive || undefined} className={cn(sidebarMenuButtonVariants(), className)} {...props} />
   );
   if (tooltip && state === "collapsed" && !isMobile) {
     return (
@@ -319,6 +317,351 @@ function SidebarMenuButton({
     );
   }
   return button;
+}
+
+function SidebarMenuSub({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<"ul"> & { ref?: React.Ref<HTMLUListElement> }) {
+  return (
+    <ul
+      ref={ref}
+      data-slot="sidebar-menu-sub"
+      className={cn(
+        "mx-3.5 flex min-w-0 translate-x-px flex-col gap-1 border-l border-sidebar-border px-2.5 py-0.5",
+        "group-data-[state=collapsed]:hidden",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+function SidebarMenuSubItem({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<"li"> & { ref?: React.Ref<HTMLLIElement> }) {
+  return (
+    <li
+      ref={ref}
+      data-slot="sidebar-menu-sub-item"
+      className={cn("group/menu-sub-item relative", className)}
+      {...props}
+    />
+  );
+}
+
+function SidebarMenuSubButton({
+  asChild = false,
+  size = "md",
+  isActive = false,
+  className,
+  ref,
+  onClick,
+  onKeyDown,
+  "aria-disabled": ariaDisabled,
+  ...props
+}: React.ComponentProps<"a"> & {
+  ref?: React.Ref<HTMLAnchorElement>;
+  asChild?: boolean;
+  size?: "sm" | "md";
+  isActive?: boolean;
+}) {
+  const Comp = asChild ? Slot : "a";
+  const isAriaDisabled = ariaDisabled === true || ariaDisabled === "true";
+  return (
+    <Comp
+      ref={ref}
+      data-slot="sidebar-menu-sub-button"
+      data-size={size}
+      data-active={isActive || undefined}
+      aria-disabled={ariaDisabled}
+      onClick={(event) => {
+        if (isAriaDisabled) {
+          event.preventDefault();
+          return;
+        }
+        onClick?.(event);
+      }}
+      onKeyDown={(event) => {
+        if (isAriaDisabled && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          return;
+        }
+        onKeyDown?.(event);
+      }}
+      className={cn(
+        "flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 text-sidebar-foreground outline-none transition-colors",
+        "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50",
+        "data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground",
+        "[&>span:last-child]:truncate [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-sidebar-accent-foreground",
+        size === "sm" && "h-6 text-xs",
+        size === "md" && "text-sm",
+        "group-data-[state=collapsed]:hidden",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+function getSubmenuFocusableItems(root: HTMLElement) {
+  return Array.from(
+    root.querySelectorAll<HTMLElement>(
+      '[data-slot="sidebar-menu-sub-button"], a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )
+  ).filter(
+    (element) =>
+      !element.hasAttribute("disabled") &&
+      element.getAttribute("aria-disabled") !== "true" &&
+      element.tabIndex !== -1 &&
+      !element.closest('[hidden], [inert], [aria-hidden="true"]')
+  );
+}
+
+type SidebarMenuCollapsibleProps = Omit<
+  React.ComponentProps<"button">,
+  | "children"
+  | "className"
+  | "onClick"
+  | "type"
+  | "aria-label"
+  | "aria-expanded"
+  | "aria-controls"
+  | "aria-haspopup"
+  | "data-slot"
+> & {
+  label: React.ReactNode;
+  icon?: React.ReactNode;
+  children: React.ReactNode;
+  isActive?: boolean;
+  tooltip?: string;
+  defaultOpen?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  className?: string;
+  flyoutClassName?: string;
+  flyoutContainer?: HTMLElement | null;
+  "aria-label"?: string;
+};
+
+function SidebarMenuCollapsible({
+  label,
+  icon,
+  children,
+  isActive = false,
+  tooltip,
+  defaultOpen = false,
+  open: openProp,
+  onOpenChange,
+  className,
+  flyoutClassName,
+  flyoutContainer,
+  "aria-label": ariaLabel,
+  ref,
+  ...buttonProps
+}: SidebarMenuCollapsibleProps & { ref?: React.Ref<HTMLButtonElement> }) {
+  const { state, isMobile } = useSidebar();
+  const collapsedRail = !isMobile && state === "collapsed";
+  const flyoutContext = React.useContext(SidebarFlyoutContext);
+  const baseId = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const submenuId = `sidebar-submenu-${baseId}`;
+  const flyoutId = `sidebar-flyout-${baseId}`;
+  const flyoutLabelId = `sidebar-flyout-label-${baseId}`;
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen);
+  const inlineOpen = openProp ?? uncontrolledOpen;
+  const [uncontrolledFlyoutOpen, setUncontrolledFlyoutOpen] = React.useState(false);
+  const flyoutRef = React.useRef<HTMLDivElement>(null);
+  const flyoutOpen = flyoutContext
+    ? flyoutContext.openFlyoutId === flyoutId
+    : uncontrolledFlyoutOpen;
+
+  const setFlyoutOpen = React.useCallback(
+    (next: boolean) => {
+      if (flyoutContext) {
+        flyoutContext.setOpenFlyoutId((current) =>
+          next ? flyoutId : current === flyoutId ? null : current
+        );
+      } else {
+        setUncontrolledFlyoutOpen(next);
+      }
+    },
+    [flyoutContext, flyoutId]
+  );
+
+  React.useEffect(() => {
+    if (!collapsedRail && flyoutOpen) setFlyoutOpen(false);
+  }, [collapsedRail, flyoutOpen, setFlyoutOpen]);
+
+  const handleInlineOpenChange = (next: boolean) => {
+    if (openProp === undefined) setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  };
+
+  const accessibleLabel =
+    ariaLabel ?? tooltip ?? (typeof label === "string" ? label : undefined);
+  const tooltipContent =
+    tooltip ?? (typeof label === "string" ? label : accessibleLabel);
+
+  const handleFlyoutOpenAutoFocus = (event: Event) => {
+    event.preventDefault();
+    const root = flyoutRef.current;
+    if (!root) return;
+    const first = getSubmenuFocusableItems(root)[0] ?? root;
+    first.focus();
+  };
+
+  const handleFlyoutKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const root = flyoutRef.current ?? event.currentTarget;
+    const items = getSubmenuFocusableItems(root);
+    if (items.length === 0) return;
+    const currentIndex = items.indexOf(document.activeElement as HTMLElement);
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      items[(currentIndex + 1 + items.length) % items.length]?.focus();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      items[(currentIndex - 1 + items.length) % items.length]?.focus();
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      items[0]?.focus();
+    } else if (event.key === "End") {
+      event.preventDefault();
+      items[items.length - 1]?.focus();
+    }
+  };
+
+  const handleFlyoutClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('[data-slot="sidebar-menu-sub-button"], a[href], button:not([disabled])')) {
+      setFlyoutOpen(false);
+    }
+  };
+
+  const triggerContent = (
+    <>
+      {icon}
+      <span className="min-w-0 flex-1 truncate group-data-[state=collapsed]:sr-only">{label}</span>
+      <ChevronRight
+        aria-hidden="true"
+        className={cn(
+          "size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=collapsed]:hidden",
+          inlineOpen && "rotate-90"
+        )}
+      />
+    </>
+  );
+
+  if (!collapsedRail) {
+    return (
+      <SidebarMenuItem
+        data-slot="sidebar-menu-item"
+        data-state={inlineOpen ? "open" : "closed"}
+      >
+        <Collapsible open={inlineOpen} onOpenChange={handleInlineOpenChange}>
+          <CollapsibleTrigger
+            asChild
+            className="flex w-full focus-visible:ring-sidebar-ring focus-visible:ring-offset-background"
+          >
+            <button
+              ref={ref}
+              type="button"
+              data-slot="sidebar-menu-button"
+              data-active={isActive || undefined}
+              data-state={inlineOpen ? "open" : "closed"}
+              aria-label={accessibleLabel}
+              aria-expanded={inlineOpen}
+              aria-controls={submenuId}
+              className={cn(sidebarMenuButtonVariants(), className)}
+              {...buttonProps}
+            >
+              {triggerContent}
+            </button>
+          </CollapsibleTrigger>
+          <CollapsibleContent
+            id={submenuId}
+            data-slot="sidebar-menu-collapsible-content"
+          >
+            {children}
+          </CollapsibleContent>
+        </Collapsible>
+      </SidebarMenuItem>
+    );
+  }
+
+  const popoverTrigger = (
+    <PopoverTrigger asChild>
+      <button
+        ref={ref}
+        type="button"
+        data-slot="sidebar-menu-button"
+        data-active={isActive || undefined}
+        data-state={flyoutOpen ? "open" : "closed"}
+        aria-label={accessibleLabel}
+        aria-haspopup="dialog"
+        aria-expanded={flyoutOpen}
+        aria-controls={flyoutOpen ? flyoutId : undefined}
+        className={cn(sidebarMenuButtonVariants(), className)}
+        {...buttonProps}
+      >
+        {triggerContent}
+      </button>
+    </PopoverTrigger>
+  );
+
+  const triggerWithTooltip = tooltipContent ? (
+    <Tooltip open={flyoutOpen ? false : undefined}>
+      <TooltipTrigger asChild>{popoverTrigger}</TooltipTrigger>
+      <TooltipContent side="right">{tooltipContent}</TooltipContent>
+    </Tooltip>
+  ) : (
+    popoverTrigger
+  );
+
+  return (
+    <SidebarMenuItem
+      data-slot="sidebar-menu-item"
+      data-state={flyoutOpen ? "open" : "closed"}
+    >
+      <Popover open={flyoutOpen} onOpenChange={setFlyoutOpen}>
+        {triggerWithTooltip}
+        <PopoverContent
+          id={flyoutId}
+          side="right"
+          align="start"
+          sideOffset={8}
+          role="dialog"
+          aria-label={accessibleLabel}
+          aria-labelledby={accessibleLabel ? undefined : flyoutLabelId}
+          portalContainer={flyoutContainer}
+          tabIndex={-1}
+          className={cn(
+            "w-56 rounded-lg border bg-popover p-1.5 text-popover-foreground shadow-md outline-none",
+            flyoutClassName
+          )}
+          onOpenAutoFocus={handleFlyoutOpenAutoFocus}
+          onKeyDown={handleFlyoutKeyDown}
+          onClick={handleFlyoutClick}
+        >
+          <div ref={flyoutRef} tabIndex={-1} data-slot="sidebar-menu-flyout" className="grid gap-1 outline-none">
+            <div
+              id={flyoutLabelId}
+              data-slot="sidebar-menu-flyout-label"
+              className="px-2 py-1 text-xs font-medium tracking-wide text-muted-foreground uppercase"
+            >
+              {label}
+            </div>
+            <div className="[&_[data-slot=sidebar-menu-sub]]:mx-0 [&_[data-slot=sidebar-menu-sub]]:translate-x-0 [&_[data-slot=sidebar-menu-sub]]:border-l-0 [&_[data-slot=sidebar-menu-sub]]:px-0 [&_[data-slot=sidebar-menu-sub-button]]:translate-x-0">
+              {children}
+            </div>
+          </div>
+        </PopoverContent>
+      </Popover>
+    </SidebarMenuItem>
+  );
 }
 
 function SidebarTrigger({
@@ -367,6 +710,10 @@ export {
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
+  SidebarMenuSub,
+  SidebarMenuSubItem,
+  SidebarMenuSubButton,
+  SidebarMenuCollapsible,
   SidebarTrigger,
   SidebarInset,
 };

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { selectRadixOption } from "./select-helpers";
 
 const BASE_URL = "http://127.0.0.1:3010";
 const NOW = "2026-12-21T12:00:00.000Z";
@@ -503,7 +504,7 @@ test("assistant route exposes target tabs and defaults unknown tabs to personali
   await expect(page.getByText("Alergias y temas médicos")).toBeVisible();
 
   await tabs.getByRole("tab", { name: "Si no sabe" }).click();
-  await expect(page.getByLabel("Si no sabe responder")).toHaveValue("polite_decline");
+  await expect(page.getByLabel("Si no sabe responder")).toHaveText("Rechazo cortés");
 
   await page.goto("/assistant?tab=inventada");
   await expect(
@@ -1106,7 +1107,7 @@ test("browser back guard can save an assistant config draft before leaving", asy
     .click();
   await expect(page).toHaveURL(`${BASE_URL}/assistant`);
   await expect(page.getByLabel("Tono")).toBeVisible();
-  await page.getByLabel("Tono").selectOption("formal");
+  await selectRadixOption(page, "Tono", "Formal");
 
   const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
   await page.goBack();
@@ -1158,7 +1159,7 @@ test("assistant configuration saves draft, publishes and maps validation errors"
   await mockApi(page, state);
   await page.goto("/assistant?tab=personalidad");
 
-  await expect(page.getByLabel("Tono")).toHaveValue("friendly");
+  await expect(page.getByLabel("Tono")).toHaveText("Amigable");
   await expect(page.getByLabel("Nombre del negocio")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Ajustes" })).toHaveAttribute(
     "href",
@@ -1172,7 +1173,7 @@ test("assistant configuration saves draft, publishes and maps validation errors"
   await expect(page.getByLabel("Hora", { exact: true })).toBeVisible();
   await page.getByRole("tab", { name: "Personalidad" }).click();
 
-  await page.getByLabel("Tono").selectOption("formal");
+  await selectRadixOption(page, "Tono", "Formal");
   await page.getByLabel("Ofrecer traspaso a una persona").check();
   await page.getByLabel("Largo máximo de respuesta").fill("50");
   await page.getByRole("button", { name: "Publicar" }).click();
@@ -1260,7 +1261,7 @@ test("selecting human handoff fallback enables handoff prerequisites", async ({
   await mockApi(page, state);
   await page.goto("/assistant?tab=si-no-sabe");
 
-  await page.getByLabel("Si no sabe responder").selectOption("human_handoff");
+  await selectRadixOption(page, "Si no sabe responder", "Pasar a una persona");
   await expect(
     page
       .getByRole("alert")
@@ -1279,7 +1280,7 @@ test("assistant config confirms before discarding unsaved changes and saves befo
   await mockApi(page, state);
   await page.goto("/assistant?tab=personalidad");
 
-  await page.getByLabel("Tono").selectOption("formal");
+  await selectRadixOption(page, "Tono", "Formal");
   const beforeUnloadPrevented = await page.evaluate(() => {
     const event = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(event);
@@ -1295,7 +1296,7 @@ test("assistant config confirms before discarding unsaved changes and saves befo
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Seguir editando" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByLabel("Tono")).toHaveValue("formal");
+  await expect(page.getByLabel("Tono")).toHaveText("Formal");
   expect(state.lastDraftPut).toBeUndefined();
 
   await homeLink.click();
@@ -1378,7 +1379,7 @@ test("#201 human_handoff fallback auto-resolves prerequisites and publishes", as
 
   // Selecting the human_handoff fallback auto-enables handoff and the module,
   // so the missing webhook is the only blocker — no manual prerequisite edits.
-  await page.getByLabel("Si no sabe responder").selectOption("human_handoff");
+  await selectRadixOption(page, "Si no sabe responder", "Pasar a una persona");
   await expect(
     page
       .getByRole("alert")

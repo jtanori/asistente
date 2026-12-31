@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { selectRadixOption } from "./select-helpers";
 
 const BASE_URL = "http://127.0.0.1:3010";
 const NOW = "2026-12-29T12:00:00.000Z";
@@ -267,7 +268,7 @@ test("catalog recovers from load errors and supports create, edit and delete", a
   await page.getByLabel(/^Nombre\b/).fill("Tacos al pastor");
   await page.getByLabel("Categoría").fill("mains");
   await page.getByLabel("Precio").fill("125.50");
-  await page.getByLabel("Periodo de servicio").selectOption("dinner");
+  await selectRadixOption(page, "Periodo de servicio", "Cena");
   await page.getByLabel("Etiquetas dietéticas (separadas por coma)").fill("vegetariano, vegano");
   await page.getByLabel("Alérgenos revisados").check();
   await page.getByRole("button", { name: "Guardar" }).click();
