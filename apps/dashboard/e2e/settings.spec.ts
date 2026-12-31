@@ -179,6 +179,13 @@ async function mockApi(page: Page, state: SettingsMockState): Promise<void> {
   });
 }
 
+async function applyPackChange(page: Page): Promise<void> {
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Aplicar cambio" }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
 test.beforeEach(async ({ page }) => {
   await page.context().addCookies([
     { name: "ab_token", value: "e2e-session", url: BASE_URL },
@@ -607,6 +614,7 @@ test("restaurant pack selection saves unconfirmed defaults and blocks incomplete
   await page.goto("/settings");
 
   await selectRadixOption(page, "Tipo de negocio", "Restaurante");
+  await applyPackChange(page);
   await expect(page.getByLabel("Moneda")).toHaveText("MXN");
   await page.getByLabel("Dirección").fill("Av. Principal 100");
   await page
@@ -635,6 +643,77 @@ test("restaurant pack selection saves unconfirmed defaults and blocks incomplete
     page.getByRole("alert").filter({ hasText: "Política de reservas" }),
   ).toBeVisible();
   expect(state.lastPublishPost).toBeUndefined();
+});
+
+test("business type preview cancel leaves the draft unchanged", async ({ page }) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/settings");
+
+  await selectRadixOption(page, "Tipo de negocio", "Restaurante");
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("Se actualizará");
+  await expect(dialog).toContainText("Tipo de negocio: Otro negocio → Restaurante");
+  await expect(dialog).toContainText("Se crearán bloques de horario iniciales");
+  await expect(dialog).toContainText("Tus clientes, catálogo, conocimiento y mensajes");
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel("Tipo de negocio")).toHaveText("Otro negocio");
+  await expect(page.getByLabel("Tipo de negocio")).toBeFocused();
+  await expect(page.getByText("Cambios sin guardar")).toHaveCount(0);
+  expect(state.lastDraftPut).toBeUndefined();
+
+  await selectRadixOption(page, "Tipo de negocio", "Restaurante");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel("Tipo de negocio")).toHaveText("Otro negocio");
+  await expect(page.getByLabel("Tipo de negocio")).toBeFocused();
+});
+
+test("business type preview preserves customized values and summaries", async ({ page }) => {
+  const state = initialState();
+  const base = fullConfig();
+  state.settings.published = {
+    ...base,
+    business: { ...base.business, currency: "USD" },
+    lead: { requiredFields: ["name", "service"] },
+    hours: {
+      blocks: [
+        { key: "custom", enabled: true, days: ["mon"], open: "09:00", close: "17:00" },
+      ],
+      lastSeatingMinutesBeforeClose: 0,
+      holidayClosures: [],
+    },
+    policies: { pets: "Sí" },
+  };
+  await mockApi(page, state);
+  await page.goto("/settings");
+
+  await selectRadixOption(page, "Tipo de negocio", "Restaurante");
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("Se conservará");
+  await expect(dialog).toContainText("Se conserva tu moneda: USD");
+  await expect(dialog).toContainText("Tus datos solicitados personalizados: Nombre, Servicio");
+  await expect(dialog).toContainText("Se conservarán tus horarios actuales");
+  await expect(dialog).toContainText("Se conservarán tus políticas actuales");
+  await dialog.getByRole("button", { name: "Aplicar cambio" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel("Moneda")).toHaveText("USD");
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await expect.poll(() => state.lastDraftPut).toBeTruthy();
+  const draft = state.lastDraftPut as { config: Record<string, unknown> };
+  expect(draft.config.business).toMatchObject({
+    verticalId: "restaurant",
+    currency: "USD",
+  });
+  expect(draft.config.lead).toMatchObject({ requiredFields: ["name", "service"] });
+  expect(draft.config.hours).toMatchObject({
+    blocks: [expect.objectContaining({ key: "custom" })],
+  });
+  expect(draft.config.policies).toMatchObject({ pets: "Sí" });
 });
 
 test("assistant config no longer duplicates settings-owned fields", async ({ page }) => {
@@ -750,6 +829,7 @@ test("settings exposes vacation rental and tours packs with pack-driven defaults
   await page.keyboard.press("Escape");
   await expect(page.getByRole("option")).toHaveCount(0);
   await selectRadixOption(page, "Tipo de negocio", "Renta vacacional");
+  await applyPackChange(page);
   await expect(
     page.getByText(
       "Responde preguntas sobre propiedades y toma solicitudes de estancia.",
@@ -779,6 +859,7 @@ test("settings exposes vacation rental and tours packs with pack-driven defaults
 
   await page.goto("/settings");
   await selectRadixOption(page, "Tipo de negocio", "Tours");
+  await applyPackChange(page);
   await expect(
     page.getByText("Responde preguntas sobre tours y toma solicitudes de reserva."),
   ).toBeVisible();
@@ -792,6 +873,7 @@ test("settings exposes agency pack with service vocabulary and project lead defa
   await page.goto("/settings");
 
   await selectRadixOption(page, "Tipo de negocio", "Agencia");
+  await applyPackChange(page);
   await expect(
     page.getByText(
       "Responde preguntas sobre tus servicios y captura solicitudes de proyectos.",

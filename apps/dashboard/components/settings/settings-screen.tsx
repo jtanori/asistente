@@ -8,6 +8,16 @@ import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 import { logoutAndRedirect } from "@/lib/logout";
 import { HelpTip } from "@/components/help/help-tip";
 import { HealthSummaryCard } from "@/components/assistant/health-summary-card";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -21,10 +31,11 @@ import { getVerticalPack, type VerticalId } from "@ab/config";
 import {
   CONFIG_LOCALES,
   VERTICAL_OPTIONS,
-  applyVerticalSelection,
+  previewVerticalSelection,
   issueLabel,
   type ConfigLocale,
 } from "@/lib/config-model";
+import { leadFieldLabel } from "@/lib/format";
 import type { MessageKey } from "@/lib/i18n";
 import { IntegrationCapabilities } from "./integration-capabilities";
 import { SettingsLayout, type SettingsLayoutSection } from "./settings-layout";
@@ -371,10 +382,21 @@ export function SettingsScreen() {
     save,
   } = useTenantConfigDraft();
   const errorSummaryRef = useRef<HTMLDivElement>(null);
+  const [pendingVerticalId, setPendingVerticalId] = useState<VerticalId | null>(
+    null,
+  );
+  const verticalTriggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (issues.length > 0) errorSummaryRef.current?.focus();
   }, [issues]);
+
+  const pendingPackPreview =
+    config &&
+    pendingVerticalId &&
+    pendingVerticalId !== config.business.verticalId
+      ? previewVerticalSelection(config, pendingVerticalId)
+      : null;
 
   function toggleLanguage(locale: ConfigLocale, checked: boolean) {
     updateConfig((draft) => {
@@ -436,16 +458,15 @@ export function SettingsScreen() {
             <SelectField
               value={config.business.verticalId}
               disabled={disabled}
+              triggerRef={verticalTriggerRef}
               options={VERTICAL_OPTIONS.map((option) => ({
                 value: option.id,
                 label: option.name[locale],
               }))}
               onValueChange={(value) => {
                 const verticalId = value as VerticalId;
-                const next = applyVerticalSelection(config, verticalId);
-                updateConfig((draft) => {
-                  Object.assign(draft, next);
-                });
+                if (verticalId === config.business.verticalId) return;
+                setPendingVerticalId(verticalId);
               }}
             />
           </FormField>
@@ -917,7 +938,102 @@ export function SettingsScreen() {
     );
   }
 
+  const pendingImpact = pendingPackPreview?.impact ?? null;
+  const pendingFromPack = pendingImpact
+    ? getVerticalPack(pendingImpact.fromVerticalId)
+    : null;
+  const pendingToPack = pendingImpact
+    ? getVerticalPack(pendingImpact.toVerticalId)
+    : null;
+  const updatedItems: string[] = [];
+  const preservedItems: string[] = [];
+  if (pendingImpact && pendingFromPack && pendingToPack) {
+    updatedItems.push(
+      t("settings.packPreview.verticalChanged", {
+        from: pendingFromPack.name[locale],
+        to: pendingToPack.name[locale],
+      }),
+    );
+    if (pendingImpact.fromPackVersion !== pendingImpact.toPackVersion) {
+      updatedItems.push(
+        t("settings.packPreview.packVersionChanged", {
+          from: pendingImpact.fromPackVersion,
+          to: pendingImpact.toPackVersion,
+        }),
+      );
+    }
+    if (pendingImpact.vocabularyChanged) {
+      updatedItems.push(
+        t("settings.packPreview.vocabularyChanged", {
+          leadsFrom: pendingFromPack.vocabulary.leads[locale],
+          catalogFrom: pendingFromPack.vocabulary.catalog[locale],
+          leadsTo: pendingToPack.vocabulary.leads[locale],
+          catalogTo: pendingToPack.vocabulary.catalog[locale],
+        }),
+      );
+    }
+    for (const moduleChange of pendingImpact.modules) {
+      updatedItems.push(
+        t(
+          moduleChange.to
+            ? "settings.packPreview.moduleEnabled"
+            : "settings.packPreview.moduleDisabled",
+          {
+            module: t(`config.module.${moduleChange.key}` as MessageKey),
+          },
+        ),
+      );
+    }
+    if (
+      pendingImpact.leadFields.outcome === "defaulted" &&
+      JSON.stringify(pendingImpact.leadFields.previous) !==
+        JSON.stringify(pendingImpact.leadFields.next)
+    ) {
+      updatedItems.push(
+        t("settings.packPreview.leadFieldsDefaulted", {
+          fields: pendingImpact.leadFields.next
+            .map((field) => leadFieldLabel(field, t))
+            .join(", "),
+        }),
+      );
+    }
+    if (pendingImpact.currency.outcome === "defaulted") {
+      updatedItems.push(
+        t("settings.packPreview.currencyDefaulted", {
+          currency: pendingImpact.currency.value,
+        }),
+      );
+    }
+    if (pendingImpact.hours.outcome === "created") {
+      updatedItems.push(t("settings.packPreview.hoursCreated"));
+    } else if (pendingImpact.hours.outcome === "preserved") {
+      preservedItems.push(t("settings.packPreview.hoursPreserved"));
+    }
+    if (pendingImpact.policies.outcome === "created") {
+      updatedItems.push(t("settings.packPreview.policiesCreated"));
+    } else if (pendingImpact.policies.outcome === "preserved") {
+      preservedItems.push(t("settings.packPreview.policiesPreserved"));
+    }
+    if (pendingImpact.currency.outcome === "preserved") {
+      preservedItems.push(
+        t("settings.packPreview.currencyPreserved", {
+          currency: pendingImpact.currency.value,
+        }),
+      );
+    }
+    if (pendingImpact.leadFields.outcome === "preserved") {
+      preservedItems.push(
+        t("settings.packPreview.leadFieldsPreserved", {
+          fields: pendingImpact.leadFields.next
+            .map((field) => leadFieldLabel(field, t))
+            .join(", "),
+        }),
+      );
+    }
+  }
+
   return (
+    <>
     <SettingsLayout
       scrollKey={config ? "loaded" : "loading"}
       title={t("settings.title")}
@@ -1018,5 +1134,84 @@ export function SettingsScreen() {
         </>
       }
     />
+    <AlertDialog
+      open={Boolean(pendingPackPreview)}
+      onOpenChange={(open) => {
+        if (!open) setPendingVerticalId(null);
+      }}
+    >
+      <AlertDialogContent
+        className="max-h-[85svh] overflow-y-auto"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          verticalTriggerRef.current?.focus();
+        }}
+      >
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {pendingToPack
+              ? t("settings.packPreview.title", {
+                  pack: pendingToPack.name[locale],
+                })
+              : ""}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {pendingFromPack && pendingToPack
+              ? t("settings.packPreview.description", {
+                  from: pendingFromPack.name[locale],
+                  to: pendingToPack.name[locale],
+                })
+              : ""}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {pendingImpact ? (
+          <div className="grid gap-3 text-sm">
+            <section className="grid gap-1">
+              <h3 className="font-medium">
+                {t("settings.packPreview.updatedTitle")}
+              </h3>
+              <ul className="grid list-disc gap-1 pl-5">
+                {updatedItems.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </section>
+            {preservedItems.length > 0 ? (
+              <section className="grid gap-1">
+                <h3 className="font-medium">
+                  {t("settings.packPreview.preservedTitle")}
+                </h3>
+                <ul className="grid list-disc gap-1 pl-5">
+                  {preservedItems.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            <p className="text-xs text-muted-foreground">
+              {t("settings.packPreview.dataPreserved")}
+            </p>
+          </div>
+        ) : null}
+        <AlertDialogFooter>
+          <AlertDialogCancel>
+            {t("settings.packPreview.cancel")}
+          </AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => {
+              if (!pendingPackPreview) return;
+              const next = pendingPackPreview.next;
+              setPendingVerticalId(null);
+              updateConfig((draft) => {
+                Object.assign(draft, next);
+              });
+            }}
+          >
+            {t("settings.packPreview.confirm")}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }

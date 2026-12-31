@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
   applyVerticalSelection,
   defaultConfig,
+  previewVerticalSelection,
   isHandoffWebhookMissing,
   normalizeLoadedConfig,
   setAssistantFallback,
@@ -188,4 +189,50 @@ test("normalizeLoadedConfig preserves all registered vertical pack ids", () => {
     });
     expect(normalized.business.verticalId).toBe(verticalId);
   }
+});
+
+
+test("previewVerticalSelection returns the same next config as applyVerticalSelection", () => {
+  for (const verticalId of ["generic", "restaurant", "vacationRental", "tours", "agency"] as const) {
+    const base = defaultConfig("Casa Prueba");
+    const preview = previewVerticalSelection(base, verticalId);
+    const applied = applyVerticalSelection(base, verticalId);
+    expect(preview.next).toEqual(applied);
+    expect(base.business.verticalId).toBe("generic");
+    expect(preview.impact.toVerticalId).toBe(verticalId);
+    expect(preview.impact.fromVerticalId).toBe("generic");
+  }
+});
+
+test("previewVerticalSelection reports defaulted vs preserved values", () => {
+  const defaulted = previewVerticalSelection(defaultConfig("Casa Prueba"), "restaurant");
+  expect(defaulted.impact.currency.outcome).toBe("defaulted");
+  expect(defaulted.impact.leadFields.outcome).toBe("defaulted");
+  expect(defaulted.impact.hours.outcome).toBe("created");
+  expect(defaulted.impact.policies.outcome).toBe("created");
+  expect(defaulted.impact.modules).toContainEqual({
+    key: "restaurant",
+    from: false,
+    to: true,
+  });
+  expect(defaulted.impact.vocabularyChanged).toBe(true);
+
+  const custom = defaultConfig("Casa Prueba");
+  custom.business.currency = "USD";
+  custom.lead.requiredFields = ["name", "service"];
+  custom.hours = {
+    blocks: [{ key: "custom", enabled: true, days: ["mon"], open: "09:00", close: "17:00" }],
+    lastSeatingMinutesBeforeClose: 0,
+    holidayClosures: [],
+  };
+  custom.policies = { pets: "Sí" };
+  const preserved = previewVerticalSelection(custom, "restaurant");
+  expect(preserved.impact.currency).toEqual({ outcome: "preserved", value: "USD" });
+  expect(preserved.impact.leadFields.outcome).toBe("preserved");
+  expect(preserved.impact.leadFields.next).toEqual(["name", "service"]);
+  expect(preserved.impact.hours.outcome).toBe("preserved");
+  expect(preserved.impact.policies.outcome).toBe("preserved");
+  expect(preserved.next.business.currency).toBe("USD");
+  expect(preserved.next.hours?.blocks[0]?.key).toBe("custom");
+  expect(preserved.next.policies?.pets).toBe("Sí");
 });

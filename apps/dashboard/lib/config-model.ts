@@ -721,22 +721,56 @@ export function packLabel(
   return getVerticalPack(verticalId).name[locale];
 }
 
-export function applyVerticalSelection(
+export interface VerticalSelectionImpact {
+  fromVerticalId: VerticalId;
+  toVerticalId: VerticalId;
+  fromPackVersion: string;
+  toPackVersion: string;
+  currency: {
+    outcome: "defaulted" | "preserved";
+    value: string;
+  };
+  leadFields: {
+    outcome: "defaulted" | "preserved";
+    previous: LeadField[];
+    next: LeadField[];
+  };
+  hours: {
+    outcome: "created" | "preserved" | "not-applicable";
+  };
+  policies: {
+    outcome: "created" | "preserved" | "not-applicable";
+  };
+  modules: Array<{
+    key: keyof TenantConfig["modules"];
+    from: boolean;
+    to: boolean;
+  }>;
+  vocabularyChanged: boolean;
+}
+
+export function previewVerticalSelection(
   config: TenantConfig,
   verticalId: VerticalId,
-): TenantConfig {
+): { next: TenantConfig; impact: VerticalSelectionImpact } {
   const previousPack = getVerticalPack(config.business.verticalId);
   const pack = getVerticalPack(verticalId);
   const next = structuredClone(config);
+
   next.business.verticalId = verticalId;
   next.business.packVersion = pack.version;
-  if (!next.business.currency) next.business.currency = pack.defaultCurrency;
-  if (
+
+  const currencyDefaulted = !next.business.currency;
+  if (currencyDefaulted) next.business.currency = pack.defaultCurrency;
+
+  const leadFieldsDefaulted =
     JSON.stringify(next.lead.requiredFields) ===
-    JSON.stringify(previousPack.defaultLeadFields)
-  ) {
+    JSON.stringify(previousPack.defaultLeadFields);
+  if (leadFieldsDefaulted) {
     next.lead.requiredFields = [...pack.defaultLeadFields];
   }
+
+  let hoursOutcome: VerticalSelectionImpact["hours"]["outcome"];
   if (pack.capabilities.hours && !next.hours) {
     next.hours = {
       blocks: pack.hoursBlocks.map((block) => ({
@@ -749,17 +783,69 @@ export function applyVerticalSelection(
       lastSeatingMinutesBeforeClose: 0,
       holidayClosures: [],
     };
+    hoursOutcome = "created";
+  } else if (next.hours) {
+    hoursOutcome = "preserved";
+  } else {
+    hoursOutcome = "not-applicable";
   }
+
+  let policiesOutcome: VerticalSelectionImpact["policies"]["outcome"];
   if (pack.publishRequirements.reservationPolicy && !next.policies) {
     next.policies = {};
+    policiesOutcome = "created";
+  } else if (next.policies) {
+    policiesOutcome = "preserved";
+  } else {
+    policiesOutcome = "not-applicable";
   }
+
   // Keep the existing vertical module flags honest: only the selected pack's
   // module is marked active; non-vertical modules stay untouched.
+  const beforeModules = { ...next.modules };
   next.modules.vacationRental = false;
   next.modules.tours = false;
   next.modules.restaurant = false;
   if (pack.moduleKey) next.modules[pack.moduleKey] = true;
-  return next;
+  const modules = MODULE_KEYS.filter(
+    (key) => beforeModules[key] !== next.modules[key],
+  ).map((key) => ({
+    key,
+    from: beforeModules[key],
+    to: next.modules[key],
+  }));
+
+  return {
+    next,
+    impact: {
+      fromVerticalId: config.business.verticalId,
+      toVerticalId: verticalId,
+      fromPackVersion: config.business.packVersion,
+      toPackVersion: pack.version,
+      currency: {
+        outcome: currencyDefaulted ? "defaulted" : "preserved",
+        value: next.business.currency ?? "",
+      },
+      leadFields: {
+        outcome: leadFieldsDefaulted ? "defaulted" : "preserved",
+        previous: [...config.lead.requiredFields],
+        next: [...next.lead.requiredFields],
+      },
+      hours: { outcome: hoursOutcome },
+      policies: { outcome: policiesOutcome },
+      modules,
+      vocabularyChanged:
+        JSON.stringify(previousPack.vocabulary) !==
+        JSON.stringify(pack.vocabulary),
+    },
+  };
+}
+
+export function applyVerticalSelection(
+  config: TenantConfig,
+  verticalId: VerticalId,
+): TenantConfig {
+  return previewVerticalSelection(config, verticalId).next;
 }
 
 export function ensurePackHours(config: TenantConfig): NonNullable<TenantConfig["hours"]> {
