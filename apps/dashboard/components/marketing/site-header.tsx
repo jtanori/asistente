@@ -8,10 +8,12 @@ export function SiteHeader({
   chrome,
   brandHref = "/",
   loginHref = "/login",
+  ctaHref = "#demo",
 }: {
   chrome: MarketingChrome;
   brandHref?: string;
   loginHref?: string;
+  ctaHref?: string;
 }) {
   return (
     <header
@@ -49,7 +51,7 @@ export function SiteHeader({
           ))}
         </nav>
 
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:shrink-0">
           <Link
             href={loginHref}
             className="rounded-md px-2 py-2 text-sm font-medium text-foreground transition-colors hover:text-primary-hover"
@@ -64,12 +66,12 @@ export function SiteHeader({
           >
             {chrome.languageSwitch.label}
           </Link>
-          <a
-            href="#demo"
+          <MarketingNavLink
+            href={ctaHref}
             className={buttonVariants({ size: "sm", className: "h-10 px-4" })}
           >
             {chrome.ctaLabel}
-          </a>
+          </MarketingNavLink>
         </div>
       </div>
     </header>

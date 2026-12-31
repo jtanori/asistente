@@ -18,6 +18,7 @@ export {
   users,
   legalContent,
   auditLogs,
+  marketingInquiries,
 } from "./schema.ts";
 export {
   configStatusEnum,
@@ -32,4 +33,5 @@ export {
   userRoleEnum,
   platformRoleEnum,
   legalStatusEnum,
+  marketingInquiryStatusEnum,
 } from "./schema.ts";

@@ -360,6 +360,34 @@ export const legalContent = pgTable("legal_content", {
   updatedBy: uuid("updated_by"),
 });
 
+export const marketingInquiryStatusEnum = pgEnum("marketing_inquiry_status", [
+  "new",
+  "contacted",
+  "closed",
+]);
+
+export const marketingInquiries = pgTable(
+  "marketing_inquiries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    locale: varchar("locale", { length: 2 }).notNull().default("es"),
+    name: text("name").notNull(),
+    businessName: text("business_name").notNull(),
+    email: text("email").notNull(),
+    phone: text("phone"),
+    industry: text("industry").notNull(),
+    message: text("message").notNull(),
+    sourcePath: text("source_path"),
+    status: marketingInquiryStatusEnum("status").notNull().default("new"),
+    consentAt: timestamp("consent_at", { mode: "date" }).notNull().defaultNow(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    index("marketing_inquiries_status_created_idx").on(table.status, table.createdAt),
+  ],
+);
+
 export const auditLogs = pgTable(
   "audit_logs",
   {
