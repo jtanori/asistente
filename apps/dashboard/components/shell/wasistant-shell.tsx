@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useAppShell } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
@@ -16,7 +16,11 @@ import {
   SidebarInset,
   SidebarMenu,
   SidebarMenuButton,
+  SidebarMenuCollapsible,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
@@ -27,6 +31,12 @@ import {
   sidebarCookieValue,
 } from "@/lib/sidebar-state";
 import type { MessageKey } from "@/lib/i18n";
+import { ASSISTANT_TABS, parseAssistantTab } from "@/lib/assistant-tabs";
+import {
+  KNOWLEDGE_VIEWS,
+  knowledgeViewHref,
+  parseKnowledgeView,
+} from "@/lib/knowledge-views";
 import {
   BookOpen,
   CircleHelp,
@@ -47,30 +57,70 @@ type ShellDestination = {
   icon: LucideIcon;
 };
 
-const PRIMARY_DESTINATIONS: readonly ShellDestination[] = [
-  { href: "/", labelKey: "nav.home", icon: Home },
-  { href: "/inbox", labelKey: "nav.inbox", icon: Inbox },
-  { href: "/leads", labelKey: "clients.title", icon: Users },
-  { href: "/knowledge", labelKey: "knowledge.title", icon: BookOpen },
-  { href: "/assistant", labelKey: "nav.assistant", icon: Sparkles },
-];
-
-const MOBILE_DESTINATIONS = [...PRIMARY_DESTINATIONS];
-const SETTINGS_DESTINATION: ShellDestination = {
-  href: "/settings",
-  labelKey: "settings.title",
-  icon: Settings,
+const HOME_DESTINATION: ShellDestination = {
+  href: "/",
+  labelKey: "nav.home",
+  icon: Home,
+};
+const INBOX_DESTINATION: ShellDestination = {
+  href: "/inbox",
+  labelKey: "nav.inbox",
+  icon: Inbox,
+};
+const CLIENTS_DESTINATION: ShellDestination = {
+  href: "/leads",
+  labelKey: "clients.title",
+  icon: Users,
 };
 const CATALOG_DESTINATION: ShellDestination = {
   href: "/catalog",
   labelKey: "nav.catalog",
   icon: UtensilsCrossed,
 };
+const KNOWLEDGE_DESTINATION: ShellDestination = {
+  href: "/knowledge",
+  labelKey: "knowledge.title",
+  icon: BookOpen,
+};
+const ASSISTANT_DESTINATION: ShellDestination = {
+  href: "/assistant",
+  labelKey: "nav.assistant",
+  icon: Sparkles,
+};
+const MOBILE_DESTINATIONS: readonly ShellDestination[] = [
+  HOME_DESTINATION,
+  INBOX_DESTINATION,
+  CLIENTS_DESTINATION,
+  KNOWLEDGE_DESTINATION,
+  ASSISTANT_DESTINATION,
+];
+const FLAT_SIDEBAR_DESTINATIONS: readonly ShellDestination[] = [
+  HOME_DESTINATION,
+  INBOX_DESTINATION,
+  CLIENTS_DESTINATION,
+  CATALOG_DESTINATION,
+];
+const SETTINGS_DESTINATION: ShellDestination = {
+  href: "/settings",
+  labelKey: "settings.title",
+  icon: Settings,
+};
 const HELP_DESTINATION: ShellDestination = {
   href: "/help",
   labelKey: "nav.help",
   icon: CircleHelp,
 };
+const SHELL_DESTINATIONS: readonly ShellDestination[] = [
+  HOME_DESTINATION,
+  INBOX_DESTINATION,
+  CLIENTS_DESTINATION,
+  CATALOG_DESTINATION,
+  KNOWLEDGE_DESTINATION,
+  ASSISTANT_DESTINATION,
+  HELP_DESTINATION,
+  SETTINGS_DESTINATION,
+];
+type SidebarGroupId = "knowledge" | "assistant" | "settings";
 
 function isActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
@@ -85,8 +135,21 @@ export function WasistantShell({
   defaultOpen?: boolean;
 }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { t } = useI18n();
   const [sidebarOpen, setSidebarOpen] = useState(defaultOpen);
+  const knowledgeActive = parseKnowledgeView(searchParams.get("view"));
+  const assistantActive = parseAssistantTab(searchParams.get("tab"));
+  const inKnowledge = pathname === "/knowledge" || pathname.startsWith("/knowledge/");
+  const inAssistant = pathname === "/assistant" || pathname.startsWith("/assistant/");
+  const inSettings = pathname === "/settings" || pathname.startsWith("/settings/");
+  const activeGroup: SidebarGroupId | null = inKnowledge
+    ? "knowledge"
+    : inAssistant
+      ? "assistant"
+      : inSettings
+        ? "settings"
+        : null;
   function handleSidebarOpenChange(next: boolean) {
     setSidebarOpen(next);
     try {
@@ -98,12 +161,12 @@ export function WasistantShell({
   const { user, loading, error, refresh } = useAppShell();
   const wordmark = user?.tenantName?.trim() || "Wasistant";
   const activeDestination =
-    [
-      ...PRIMARY_DESTINATIONS,
-      CATALOG_DESTINATION,
-      HELP_DESTINATION,
-      SETTINGS_DESTINATION,
-    ].find((destination) => isActive(pathname, destination.href)) ?? null;
+    SHELL_DESTINATIONS.find((destination) =>
+      isActive(pathname, destination.href),
+    ) ?? null;
+  const canSeeLegal =
+    user?.platformRole === "admin" || user?.platformRole === "legal";
+
 
   return (
     <SidebarProvider
@@ -170,171 +233,162 @@ export function WasistantShell({
               aria-label={t("nav.sections")}
               className="flex min-h-0 flex-1 flex-col gap-4"
             >
-            <SidebarGroup>
-              <SidebarGroupLabel>{t("nav.sections")}</SidebarGroupLabel>
-              <SidebarMenu>
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={isActive(pathname, "/")}
-                    aria-label={t("nav.home")}
-                    tooltip={t("nav.home")}
-                  >
-                    <Link
-                      href="/"
-                      aria-current={isActive(pathname, "/") ? "page" : undefined}
-                      className="flex items-center gap-2"
-                    >
-                      <Home aria-hidden="true" />
-                      <span className="truncate group-data-[state=collapsed]:hidden">
-                        {t("nav.home")}
-                      </span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={isActive(pathname, "/inbox")}
-                    aria-label={t("nav.inbox")}
-                    tooltip={t("nav.inbox")}
-                  >
-                    <Link
-                      href="/inbox"
-                      aria-current={isActive(pathname, "/inbox") ? "page" : undefined}
-                      className="flex items-center gap-2"
-                    >
-                      <Inbox aria-hidden="true" />
-                      <span className="truncate group-data-[state=collapsed]:hidden">
-                        {t("nav.inbox")}
-                      </span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={isActive(pathname, "/leads")}
-                    aria-label={t("clients.title")}
-                    tooltip={t("clients.title")}
-                  >
-                    <Link
-                      href="/leads"
-                      aria-current={isActive(pathname, "/leads") ? "page" : undefined}
-                      className="flex items-center gap-2"
-                    >
-                      <Users aria-hidden="true" />
-                      <span className="truncate group-data-[state=collapsed]:hidden">
-                        {t("clients.title")}
-                      </span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={isActive(pathname, "/catalog")}
-                    aria-label={t("nav.catalog")}
-                    tooltip={t("nav.catalog")}
-                  >
-                    <Link
-                      href="/catalog"
-                      aria-current={isActive(pathname, "/catalog") ? "page" : undefined}
-                      className="flex items-center gap-2"
-                    >
-                      <UtensilsCrossed aria-hidden="true" />
-                      <span className="truncate group-data-[state=collapsed]:hidden">
-                        {t("nav.catalog")}
-                      </span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={isActive(pathname, "/knowledge")}
-                    aria-label={t("knowledge.title")}
+              <SidebarGroup>
+                <SidebarGroupLabel>{t("nav.sections")}</SidebarGroupLabel>
+                <SidebarMenu>
+                  {FLAT_SIDEBAR_DESTINATIONS.map((destination) => {
+                    const Icon = destination.icon;
+                    const active = isActive(pathname, destination.href);
+                    return (
+                      <SidebarMenuItem key={destination.href}>
+                        <SidebarMenuButton
+                          asChild
+                          isActive={active}
+                          aria-label={t(destination.labelKey)}
+                          tooltip={t(destination.labelKey)}
+                        >
+                          <Link
+                            href={destination.href}
+                            aria-current={active ? "page" : undefined}
+                            className="flex items-center gap-2"
+                          >
+                            <Icon aria-hidden="true" />
+                            <span className="truncate group-data-[state=collapsed]:hidden">
+                              {t(destination.labelKey)}
+                            </span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  })}
+                  <SidebarMenuCollapsible
+                    label={t("knowledge.title")}
+                    icon={<BookOpen aria-hidden="true" />}
+                    isActive={inKnowledge}
                     tooltip={t("knowledge.title")}
+                    key={`knowledge-${activeGroup === "knowledge" ? "active" : "inactive"}`}
+                    defaultOpen={activeGroup === "knowledge"}
                   >
-                    <Link
-                      href="/knowledge"
-                      aria-current={isActive(pathname, "/knowledge") ? "page" : undefined}
-                      className="flex items-center gap-2"
-                    >
-                      <BookOpen aria-hidden="true" />
-                      <span className="truncate group-data-[state=collapsed]:hidden">
-                        {t("knowledge.title")}
-                      </span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={isActive(pathname, "/assistant")}
-                    aria-label={t("nav.assistant")}
+                    <SidebarMenuSub>
+                      {KNOWLEDGE_VIEWS.map((view) => {
+                        const active = inKnowledge && knowledgeActive === view.id;
+                        return (
+                          <SidebarMenuSubItem key={view.id}>
+                            <SidebarMenuSubButton asChild isActive={active}>
+                              <Link
+                                href={knowledgeViewHref(view.id)}
+                                aria-current={active ? "page" : undefined}
+                              >
+                                <span>{t(view.labelKey)}</span>
+                              </Link>
+                            </SidebarMenuSubButton>
+                          </SidebarMenuSubItem>
+                        );
+                      })}
+                    </SidebarMenuSub>
+                  </SidebarMenuCollapsible>
+                  <SidebarMenuCollapsible
+                    label={t("nav.assistant")}
+                    icon={<Sparkles aria-hidden="true" />}
+                    isActive={inAssistant}
                     tooltip={t("nav.assistant")}
+                    key={`assistant-${activeGroup === "assistant" ? "active" : "inactive"}`}
+                    defaultOpen={activeGroup === "assistant"}
                   >
-                    <Link
-                      href="/assistant"
-                      aria-current={isActive(pathname, "/assistant") ? "page" : undefined}
-                      className="flex items-center gap-2"
+                    <SidebarMenuSub>
+                      {ASSISTANT_TABS.map((tab) => {
+                        const active = inAssistant && assistantActive === tab.id;
+                        return (
+                          <SidebarMenuSubItem key={tab.id}>
+                            <SidebarMenuSubButton asChild isActive={active}>
+                              <Link
+                                href={`/assistant?tab=${tab.id}`}
+                                aria-current={active ? "page" : undefined}
+                              >
+                                <span>{t(tab.labelKey)}</span>
+                              </Link>
+                            </SidebarMenuSubButton>
+                          </SidebarMenuSubItem>
+                        );
+                      })}
+                    </SidebarMenuSub>
+                  </SidebarMenuCollapsible>
+                </SidebarMenu>
+              </SidebarGroup>
+              <SidebarGroup>
+                <SidebarMenu>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={isActive(pathname, "/help")}
+                      aria-label={t("nav.help")}
+                      tooltip={t("nav.help")}
                     >
-                      <Sparkles aria-hidden="true" />
-                      <span className="truncate group-data-[state=collapsed]:hidden">
-                        {t("nav.assistant")}
-                      </span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              </SidebarMenu>
-            </SidebarGroup>
-            <SidebarGroup>
-              <SidebarMenu>
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={isActive(pathname, "/help")}
-                    aria-label={t("nav.help")}
-                    tooltip={t("nav.help")}
-                  >
-                    <Link
-                      href="/help"
-                      aria-current={
-                        isActive(pathname, "/help") ? "page" : undefined
-                      }
-                      className="flex items-center gap-2"
-                    >
-                      <CircleHelp aria-hidden="true" />
-                      <span className="truncate group-data-[state=collapsed]:hidden">
-                        {t("nav.help")}
-                      </span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={isActive(pathname, "/settings")}
-                    aria-label={t("settings.title")}
+                      <Link
+                        href="/help"
+                        aria-current={
+                          isActive(pathname, "/help") ? "page" : undefined
+                        }
+                        className="flex items-center gap-2"
+                      >
+                        <CircleHelp aria-hidden="true" />
+                        <span className="truncate group-data-[state=collapsed]:hidden">
+                          {t("nav.help")}
+                        </span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuCollapsible
+                    label={t("settings.title")}
+                    icon={<Settings aria-hidden="true" />}
+                    isActive={inSettings}
                     tooltip={t("settings.title")}
+                    key={`settings-${activeGroup === "settings" ? "active" : "inactive"}`}
+                    defaultOpen={activeGroup === "settings"}
                   >
-                    <Link
-                      href="/settings"
-                      aria-current={
-                        isActive(pathname, "/settings") ? "page" : undefined
-                      }
-                      className="flex items-center gap-2"
-                    >
-                      <Settings aria-hidden="true" />
-                      <span className="truncate group-data-[state=collapsed]:hidden">
-                        {t("settings.title")}
-                      </span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              </SidebarMenu>
-            </SidebarGroup>
+                    <SidebarMenuSub>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton
+                          asChild
+                          isActive={pathname === "/settings"}
+                        >
+                          <Link
+                            href="/settings"
+                            aria-current={
+                              pathname === "/settings" ? "page" : undefined
+                            }
+                          >
+                            <span>{t("nav.settingsSystem")}</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                      {canSeeLegal ? (
+                        <SidebarMenuSubItem>
+                          <SidebarMenuSubButton
+                            asChild
+                            isActive={
+                              pathname === "/settings/legal" ||
+                              pathname.startsWith("/settings/legal/")
+                            }
+                          >
+                            <Link
+                              href="/settings/legal"
+                              aria-current={
+                                pathname === "/settings/legal" ||
+                                pathname.startsWith("/settings/legal/")
+                                  ? "page"
+                                  : undefined
+                              }
+                            >
+                              <span>{t("nav.settingsLegal")}</span>
+                            </Link>
+                          </SidebarMenuSubButton>
+                        </SidebarMenuSubItem>
+                      ) : null}
+                    </SidebarMenuSub>
+                  </SidebarMenuCollapsible>
+                </SidebarMenu>
+              </SidebarGroup>
             </nav>
           </SidebarContent>
         </Sidebar>

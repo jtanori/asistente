@@ -648,7 +648,9 @@ test("assistant config no longer duplicates settings-owned fields", async ({ pag
   await expect(page.getByLabel("Teléfono del dueño")).toHaveCount(0);
   await expect(page.getByLabel("URL del webhook de traspaso")).toHaveCount(0);
   await expect(page.getByLabel("Configuración avanzada (JSON)")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Ajustes" })).toHaveAttribute(
+  const shellNav = page.getByRole("navigation", { name: "Secciones" });
+  await shellNav.getByRole("button", { name: "Ajustes" }).click();
+  await expect(shellNav.getByRole("link", { name: "Sistema" })).toHaveAttribute(
     "href",
     "/settings",
   );

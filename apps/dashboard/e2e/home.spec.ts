@@ -199,9 +199,9 @@ test("home renders real summary, health, onboarding resume and canonical links",
     "href",
     "/inbox",
   );
-  await expect(nav.getByRole("link", { name: "Ajustes" })).toHaveAttribute(
-    "href",
-    "/settings",
+  await expect(nav.getByRole("button", { name: "Ajustes" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
   );
 
   const openLink = page.getByRole("link", { name: /^Conversaciones abiertas 3/ });

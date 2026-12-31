@@ -13,6 +13,8 @@
   "nav.catalog": "Catálogo",
   "nav.toggleSidebar": "Alternar navegación",
   "nav.toggleSidebarTitle": "Alternar navegación (⌘B / Ctrl+B)",
+  "nav.settingsSystem": "Sistema",
+  "nav.settingsLegal": "Legal",
   "header.wordmarkAria": "{name}, ir a Inicio",
   "header.account": "Cuenta",
   "header.menu.password": "Cambiar contraseña",
