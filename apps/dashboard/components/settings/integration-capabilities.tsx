@@ -23,9 +23,9 @@ export function IntegrationCapabilities({ config }: { config: TenantConfig }) {
         : t("health.card.whatsapp.none")
     : null;
   const whatsappTone = health?.whatsapp.active
-    ? "success"
+    ? "successSoft"
     : health?.whatsapp.configured
-      ? "warning"
+      ? "warningSoft"
       : "outline";
 
   const webhookRows = [
@@ -74,7 +74,7 @@ export function IntegrationCapabilities({ config }: { config: TenantConfig }) {
           </p>
         </div>
         {health && whatsappLabel ? (
-          <Badge variant={whatsappTone}>{whatsappLabel}</Badge>
+          <Badge variant={whatsappTone} className="rounded-md">{whatsappLabel}</Badge>
         ) : loading ? (
           <LoadingState label={t("health.card.loading")} />
         ) : (
@@ -104,7 +104,7 @@ export function IntegrationCapabilities({ config }: { config: TenantConfig }) {
               className="flex flex-wrap items-center justify-between gap-2 text-xs"
             >
               <span className="text-muted-foreground">{row.label}</span>
-              <Badge variant={row.configured ? "success" : "outline"}>
+              <Badge variant={row.configured ? "successSoft" : "outline"} className="rounded-md">
                 {row.configured
                   ? t("settings.capabilities.configured")
                   : t("settings.capabilities.notConfigured")}

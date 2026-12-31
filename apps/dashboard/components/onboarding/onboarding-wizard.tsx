@@ -735,8 +735,8 @@ function KnowledgeStep({
                   {item.locale.toUpperCase()}
                 </span>
                 <Badge
-                  variant={item.status === "published" ? "success" : "warning"}
-                  className="ml-auto"
+                  variant={item.status === "published" ? "successSoft" : "warningSoft"}
+                  className="ml-auto rounded-md"
                 >
                   {item.status === "published"
                     ? t("knowledge.status.published")
@@ -830,9 +830,9 @@ function KnowledgeStep({
           })}
         </p>
         {missingTranslations > 0 ? (
-          <Badge variant="warning">{t("knowledge.pair.missingTranslation")}</Badge>
+          <Badge variant="warningSoft" className="rounded-md">{t("knowledge.pair.missingTranslation")}</Badge>
         ) : pairMap.size > 0 ? (
-          <Badge variant={allPairsPublished ? "success" : "warning"}>
+          <Badge variant={allPairsPublished ? "successSoft" : "warningSoft"} className="rounded-md">
             {allPairsPublished ? t("knowledge.status.published") : t("knowledge.status.draft")}
           </Badge>
         ) : null}

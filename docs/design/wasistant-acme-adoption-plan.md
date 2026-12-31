@@ -67,10 +67,11 @@
 > state renders as an ACME `Alert`; ES/EN sections expose `lang` attributes;
 > `/data-rights` is informational ARCO contact/instructions with no fake form;
 > and the legacy `(legacy)/(public)` layout/pages and styling are removed.
-> Known upstream friction recorded in `docs/design/acme-ui-spike-report.md`
-> finding 7: `PublicPageLayout` hardcodes the Spanish
-> `aria-label="Páginas públicas"` and meta prefixes; the block is used without
-> local source edits.
+> Upstream friction recorded in `docs/design/acme-ui-spike-report.md`
+> finding 7 (`PublicPageLayout` hardcoded Spanish labels/meta prefixes) is
+> resolved at `83b29a9`: the synced block exposes localizable
+> `PublicPagesMessages`/`navLabel`/meta-prefix props, and Wasistant legal and
+> open-source pages pass ES/EN dictionary messages without editing the block.
 >
 > **Real-component spike gate update (2026-12-27, issue #140):** **GO**
 > recorded in `docs/design/acme-ui-spike-report.md` against the deployed
@@ -761,7 +762,7 @@ No all-screen CI render has been run in this round.
 | Real-component spike | Isolated fixture/branch with pinned ACME items from Railway endpoint and canonical theme; record go/no-go and friction. | **GO** recorded in `docs/design/acme-ui-spike-report.md` (#140) against deployed upstream `14931b0` (historical; theme contract unchanged through `83b29a9`); 66/66 browser checks, parity/build pass; follow-up friction recorded |
 | Routes/default landing | Choose `/app/*` plus legacy redirects or retained URLs; choose Inicio versus Bandeja as the normal post-login destination. | Open |
 | Login composition | Prompt 19 and `/login` now use the centered ACME-UI auth composition (issue #153); the old split-teal proposal is retired. | Centered auth implemented |
-| Public legal pages | `/privacy-policy`, `/terms`, `/data-rights` render unauthenticated through ACME `PublicPageLayout`/`PublicDocumentPage` under `(acme)/(public)`, preserving legal fetch/fallback/DRAFT/ES-EN behavior with informational ARCO contact and no fake form. | Implemented in #157; upstream hardcoded Spanish nav aria-label/meta prefixes recorded as known friction without local edits |
+| Public legal pages | `/privacy-policy`, `/terms`, `/data-rights` render unauthenticated through ACME `PublicPageLayout`/`PublicDocumentPage` under `(acme)/(public)`, preserving legal fetch/fallback/DRAFT/ES-EN behavior with informational ARCO contact and no fake form. | Implemented in #157; ES/EN nav label and meta prefixes localized via `PublicPagesMessages` in #276 |
 | Reservation queues | Keep complete requests in Reservas and separate human-reply needs in Bandeja; resolve the pack JSON's conflicting `attentionQueue` note. | Open |
 | Menu/import/content | Catalog is optional in V1; import is phase 2 only when real. Confirm seed ownership and native ES/EN review. | Open |
 | Onboarding | Reconcile the existing seven steps with the restaurant sequence and preserve resume/publication/activation distinctions. | Implemented in #156: `/onboarding` under `(acme)`, reconciled steps with unsupported sections disabled, real completion states; gap fields remain in #167/#168/#169/#171 |

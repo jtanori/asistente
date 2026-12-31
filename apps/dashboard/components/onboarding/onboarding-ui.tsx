@@ -29,13 +29,13 @@ const STATUS_LABEL_KEYS: Record<OnboardingStepStatus, MessageKey> = {
 
 const STATUS_BADGE_VARIANTS: Record<
   OnboardingStepStatus,
-  "success" | "secondary" | "warning" | "info" | "outline"
+  "successSoft" | "secondarySoft" | "warningSoft" | "infoSoft" | "outline"
 > = {
-  complete: "success",
-  pending: "secondary",
-  attention: "warning",
+  complete: "successSoft",
+  pending: "secondarySoft",
+  attention: "warningSoft",
   optional: "outline",
-  unavailable: "info",
+  unavailable: "infoSoft",
 };
 
 export function statusLabelFor(status: OnboardingStepStatus, t: Translator): string {
@@ -52,7 +52,7 @@ export function StatusBadge({
   className?: string;
 }) {
   return (
-    <Badge variant={STATUS_BADGE_VARIANTS[status]} className={className}>
+    <Badge variant={STATUS_BADGE_VARIANTS[status]} className={className ? `rounded-md ${className}` : "rounded-md"}>
       {statusLabelFor(status, t)}
     </Badge>
   );

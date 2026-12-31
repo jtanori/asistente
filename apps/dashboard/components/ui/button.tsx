@@ -21,7 +21,7 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        sm: "h-8 px-3 text-xs",
+        sm: "h-8 px-3",
         default: "h-9 px-4",
         lg: "h-10 px-6",
         icon: "size-9",
@@ -51,7 +51,14 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         data-loading={loading || undefined}
         aria-busy={loading || undefined}
         disabled={disabled || loading}
-        className={cn(buttonVariants({ variant, size, className }))}
+        className={cn(
+          buttonVariants({ variant, size }),
+          // Un botón en vuelo no es un botón deshabilitado: `loading` fuerza
+          // `disabled`, y el `disabled:opacity-50` lo dejaba descolorido.
+          // Con `aria-busy` + spinner ya se comunica el estado.
+          loading && "disabled:opacity-100",
+          className
+        )}
         {...props}
       >
         {asChild ? (

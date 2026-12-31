@@ -579,7 +579,7 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
         description={t("legal.editor.pageDescription")}
         headerAside={
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={status === "approved" ? "success" : "warning"}>
+            <Badge variant={status === "approved" ? "successSoft" : "warningSoft"} className="rounded-md">
               {status === "approved"
                 ? approvalMode === "self_approved"
                   ? t("legal.editor.status.approvedSelf")

@@ -331,9 +331,7 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
   await expect(page.locator('[data-slot="public-pages"]')).not.toContainText(
     "requires legal review",
   );
-  // Upstream PublicPageLayout hardcodes this Spanish aria-label (recorded
-  // known friction in the ACME adoption plan); link labels stay localized.
-  const legalNav = page.getByRole("navigation", { name: "Páginas públicas" });
+  const legalNav = page.getByRole("navigation", { name: "Public pages" });
   await expect(legalNav.getByRole("link", { name: "Privacy" })).toBeVisible();
   await expect(legalNav.getByRole("link", { name: "Your rights" })).toBeVisible();
 
