@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { selectRadixOption } from "./select-helpers";
 
 const BASE_URL = "http://127.0.0.1:3010";
 const NOW = "2026-12-24T12:00:00.000Z";
@@ -279,7 +280,7 @@ test("assistant draft save is blocked after session switch", async ({ page }) =>
   await mockApi(page, state);
   await page.goto("/assistant?tab=personalidad");
   await expect(page.getByLabel("Tono")).toBeVisible();
-  await page.getByLabel("Tono").selectOption("formal");
+  await selectRadixOption(page, "Tono", "Formal");
 
   state.requests.length = 0;
   switchSession(state);

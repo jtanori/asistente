@@ -6,7 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { SelectField } from "@/components/ui/select-field";
 import { Textarea } from "@/components/ui/textarea";
 import type { ContactPageContent } from "@/lib/marketing-contact-content";
 
@@ -293,20 +293,17 @@ export function InquiryForm({ content }: { content: ContactPageContent }) {
         </FormField>
         <div className="sm:col-span-2">
           <FormField label={content.fields.industry.label} error={errors.industry} required>
-            <Select
+            <SelectField
               name="industry"
               value={industry}
-              onChange={(event) => setIndustry(event.target.value)}
+              onValueChange={setIndustry}
               disabled={pending}
               aria-invalid={Boolean(errors.industry) || undefined}
-            >
-              <option value="">{content.fields.industry.placeholder}</option>
-              {content.industries.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
+              options={[
+                { value: "", label: content.fields.industry.placeholder },
+                ...content.industries,
+              ]}
+            />
           </FormField>
         </div>
         <div className="sm:col-span-2">

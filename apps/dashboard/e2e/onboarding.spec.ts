@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { selectRadixOption } from "./select-helpers";
 
 const BASE_URL = "http://127.0.0.1:3010";
 const NOW = "2026-12-23T12:00:00.000Z";
@@ -520,8 +521,8 @@ test("handoff selection prepares prerequisites and blocks publish without webhoo
       "Para publicar con el traspaso activo, configura la URL del webhook en Configuración.",
     ),
   ).toBeVisible();
-  await page.getByLabel("Si no sabe responder").selectOption("polite_decline");
-  await page.getByLabel("Si no sabe responder").selectOption("human_handoff");
+  await selectRadixOption(page, "Si no sabe responder", "Rechazo cortés");
+  await selectRadixOption(page, "Si no sabe responder", "Pasar a una persona");
   await expect(page.getByLabel("Activar traspaso a una persona")).toBeChecked();
 
   await page.getByRole("button", { name: "Siguiente" }).click();
@@ -645,24 +646,28 @@ test("onboarding exposes pack-driven business type options and descriptions", as
   await page.goto("/onboarding?step=1");
 
   const vertical = page.getByLabel("Tipo de negocio");
-  await expect(vertical.locator("option")).toHaveText([
+  await expect(vertical).toHaveText("Otro negocio");
+  await vertical.click();
+  await expect(page.getByRole("option")).toHaveText([
     "Otro negocio",
     "Restaurante",
     "Renta vacacional",
     "Tours",
     "Agencia",
   ]);
-  await vertical.selectOption("vacationRental");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("option")).toHaveCount(0);
+  await selectRadixOption(page, "Tipo de negocio", "Renta vacacional");
   await expect(
     page.getByText(
       "Responde preguntas sobre propiedades y toma solicitudes de estancia.",
     ),
   ).toBeVisible();
-  await vertical.selectOption("tours");
+  await selectRadixOption(page, "Tipo de negocio", "Tours");
   await expect(
     page.getByText("Responde preguntas sobre tours y toma solicitudes de reserva."),
   ).toBeVisible();
-  await vertical.selectOption("agency");
+  await selectRadixOption(page, "Tipo de negocio", "Agencia");
   await expect(
     page.getByText(
       "Responde preguntas sobre tus servicios y captura solicitudes de proyectos.",

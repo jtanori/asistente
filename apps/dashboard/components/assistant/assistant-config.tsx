@@ -15,7 +15,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { SelectField } from "@/components/ui/select-field";
 import {
   Tabs,
   TabsContent,
@@ -229,22 +229,19 @@ export function AssistantConfig({
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <FormField label={t("settings.assistant.tone")}>
-                  <Select
+                  <SelectField
                     value={config.assistant.tone}
                     disabled={disabled}
-                    onChange={(event) => {
-                      const value = event.target.value as AssistantTone;
+                    options={TONE_OPTIONS.map((option) => ({
+                      value: option.value,
+                      label: t(option.labelKey),
+                    }))}
+                    onValueChange={(value) => {
                       updateConfig((draft) => {
-                        draft.assistant.tone = value;
+                        draft.assistant.tone = value as AssistantTone;
                       });
                     }}
-                  >
-                    {TONE_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {t(option.labelKey)}
-                      </option>
-                    ))}
-                  </Select>
+                  />
                 </FormField>
 
                 <FormField
@@ -501,22 +498,19 @@ export function AssistantConfig({
                 hint={t("assistant.fallbackHelp")}
                 error={errorFor("assistant.fallback")}
               >
-                <Select
+                <SelectField
                   value={config.assistant.fallback}
                   disabled={disabled}
-                  onChange={(event) => {
-                    const value = event.target.value as AssistantFallback;
+                  options={FALLBACK_OPTIONS.map((option) => ({
+                    value: option.value,
+                    label: t(option.labelKey),
+                  }))}
+                  onValueChange={(value) => {
                     updateConfig((draft) => {
-                      setAssistantFallback(draft, value);
+                      setAssistantFallback(draft, value as AssistantFallback);
                     });
                   }}
-                >
-                  {FALLBACK_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {t(option.labelKey)}
-                    </option>
-                  ))}
-                </Select>
+                />
               </FormField>
             </CardContent>
           </Card>

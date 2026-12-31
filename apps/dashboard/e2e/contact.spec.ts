@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { selectRadixOption } from "./select-helpers";
 
 const BASE_URL = "http://127.0.0.1:3010";
 
@@ -6,7 +7,7 @@ async function fillValidInquiry(page: Page) {
   await page.getByLabel(/^Nombre\b/).fill("Ana Pérez");
   await page.getByLabel(/^Negocio\b/).fill("Estudio Norte");
   await page.getByLabel(/^Correo electrónico/).fill("ana@estudionorte.mx");
-  await page.getByLabel(/^Tipo de negocio/).selectOption("services");
+  await selectRadixOption(page, /^Tipo de negocio/, "Agencia o negocio de servicios");
   await page
     .getByLabel(/^Cuéntanos sobre tu negocio/)
     .fill("Quiero información sobre la implementación para mi agencia.");

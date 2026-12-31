@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { selectRadixOption } from "./select-helpers";
 
 const BASE_URL = "http://127.0.0.1:3010";
 const NOW = "2026-12-23T12:00:00.000Z";
@@ -479,7 +480,7 @@ test("assistant preview overlay asks to save draft before testing dirty edits", 
   await page.goto("/assistant?tab=personalidad");
 
   await expect(page.getByLabel("Tono")).toBeVisible();
-  await page.getByLabel("Tono").selectOption("formal");
+  await selectRadixOption(page, "Tono", "Formal");
   await page.getByRole("button", { name: "Probar asistente" }).click();
   const discardDialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
   await expect(discardDialog).toBeVisible();
@@ -493,7 +494,7 @@ test("assistant preview overlay asks to save draft before testing dirty edits", 
   await discardDialog.getByRole("button", { name: "Seguir editando" }).click();
   await expect(discardDialog).toHaveCount(0);
   await expect(page.getByLabel("Pregunta de prueba")).toHaveCount(0);
-  await expect(page.getByLabel("Tono")).toHaveValue("formal");
+  await expect(page.getByLabel("Tono")).toHaveText("Formal");
   expect(state.lastDraftPut).toBeUndefined();
 
   await page.getByRole("button", { name: "Probar asistente" }).click();
@@ -511,7 +512,7 @@ test("assistant preview overlay asks to save draft before testing dirty edits", 
   );
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
-  await expect(page.getByLabel("Tono")).toHaveValue("formal");
+  await expect(page.getByLabel("Tono")).toHaveText("Formal");
 });
 
 test("preview offers restaurant scenarios and shows locked safety metadata and capture fields", async ({
