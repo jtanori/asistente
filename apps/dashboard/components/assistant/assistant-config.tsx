@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import {
+  useShellHealth,
+  useTenantTimezone,
+} from "@/components/app-shell-provider";
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useI18n } from "@/components/i18n-provider";
 import {
@@ -8,7 +12,7 @@ import {
   OnboardingErrorSummary,
   OnboardingLoading,
 } from "@/components/onboarding/onboarding-ui";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -38,11 +42,28 @@ import {
   type TenantConfig,
 } from "@/lib/config-model";
 import { ASSISTANT_TABS, type AssistantTab } from "@/lib/assistant-tabs";
+import { formatDateTime, formatNumber } from "@/lib/format";
+import {
+  HEALTH_STATUS_LABEL_KEYS,
+  healthAlertDetail,
+  healthReasonText,
+  whatsappHealthLabel,
+} from "@/lib/health";
 import {
   listLeadFieldGuidance,
   recommendedLeadFieldsSummary,
 } from "@/lib/lead-field-guidance";
 import type { MessageKey } from "@/lib/i18n";
+import type { HealthStatus } from "@/lib/types";
+
+const HEALTH_STATUS_BADGE_VARIANT: Record<
+  HealthStatus,
+  "successSoft" | "warningSoft" | "destructiveSoft"
+> = {
+  operational: "successSoft",
+  attention: "warningSoft",
+  disconnected: "destructiveSoft",
+};
 
 const TONE_OPTIONS: Array<{ value: AssistantTone; labelKey: MessageKey }> = [
   { value: "friendly", labelKey: "config.tone.friendly" },
@@ -74,6 +95,12 @@ export function AssistantConfig({
   onTabChange: (tab: AssistantTab) => void;
 }) {
   const { locale, t } = useI18n();
+  const {
+    health,
+    loading: healthLoading,
+    refresh: refreshHealth,
+  } = useShellHealth();
+  const tenantTimezone = useTenantTimezone();
   const {
     settings,
     config,
@@ -448,6 +475,9 @@ export function AssistantConfig({
                   <p className="text-sm font-medium">
                     {t("settings.handoff.requirementsTitle")}
                   </p>
+                  <p className="text-xs text-muted-foreground">
+                    {t("assistant.handoffHealth.checklistDraftNote")}
+                  </p>
                   <ul className="grid gap-2">
                     <li className="flex flex-wrap items-center gap-2 text-sm">
                       <span>{t("config.module.humanHandoff")}</span>
@@ -522,6 +552,198 @@ export function AssistantConfig({
                   </>
                 ) : null}
               </p>
+
+              <section
+                data-slot="handoff-health"
+                aria-labelledby="handoff-health-title"
+                className="grid min-w-0 gap-3 rounded-md border border-border p-3"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="grid min-w-0 gap-1">
+                    <h3 id="handoff-health-title" className="text-sm font-semibold">
+                      {t("assistant.handoffHealth.title")}
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      {t("assistant.handoffHealth.note")}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={refreshHealth}
+                    disabled={healthLoading}
+                  >
+                    {healthLoading
+                      ? t("common.refreshing")
+                      : t("common.refresh")}
+                  </Button>
+                </div>
+
+                {!health ? (
+                  healthLoading ? (
+                    <p
+                      role="status"
+                      aria-busy="true"
+                      className="text-sm text-muted-foreground"
+                    >
+                      {t("health.card.loading")}
+                    </p>
+                  ) : (
+                    <Alert variant="destructive">
+                      <AlertDescription className="flex flex-wrap items-center gap-2">
+                        <span>{t("health.card.loadError")}</span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={refreshHealth}
+                        >
+                          {t("common.retry")}
+                        </Button>
+                      </AlertDescription>
+                    </Alert>
+                  )
+                ) : (
+                  <>
+                    <div
+                      className="flex flex-wrap items-center gap-2"
+                      aria-live="polite"
+                    >
+                      <Badge
+                        variant={HEALTH_STATUS_BADGE_VARIANT[health.status]}
+                        className="rounded-md"
+                      >
+                        {t(HEALTH_STATUS_LABEL_KEYS[health.status])}
+                      </Badge>
+                      <span className="text-xs text-muted-foreground">
+                        {t("health.card.updatedAt", {
+                          date: formatDateTime(
+                            health.checkedAt,
+                            tenantTimezone,
+                            locale,
+                          ),
+                        })}
+                      </span>
+                    </div>
+
+                    {health.reasons.length > 0 ? (
+                      <ul className="grid list-disc gap-1 pl-5 text-sm">
+                        {health.reasons.map((reason) => (
+                          <li key={reason}>
+                            {healthReasonText(reason, health, t)}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">
+                        {t("health.card.noAlerts")}
+                      </p>
+                    )}
+
+                    <dl className="grid gap-2 text-sm sm:grid-cols-2">
+                      <div className="grid gap-0.5">
+                        <dt className="text-xs text-muted-foreground">
+                          {t("assistant.handoffHealth.channelLabel")}
+                        </dt>
+                        <dd>{whatsappHealthLabel(health, t)}</dd>
+                      </div>
+                      <div className="grid gap-0.5">
+                        <dt className="text-xs text-muted-foreground">
+                          {t("health.card.pendingHandoffs")}
+                        </dt>
+                        <dd>
+                          <Link
+                            href="/inbox?owner=handoff_requested"
+                            className="font-medium text-primary underline underline-offset-2"
+                          >
+                            {t("health.card.waiting", {
+                              count: formatNumber(
+                                health.pending.handoffs,
+                                locale,
+                              ),
+                            })}
+                          </Link>
+                        </dd>
+                      </div>
+                      <div className="grid gap-0.5">
+                        <dt className="text-xs text-muted-foreground">
+                          {t("health.card.humanConversations")}
+                        </dt>
+                        <dd>
+                          <Link
+                            href="/inbox?owner=human_owned"
+                            className="font-medium text-primary underline underline-offset-2"
+                          >
+                            {t("health.card.attendedByPerson", {
+                              count: formatNumber(
+                                health.pending.humanOwned,
+                                locale,
+                              ),
+                            })}
+                          </Link>
+                        </dd>
+                      </div>
+                      <div className="grid gap-0.5">
+                        <dt className="text-xs text-muted-foreground">
+                          {t("health.card.lastSuccess")}
+                        </dt>
+                        <dd>
+                          {health.lastSuccessAt
+                            ? formatDateTime(
+                                health.lastSuccessAt,
+                                tenantTimezone,
+                                locale,
+                              )
+                            : t("health.card.noRecentMessages")}
+                        </dd>
+                      </div>
+                      <div className="grid gap-0.5 sm:col-span-2">
+                        <dt className="text-xs text-muted-foreground">
+                          {t("health.card.lastFailure")}
+                        </dt>
+                        <dd>
+                          {healthAlertDetail(
+                            health,
+                            tenantTimezone,
+                            locale,
+                            t,
+                          )}
+                        </dd>
+                      </div>
+                    </dl>
+
+                    {health.lastAlert ? (
+                      <Alert variant="warning">
+                        <AlertTitle>
+                          {t("health.card.lastAlertTitle")}
+                        </AlertTitle>
+                        <AlertDescription className="grid gap-1">
+                          <p className="text-foreground">
+                            {health.lastAlert.reason}
+                            {health.lastAlert.errorCode
+                              ? ` · ${health.lastAlert.errorCode}`
+                              : ""}{" "}
+                            ·{" "}
+                            {formatDateTime(
+                              health.lastAlert.occurredAt,
+                              tenantTimezone,
+                              locale,
+                            )}
+                          </p>
+                          {health.lastAlert.action ? (
+                            <p>
+                              {t("health.card.suggestedAction", {
+                                action: health.lastAlert.action,
+                              })}
+                            </p>
+                          ) : null}
+                        </AlertDescription>
+                      </Alert>
+                    ) : null}
+                  </>
+                )}
+              </section>
 
               <LockedSafetyRules />
             </CardContent>

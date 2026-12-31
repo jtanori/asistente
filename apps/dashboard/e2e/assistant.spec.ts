@@ -24,6 +24,9 @@ interface MockState {
   tenantTimezone?: string;
   knowledgeFailLoads: boolean;
   publishDelayMs: number;
+  healthFailRemaining: number;
+  healthOverride: Record<string, unknown> | null;
+  healthDelayMs: number;
   summaryErrorRemaining: number;
   summary: {
     openConversations: number;
@@ -74,6 +77,9 @@ function initialState(): MockState {
     tenantTimezone: "America/Hermosillo",
     knowledgeFailLoads: false,
     publishDelayMs: 0,
+    healthFailRemaining: 0,
+    healthOverride: null,
+    healthDelayMs: 0,
     summaryErrorRemaining: 0,
     summary: {
       openConversations: 3,
@@ -179,10 +185,22 @@ async function mockApi(page: Page, state: MockState): Promise<void> {
     }
 
     if (path === "dashboard/health") {
+      if (state.healthDelayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, state.healthDelayMs));
+      }
+      if (state.healthFailRemaining > 0) {
+        state.healthFailRemaining -= 1;
+        await route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "health_unavailable", checkedAt: NOW }),
+        });
+        return;
+      }
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify(OPERATIONAL_HEALTH),
+        body: JSON.stringify(state.healthOverride ?? OPERATIONAL_HEALTH),
       });
       return;
     }
@@ -1584,4 +1602,98 @@ test("tours lead fields render English guidance without mobile overflow", async 
     () => document.documentElement.scrollWidth <= window.innerWidth,
   );
   expect(noOverflow).toBe(true);
+});
+
+test("handoff health shows loading, error retry and live status without test controls", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.healthDelayMs = 1200;
+  state.healthFailRemaining = 1;
+  await mockApi(page, state);
+  await page.goto("/assistant?tab=atencion-humana");
+
+  const block = page.locator('[data-slot="handoff-health"]');
+  await expect(
+    block.getByRole("heading", { name: "Estado del traspaso" }),
+  ).toBeVisible();
+  await expect(block.getByRole("status")).toContainText(
+    "Verificando salud del asistente",
+  );
+  await expect(block.getByRole("alert")).toContainText(
+    "No se pudo verificar la salud del asistente",
+  );
+  await expect(
+    block.getByText(
+      "Estado real del canal y del panel; no es una prueba del webhook configurado en Ajustes › Integraciones.",
+    ),
+  ).toBeVisible();
+  await expect(
+    block.getByRole("button", { name: /probar|enviar|test|send/i }),
+  ).toHaveCount(0);
+
+  state.healthDelayMs = 0;
+  await block.getByRole("button", { name: "Reintentar" }).click();
+  await expect(block.getByText("Operativo", { exact: true })).toBeVisible();
+  await expect(block.getByText("Configurado y activo")).toBeVisible();
+  await expect(block.getByText("Sin alertas pendientes.")).toBeVisible();
+  await expect(block.getByText("Sin fallos registrados")).toBeVisible();
+  await expect(
+    block.getByRole("link", { name: "0 esperando atención" }),
+  ).toHaveAttribute("href", "/inbox?owner=handoff_requested");
+  await expect(
+    block.getByRole("link", { name: "0 atendidas por una persona" }),
+  ).toHaveAttribute("href", "/inbox?owner=human_owned");
+
+  await page.getByLabel("Activar traspaso a una persona").check();
+  await expect(
+    page.getByText(
+      "Estado según el borrador actual; no verificado en vivo.",
+    ),
+  ).toBeVisible();
+});
+
+test("handoff health shows attention reasons, inactive channel, counts and last alert", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.healthOverride = {
+    ...OPERATIONAL_HEALTH,
+    status: "attention",
+    reasons: ["channel_inactive", "pending_handoffs", "recent_failure"],
+    whatsapp: { configured: true, active: false },
+    pending: { handoffs: 2, humanOwned: 1 },
+    lastFailureAt: NOW,
+    lastAlert: {
+      reason: "send_failed",
+      errorCode: "400:131030",
+      action: "Revisa la lista de destinatarios permitidos en Meta.",
+      occurredAt: NOW,
+    },
+  };
+  await mockApi(page, state);
+  await page.goto("/assistant?tab=atencion-humana");
+
+  const block = page.locator('[data-slot="handoff-health"]');
+  await expect(block.getByText("Requiere atención", { exact: true })).toBeVisible();
+  await expect(block.getByText("Inactivo", { exact: true })).toBeVisible();
+  await expect(block).toContainText(
+    "WhatsApp no está conectado; el canal está inactivo.",
+  );
+  await expect(block).toContainText(
+    "Hay conversaciones esperando atención humana.",
+  );
+  await expect(block.getByRole("link", { name: "2 esperando atención" })).toBeVisible();
+  await expect(
+    block.getByRole("link", { name: "1 atendidas por una persona" }),
+  ).toBeVisible();
+  await expect(block).toContainText("Último fallo:");
+  await expect(block).toContainText("send_failed");
+  await expect(block).toContainText("400:131030");
+  await expect(block).toContainText(
+    "Revisa la lista de destinatarios permitidos en Meta.",
+  );
+  await expect(
+    block.getByRole("button", { name: /probar|enviar|test|send/i }),
+  ).toHaveCount(0);
 });
