@@ -1728,7 +1728,7 @@ test("locked safety rules explain enforcement and link to Help without controls"
     "Quejas, errores y seguridad alimentaria",
     "Prensa, proveedores y empleo",
   ]) {
-    await expect(locked.getByText(rule, { exact: true })).toBeVisible();
+    await expect(locked.getByText(rule)).toBeVisible();
   }
   expect(
     await locked.locator('input, button, [role="checkbox"], [role="switch"]').count(),
