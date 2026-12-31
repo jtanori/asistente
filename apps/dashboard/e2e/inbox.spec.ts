@@ -856,8 +856,17 @@ test("leads filters keep selected detail usable and mobile layout contained", as
   await page.getByRole("button", { name: /Ver cliente Carlos Ruiz/ }).click();
   await expect(page.getByText("Sin conversación registrada")).toBeVisible();
 
+  const filters = page.getByRole("group", { name: "Filtros de clientes" });
   await selectRadixOption(page, "Filtrar por estado", "Nuevo");
   await expect(page.getByText("María López", { exact: true })).toBeVisible();
+  await expect(page.getByText("Carlos Ruiz", { exact: true })).toHaveCount(1);
+  await expect(page.getByText("Sin conversación registrada")).toBeVisible();
+  await expect(page.getByLabel("Estado del cliente")).toBeEnabled();
+
+  await filters.getByLabel("Buscar clientes").fill("no-match-xyz");
+  await expect(
+    page.getByText("No hay clientes que coincidan con los filtros."),
+  ).toBeVisible();
   await expect(page.getByText("Carlos Ruiz", { exact: true })).toHaveCount(1);
   await expect(page.getByText("Sin conversación registrada")).toBeVisible();
   await expect(page.getByLabel("Estado del cliente")).toBeEnabled();

@@ -36,7 +36,7 @@ export function normalizeLeadSearch(value: string): string {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9\s]+/g, " ")
+    .replace(/[^\p{L}\p{M}\p{N}\s]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }

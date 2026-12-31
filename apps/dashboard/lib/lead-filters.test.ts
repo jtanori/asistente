@@ -62,6 +62,14 @@ const LEADS: Lead[] = [
     },
     complete: true,
   }),
+  lead({
+    id: "lead-4",
+    status: "lost",
+    payload: { intent: "other" },
+    contactName: "王明",
+    phone: "+8613800000000",
+    complete: false,
+  }),
 ];
 
 const OPTIONS = {
@@ -93,8 +101,9 @@ describe("filterLeads", () => {
     expect(ids("propiedad mar")).toEqual(["lead-3"]);
     expect(ids("2026-06-01")).toEqual(["lead-3"]);
     expect(ids("reserva")).toEqual(["lead-1", "lead-3"]);
+    expect(ids("王明")).toEqual(["lead-4"]);
     expect(ids("zzz")).toEqual([]);
-    expect(ids("")).toEqual(["lead-1", "lead-2", "lead-3"]);
+    expect(ids("")).toEqual(["lead-1", "lead-2", "lead-3", "lead-4"]);
   });
 
   it("combines status, completeness and query filters without mutating input", () => {

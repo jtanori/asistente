@@ -468,7 +468,7 @@ export function LeadsScreen() {
 
       {displayLeads &&
       filteredLeads &&
-      filteredLeads.length > 0 &&
+      (filteredLeads.length > 0 || selectedLead) &&
       viewMode === "list" ? (
         <div
           className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]"
