@@ -43,7 +43,7 @@ function tempFixture(themeCss, manifest = {}, componentFiles = {}) {
 test("canonical theme passes the pinned ACME contract", () => {
   const result = checkTheme();
   assert.deepEqual(result.errors, []);
-  assert.equal(result.summary.pinnedCommit, "8448a17");
+  assert.equal(result.summary.pinnedCommit, "83b29a9");
 });
 
 test("canonical theme uses approved Warm Hospitality palette and compact radii", () => {
@@ -137,7 +137,7 @@ test("all @theme inline blocks are merged and mappings must be exact var(target)
 
 test("component token references must resolve to the theme and mappings", () => {
   const fixture = tempFixture(`:root { --primary: #0f766e; } @theme inline { --color-primary: var(--primary); }`, {}, {
-    "components/Good.tsx": `const ok = "bg-primary text-primary";\n`,
+    "components/Good.tsx": `const ok = "bg-primary text-primary bg-linear-to-r from-primary via-primary to-primary";\n`,
   });
   try {
     assert.deepEqual(checkTheme(fixture.options).errors, []);
@@ -200,6 +200,14 @@ test("missing @theme inline mapping fails", () => {
   } finally {
     fixture.cleanup();
   }
+});
+
+test("canonical theme contract records visited pin and contracts version", () => {
+  const manifest = JSON.parse(
+    readFileSync(path.join(packageRoot, "acme-contract.json"), "utf8")
+  );
+  assert.equal(manifest.source.shortCommit, "83b29a9");
+  assert.equal(manifest.source.contractsVersion, "3.0.0");
 });
 
 test("raw color outside theme fails", () => {

@@ -212,7 +212,7 @@ export function ConversationThread({
                 <div className="bubble">{message.body}</div>
                 <div className="caption">
                   {captionFor(message, tenantTimezone, locale, t)}
-                  {failed ? <span className="text-danger">{t("thread.notDelivered")}</span> : null}
+                  {failed ? <span className="text-destructive">{t("thread.notDelivered")}</span> : null}
                 </div>
               </article>
             );

@@ -1,10 +1,10 @@
 # Wasistant × ACME-UI — full adoption review and plan
 
-> **Planning/discussion draft.** Re-checked against ACME-UI `8448a17`
-> (`origin/main`, superseding `0bb0a17`, `51db31a`, `e9ef033`, and `ed57e14`),
-> whose deployed registry at
-> `https://acme-ui-docs-production.up.railway.app/r/` matches all 58 locally
-> built registry JSON items at `8448a17`. Also checked against
+> **Planning/discussion draft.** Re-checked against ACME-UI `83b29a9`
+> (`origin/main`, 2026-12-31; `contractsVersion` 3.0.0; 61 registry items),
+> superseding the pinned `8448a17` baseline (`0bb0a17`, `51db31a`, `e9ef033`,
+> `ed57e14`). The upstream theme contract is unchanged from `8448a17`; see
+> the current re-check section below. Also checked against
 > `jtanori/rust-admin` `c364e43`, the six supplied product specifications, and
 > the current `apps/dashboard` checkout.
 >
@@ -31,7 +31,8 @@
 > `apps/dashboard` using `@ab/ui/theme.css`; Wasistant wrapper compositions keep
 > the existing email-bearing change-password contract and omit the currently
 > unbacked remember-me control. This is a scoped auth migration, not a full plan
-> resync; `8448a17` remains the theme-contract baseline until the next resync.
+> resync; `83b29a9` (`contractsVersion` 3.0.0) is the current plan/theme-contract
+> pin.
 >
 > **CSS/layout isolation update (2026-12-27, issue #160):** the dashboard now
 > uses two top-level route-group root layouts (no `app/layout.tsx`):
@@ -180,14 +181,36 @@ Other sources of truth are explicitly demoted:
 | `design-system/` | Design specification and exploration harness only: tokens spec, recipes, and static fixtures. Not an installed package, not a verified theme, and not acceptance proof. |
 | `apps/dashboard` | Implementation baseline to preserve where real: session/auth, inbox, knowledge, settings draft/publish, health, preview client, onboarding, and legal pages. `apps/dashboard/app/globals.css` is legacy crimson styling, not a design-system source. |
 | Older design-review documents | They contain conflicting Warm Precision/crimson and two-section proposals. Those alternatives are recorded as open decisions, not silently merged into this restaurant-first plan. |
-| ACME-UI `8448a17` / Railway registry | Pinned `origin/main` reference and stable deployed endpoint `https://acme-ui-docs-production.up.railway.app`; 58-item registry matches the local `8448a17` build exactly. Adds `settings-layout`, consumer token contract/checker, and Vite/React consumer fixture on top of the `0bb0a17` namespacing/router-neutral/controlled-sidebar/chrome fixes. Base token files unchanged; our parity gate passes latest components; official theme checker passes with ink `#1E2126` on `#F7F8F4` (15.14:1). |
+| ACME-UI `83b29a9` / Railway registry | Pinned `origin/main` reference (`contractsVersion` 3.0.0; 61 registry items) and stable deployed endpoint `https://acme-ui-docs-production.up.railway.app`. The theme contract is unchanged from `8448a17`; our parity gate scans installed dashboard components and passes, and official theme checker passes with ink `#1E2126` on `#F7F8F4` (15.14:1). |
 | `jtanori/rust-admin` `c364e43` | Tooling recipe for npm-hosted Rust/browser provisioning in restricted sandboxes; browser recipe inspected and its npm Chromium approach was verified separately. |
 
 The earlier two-screen ACME demo smoke check covered only Login and Ajustes at
 `ed57e14`. It was not a Wasistant implementation test and did not run the
 all-screen CI manifest proposed below.
 
-### Upstream re-check — `8448a17` (current)
+### Upstream re-check — `83b29a9` (current)
+
+`origin/main` advanced 43 commits from `8448a17` to `83b29a9` (`2026-12-31`);
+`contractsVersion` is `3.0.0`; the registry grew from 58 to 61 items
+(`+calendar`, `+combobox`, `+public-pages`). The upstream `theme-contract.json`
+is unchanged between `8448a17` and `83b29a9`.
+
+Approved/recorded decisions:
+- **Theme:** keep the current Wasistant theme (compact radii, palette, Plus Jakarta Sans, light-only). Do not adopt upstream's visual-coherence default radius/surface/shadow changes or add an editorial marketing theme now.
+- **Component sync:** adopt upstream `Badge` solid + `*Soft` variants and migrate consumer usages; migrate `Select` to upstream Radix `Select`; sync `button`, `form-field`, `label`, `spinner`, `textarea`, `auth-block`, `public-pages-block` (configurable `PublicPagesMessages`/labels; wire ES/EN), and `sidebar` (submenus + `collapsible`/`popover` deps; controlled persistence via `lib/sidebar-state`).
+- **New/optional items:** install `collapsible`/`popover` only for sidebar now; defer `calendar`/`combobox` until a product screen needs them; reject global command/Kbd and product blocks as pages; defer ACME `navbar`/`footer` to #258 and keep #255 editorial header/footer.
+- **i18n:** adopt the additive `*Messages`/`default*Messages`/`messages?` convention for installed components/blocks; no upstream runtime/provider.
+- **Docs/tooling:** registry gains enriched `/r/index.json`, `/r/contracts.json`, `/r/tokens.json`, `/r/rules.json`, `/llms.txt` and agent scenario guides; reference from adoption docs.
+- **Split:** #254 is the umbrella; execution split approved into #275 (pin/parity/docs), #276 (primitives/blocks/i18n), #277 (sidebar/select forks + ADOPT/DEFER/REJECT inventory).
+
+Local inventory/audit notes:
+- Content-identical to `83b29a9`: `alert-dialog`, `alert`, `card`, `checkbox`, `dropdown-menu`, `input`, `input-group`, `separator`, `sheet`, `tabs`, `tooltip`; `acme/{empty,skeleton}` and near-identical `error-state`/`data-state`.
+- Drift to sync: `button`, `form-field`, `label`, `spinner`, `textarea`, `auth-block`, `public-pages-block`, `sidebar`; local forks to reconcile: `badge` (soft state variants), `select` (native `<select>`), `sidebar` cookie edit.
+- Consumer-owned compositions (documented, not upstream forks): `components/acme/page.tsx` (`PageLayout`/`PageCard`) and `components/settings/settings-layout.tsx`.
+- Parity gate now scans `apps/dashboard/components`; it found/fixed `text-danger` → `text-destructive` in `conversation-thread.tsx` and a `bg-linear-to-r` gradient false-positive in the scanner.
+- Breaking upstream note: `ToggleGroup` `default` variant removed (not installed); replace with `segmented`/`outline` if ever adopted.
+
+### Previous upstream re-check — `8448a17`
 
 `origin/main` advanced from `0bb0a17` to `8448a17` through three commits; the
 Railway endpoint serves all 58 items of the local `8448a17` registry build
@@ -307,9 +330,9 @@ Wasisant CI render was run.
 
 ### Pinning and resync procedure
 
-- Pin the upstream ACME revision (`8448a17`) and record the upstream
-  contract/docs revision used by the parity manifest; do not rely on a moving
-  `main`.
+- Pin the upstream ACME revision (`83b29a9`, `contractsVersion` 3.0.0) and
+  record the upstream contract/docs revision used by the parity manifest; do
+  not rely on a moving `main`.
 - For the stable endpoint, build the pinned registry locally and compare all
   `/r/*.json` items against
   `https://acme-ui-docs-production.up.railway.app/r/`; update the pin and docs
@@ -391,7 +414,7 @@ publish-versus-activate review.
 
 ## 5. ACME block and component reuse matrix
 
-| ACME item | What is useful now | Limitation found at `8448a17` | Recommended handling |
+| ACME item | What is useful now | Limitation found at `8448a17`/`83b29a9` | Recommended handling |
 | --- | --- | --- | --- |
 | `shell` | Router-neutral `ShellLayout` (`linkComponent`/`activePath`/`pathname`), data-driven sidebar/header, controlled sidebar props, and closed/`inert` mobile drawer behavior. | Still Acme demo nav content, 56 px `SiteHeader` that always renders search/`Kbd`, and no Wasistant status/publish/account actions. | Use shell primitives or a thin Wasistant wrapper; no upstream router adapter needed. Build the custom 64 px header without search/`Kbd`. |
 | `navbar` | Public marketing navigation with data-driven links, configurable `brandHref`, CTA slots, and mobile `Sheet`. | Still a public marketing block, not the authenticated app header; default links/CTAs are demo values, and the brand keeps the `banner` landmark. | Reuse only for a real public marketing page; consumer supplies destinations and avoids a second banner landmark. Do not use as the operational sidebar. |
@@ -458,7 +481,7 @@ default blue/Inter theme and demo content are not the Wasistant brand.
 at `packages/ui/src/theme.css` (`@ab/ui`) and already adds the previously
 missing scrim/soft-foreground tokens and mappings. ACME base token files are
 unchanged, and our parity gate passes against the latest component set.
-Upstream now publishes `theme-contract.json` + `check-theme.mjs` (`8448a17`);
+Upstream publishes `theme-contract.json` + `check-theme.mjs` (contract unchanged through `83b29a9`);
 our theme covers all 116 required tokens/mappings. The approved Warm
 Hospitality ink was darkened from `#22252B` to `#1E2126`, giving
 `--background`/`--foreground` 15.14:1 with `#F7F8F4`; official
@@ -570,7 +593,7 @@ registered consumer widgets rather than a generic page builder.
 
 ### A. Generic upstream blockers — resolved or not blocking
 
-No previous P0 blocker remains open at `8448a17`:
+No previous P0 blocker remains open at `83b29a9`:
 
 - **Resolved:** `shell`/`crud` router-neutral; controlled `SidebarProvider`
   state; auth contract `InputGroup`/change-password clarification; `header`
@@ -636,7 +659,7 @@ These are future phases, not work authorized by this document.
    contract.
 3. **Real-component vertical slice gate:** in an isolated fixture app or
    disposable branch, install pinned ACME registry items from the pinned local
-   `8448a17` registry build (or from the Railway endpoint
+   `83b29a9` registry build (or from the Railway endpoint
    `https://acme-ui-docs-production.up.railway.app/r/` and verify every
    installed artifact against that pinned build before accepting the report):
    theme base/utils, `Button`, `Card`, `Badge`, `Dialog`/`Sheet`, one shell
@@ -736,8 +759,8 @@ No all-screen CI render has been run in this round.
 | --- | --- | --- |
 | Brand/style | Warm Hospitality Operations (evolved from Warm Operational SaaS): warm `#F7F8F4` canvas, teal primary/AI, brand-only terracotta, compact radii; explicitly reconcile the older crimson/two-section documents. | Direction recorded (#142) |
 | Authoritative chain and terminology | Pinned ACME + `packages/ui/src/theme.css` + wrappers are production authority; `design-system/` and previews are exploration. | Recorded; implementation via #139/#140 |
-| Token parity | Canonical `@ab/ui` theme + parity gate implemented; covers all 116 upstream required tokens at `8448a17`; ink `#1E2126` gives background/foreground 15.14:1 and official checker passes. Never call `design-system/tokens.css` synced. | Implemented |
-| Real-component spike | Isolated fixture/branch with pinned ACME items from Railway endpoint and canonical theme; record go/no-go and friction. | **GO** recorded in `docs/design/acme-ui-spike-report.md` (#140) against deployed upstream `14931b0` (61 items); 66/66 browser checks, parity/build pass; follow-up friction recorded |
+| Token parity | Canonical `@ab/ui` theme + parity gate implemented; covers all 116 upstream required tokens at `83b29a9`; ink `#1E2126` gives background/foreground 15.14:1 and official checker passes; gate scans installed dashboard components. Never call `design-system/tokens.css` synced. | Implemented (#275) |
+| Real-component spike | Isolated fixture/branch with pinned ACME items from Railway endpoint and canonical theme; record go/no-go and friction. | **GO** recorded in `docs/design/acme-ui-spike-report.md` (#140) against deployed upstream `14931b0` (historical; theme contract unchanged through `83b29a9`); 66/66 browser checks, parity/build pass; follow-up friction recorded |
 | Routes/default landing | Choose `/app/*` plus legacy redirects or retained URLs; choose Inicio versus Bandeja as the normal post-login destination. | Open |
 | Login composition | Prompt 19 and `/login` now use the centered ACME-UI auth composition (issue #153); the old split-teal proposal is retired. | Centered auth implemented |
 | Public legal pages | `/privacy-policy`, `/terms`, `/data-rights` render unauthenticated through ACME `PublicPageLayout`/`PublicDocumentPage` under `(acme)/(public)`, preserving legal fetch/fallback/DRAFT/ES-EN behavior with informational ARCO contact and no fake form. | Implemented in #157; upstream hardcoded Spanish nav aria-label/meta prefixes recorded as known friction without local edits |
@@ -745,7 +768,7 @@ No all-screen CI render has been run in this round.
 | Menu/import/content | Catalog is optional in V1; import is phase 2 only when real. Confirm seed ownership and native ES/EN review. | Open |
 | Onboarding | Reconcile the existing seven steps with the restaurant sequence and preserve resume/publication/activation distinctions. | Implemented in #156: `/onboarding` under `(acme)`, reconciled steps with unsupported sections disabled, real completion states; gap fields remain in #167/#168/#169/#171 |
 | WhatsApp/integrations | Confirm manual/concierge versus self-serve capabilities and the real 24-hour template flow. | Open |
-| ACME upstream scope | Router/registry/sidebar/chrome/settings-layout blockers resolved by `8448a17`; theme contrast resolved (ink `#1E2126`, 15.14:1); remaining asks are local adapters and optional date/combobox/data-table/badge-radius recipes. | Updated at `8448a17` |
+| ACME upstream scope | Router/registry/sidebar/chrome/settings-layout/public-pages localization/calendar/combobox now available at `83b29a9`; theme contrast resolved (ink `#1E2126`, 15.14:1); remaining asks are local adapters and optional recipes. | Updated at `83b29a9`; execution split #275/#276/#277 |
 | CI manifest / Stitch expansion | Approve the route/state/viewport list and mocked fixtures, but keep catalog expansion paused until the real-component spike passes; focused Stitch download validation has succeeded. | Gated on spike re-run |
 
 ## 11. Planning deliverable and next gate

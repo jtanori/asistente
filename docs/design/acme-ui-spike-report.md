@@ -3,9 +3,11 @@
 > **Status: GO for milestone #8 / issue #176**, with non-blocking consumer
 > wrappers and follow-up notes recorded below.
 >
-> **Pinned upstream:** `jtanori/acme-ui`
+> **Historical spike upstream:** `jtanori/acme-ui`
 > `14931b0e7b01ede5bda8df0f43a87ef509927320` (`14931b0`), deployed registry at
-> `https://acme-ui-docs-production.up.railway.app/r/` (61 items).
+> `https://acme-ui-docs-production.up.railway.app/r/` (61 items). Current plan
+> pin is `83b29a9` (`contractsVersion` 3.0.0); the theme contract is unchanged
+> from `8448a17` through `83b29a9`.
 >
 > **Wasistant theme:** `@ab/ui` canonical theme at `packages/ui/src/theme.css`
 > (Warm Hospitality Operations, light-only).
@@ -75,7 +77,7 @@ node spike-check.mjs
 - `pnpm build`: passed (fixture bundle: CSS 61.87 kB / 10.69 kB gzip; JS
   458.39 kB / 144.10 kB gzip; includes many blocks, not a production budget).
 - Token parity gate on installed components + Wasistant wrappers:
-  **OK against ACME 8448a17 — 87 tokens, 52 mappings, 10 keyframes, 28
+  **OK against ACME 83b29a9/8448a17 contract — 87 tokens, 52 mappings, 10 keyframes, 28
   contrast pairs, 0 errors**. No raw-color/token-leakage errors in installed
   components or wrappers.
 - Playwright browser checks: **66/66 passed**, no console/page errors, no

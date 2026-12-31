@@ -3,13 +3,16 @@
 Canonical Wasistant light theme for ACME-UI-derived components, following the
 **Warm Hospitality Operations** direction (warm `#F7F8F4` canvas, ink
 `#1E2126`, teal primary/AI, restrained terracotta brand accent, compact radii).
-It covers all 116 required tokens in ACME's `8448a17` theme contract and passes
-official `check-theme.mjs --light-only` (background/foreground 15.14:1).
+It covers all 116 required tokens in ACME's `83b29a9` theme contract
+(`contractsVersion` 3.0.0) and passes official `check-theme.mjs --light-only`
+(background/foreground 15.14:1). The upstream theme contract itself is unchanged
+since `8448a17`; Wasistant keeps its own palette, compact radii, and light-only
+policy.
 
 - `src/theme.css` — the single production consumer theme entrypoint.
-- `acme-contract.json` — pinned ACME-UI contract snapshot (`8448a17`) with
-  required tokens/mappings, optional/excluded tokens, light-only policy, and
-  required contrast pairs.
+- `acme-contract.json` — pinned ACME-UI contract snapshot (`83b29a9`,
+  `contractsVersion` 3.0.0) with required tokens/mappings,
+  optional/excluded tokens, light-only policy, and required contrast pairs.
 - `scripts/check-token-parity.mjs` — parity, contrast, and raw-color gate.
 - `scripts/check-token-parity.test.mjs` — failure-mode tests for the gate.
 

@@ -8,7 +8,7 @@
 > still composes its own wrappers using the installed primitives so the change
 > password flow keeps its email field and login omits the unbacked remember-me
 > control. Stitch prompts are desktop-only for the current pass; mobile
-> generation is deferred. The historical `ed57e14`/`8448a17` observations below
+> generation is deferred. Current plan pin is `83b29a9` (`contractsVersion` 3.0.0); the historical `ed57e14`/`8448a17` observations below
 > remain as history.
 > **Design-only assessment/exploration preview — ACME-UI `ed57e14`.** This is a
 > two-screen test of Login and Ajustes. Change password is an auth adaptation,

@@ -45,29 +45,30 @@ Mobile generation is deferred until a later explicit pass. Per Stitch's official
   previews may still capture mobile fixtures, but mobile Stitch generation must
   wait for explicit approval.
 
-> ACME-UI synchronization re-checked against `8448a17` (superseding
-> `0bb0a17`, `51db31a`, `e9ef033`, and `ed57e14`); the stable Railway registry
-> (`https://acme-ui-docs-production.up.railway.app/r/`) matches all 58 items of
-> the local `8448a17` build. The restaurant-first Warm Hospitality Operations
-> plan (evolved from Warm Operational SaaS), ten logical route groups, and
-> page/view boundaries remain unchanged. `shell`/`crud` are router-neutral,
-> `SidebarProvider` supports controlled state, registry dependencies are
-> namespaced, `header`/`navbar`/`footer` are configurable/honest, and
+> ACME-UI synchronization re-checked against `83b29a9` (2026-12-31,
+> superseding the `8448a17` plan pin; `contractsVersion` 3.0.0; 61 registry
+> items). The restaurant-first Warm Hospitality Operations plan (evolved from
+> Warm Operational SaaS), ten logical route groups, and page/view boundaries
+> remain unchanged. Wasistant keeps its compact radii/theme, Plus Jakarta Sans
+> and light-only contract; upstream's default radius/surface visual-coherence
+> values are not adopted. `shell`/`crud` are router-neutral, `SidebarProvider`
+> supports controlled state and submenu/flyout primitives, registry
+> dependencies are namespaced, `header`/`navbar`/`footer` are
+> configurable/honest, `public-pages` exposes localizable messages, and
 > `SettingsLayout` provides controlled custom settings layout/save bar.
 > Upstream theme contract/checker is covered: all 116 required tokens present;
 > ink `#1E2126` on `#F7F8F4` gives 15.14:1 and official `check-theme
-> --light-only` passes.
-> `settings` default values and `dashboard` remain limited; consumer adapters
-> remain as described in `design-system/components.md`. Prompt 0 and the final
-> polish prompt carry the canonical radius/token rules.
+> --light-only` passes. `settings` default values and `dashboard` remain
+> limited; consumer adapters remain as described in
+> `design-system/components.md`. Prompt 0 and the final polish prompt carry the
+> canonical radius/token rules.
 >
 > **Auth/Stitch update (2026-12-27):** the user approved a desktop-only Stitch
 > sequence that designs the replacement UI with the actual ACME-UI components.
 > Prompt 19 (Login) and Prompt 20 (Change password) now use the centered
 > Wasistant auth composition built on ACME-UI auth primitives; the old
-> split-teal Login concept is retired. The deployed ACME registry has advanced
-> from the `8448a17` theme/plan pin to include the expanded `auth` block
-> (`61cfcde`, deployed from `5cbec58`): login, register, recovery,
+> split-teal Login concept is retired. The deployed ACME registry added the
+> expanded `auth` block (`61cfcde`, deployed from `5cbec58`): login, register, recovery,
 > reset-password, verification, and change-password modes with password
 > visibility controls. Wasistant composes its own wrappers to preserve the
 > existing email-bearing change-password flow and avoid unbacked remember-me
