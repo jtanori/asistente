@@ -151,6 +151,42 @@ test("home root route loads ACME theme without legacy globals", async ({ page })
   expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
 });
 
+test("settings route loads ACME theme without legacy globals", async ({ page }) => {
+  await page.context().addCookies([
+    { name: "ab_token", value: "e2e-session", url: BASE_URL },
+  ]);
+  await page.route("**/api/backend/**", (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    let body: unknown = { ok: true };
+    if (pathname.endsWith("/me")) body = { user: { ...ME.user, platformRole: "admin" } };
+    else if (pathname.endsWith("/dashboard/health")) body = HEALTH;
+    else if (pathname.endsWith("/dashboard/summary")) body = SUMMARY;
+    else if (pathname.endsWith("/settings")) {
+      body = {
+        published: null,
+        publishedVersion: null,
+        draft: null,
+        draftVersion: null,
+      };
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(body),
+    });
+  });
+
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+  const tokens = await routeTokens(page);
+  expect(tokens.acmeCanvas).toBe("#f7f8f4");
+  expect(tokens.legacyAccent).toBe("");
+  expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
+  await expect(
+    page.getByRole("navigation", { name: "Navegación de ajustes" }),
+  ).toBeVisible();
+});
+
 test("settings legal route loads ACME theme without legacy globals", async ({
   page,
 }) => {

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { selectRadixOption } from "./select-helpers";
 
 const BASE_URL = "http://127.0.0.1:3010";
 const NOW = "2026-12-27T12:00:00.000Z";
@@ -208,14 +209,14 @@ test("settings route renders all target sections with supported fields", async (
 
   const business = page.locator("#negocio");
   await expect(business.getByLabel("Nombre del negocio")).toHaveValue("Casa Prueba");
-  await expect(business.getByLabel("Tipo de negocio")).toHaveValue("generic");
+  await expect(business.getByLabel("Tipo de negocio")).toHaveText("Otro negocio");
   await expect(business.getByLabel("Dirección")).toBeVisible();
   await expect(business.getByLabel("Enlace del mapa")).toBeVisible();
   await expect(business.getByLabel("Moneda")).toBeVisible();
   await expect(business.getByLabel("Zona horaria")).toHaveValue("America/Hermosillo");
   await expect(business.getByLabel("Español")).toBeChecked();
   await expect(business.getByLabel("Inglés")).toBeChecked();
-  await expect(business.getByLabel("Idioma por defecto")).toHaveValue("es");
+  await expect(business.getByLabel("Idioma por defecto")).toHaveText("Español");
   await expect(business.getByLabel("Días de retención")).toHaveValue("90");
 
   const whatsapp = page.locator("#whatsapp");
@@ -605,8 +606,8 @@ test("restaurant pack selection saves unconfirmed defaults and blocks incomplete
   await mockApi(page, state);
   await page.goto("/settings");
 
-  await page.getByLabel("Tipo de negocio").selectOption("restaurant");
-  await expect(page.getByLabel("Moneda")).toHaveValue("MXN");
+  await selectRadixOption(page, "Tipo de negocio", "Restaurante");
+  await expect(page.getByLabel("Moneda")).toHaveText("MXN");
   await page.getByLabel("Dirección").fill("Av. Principal 100");
   await page
     .getByLabel("Enlace del mapa")
@@ -697,7 +698,7 @@ test("settings validates business profile map URL and saves address, map and cur
 
   await business.getByLabel("Dirección").fill("  Av. Principal 100  ");
   await business.getByLabel("Enlace del mapa").fill("https://maps.example.com/casa");
-  await business.getByLabel("Moneda").selectOption("MXN");
+  await selectRadixOption(page, "Moneda", "MXN");
   await page.getByRole("button", { name: "Guardar borrador" }).click();
   await expect.poll(() => state.lastDraftPut).toBeTruthy();
   const draft = state.lastDraftPut as { config: Record<string, unknown> };
@@ -735,20 +736,24 @@ test("settings exposes vacation rental and tours packs with pack-driven defaults
   await page.goto("/settings");
 
   const vertical = page.getByLabel("Tipo de negocio");
-  await expect(vertical.locator("option")).toHaveText([
+  await expect(vertical).toHaveText("Otro negocio");
+  await vertical.click();
+  await expect(page.getByRole("option")).toHaveText([
     "Otro negocio",
     "Restaurante",
     "Renta vacacional",
     "Tours",
     "Agencia",
   ]);
-  await vertical.selectOption("vacationRental");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("option")).toHaveCount(0);
+  await selectRadixOption(page, "Tipo de negocio", "Renta vacacional");
   await expect(
     page.getByText(
       "Responde preguntas sobre propiedades y toma solicitudes de estancia.",
     ),
   ).toBeVisible();
-  await expect(page.getByLabel("Moneda")).toHaveValue("MXN");
+  await expect(page.getByLabel("Moneda")).toHaveText("MXN");
 
   await page.getByRole("button", { name: "Publicar" }).click();
   await expect.poll(() => state.lastPublishPost).toBeTruthy();
@@ -771,7 +776,7 @@ test("settings exposes vacation rental and tours packs with pack-driven defaults
   });
 
   await page.goto("/settings");
-  await page.getByLabel("Tipo de negocio").selectOption("tours");
+  await selectRadixOption(page, "Tipo de negocio", "Tours");
   await expect(
     page.getByText("Responde preguntas sobre tours y toma solicitudes de reserva."),
   ).toBeVisible();
@@ -784,7 +789,7 @@ test("settings exposes agency pack with service vocabulary and project lead defa
   await mockApi(page, state);
   await page.goto("/settings");
 
-  await page.getByLabel("Tipo de negocio").selectOption("agency");
+  await selectRadixOption(page, "Tipo de negocio", "Agencia");
   await expect(
     page.getByText(
       "Responde preguntas sobre tus servicios y captura solicitudes de proyectos.",

@@ -2,8 +2,8 @@
 
 import { useShellHealth } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
-import { ErrorState, LoadingState } from "@/components/ui";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import type { TenantConfig } from "@/lib/config-model";
 
 /**
@@ -76,12 +76,24 @@ export function IntegrationCapabilities({ config }: { config: TenantConfig }) {
         {health && whatsappLabel ? (
           <Badge variant={whatsappTone} className="rounded-md">{whatsappLabel}</Badge>
         ) : loading ? (
-          <LoadingState label={t("health.card.loading")} />
+          <p role="status" aria-busy="true" className="text-xs text-muted-foreground">
+            {t("health.card.loading")}
+          </p>
         ) : (
-          <ErrorState
-            message={error ?? t("health.card.loadError")}
-            onRetry={refresh}
-          />
+          <div
+            role="alert"
+            className="grid justify-items-end gap-1 text-right text-xs text-foreground"
+          >
+            <p>{error ?? t("health.card.loadError")}</p>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={refresh}
+            >
+              {t("common.retry")}
+            </Button>
+          </div>
         )}
       </div>
 
