@@ -177,6 +177,7 @@ export function WasistantShell({
                   <SidebarMenuButton
                     asChild
                     isActive={isActive(pathname, "/")}
+                    aria-label={t("nav.home")}
                     tooltip={t("nav.home")}
                   >
                     <Link
@@ -195,6 +196,7 @@ export function WasistantShell({
                   <SidebarMenuButton
                     asChild
                     isActive={isActive(pathname, "/inbox")}
+                    aria-label={t("nav.inbox")}
                     tooltip={t("nav.inbox")}
                   >
                     <Link
@@ -213,6 +215,7 @@ export function WasistantShell({
                   <SidebarMenuButton
                     asChild
                     isActive={isActive(pathname, "/leads")}
+                    aria-label={t("clients.title")}
                     tooltip={t("clients.title")}
                   >
                     <Link
@@ -231,6 +234,7 @@ export function WasistantShell({
                   <SidebarMenuButton
                     asChild
                     isActive={isActive(pathname, "/catalog")}
+                    aria-label={t("nav.catalog")}
                     tooltip={t("nav.catalog")}
                   >
                     <Link
@@ -249,6 +253,7 @@ export function WasistantShell({
                   <SidebarMenuButton
                     asChild
                     isActive={isActive(pathname, "/knowledge")}
+                    aria-label={t("knowledge.title")}
                     tooltip={t("knowledge.title")}
                   >
                     <Link
@@ -267,6 +272,7 @@ export function WasistantShell({
                   <SidebarMenuButton
                     asChild
                     isActive={isActive(pathname, "/assistant")}
+                    aria-label={t("nav.assistant")}
                     tooltip={t("nav.assistant")}
                   >
                     <Link
@@ -289,6 +295,7 @@ export function WasistantShell({
                   <SidebarMenuButton
                     asChild
                     isActive={isActive(pathname, "/help")}
+                    aria-label={t("nav.help")}
                     tooltip={t("nav.help")}
                   >
                     <Link
@@ -309,6 +316,7 @@ export function WasistantShell({
                   <SidebarMenuButton
                     asChild
                     isActive={isActive(pathname, "/settings")}
+                    aria-label={t("settings.title")}
                     tooltip={t("settings.title")}
                   >
                     <Link
