@@ -158,6 +158,9 @@ test("landing images are public and render", async ({ page, request }) => {
   ]) {
     const image = page.getByAltText(alt, { exact: true }).first();
     await expect(image).toBeAttached();
+    // The restaurant card is below the fold and lazy-loaded; scroll it into
+    // view before waiting for the optimized image to decode.
+    await image.scrollIntoViewIfNeeded();
     await expect
       .poll(() => image.evaluate((node) => (node as HTMLImageElement).naturalWidth))
       .toBeGreaterThan(0);
