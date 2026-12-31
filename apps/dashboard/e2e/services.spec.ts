@@ -31,7 +31,12 @@ test("agency services landing renders at /services without a session", async ({ 
   await expect(demo).toContainText("Conversación ilustrativa");
   await expect(demo).toContainText("Solicitud registrada");
   await expect(demo).toContainText("quiero cotizar el diseño de mi marca");
-  await expect(page.locator("body")).not.toContainText(/CRM|automatización de proyectos/i);
+  await expect(page.locator("body")).toContainText(
+    "No administra un CRM ni un tablero de proyectos.",
+  );
+  await expect(page.locator("body")).not.toContainText(
+    /automatización de proyectos|plazos garantizados|disponibilidad en tiempo real/i,
+  );
   await expect(page.locator("form")).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("Casa Pelícano");
 
