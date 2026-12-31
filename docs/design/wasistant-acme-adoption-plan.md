@@ -465,10 +465,11 @@ Use them only where they serve the product:
   page's explicit scroll structure.
 - `command`/`navigation-menu`: do **not** introduce global ⌘K search or extra
   top-level navigation merely because they exist; Wasistant V1 excludes them.
-- Not present in the reviewed registry are a calendar/date-picker, combobox,
-  and advanced data-table. If a screen needs one, specify a consumer
-  composition or ask upstream separately; do not invent an ACME component or
-  add a fake control.
+- Upstream `83b29a9` now provides `calendar` (accessible date/range/time
+  recipes) and `combobox` (single/multiple select with search), plus an
+  advanced data-table recipe. For Wasistant these are **deferred** until a
+  real product screen needs them; do not install or invent a fake control
+  early, and keep the documented Wasistant deferral decision.
 
 Wasistant uses its compact Warm Hospitality Operations radius scale: 12 px
 cards (`rounded-xl`/`--radius-xl`), 8 px controls (`rounded-lg`), 8 px badges
@@ -625,13 +626,10 @@ or write thin consumer wrappers rather than blocking adoption:
 
 ### C. Optional upstream nice-to-have — only if another consumer needs it
 
-- **date/calendar primitive + date-picker recipe** (composed with Popover and
-  Input);
-- **combobox primitive or official recipe**, depending on upstream scope;
-- **advanced data-table as a composition recipe** built from `Table`, toolbar
-  filters, and pagination — not a monolithic primitive;
-- **badge soft/pill radius variant/slot**, only if another consumer needs
-  non-pill soft badges instead of a consumer `className` override.
+- **calendar/date-picker** — available upstream at `83b29a9`; deferred by Wasistant until a product screen needs it.
+- **combobox** — available upstream at `83b29a9`; deferred by Wasistant until a product screen needs it.
+- **advanced data-table recipe** — available upstream; defer until a real consumer screen needs it.
+- **badge soft/pill radius variant/slot** — upstream keeps pill soft variants; Wasistant uses the documented `rounded-md` className override to preserve its 8 px badge rule.
 
 Related upstream work already tracks token-contract/tooling and chrome audit
 questions: https://github.com/jtanori/acme-ui/issues/32,
