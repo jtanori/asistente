@@ -44,6 +44,10 @@ import {
   type ConfigLocale,
 } from "@/lib/config-model";
 import { leadFieldLabel } from "@/lib/format";
+import {
+  diffSettingsSections,
+  resolveSettingsIssueDestination,
+} from "@/lib/settings-issues";
 import type { MessageKey } from "@/lib/i18n";
 import { IntegrationCapabilities } from "./integration-capabilities";
 import { SettingsLayout, type SettingsLayoutSection } from "./settings-layout";
@@ -150,17 +154,59 @@ function SettingsErrorSummary({
   formatIssue: (issue: { path: string; message: string }) => string;
 }) {
   if (issues.length === 0) return null;
+
+  function jumpToField(sectionId: string, fieldPath: string) {
+    const section = document.getElementById(sectionId);
+    const field = section?.querySelector<HTMLElement>(
+      `[data-field-path="${fieldPath.replace(/"/g, '\\"')}"]`,
+    );
+    const target = field ?? section;
+    target?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+      block: "start",
+    });
+    const control = field?.querySelector<HTMLElement>(
+      'input:not([type="hidden"]), textarea, select, button, [role="combobox"], [role="checkbox"]',
+    );
+    control?.focus({ preventScroll: true });
+  }
+
   return (
     <div ref={innerRef} tabIndex={-1} className="rounded-lg outline-none">
       <Alert variant="destructive" aria-label={ariaLabel}>
         {title ? <AlertTitle>{title}</AlertTitle> : null}
         <AlertDescription>
           <ul className="grid list-disc gap-1 pl-4">
-            {issues.map((issue, index) => (
-              <li key={`${issue.path}:${issue.message}:${index}`}>
-                {formatIssue(issue)}
-              </li>
-            ))}
+            {issues.map((issue, index) => {
+              const label = formatIssue(issue);
+              const destination = resolveSettingsIssueDestination(issue.path);
+              return (
+                <li key={`${issue.path}:${issue.message}:${index}`}>
+                  {destination.kind === "field" ? (
+                    <button
+                      type="button"
+                      className="text-left font-medium underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                      onClick={() =>
+                        jumpToField(destination.sectionId, destination.fieldPath)
+                      }
+                    >
+                      {label}
+                    </button>
+                  ) : destination.kind === "route" ? (
+                    <Link
+                      href={destination.href}
+                      className="font-medium underline underline-offset-2"
+                    >
+                      {label}
+                    </Link>
+                  ) : (
+                    <span>{label}</span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </AlertDescription>
       </Alert>
@@ -504,6 +550,7 @@ export function SettingsScreen() {
       content: (
         <SectionFieldset>
           <FormField
+            data-field-path="business.name"
             label={t("settings.business.name")}
             error={errorFor("business.name")}
           >
@@ -520,6 +567,7 @@ export function SettingsScreen() {
           </FormField>
 
           <FormField
+            data-field-path="business.verticalId"
             label={t("settings.business.verticalId")}
             hint={`${t("settings.business.verticalHelp")} ${pack.description[locale]}`}
           >
@@ -545,6 +593,7 @@ export function SettingsScreen() {
           </p>
 
           <FormField
+            data-field-path="business.address"
             label={t("settings.business.address")}
             error={errorFor("business.address")}
           >
@@ -563,6 +612,7 @@ export function SettingsScreen() {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField
+              data-field-path="business.mapsUrl"
               label={t("settings.business.mapsUrl")}
               error={errorFor("business.mapsUrl")}
             >
@@ -581,6 +631,7 @@ export function SettingsScreen() {
             </FormField>
 
             <FormField
+              data-field-path="business.currency"
               label={t("settings.business.currency")}
               error={errorFor("business.currency")}
             >
@@ -604,6 +655,7 @@ export function SettingsScreen() {
           </div>
 
           <FormField
+            data-field-path="business.timezone"
             label={t("settings.business.timezone")}
             hint={t("settings.business.timezoneHelp")}
             error={errorFor("business.timezone")}
@@ -621,7 +673,10 @@ export function SettingsScreen() {
             />
           </FormField>
 
-          <fieldset className="grid min-w-0 gap-2 border-0 p-0">
+          <fieldset
+            data-field-path="business.languages"
+            className="grid min-w-0 gap-2 border-0 p-0"
+          >
             <legend className="text-sm font-medium text-foreground">
               {t("settings.business.languages")}
             </legend>
@@ -658,6 +713,7 @@ export function SettingsScreen() {
           </fieldset>
 
           <FormField
+            data-field-path="business.defaultLanguage"
             label={t("settings.business.defaultLanguage")}
             error={errorFor("business.defaultLanguage")}
           >
@@ -678,6 +734,7 @@ export function SettingsScreen() {
           </FormField>
 
           <FormField
+            data-field-path="retentionDays"
             label={t("settings.business.retentionDays")}
             hint={t("settings.business.retentionHelp")}
             error={errorFor("retentionDays")}
@@ -792,6 +849,7 @@ export function SettingsScreen() {
             ) : null}
 
             <FormField
+              data-field-path="notifications.ownerAlerts.phone"
               label={t("settings.notifications.ownerPhone")}
               hint={t("settings.notifications.ownerPhoneHelp")}
               error={errorFor("notifications.ownerAlerts.phone")}
@@ -814,6 +872,7 @@ export function SettingsScreen() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField
+                data-field-path="notifications.ownerAlerts.templateName"
                 label={t("settings.notifications.templateName")}
                 hint={t("settings.notifications.templateNameHelp")}
                 error={errorFor("notifications.ownerAlerts.templateName")}
@@ -835,6 +894,7 @@ export function SettingsScreen() {
               </FormField>
 
               <FormField
+                data-field-path="notifications.ownerAlerts.templateLanguage"
                 label={t("settings.notifications.templateLanguage")}
                 hint={t("settings.notifications.templateLanguageHelp")}
                 error={errorFor("notifications.ownerAlerts.templateLanguage")}
@@ -890,6 +950,7 @@ export function SettingsScreen() {
               {t("settings.integrations.handoffGroup")}
             </h3>
             <FormField
+              data-field-path="handoff.notifyWebhookUrl"
               label={t("settings.handoff.webhook")}
               hint={t("settings.handoff.help")}
               error={errorFor("handoff.notifyWebhookUrl")}
@@ -921,6 +982,7 @@ export function SettingsScreen() {
                 {t("settings.integrations.webhooksGroupHelp")}
               </p>
               <FormField
+                data-field-path="notifications.leadWebhookUrl"
                 label={t("settings.notifications.leadWebhook")}
                 hint={t("settings.capabilities.webhook.leadHelp")}
                 error={errorFor("notifications.leadWebhookUrl")}
@@ -940,6 +1002,7 @@ export function SettingsScreen() {
               </FormField>
 
               <FormField
+                data-field-path="notifications.alertWebhookUrl"
                 label={t("settings.notifications.alertWebhook")}
                 hint={t("settings.capabilities.webhook.alertHelp")}
                 error={errorFor("notifications.alertWebhookUrl")}
@@ -1058,6 +1121,9 @@ export function SettingsScreen() {
     );
   }
 
+  const settingsDiff = config
+    ? diffSettingsSections(config, settings?.published ?? null)
+    : null;
   const pendingImpact = pendingPackPreview?.impact ?? null;
   const pendingFromPack = pendingImpact
     ? getVerticalPack(pendingImpact.fromVerticalId)
@@ -1236,6 +1302,32 @@ export function SettingsScreen() {
           ) : null}
           {jsonError ? (
             <SettingsErrorState message={t("settings.jsonErrorBanner")} />
+          ) : null}
+          {settingsDiff ? (
+            <section
+              data-slot="settings-diff-summary"
+              aria-label={t("settings.diff.title")}
+              className="grid gap-2 rounded-xl border border-border bg-background p-4"
+            >
+              <h2 className="text-sm font-semibold">{t("settings.diff.title")}</h2>
+              {!settingsDiff.hasPublished ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("settings.diff.noPublished")}
+                </p>
+              ) : settingsDiff.changed.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("settings.diff.empty")}
+                </p>
+              ) : (
+                <ul className="flex flex-wrap gap-2">
+                  {settingsDiff.changed.map((section) => (
+                    <li key={section.key}>
+                      <Badge variant="outline">{t(section.labelKey)}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           ) : null}
           <SettingsErrorSummary
             innerRef={errorSummaryRef}
