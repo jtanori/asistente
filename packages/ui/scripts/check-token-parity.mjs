@@ -42,6 +42,7 @@ const IGNORED_UTILITY_SUFFIXES = new Set([
   "r", "x", "y", "e", "s", "w", "h", "radius",
 ]);
 const RUNTIME_TOKEN_PREFIXES = ["radix-"];
+const RUNTIME_TOKEN_NAMES = new Set(["tc-resources-width"]);
 
 export function stripComments(css) {
   return css.replace(/\/\*[\s\S]*?\*\//g, "");
@@ -314,7 +315,12 @@ export function scanComponents(roots, themePaths, parsed, manifest = {}) {
       for (const match of line.matchAll(/\bvar\(\s*--([a-z0-9-]+)/g)) referenced.add(match[1]);
       for (const match of line.matchAll(/\(--([a-z0-9-]+)\)/g)) referenced.add(match[1]);
       for (const token of referenced) {
-        if (RUNTIME_TOKEN_PREFIXES.some((prefix) => token.startsWith(prefix))) continue;
+        if (
+          RUNTIME_TOKEN_PREFIXES.some((prefix) => token.startsWith(prefix)) ||
+          RUNTIME_TOKEN_NAMES.has(token)
+        ) {
+          continue;
+        }
         const name = `--${token}`;
         if (!parsed.declarations.has(name)) {
           push(`component references undefined token ${name}: ${relative}:${index + 1}`);

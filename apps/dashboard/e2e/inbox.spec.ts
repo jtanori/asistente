@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { selectRadixOption } from "./select-helpers";
 
 const BASE_URL = "http://127.0.0.1:3010";
 const NOW = "2026-12-21T12:00:00.000Z";
@@ -470,8 +471,7 @@ test("filters conversations by owner and opens thread with lead context", async 
   await expect(context.getByText("Reserva")).toBeVisible();
   await expect(context.getByText("4")).toBeVisible();
 
-  const leadStatus = context.getByLabel("Estado del cliente");
-  await leadStatus.selectOption("contacted");
+  await selectRadixOption(page, "Estado del cliente", "Contactado");
   await expect.poll(() => state.lastLeadPatch?.id).toBe("lead-1");
   expect(state.lastLeadPatch?.body).toEqual({ status: "contacted" });
 
@@ -592,13 +592,13 @@ test("inbox context updates lead status optimistically and blocks overlapping wr
 
   const context = page.getByRole("complementary", { name: "Contexto" });
   const status = context.getByLabel("Estado del cliente");
-  await status.selectOption("contacted");
-  await expect(status).toHaveValue("contacted");
+  await selectRadixOption(page, "Estado del cliente", "Contactado");
+  await expect(status).toHaveText("Contactado");
   await expect(status).toBeDisabled();
   await expect.poll(() => state.leadPatchRequests?.length ?? 0).toBe(1);
   await expect(context.getByText("Estado del cliente actualizado.")).toBeVisible();
   await expect(status).toBeEnabled();
-  await expect(status).toHaveValue("contacted");
+  await expect(status).toHaveText("Contactado");
   expect(state.leadPatchRequests).toHaveLength(1);
 });
 

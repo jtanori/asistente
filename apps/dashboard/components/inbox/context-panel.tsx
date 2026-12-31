@@ -4,12 +4,21 @@ import { startTransition, useOptimistic, useRef, useState } from "react";
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useTenantTimezone } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
-import { EmptyState, ErrorState, InlineNotice, LoadingState } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { SelectField } from "@/components/ui/select-field";
 import { ApiError, api, messageFromBody } from "@/lib/api";
-import { formatDateTime, LEAD_STATUS_OPTIONS, OWNER_DOT_CLASS, ownerLabel } from "@/lib/format";
+import {
+  formatDateTime,
+  LEAD_STATUS_OPTIONS,
+  OWNER_DOT_CLASS,
+  ownerLabel,
+} from "@/lib/format";
 import { formatLeadPayload, leadsForPhone } from "@/lib/inbox";
 import { applyOptimisticLeadUpdate } from "@/lib/lead-optimistic";
 import type { ConversationDetail, Lead } from "@/lib/types";
+import { InboxEmpty, InboxErrorState, InboxLoading } from "./inbox-state";
 
 interface ContextPanelProps {
   conversation: ConversationDetail["conversation"];
@@ -70,24 +79,27 @@ export function ContextPanel({
   }
 
   return (
-    <div className="context-content">
-      <section className="context-section">
-        <h3 className="context-title">{t("context.title.contact")}</h3>
-        <dl className="context-facts">
+    <div className="grid gap-5">
+      <section className="grid gap-2">
+        <h3 className="text-sm font-semibold">{t("context.title.contact")}</h3>
+        <dl className="grid gap-2 text-sm">
           <div>
-            <dt>{t("context.name")}</dt>
+            <dt className="text-xs text-muted-foreground">{t("context.name")}</dt>
             <dd>{conversation.contactName ?? t("common.noName")}</dd>
           </div>
           <div>
-            <dt>{t("context.phone")}</dt>
+            <dt className="text-xs text-muted-foreground">{t("context.phone")}</dt>
             <dd>{conversation.phone}</dd>
           </div>
           <div>
-            <dt>{t("context.status")}</dt>
+            <dt className="text-xs text-muted-foreground">{t("context.status")}</dt>
             <dd>
-              <span className="status">
+              <span className="inline-flex items-center gap-1.5">
                 <span
-                  className={OWNER_DOT_CLASS[conversation.owner] ?? "dot"}
+                  className={
+                    OWNER_DOT_CLASS[conversation.owner] ??
+                    "size-2 shrink-0 rounded-full bg-muted-foreground"
+                  }
                   aria-hidden="true"
                 />
                 {ownerLabel(conversation.owner, t)}
@@ -95,77 +107,121 @@ export function ContextPanel({
             </dd>
           </div>
           <div>
-            <dt>{t("context.lastMessage")}</dt>
-            <dd>{formatDateTime(conversation.lastMessageAt, tenantTimezone, locale)}</dd>
+            <dt className="text-xs text-muted-foreground">
+              {t("context.lastMessage")}
+            </dt>
+            <dd>
+              {formatDateTime(
+                conversation.lastMessageAt,
+                tenantTimezone,
+                locale,
+              )}
+            </dd>
           </div>
           <div>
-            <dt>{t("context.since")}</dt>
-            <dd>{formatDateTime(conversation.createdAt, tenantTimezone, locale)}</dd>
+            <dt className="text-xs text-muted-foreground">{t("context.since")}</dt>
+            <dd>
+              {formatDateTime(conversation.createdAt, tenantTimezone, locale)}
+            </dd>
           </div>
         </dl>
       </section>
 
-      <section className="context-section">
-        <div className="row-between">
-          <h3 className="context-title flush">{t("context.client")}</h3>
-          <Link href="/leads" className="btn-link">
+      <section className="grid gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold">{t("context.client")}</h3>
+          <Link
+            href="/leads"
+            className="text-xs font-medium text-primary underline underline-offset-2"
+          >
             {t("context.viewClients")}
           </Link>
         </div>
 
-        {actionError ? <InlineNotice tone="error">{actionError}</InlineNotice> : null}
-        {notice ? <InlineNotice tone="success">{notice}</InlineNotice> : null}
+        {actionError ? (
+          <Alert variant="destructive">
+            <AlertDescription>{actionError}</AlertDescription>
+          </Alert>
+        ) : null}
+        {notice ? (
+          <Alert variant="success">
+            <AlertDescription className="text-foreground">
+              {notice}
+            </AlertDescription>
+          </Alert>
+        ) : null}
 
-        {leadsError ? <ErrorState message={leadsError} onRetry={onRetryLeads} /> : null}
+        {leadsError ? (
+          <InboxErrorState message={leadsError} onRetry={onRetryLeads} />
+        ) : null}
 
-        {leadsLoading && !leads ? <LoadingState label={t("context.loading")} /> : null}
+        {leadsLoading && !leads ? (
+          <InboxLoading label={t("context.loading")} />
+        ) : null}
 
         {leads && matchedLeads.length === 0 ? (
-          <EmptyState description={t("context.empty")} />
+          <InboxEmpty description={t("context.empty")} />
         ) : null}
 
         {matchedLeads.map((lead, index) => {
           const fields = formatLeadPayload(lead.payload, t);
+          const statusLabel =
+            index === 0
+              ? t("context.statusAria")
+              : t("context.statusAriaIndexed", { index: index + 1 });
+          const statusId = `context-lead-status-${lead.id}`;
           return (
-            <article className="lead-card" key={lead.id}>
-              <div className="lead-card-top">
-                <span className="meta">{formatDateTime(lead.createdAt, tenantTimezone, locale)}</span>
-                <select
-                  className="select select-status"
-                  aria-label={
-                    index === 0
-                      ? t("context.statusAria")
-                      : t("context.statusAriaIndexed", { index: index + 1 })
-                  }
-                  value={lead.status}
-                  disabled={pendingLeadId !== null}
-                  onChange={(event) => changeLeadStatus(lead.id, event.target.value)}
-                >
-                  {LEAD_STATUS_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {t(option.labelKey)}
-                    </option>
-                  ))}
-                </select>
+            <article
+              className="grid gap-2 rounded-xl border border-border bg-background/60 p-3"
+              key={lead.id}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground">
+                  {formatDateTime(lead.createdAt, tenantTimezone, locale)}
+                </span>
+                <div className="grid gap-1">
+                  <Label htmlFor={statusId} className="sr-only">
+                    {statusLabel}
+                  </Label>
+                  <SelectField
+                    id={statusId}
+                    className="h-8 w-auto min-w-32"
+                    value={lead.status}
+                    disabled={pendingLeadId !== null}
+                    options={LEAD_STATUS_OPTIONS.map((option) => ({
+                      value: option.value,
+                      label: t(option.labelKey),
+                    }))}
+                    onValueChange={(value) =>
+                      changeLeadStatus(lead.id, value)
+                    }
+                  />
+                </div>
               </div>
               {fields.length > 0 ? (
-                <dl className="context-facts context-facts-compact">
+                <dl className="grid gap-1 text-sm">
                   {fields.map((field) => (
                     <div key={field.label}>
-                      <dt>{field.label}</dt>
+                      <dt className="text-xs text-muted-foreground">
+                        {field.label}
+                      </dt>
                       <dd>{field.value}</dd>
                     </div>
                   ))}
                 </dl>
               ) : (
-                <p className="meta flush">{t("context.noData")}</p>
+                <p className="text-xs text-muted-foreground">
+                  {t("context.noData")}
+                </p>
               )}
             </article>
           );
         })}
 
         {matchedLeads.length === 3 ? (
-          <p className="meta flush">{t("context.showingRecent")}</p>
+          <p className="text-xs text-muted-foreground">
+            {t("context.showingRecent")}
+          </p>
         ) : null}
       </section>
     </div>

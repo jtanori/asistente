@@ -211,6 +211,19 @@ Local inventory/audit notes:
 - Parity gate now scans `apps/dashboard/components`; it found/fixed `text-danger` → `text-destructive` in `conversation-thread.tsx` and a `bg-linear-to-r` gradient false-positive in the scanner.
 - Breaking upstream note: `ToggleGroup` `default` variant removed (not installed); replace with `segmented`/`outline` if ever adopted.
 
+### Inbox delivery update (2026-12-31, issue #272)
+
+`/inbox` now lives under `app/(acme)/(app)` and uses the pinned upstream
+`three-column` / `master-detail` blocks unedited as structural composition.
+Consumer adapters own real data/state: conversation mapping and custom rows,
+`ConversationThread` detail, `ContextPanel` resources rail (wrapped as a
+`complementary` landmark), mobile list→thread switching and native context
+dialog, owner filter chips/toolbar, initial loading/error retry surface, and
+localized block messages. URL state (`?c=`, `?owner=`), polling/visibility
+pause, optimistic lead updates, handoff/composer flows, session guard and focus
+return are preserved. Inbox message/status classes use ACME semantic tokens;
+`OWNER_DOT_CLASS` now emits token utilities instead of legacy globals classes.
+
 ### Registry inventory — ADOPT / DEFER / REJECT (`83b29a9`, 61 items)
 
 The upstream registry has 61 items (55 `registry:ui`/`lib`/`theme` +
@@ -248,8 +261,16 @@ installed stay out of `apps/dashboard` until a product issue adopts them.
   `dialog`, `table`, `sonner`, `radio-group`, `pagination`,
   `navigation-menu`, `form`, `toggle`, `toggle-group`, `slider`, `progress`,
   `scroll-area`, `accordion`.
-- `master-detail`, `three-column`: evaluate as structural blocks in #272
-  (inbox); never install as finished product pages.
+- `master-detail`, `three-column`: **adopted in #272** as pinned unedited
+  structural blocks (`components/master-detail-block.tsx`,
+  `components/three-column-block.tsx`) with local shims for registry deps
+  (`ui/data-state`, `ui/skeleton`, `ui/empty` re-exporting synced `acme/*`
+  components; `formatMessage` in `lib/utils`; parity gate recognizes the block's runtime
+  `--tc-resources-width` custom property) and consumer adapters for real
+  inbox data/state: custom conversation rows, thread detail, `ContextPanel`
+  resources rail, mobile context dialog, and consumer-owned initial error/retry
+  state. Never install as finished product pages. See the inbox delivery update
+  below.
 - `navbar`, `footer`: deferred; the public/marketing experience uses the
   editorial header/footer from #255/#258.
 

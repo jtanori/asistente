@@ -151,6 +151,41 @@ test("home root route loads ACME theme without legacy globals", async ({ page })
   expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
 });
 
+test("inbox route loads ACME theme without legacy globals", async ({ page }) => {
+  await page.context().addCookies([
+    { name: "ab_token", value: "e2e-session", url: BASE_URL },
+  ]);
+  await page.route("**/api/backend/**", (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    let body: unknown = { ok: true };
+    if (pathname.endsWith("/me")) body = ME;
+    else if (pathname.endsWith("/dashboard/health")) body = HEALTH;
+    else if (pathname.endsWith("/dashboard/summary")) body = SUMMARY;
+    else if (pathname.endsWith("/conversations")) body = { conversations: [] };
+    else if (pathname.endsWith("/leads")) body = { leads: [] };
+    else if (pathname.endsWith("/settings")) {
+      body = {
+        published: null,
+        publishedVersion: null,
+        draft: null,
+        draftVersion: null,
+      };
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(body),
+    });
+  });
+
+  await page.goto("/inbox");
+  await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
+  const tokens = await routeTokens(page);
+  expect(tokens.acmeCanvas).toBe("#f7f8f4");
+  expect(tokens.legacyAccent).toBe("");
+  expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
+});
+
 test("settings route loads ACME theme without legacy globals", async ({ page }) => {
   await page.context().addCookies([
     { name: "ab_token", value: "e2e-session", url: BASE_URL },
@@ -293,7 +328,7 @@ test("legacy app to change-password navigation swaps to ACME layout cleanly", as
     });
   });
 
-  await page.goto("/inbox");
+  await page.goto("/leads");
   await expect(page.getByRole("button", { name: "Cuenta" })).toBeVisible();
   const legacyTokens = await routeTokens(page);
   expect(legacyTokens.acmeCanvas).toBe("#f7f8f4");

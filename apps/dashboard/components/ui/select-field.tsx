@@ -31,6 +31,7 @@ export function SelectField({
   className,
   placeholder,
   name,
+  "aria-label": ariaLabel,
 }: {
   value: string;
   onValueChange: (value: string) => void;
@@ -43,6 +44,7 @@ export function SelectField({
   className?: string;
   placeholder?: string;
   name?: string;
+  "aria-label"?: string;
 }) {
   return (
     <Select
@@ -56,6 +58,7 @@ export function SelectField({
     >
       <SelectTrigger
         id={id}
+        aria-label={ariaLabel}
         aria-invalid={ariaInvalid || undefined}
         aria-describedby={ariaDescribedBy}
         aria-required={ariaRequired || undefined}

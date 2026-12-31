@@ -1,107 +1,84 @@
 "use client";
 
+import type { MasterDetailItem } from "@/components/master-detail-block";
 import { useTenantTimezone } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui";
 import { formatDateTime, OWNER_DOT_CLASS, ownerLabel } from "@/lib/format";
 import { INBOX_FILTERS } from "@/lib/inbox";
+import { cn } from "@/lib/utils";
 import type { ConversationListItem, Owner } from "@/lib/types";
 
-interface ConversationListProps {
-  owner: "" | Owner;
-  onOwnerChange: (owner: "" | Owner) => void;
-  items: ConversationListItem[] | null;
-  loading: boolean;
-  error: string | null;
-  onRetry: () => void;
-  selectedId: string | null;
-  onSelect: (id: string) => void;
-}
+export type InboxConversationItem = MasterDetailItem & {
+  conversation: ConversationListItem;
+};
 
-export function ConversationList({
+export function ConversationFilters({
   owner,
   onOwnerChange,
-  items,
-  loading,
-  error,
-  onRetry,
-  selectedId,
-  onSelect,
-}: ConversationListProps) {
-  const { locale, t } = useI18n();
-  const tenantTimezone = useTenantTimezone();
+}: {
+  owner: "" | Owner;
+  onOwnerChange: (owner: "" | Owner) => void;
+}) {
+  const { t } = useI18n();
   return (
-    <aside className="inbox-sidebar" aria-label={t("inbox.list.aria")}>
-      <div className="sidebar-heading">
-        <h2 className="section-title flush">{t("inbox.list.title")}</h2>
-        <span className="meta">{items ? `${items.length}` : "—"}</span>
-      </div>
-
-      <div className="filter-chips" role="group" aria-label={t("inbox.list.filterAria")}>
-        {INBOX_FILTERS.map((filter) => (
+    <div
+      className="flex flex-wrap items-center gap-2"
+      role="group"
+      aria-label={t("inbox.list.filterAria")}
+    >
+      {INBOX_FILTERS.map((filter) => {
+        const active = owner === filter.value;
+        return (
           <button
             key={filter.value || "all"}
             type="button"
-            className={`chip${owner === filter.value ? " active" : ""}`}
-            aria-pressed={owner === filter.value}
+            aria-pressed={active}
             onClick={() => onOwnerChange(filter.value)}
+            className={cn(
+              "inline-flex items-center rounded-md border px-2.5 py-1 text-xs font-medium transition-colors motion-reduce:transition-none",
+              active
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
           >
             {t(filter.labelKey)}
           </button>
-        ))}
-      </div>
+        );
+      })}
+    </div>
+  );
+}
 
-      {error ? <ErrorState message={error} onRetry={onRetry} /> : null}
-
-      {!items && loading ? <LoadingState label={t("inbox.list.loading")} /> : null}
-
-      {items && items.length === 0 ? (
-        <EmptyState
-          description={
-            owner ? t("inbox.list.emptyFiltered") : t("inbox.list.empty")
+export function ConversationRow({ item }: { item: InboxConversationItem }) {
+  const { locale, t } = useI18n();
+  const tenantTimezone = useTenantTimezone();
+  const conversation = item.conversation;
+  return (
+    <span className="grid min-w-0 gap-1">
+      <span className="flex min-w-0 items-center justify-between gap-2">
+        <span className="truncate text-sm font-medium">
+          {conversation.contactName ?? t("common.noName")}
+        </span>
+        <span className="shrink-0 text-[11px] text-muted-foreground">
+          {formatDateTime(conversation.lastMessageAt, tenantTimezone, locale)}
+        </span>
+      </span>
+      <span className="truncate text-xs text-muted-foreground">
+        {conversation.phone}
+      </span>
+      <span className="line-clamp-2 text-xs text-muted-foreground">
+        {conversation.lastMessage?.body ?? "—"}
+      </span>
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <span
+          className={
+            OWNER_DOT_CLASS[conversation.owner] ??
+            "size-2 shrink-0 rounded-full bg-muted-foreground"
           }
+          aria-hidden="true"
         />
-      ) : null}
-
-      {items && items.length > 0 ? (
-        <ul className="conversation-list">
-          {items.map((item) => {
-            const selected = item.id === selectedId;
-            return (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  className={`conversation-item${selected ? " active" : ""}`}
-                  aria-current={selected ? "true" : undefined}
-                  onClick={() => onSelect(item.id)}
-                >
-                  <span className="conversation-item-top">
-                    <span className="conversation-name">
-                      {item.contactName ?? t("common.noName")}
-                    </span>
-                    <span className="meta">{formatDateTime(item.lastMessageAt, tenantTimezone, locale)}</span>
-                  </span>
-                  <span className="meta conversation-phone">{item.phone}</span>
-                  <span className="conversation-preview">
-                    {item.lastMessage?.body ?? "—"}
-                  </span>
-                  <span className="status conversation-status">
-                    <span
-                      className={OWNER_DOT_CLASS[item.owner] ?? "dot"}
-                      aria-hidden="true"
-                    />
-                    {ownerLabel(item.owner, t)}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
-
-      {items && items.length === 100 ? (
-        <p className="meta sidebar-note">{t("inbox.list.limit")}</p>
-      ) : null}
-    </aside>
+        {ownerLabel(conversation.owner, t)}
+      </span>
+    </span>
   );
 }

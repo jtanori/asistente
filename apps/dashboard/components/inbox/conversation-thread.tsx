@@ -3,11 +3,15 @@
 import { useState, type FormEvent } from "react";
 import { useTenantTimezone } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
-import { EmptyState, ErrorState, InlineNotice, LoadingState } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { ApiError, api, messageFromBody } from "@/lib/api";
 import { formatTime, OWNER_DOT_CLASS, ownerLabel } from "@/lib/format";
 import type { MessageKey, Translator } from "@/lib/i18n";
 import type { ConversationDetail, MessageItem } from "@/lib/types";
+import { InboxEmpty, InboxErrorState, InboxLoading } from "./inbox-state";
 
 const SENDER_KEYS: Record<string, MessageKey> = {
   customer: "thread.sender.customer",
@@ -54,25 +58,43 @@ export function ConversationThread({
 
   if (error) {
     return (
-      <section className="inbox-thread-panel" aria-label={t("thread.aria")}>
-        <button type="button" className="btn-link mobile-back" onClick={onBack}>
+      <section
+        className="grid min-h-0 content-start gap-4 p-4 md:p-6"
+        aria-label={t("thread.aria")}
+      >
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="h-auto w-fit p-0 md:hidden"
+          onClick={onBack}
+        >
           {t("thread.back")}
-        </button>
-        <ErrorState message={error} onRetry={onRetry} />
+        </Button>
+        <InboxErrorState message={error} onRetry={onRetry} />
       </section>
     );
   }
 
   if (!detail) {
     return (
-      <section className="inbox-thread-panel" aria-label={t("thread.aria")}>
-        <button type="button" className="btn-link mobile-back" onClick={onBack}>
+      <section
+        className="grid min-h-0 content-start gap-4 p-4 md:p-6"
+        aria-label={t("thread.aria")}
+      >
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="h-auto w-fit p-0 md:hidden"
+          onClick={onBack}
+        >
           {t("thread.back")}
-        </button>
+        </Button>
         {loading ? (
-          <LoadingState label={t("thread.loading")} />
+          <InboxLoading label={t("thread.loading")} />
         ) : (
-          <EmptyState description={t("thread.empty")} />
+          <InboxEmpty description={t("thread.empty")} />
         )}
       </section>
     );
@@ -135,63 +157,90 @@ export function ConversationThread({
   }
 
   return (
-    <section className="inbox-thread-panel" aria-label={t("thread.aria")}>
-      <div className="thread-header">
-        <div className="thread-heading">
-          <button type="button" className="btn-link mobile-back" onClick={onBack}>
+    <section
+      className="grid min-h-0 content-start gap-4 p-4 md:p-6"
+      aria-label={t("thread.aria")}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="grid min-w-0 gap-1">
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className="h-auto w-fit p-0 md:hidden"
+            onClick={onBack}
+          >
             {t("thread.back")}
-          </button>
-          <h2 className="page-title thread-title">
+          </Button>
+          <h2 className="break-words text-lg font-semibold">
             {conversation.contactName ?? t("common.noName")}
           </h2>
-          <div className="row mt-8">
-            <span className="status">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
               <span
-                className={OWNER_DOT_CLASS[conversation.owner] ?? "dot"}
+                className={
+                  OWNER_DOT_CLASS[conversation.owner] ??
+                  "size-2 shrink-0 rounded-full bg-muted-foreground"
+                }
                 aria-hidden="true"
               />
               {ownerLabel(conversation.owner, t)}
             </span>
-            <span className="meta">{conversation.phone}</span>
+            <span>{conversation.phone}</span>
           </div>
         </div>
 
-        <div className="thread-actions">
-          <button
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
             type="button"
-            className="btn btn-secondary context-toggle"
+            variant="secondary"
+            size="sm"
             data-context-toggle
             onClick={onOpenContext}
           >
             {t("thread.context")}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className={`btn ${owned ? "btn-secondary" : "btn-primary"}`}
+            variant={owned ? "secondary" : "default"}
+            size="sm"
             onClick={toggleOwnership}
             disabled={pending !== null}
+            loading={pending === "takeover"}
           >
             {pending === "takeover"
               ? t("common.loading")
               : owned
                 ? t("thread.returnToAssistant")
                 : t("thread.takeOver")}
-          </button>
+          </Button>
         </div>
       </div>
 
-      {actionError ? <InlineNotice tone="error">{actionError}</InlineNotice> : null}
-      {notice ? <InlineNotice tone="success">{notice}</InlineNotice> : null}
+      {actionError ? (
+        <Alert variant="destructive">
+          <AlertDescription>{actionError}</AlertDescription>
+        </Alert>
+      ) : null}
+      {notice ? (
+        <Alert variant="success">
+          <AlertDescription className="text-foreground">
+            {notice}
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       <div
-        className="thread"
+        className="flex flex-col gap-4"
         role="log"
         aria-label={t("thread.logAria")}
         aria-live="polite"
         aria-relevant="additions"
       >
         {messages.length === 0 ? (
-          <p className="empty">{t("thread.emptyMessages")}</p>
+          <p className="text-sm text-muted-foreground">
+            {t("thread.emptyMessages")}
+          </p>
         ) : (
           messages.map((message) => {
             const customer = message.sender === "customer";
@@ -201,18 +250,32 @@ export function ConversationThread({
               <article
                 key={message.id}
                 data-sender={message.sender}
-                className={`message ${
+                className={`message flex max-w-[92%] flex-col md:max-w-[78%] ${
                   customer
-                    ? "message-customer"
+                    ? "message-customer items-start self-start"
                     : assistant
-                      ? "message-assistant"
-                      : "message-staff"
+                      ? "message-assistant items-end self-end"
+                      : "message-staff items-end self-end"
                 }`}
               >
-                <div className="bubble">{message.body}</div>
-                <div className="caption">
+                <div
+                  className={`bubble whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-sm ${
+                    customer
+                      ? "bg-muted text-foreground"
+                      : assistant
+                        ? "border border-info/40 bg-info/10 text-foreground"
+                        : "border border-border bg-card text-card-foreground"
+                  }`}
+                >
+                  {message.body}
+                </div>
+                <div className="caption mt-1 text-xs text-muted-foreground">
                   {captionFor(message, tenantTimezone, locale, t)}
-                  {failed ? <span className="text-destructive">{t("thread.notDelivered")}</span> : null}
+                  {failed ? (
+                    <span className="text-destructive">
+                      {t("thread.notDelivered")}
+                    </span>
+                  ) : null}
                 </div>
               </article>
             );
@@ -220,34 +283,41 @@ export function ConversationThread({
         )}
       </div>
 
-      <div className="thread-composer">
+      <div className="border-t border-border pt-3">
         {owned ? (
-          <form className="composer" onSubmit={send}>
-            <label className="label visually-hidden" htmlFor="respuesta">
-              {t("thread.messageLabel")}
-            </label>
-            <textarea
-              id="respuesta"
-              className="textarea"
-              rows={2}
-              placeholder={t("thread.placeholder")}
-              aria-describedby="respuesta-help"
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-            />
-            <p id="respuesta-help" className="meta flush visually-hidden">
-              {t("thread.help")}
-            </p>
-            <button
+          <form
+            className="flex flex-col gap-2 sm:flex-row sm:items-end"
+            onSubmit={send}
+          >
+            <div className="grid min-w-0 flex-1 gap-1">
+              <Label htmlFor="respuesta" className="sr-only">
+                {t("thread.messageLabel")}
+              </Label>
+              <Textarea
+                id="respuesta"
+                rows={2}
+                className="min-h-10"
+                placeholder={t("thread.placeholder")}
+                aria-describedby="respuesta-help"
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+              />
+              <p id="respuesta-help" className="sr-only">
+                {t("thread.help")}
+              </p>
+            </div>
+            <Button
               type="submit"
-              className="btn btn-primary"
               disabled={pending !== null || draft.trim().length === 0}
+              loading={pending === "send"}
             >
               {pending === "send" ? t("thread.sending") : t("thread.send")}
-            </button>
+            </Button>
           </form>
         ) : (
-          <p className="muted flush">{t("thread.takeToReply")}</p>
+          <p className="text-sm text-muted-foreground">
+            {t("thread.takeToReply")}
+          </p>
         )}
       </div>
     </section>
