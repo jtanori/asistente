@@ -8,6 +8,9 @@ const inheritedEnv = Object.fromEntries(
   ),
 );
 
+const E2E_DEMO_WHATSAPP_NUMBER = "521555555555";
+const E2E_UNCONFIGURED_PORT = process.env.E2E_UNCONFIGURED_PORT ?? "3011";
+
 export default defineConfig({
   testDir: "./e2e",
   timeout: 120_000,
@@ -32,7 +35,22 @@ export default defineConfig({
         process.env.PLAYWRIGHT_WEBSERVER_COMMAND ??
         "pnpm exec next start -H 0.0.0.0 -p 3010",
       url: "http://127.0.0.1:3010/login",
-      env: { ...inheritedEnv, API_BASE_URL: MOCK_API_BASE },
+      env: {
+        ...inheritedEnv,
+        API_BASE_URL: MOCK_API_BASE,
+        NEXT_PUBLIC_DEMO_WHATSAPP_NUMBER: E2E_DEMO_WHATSAPP_NUMBER,
+      },
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+    {
+      command: `pnpm exec next start -H 0.0.0.0 -p ${E2E_UNCONFIGURED_PORT}`,
+      url: `http://127.0.0.1:${E2E_UNCONFIGURED_PORT}/login`,
+      env: {
+        ...inheritedEnv,
+        API_BASE_URL: MOCK_API_BASE,
+        NEXT_PUBLIC_DEMO_WHATSAPP_NUMBER: "invalid",
+      },
       reuseExistingServer: false,
       timeout: 120_000,
     },

@@ -49,16 +49,46 @@ describe("dashboard middleware auth gate", () => {
     );
   });
 
-  it("keeps bare root redirect clean and normalizes trailing slash in next", async () => {
-    expect((await middleware(request("/"))).headers.get("location")).toBe(
-      "http://localhost/login",
+  it("serves the public landing at / via an internal rewrite without a session", async () => {
+    const root = await middleware(request("/"));
+    expect(root.status).toBe(200);
+    expect(root.headers.get("location")).toBeNull();
+    expect(root.headers.get("x-middleware-rewrite")).toContain("/landing");
+
+    const withQuery = await middleware(request("/?c=conv-1"));
+    expect(withQuery.status).toBe(200);
+    expect(withQuery.headers.get("location")).toBeNull();
+    expect(withQuery.headers.get("x-middleware-rewrite")).toContain(
+      "/landing?c=conv-1",
     );
+  });
+
+  it("canonicalizes direct /landing requests to /", async () => {
+    const direct = await middleware(request("/landing"));
+    expect(direct.status).toBe(307);
+    expect(direct.headers.get("location")).toBe("http://localhost/");
+
+    const trailing = await middleware(request("/landing/"));
+    expect(trailing.status).toBe(307);
+    expect(trailing.headers.get("location")).toBe("http://localhost/");
+
+    const withQuery = await middleware(request("/landing?x=1"));
+    expect(withQuery.status).toBe(307);
+    expect(withQuery.headers.get("location")).toBe("http://localhost/?x=1");
+
+    const signedIn = await middleware(request("/landing", "token"));
+    expect(signedIn.status).toBe(307);
+    expect(signedIn.headers.get("location")).toBe("http://localhost/");
+  });
+
+  it("normalizes trailing slash in login next and preserves protected deep links", async () => {
     expect(
       (await middleware(request("/onboarding/"))).headers.get("location"),
     ).toBe("http://localhost/login?next=%2Fonboarding");
     expect(
-      (await middleware(request("/?c=conv-1"))).headers.get("location"),
-    ).toBe("http://localhost/login?next=%2F%3Fc%3Dconv-1");
+      (await middleware(request("/inbox?c=conv-1")))
+        .headers.get("location"),
+    ).toBe("http://localhost/login?next=%2Finbox%3Fc%3Dconv-1");
   });
 
   it("redirects authenticated login to safe next or root", async () => {

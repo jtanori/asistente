@@ -65,6 +65,7 @@ test("route-group root layouts scope legacy styles below ACME shell utilities", 
     "(acme)/(public)/terms/page.tsx",
     "(acme)/(public)/data-rights/page.tsx",
     "(acme)/(public)/open-source/page.tsx",
+    "(acme)/(public)/landing/page.tsx",
   ]) {
     const source = appFile(page);
     expect(source, page).not.toContain("globals.css");
@@ -102,6 +103,7 @@ test("legacy route groups remain under the legacy root layout during migration",
     "(acme)/(public)/terms/page.tsx",
     "(acme)/(public)/data-rights/page.tsx",
     "(acme)/(public)/open-source/page.tsx",
+    "(acme)/(public)/landing/page.tsx",
   ]) {
     expect(existsSync(fileURLToPath(new URL(`../app/${route}`, import.meta.url))), route).toBe(
       true,

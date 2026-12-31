@@ -109,6 +109,15 @@ test("open-source route loads ACME theme without legacy globals", async ({ page 
   expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
 });
 
+test("public landing route loads ACME theme without legacy globals", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator('[data-slot="marketing-landing"]')).toBeVisible();
+  const tokens = await routeTokens(page);
+  expect(tokens.acmeCanvas).toBe("#f7f8f4");
+  expect(tokens.legacyAccent).toBe("");
+  expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
+});
+
 test("home root route loads ACME theme without legacy globals", async ({ page }) => {
   await page.context().addCookies([
     { name: "ab_token", value: "e2e-session", url: BASE_URL },
