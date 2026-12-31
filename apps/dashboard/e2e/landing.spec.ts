@@ -174,6 +174,10 @@ test("landing hides WhatsApp CTAs when the demo number is unconfigured", async (
   await expect(
     page.getByText("La información de precios estará disponible próximamente."),
   ).toBeVisible();
+  await expect(page.getByText("Escríbele directamente")).toHaveCount(0);
+  await expect(
+    page.getByText("Estás hablando con una cuenta de demostración"),
+  ).toHaveCount(0);
 });
 
 test("authenticated /landing canonicalizes to / and keeps Home behavior", async ({ page }) => {
@@ -197,4 +201,15 @@ test("landing does not overflow on mobile", async ({ page }) => {
     () => document.documentElement.scrollWidth <= window.innerWidth,
   );
   expect(noOverflow).toBe(true);
+});
+
+test("hero WhatsApp CTA fits within a 320px viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/");
+  const cta = page.locator('main a[href="#demo-whatsapp"]').first();
+  await expect(cta).toBeVisible();
+  const box = await cta.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(320);
 });

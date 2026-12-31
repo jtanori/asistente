@@ -22,7 +22,8 @@ export function normalizeWhatsAppNumber(
   // Only allow phone-number punctuation around a single optional leading +.
   if (!/^\+?[\d\s().-]+$/.test(trimmed)) return null;
   const digits = trimmed.replace(/\D/g, "");
-  if (digits.length < 8 || digits.length > 15) return null;
+  // International format (E.164): 8–15 digits, country code cannot start with 0.
+  if (!/^[1-9]\d{7,14}$/.test(digits)) return null;
   return digits;
 }
 

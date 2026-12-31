@@ -287,10 +287,13 @@ export function MarketingLandingPage({
               <div className="flex flex-wrap items-center gap-4 pt-2">
                 <a
                   href="#demo-whatsapp"
-                  className={buttonVariants({
-                    size: "lg",
-                    className: "h-auto gap-2 px-6 py-3.5 text-base",
-                  })}
+                  className={cn(
+                    buttonVariants({
+                      size: "lg",
+                      className: "h-auto gap-2 px-6 py-3.5 text-base",
+                    }),
+                    "whitespace-normal text-center",
+                  )}
                 >
                   <span>Conoce a Wasistant por WhatsApp</span>
                   <ArrowRight className="size-5" aria-hidden="true" />
@@ -824,11 +827,15 @@ export function MarketingLandingPage({
                 Cuenta de demostración
               </Badge>
               <h2 className="text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl lg:text-5xl">
-                No tienes que imaginar cómo funciona. Puedes hablar con Wasistant.
+                {demoHref
+                  ? "No tienes que imaginar cómo funciona. Puedes hablar con Wasistant."
+                  : "No tienes que imaginar cómo funciona."}
               </h2>
-              <p className="text-base leading-relaxed text-muted-foreground">
-                Escríbele directamente a nuestra cuenta de demostración en WhatsApp configurada como un negocio de hospitalidad real. Haz preguntas en español o inglés y prueba cómo registra una solicitud.
-              </p>
+              {demoHref ? (
+                <p className="text-base leading-relaxed text-muted-foreground">
+                  Escríbele directamente a nuestra cuenta de demostración en WhatsApp configurada como un negocio de hospitalidad real. Haz preguntas en español o inglés y prueba cómo registra una solicitud.
+                </p>
+              ) : null}
               <div className="pt-2">
                 <WhatsAppExternalLink href={demoHref} className="gap-3 px-7 py-4">
                   <MessageCircle className="size-5" aria-hidden="true" />
@@ -840,9 +847,11 @@ export function MarketingLandingPage({
                   </p>
                 ) : null}
               </div>
-              <p className="text-xs text-muted-foreground">
-                Estás hablando con una cuenta de demostración de Wasistant. Puedes probar preguntas en español o inglés.
-              </p>
+              {demoHref ? (
+                <p className="text-xs text-muted-foreground">
+                  Estás hablando con una cuenta de demostración de Wasistant. Puedes probar preguntas en español o inglés.
+                </p>
+              ) : null}
             </div>
 
             <div className="lg:col-span-6">

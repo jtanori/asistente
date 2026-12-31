@@ -55,11 +55,11 @@ else
   PORT="$(free_port)" || { echo "!! no free port for the smoke server" >&2; exit 1; }
 fi
 BASE="http://127.0.0.1:$PORT"
-# Middleware redirects use Next request.url host (localhost in next start).
-REDIRECT_BASE="http://localhost:$PORT"
+# Bind like production (0.0.0.0). Middleware redirects then resolve against $BASE.
+REDIRECT_BASE="$BASE"
 
 LOG="$(mktemp -t dashboard-smoke.XXXXXX.log)"
-npx next start -p "$PORT" -H 127.0.0.1 >"$LOG" 2>&1 &
+npx next start -p "$PORT" -H 0.0.0.0 >"$LOG" 2>&1 &
 SERVER_PID=$!
 cleanup() {
   kill "$SERVER_PID" 2>/dev/null || true
@@ -173,7 +173,7 @@ check / 200 "public marketing landing at / without session"
 check "/?c=conv-1" 200 "landing at / ignores protected deep-link query without session"
 check /marketing/restaurant-hero.jpg 200 "public marketing asset without session"
 check_redirect /landing 307 "$REDIRECT_BASE/" "direct landing canonicalizes to root"
-check_redirect /landing/ 307 "$REDIRECT_BASE/" "trailing-slash landing canonicalizes to root"
+check_trailing_slash /landing/
 
 landing_body="$(curl -s "$BASE/")"
 if printf '%s' "$landing_body" | grep -q "Tu WhatsApp atiende"; then

@@ -27,6 +27,8 @@ describe("normalizeWhatsAppNumber", () => {
       "+52 155 CALL ME",
       "1234567",
       "1234567890123456",
+      "00521555555555",
+      "00000000",
       "++521555555555",
       "52/155/5555/5555",
     ]) {
@@ -51,6 +53,8 @@ describe("buildWhatsAppLink", () => {
     expect(buildWhatsAppLink(undefined, "Hola")).toBeNull();
     expect(buildWhatsAppLink("", "Hola")).toBeNull();
     expect(buildWhatsAppLink("123", "Hola")).toBeNull();
+    expect(buildWhatsAppLink("00521555555555", "Hola")).toBeNull();
+    expect(buildWhatsAppLink("00000000", "Hola")).toBeNull();
   });
 });
 
