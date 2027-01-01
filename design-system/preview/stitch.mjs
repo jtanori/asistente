@@ -1212,12 +1212,16 @@ async function runEdit({ apiKey, config }) {
         projectId: suppliedProjectId,
         text: editPrompt,
         canvasNodeIds: nodeIds,
+        waitForCompletion: true,
       };
       if (hasDesignMd) args.contextPaths = ["DESIGN.md"];
       response = await v2Client.callTool("conversation_send_message", args);
     } catch (error) {
       sendError = error;
     }
+    artifact.v2Response = summarizeV2Response(response, apiKey);
+    if (sendError) artifact.v2SendError = redactSensitiveText(sendError.message, apiKey);
+    await writeArtifact(artifact);
 
     let updatedNodes = [];
     for (let attempt = 0; attempt < 20; attempt += 1) {
@@ -1239,8 +1243,6 @@ async function runEdit({ apiKey, config }) {
       if (sendError) throw sendError;
       fail("Stitch V2 edit did not persist to the target canvas node(s)");
     }
-    artifact.v2Response = summarizeV2Response(response, apiKey);
-    if (sendError) artifact.v2SendError = redactSensitiveText(sendError.message, apiKey);
 
     for (const node of updatedNodes) {
       const screenId = nodeIdFromCanvasNode(node);
