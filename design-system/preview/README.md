@@ -69,8 +69,9 @@ has no push or pull-request trigger. It uses the pinned official
 | --- | --- |
 | `STITCH_API_KEY` | Required; supplied by the GitHub Actions secret when the user chooses to run step 2. |
 | `STITCH_MODE` | `generate` (default), `inspect` (read-only list/download of existing project screens), or `edit` (targeted V2 Canvas edit using `STITCH_EDIT_NODE_IDS` + `STITCH_EDIT_PROMPT`). |
-| `STITCH_PROMPT_SET` | `legacy` (default: `DESIGN.md` + `STITCH-PROMPTS.md`, prompts 0–21), `dashboard-redesign` (v1 docs, prompts 1–8, existing project + `DESKTOP` only), or `dashboard-redesign-v2` (`docs/design/stitch-dashboard-redesign-v2/PROMPTS.md`, prompts 1–12, `DESKTOP` only; new Canvas project + seeded `DESIGN.md` via `project_mode=new-canvas`). |
-| `STITCH_PROJECT_MODE` | `auto` (default), `existing` (requires project ID), or `new-canvas` (v2 only; creates a new Canvas project, seeds its `DESIGN.md`, records the new ID, and never touches the landing project). |
+| `STITCH_PROMPT_SET` | `legacy` (default: `DESIGN.md` + `STITCH-PROMPTS.md`, prompts 0–21), `dashboard-redesign` (v1 docs, prompts 1–8, existing project + `DESKTOP` only), `dashboard-redesign-v2` (v2 docs, prompts 1–12, `DESKTOP` only; new Canvas project + seeded `DESIGN.md` via `project_mode=new-canvas`), or `visual-direction` (`docs/design/stitch-visual-direction/PROMPTS.md`, prompts 1–2, requires `STITCH_DIRECTION=01|02|03`; new Canvas project seeded with that direction's `DESIGN.md` + `tailwind.config.js`). |
+| `STITCH_DIRECTION` | Required for `visual-direction`: `01` Warm Coral, `02` Terracotta Hospitality, or `03` Charcoal & Coral. |
+| `STITCH_PROJECT_MODE` | `auto` (default), `existing` (requires project ID), or `new-canvas` (v2 / visual-direction only; creates a new Canvas project, seeds its `DESIGN.md` (+ direction `tailwind.config.js`), records the new ID, and never touches the landing project). |
 | `STITCH_PROJECT_ID` / `STITCH_PROJECT_ID_INPUT` | Optional existing project ID for legacy; required for `inspect`, `edit`, `dashboard-redesign`, and v2 `project_mode=existing`. A `projects/` prefix is accepted. The workflow passes `inputs.project_id` as `STITCH_PROJECT_ID_INPUT` and repository variable `STITCH_PROJECT_ID` separately; an explicit environment variable is also honored. |
 | `STITCH_PROMPTS` | Comma-separated numbers or ranges. Blank uses the set default: legacy `0-20`, `dashboard-redesign` `1-8`, `dashboard-redesign-v2` `1-12`. Use `18,19,20` for a focused settings/auth run. |
 | `STITCH_EDIT_NODE_IDS` / `STITCH_EDIT_PROMPT` | Required for `mode=edit`: comma-separated Canvas node IDs (short `node_*` or full `projects/.../canvasNodes/...`) and the targeted edit instruction. |
@@ -89,8 +90,11 @@ config. For `dashboard-redesign-v2`, `project_mode=new-canvas` first creates the
 new Canvas project, seeds `DESIGN.md` with `file_save` + `canvas_add`, verifies
 the design-system node, and records the new project ID before generation; an
 existing v2 project can be continued with `project_mode=existing` and its ID.
-See `docs/design/stitch-dashboard-redesign/README.md` for v1 and
-`docs/design/stitch-dashboard-redesign-v2/README.md` for the v2 audit iteration.
+See `docs/design/stitch-dashboard-redesign/README.md` for v1,
+`docs/design/stitch-dashboard-redesign-v2/README.md` for the v2 audit iteration,
+and `docs/design/stitch-visual-direction/README.md` for the three-direction
+visual exploration. Visual-direction screenshots inject the direction-specific
+Tailwind token config into the downloaded Canvas HTML for rendering.
 When continuing an existing project, use a focused selection such as `18,19,20`
 to avoid regenerating earlier screens. If no project ID is supplied, the runner
 creates a project and writes its ID to `artifacts/stitch/manifest.json` **before**

@@ -15,7 +15,7 @@ on:
           - inspect
           - edit
       prompt_set:
-        description: "legacy uses DESIGN.md/STITCH-PROMPTS.md; dashboard-redesign uses v1 docs and requires an existing project; dashboard-redesign-v2 uses docs/design/stitch-dashboard-redesign-v2/ and new-canvas or existing v2 project"
+        description: "legacy uses DESIGN.md/STITCH-PROMPTS.md; dashboard-redesign uses v1 docs; dashboard-redesign-v2 uses v2 docs; visual-direction uses docs/design/stitch-visual-direction/ with direction 01/02/03"
         required: true
         default: "legacy"
         type: choice
@@ -23,17 +23,27 @@ on:
           - legacy
           - dashboard-redesign
           - dashboard-redesign-v2
+          - visual-direction
+      direction:
+        description: "Visual direction for prompt_set=visual-direction: 01 Warm Coral, 02 Terracotta Hospitality, or 03 Charcoal & Coral"
+        required: false
+        default: "01"
+        type: choice
+        options:
+          - "01"
+          - "02"
+          - "03"
       project_mode:
-        description: "Project handling: auto (prompt-set default), existing (requires project_id), or new-canvas (dashboard-redesign-v2 only; creates and seeds a new Canvas project)"
+        description: "Project handling: auto (prompt-set default), existing (requires project_id), or new-canvas (dashboard-redesign-v2 / visual-direction; creates and seeds a new Canvas project)"
         required: false
         default: "auto"
         type: string
       project_id:
-        description: "Existing Stitch project ID. Required for inspect, edit, dashboard-redesign and dashboard-redesign-v2 existing; legacy blank creates a legacy project"
+        description: "Existing Stitch project ID. Required for inspect, edit, dashboard-redesign and v2/visual-direction existing; legacy blank creates a legacy project"
         required: false
         type: string
       prompts:
-        description: "Prompt numbers or ranges. Blank uses the prompt-set default (legacy 0-20, dashboard-redesign 1-8, dashboard-redesign-v2 1-12)"
+        description: "Prompt numbers or ranges. Blank uses the prompt-set default (legacy 0-20, dashboard-redesign 1-8, dashboard-redesign-v2 1-12, visual-direction 1-2)"
         required: false
         default: ""
         type: string
@@ -73,6 +83,7 @@ jobs:
       STITCH_API_KEY: ${{ secrets.STITCH_API_KEY }}
       STITCH_MODE: ${{ inputs.mode }}
       STITCH_PROMPT_SET: ${{ inputs.prompt_set }}
+      STITCH_DIRECTION: ${{ inputs.direction }}
       STITCH_PROJECT_MODE: ${{ inputs.project_mode }}
       STITCH_PROJECT_ID_INPUT: ${{ inputs.project_id }}
       STITCH_PROJECT_ID: ${{ vars.STITCH_PROJECT_ID }}
@@ -97,7 +108,7 @@ jobs:
 
       # Inspect, edit and v1 dashboard-redesign must never create a new Stitch project.
       - name: Require existing Stitch project
-        if: ${{ inputs.mode == 'inspect' || inputs.mode == 'edit' || inputs.prompt_set == 'dashboard-redesign' || (inputs.prompt_set == 'dashboard-redesign-v2' && inputs.project_mode == 'existing') }}
+        if: ${{ inputs.mode == 'inspect' || inputs.mode == 'edit' || inputs.prompt_set == 'dashboard-redesign' || ((inputs.prompt_set == 'dashboard-redesign-v2' || inputs.prompt_set == 'visual-direction') && inputs.project_mode == 'existing') }}
         run: |
           if [ -z "${STITCH_PROJECT_ID_INPUT:-}" ]; then
             echo "::error::An existing Stitch project ID is required for this mode/prompt set. Set inputs.project_id or the STITCH_PROJECT_ID repository variable; project creation is disabled."
@@ -105,7 +116,7 @@ jobs:
           fi
 
       - name: Validate new-canvas project mode
-        if: ${{ inputs.prompt_set == 'dashboard-redesign-v2' && inputs.project_mode == 'new-canvas' }}
+        if: ${{ (inputs.prompt_set == 'dashboard-redesign-v2' || inputs.prompt_set == 'visual-direction') && inputs.project_mode == 'new-canvas' }}
         run: |
           if [ -n "${{ inputs.project_id }}" ]; then
             echo "::error::project_mode=new-canvas requires project_id to be blank; the runner creates and records a new Canvas project."

@@ -5,11 +5,13 @@ import os from "node:os";
 import path from "node:path";
 import {
   DEFAULT_STITCH_DEVICE,
+  VISUAL_DIRECTIONS,
   contentFromFileGet,
   defaultPlan,
   downloadStitchAsset,
   extractCreatedProjectId,
   loadPromptSources,
+  loadTailwindConfig,
   nodeIdFromCanvasNode,
   normalizeFileRef,
   parseDownloadFileResult,
@@ -463,4 +465,65 @@ test("dashboard-redesign-v2 prompt sources load prompts 1-12", async () => {
     assert.match(source.sha256, /^[a-f0-9]{64}$/);
     assert.equal(/\b#[0-9a-fA-F]{6}\b/.test(source.text), false);
   }
+});
+
+test("visual-direction config requires a valid direction and new-canvas/existing mode", () => {
+  assert.throws(
+    () => resolveRunConfig({ STITCH_MODE: "generate", STITCH_PROMPT_SET: "visual-direction", STITCH_PROJECT_MODE: "new-canvas" }),
+    /requires STITCH_DIRECTION=01, 02, or 03/
+  );
+  assert.throws(
+    () =>
+      resolveRunConfig({
+        STITCH_MODE: "generate",
+        STITCH_PROMPT_SET: "visual-direction",
+        STITCH_DIRECTION: "99",
+        STITCH_PROJECT_MODE: "new-canvas",
+      }),
+    /requires STITCH_DIRECTION=01, 02, or 03/
+  );
+  const config = resolveRunConfig({
+    STITCH_MODE: "generate",
+    STITCH_PROMPT_SET: "visual-direction",
+    STITCH_DIRECTION: "01",
+    STITCH_PROJECT_MODE: "new-canvas",
+    STITCH_PROJECT_ID: "ignored-repository-variable",
+  });
+  assert.equal(config.createCanvasProject, true);
+  assert.equal(config.direction, "01");
+  assert.equal(config.directionConfig.projectTitle, "Wasistant Direction 01 — Warm Coral — 2027-01-01");
+  assert.deepEqual(config.promptNumbers, [1, 2]);
+  assert.throws(
+    () =>
+      resolveRunConfig({
+        STITCH_MODE: "generate",
+        STITCH_PROMPT_SET: "visual-direction",
+        STITCH_DIRECTION: "02",
+        STITCH_PROJECT_MODE: "new-canvas",
+        STITCH_PROJECT_ID_INPUT: "explicit",
+      }),
+    /does not accept an explicit project_id/
+  );
+});
+
+test("visual-direction prompt sources load prompts 1-2 without raw hex values", async () => {
+  const sources = await loadPromptSources("visual-direction");
+  assert.deepEqual([...sources.keys()].sort((a, b) => a - b), [1, 2]);
+  for (const [number, source] of sources) {
+    assert.match(source.text, new RegExp(`^## PROMPT ${number}\\s+—`));
+    assert.equal(source.source, "docs/design/stitch-visual-direction/PROMPTS.md");
+    assert.equal(/\b#[0-9a-fA-F]{6}\b/.test(source.text), false);
+  }
+});
+
+test("each visual direction loads its own Tailwind token config", async () => {
+  assert.deepEqual(Object.keys(VISUAL_DIRECTIONS).sort(), ["01", "02", "03"]);
+  const config01 = await loadTailwindConfig({ directionConfig: VISUAL_DIRECTIONS["01"] });
+  assert.match(config01, /#F06443/);
+  assert.match(config01, /brand-coral/);
+  assert.match(config01, /display: \["30px"/);
+  const config02 = await loadTailwindConfig({ directionConfig: VISUAL_DIRECTIONS["02"] });
+  assert.match(config02, /#F2E8DA/);
+  const config03 = await loadTailwindConfig({ directionConfig: VISUAL_DIRECTIONS["03"] });
+  assert.match(config03, /nav: "#292522"/);
 });
