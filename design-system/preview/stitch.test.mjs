@@ -8,6 +8,7 @@ import {
   contentFromFileGet,
   defaultPlan,
   downloadStitchAsset,
+  extractCreatedProjectId,
   loadPromptSources,
   nodeIdFromCanvasNode,
   normalizeFileRef,
@@ -371,4 +372,95 @@ test("Canvas V2 helpers derive endpoint, node IDs, and file content", () => {
     { content: "<!doctype html>", mimeType: "text/html", path: "screens/home.html" }
   );
   assert.equal(contentFromFileGet({ fileEntries: [] }, "screens/home.html"), null);
+  assert.equal(extractCreatedProjectId({ name: "projects/12345" }), "12345");
+  assert.equal(extractCreatedProjectId({ projectId: "67890" }), "67890");
+  assert.equal(extractCreatedProjectId({ project: { id: "abc" } }), "abc");
+  assert.equal(extractCreatedProjectId(null), null);
+});
+
+test("dashboard-redesign-v2 requires explicit new-canvas or existing project mode", () => {
+  assert.throws(
+    () => resolveRunConfig({ STITCH_MODE: "generate", STITCH_PROMPT_SET: "dashboard-redesign-v2" }),
+    /requires STITCH_PROJECT_MODE=new-canvas/
+  );
+  const created = resolveRunConfig({
+    STITCH_MODE: "generate",
+    STITCH_PROMPT_SET: "dashboard-redesign-v2",
+    STITCH_PROJECT_MODE: "new-canvas",
+    STITCH_PROJECT_ID: "should-be-ignored-for-new-canvas",
+  });
+  assert.equal(created.createCanvasProject, true);
+  assert.equal(created.suppliedProjectId, "");
+  assert.deepEqual(created.promptNumbers, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.throws(
+    () =>
+      resolveRunConfig({
+        STITCH_MODE: "generate",
+        STITCH_PROMPT_SET: "dashboard-redesign-v2",
+        STITCH_PROJECT_MODE: "new-canvas",
+        STITCH_PROJECT_ID_INPUT: "explicit-id",
+      }),
+    /does not accept an explicit project_id/
+  );
+  assert.throws(
+    () =>
+      resolveRunConfig({
+        STITCH_MODE: "generate",
+        STITCH_PROMPT_SET: "dashboard-redesign-v2",
+        STITCH_PROJECT_MODE: "existing",
+      }),
+    /requires a Stitch project ID/
+  );
+  const existing = resolveRunConfig({
+    STITCH_MODE: "generate",
+    STITCH_PROMPT_SET: "dashboard-redesign-v2",
+    STITCH_PROJECT_MODE: "existing",
+    STITCH_PROJECT_ID_INPUT: "v2-project",
+  });
+  assert.equal(existing.createCanvasProject, false);
+  assert.equal(existing.suppliedProjectId, "v2-project");
+  assert.throws(
+    () =>
+      resolveRunConfig({
+        STITCH_MODE: "generate",
+        STITCH_PROMPT_SET: "dashboard-redesign-v2",
+        STITCH_PROJECT_MODE: "new-canvas",
+        STITCH_DEVICE_TYPE: "MOBILE",
+      }),
+    /only supports DESKTOP/
+  );
+});
+
+test("edit mode requires project ID, node IDs, and edit prompt", () => {
+  assert.throws(
+    () =>
+      resolveRunConfig({
+        STITCH_MODE: "edit",
+        STITCH_PROMPT_SET: "dashboard-redesign-v2",
+        STITCH_PROJECT_MODE: "existing",
+        STITCH_PROJECT_ID_INPUT: "v2-project",
+      }),
+    /STITCH_EDIT_NODE_IDS/
+  );
+  const config = resolveRunConfig({
+    STITCH_MODE: "edit",
+    STITCH_PROMPT_SET: "dashboard-redesign-v2",
+    STITCH_PROJECT_MODE: "existing",
+    STITCH_PROJECT_ID_INPUT: "v2-project",
+    STITCH_EDIT_NODE_IDS: "node_123, projects/1/canvasNodes/node_456",
+    STITCH_EDIT_PROMPT: "Remove the redundant link",
+  });
+  assert.deepEqual(config.editNodeIds, ["node_123", "projects/1/canvasNodes/node_456"]);
+  assert.equal(config.editPrompt, "Remove the redundant link");
+});
+
+test("dashboard-redesign-v2 prompt sources load prompts 1-12", async () => {
+  const sources = await loadPromptSources("dashboard-redesign-v2");
+  assert.deepEqual([...sources.keys()].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  for (const [number, source] of sources) {
+    assert.match(source.text, new RegExp(`^## PROMPT ${number}\\s+—`));
+    assert.equal(source.source, "docs/design/stitch-dashboard-redesign-v2/PROMPTS.md");
+    assert.match(source.sha256, /^[a-f0-9]{64}$/);
+    assert.equal(/\b#[0-9a-fA-F]{6}\b/.test(source.text), false);
+  }
 });

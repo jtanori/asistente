@@ -6,32 +6,49 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "generate creates screens; inspect lists/downloads existing project screens without generating"
+        description: "generate creates screens; inspect lists/downloads existing project screens; edit applies a targeted V2 Canvas edit"
         required: true
         default: "generate"
         type: choice
         options:
           - generate
           - inspect
+          - edit
       prompt_set:
-        description: "legacy uses DESIGN.md/STITCH-PROMPTS.md; dashboard-redesign uses docs/design/stitch-dashboard-redesign/PROMPTS.md and requires an existing project"
+        description: "legacy uses DESIGN.md/STITCH-PROMPTS.md; dashboard-redesign uses v1 docs and requires an existing project; dashboard-redesign-v2 uses docs/design/stitch-dashboard-redesign-v2/ and new-canvas or existing v2 project"
         required: true
         default: "legacy"
         type: choice
         options:
           - legacy
           - dashboard-redesign
+          - dashboard-redesign-v2
+      project_mode:
+        description: "Project handling: auto (prompt-set default), existing (requires project_id), or new-canvas (dashboard-redesign-v2 only; creates and seeds a new Canvas project)"
+        required: false
+        default: "auto"
+        type: string
       project_id:
-        description: "Existing Stitch project ID. Required for inspect and dashboard-redesign; legacy blank creates a new project"
+        description: "Existing Stitch project ID. Required for inspect, edit, dashboard-redesign and dashboard-redesign-v2 existing; legacy blank creates a legacy project"
         required: false
         type: string
       prompts:
-        description: "Prompt numbers or ranges. Blank uses the prompt-set default (legacy 0-20, dashboard-redesign 1-8)"
+        description: "Prompt numbers or ranges. Blank uses the prompt-set default (legacy 0-20, dashboard-redesign 1-8, dashboard-redesign-v2 1-12)"
+        required: false
+        default: ""
+        type: string
+      edit_node_ids:
+        description: "Comma-separated Canvas node IDs for mode=edit (for example node_123 or projects/.../canvasNodes/node_123)"
+        required: false
+        default: ""
+        type: string
+      edit_prompt:
+        description: "Targeted edit instruction for mode=edit; applies only to edit_node_ids in an existing Canvas project"
         required: false
         default: ""
         type: string
       device_type:
-        description: "Blank plans desktop-only (1440 px); dashboard-redesign supports DESKTOP only"
+        description: "Blank plans desktop-only (1440 px); dashboard-redesign and dashboard-redesign-v2 support DESKTOP only"
         required: false
         default: ""
         type: string
@@ -56,8 +73,12 @@ jobs:
       STITCH_API_KEY: ${{ secrets.STITCH_API_KEY }}
       STITCH_MODE: ${{ inputs.mode }}
       STITCH_PROMPT_SET: ${{ inputs.prompt_set }}
-      STITCH_PROJECT_ID_INPUT: ${{ inputs.project_id || vars.STITCH_PROJECT_ID }}
+      STITCH_PROJECT_MODE: ${{ inputs.project_mode }}
+      STITCH_PROJECT_ID_INPUT: ${{ inputs.project_id }}
+      STITCH_PROJECT_ID: ${{ vars.STITCH_PROJECT_ID }}
       STITCH_PROMPTS: ${{ inputs.prompts }}
+      STITCH_EDIT_NODE_IDS: ${{ inputs.edit_node_ids }}
+      STITCH_EDIT_PROMPT: ${{ inputs.edit_prompt }}
       STITCH_DEVICE_TYPE: ${{ inputs.device_type }}
       STITCH_MODEL_ID: ${{ inputs.model_id }}
     steps:
@@ -74,12 +95,20 @@ jobs:
             exit 1
           fi
 
-      # Inspect and dashboard-redesign must never create a new Stitch project.
+      # Inspect, edit and v1 dashboard-redesign must never create a new Stitch project.
       - name: Require existing Stitch project
-        if: ${{ inputs.mode == 'inspect' || inputs.prompt_set == 'dashboard-redesign' }}
+        if: ${{ inputs.mode == 'inspect' || inputs.mode == 'edit' || inputs.prompt_set == 'dashboard-redesign' || (inputs.prompt_set == 'dashboard-redesign-v2' && inputs.project_mode == 'existing') }}
         run: |
           if [ -z "${STITCH_PROJECT_ID_INPUT:-}" ]; then
             echo "::error::An existing Stitch project ID is required for this mode/prompt set. Set inputs.project_id or the STITCH_PROJECT_ID repository variable; project creation is disabled."
+            exit 1
+          fi
+
+      - name: Validate new-canvas project mode
+        if: ${{ inputs.prompt_set == 'dashboard-redesign-v2' && inputs.project_mode == 'new-canvas' }}
+        run: |
+          if [ -n "${{ inputs.project_id }}" ]; then
+            echo "::error::project_mode=new-canvas requires project_id to be blank; the runner creates and records a new Canvas project."
             exit 1
           fi
 

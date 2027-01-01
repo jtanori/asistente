@@ -68,11 +68,13 @@ has no push or pull-request trigger. It uses the pinned official
 | Variable | Meaning |
 | --- | --- |
 | `STITCH_API_KEY` | Required; supplied by the GitHub Actions secret when the user chooses to run step 2. |
-| `STITCH_MODE` | `generate` (default) or `inspect` (read-only list/download of existing project screens; never generates or creates a project). |
-| `STITCH_PROMPT_SET` | `legacy` (default: `DESIGN.md` + `STITCH-PROMPTS.md`, prompts 0–21) or `dashboard-redesign` (`docs/design/stitch-dashboard-redesign/PROMPTS.md`, prompts 1–8, existing project + `DESKTOP` only). |
-| `STITCH_PROJECT_ID` / `STITCH_PROJECT_ID_INPUT` | Optional existing project ID for legacy; required for `inspect` and `dashboard-redesign`. A `projects/` prefix is accepted. The workflow input (or repository variable `STITCH_PROJECT_ID`) is passed through `STITCH_PROJECT_ID_INPUT`; an explicit environment variable is also honored. |
-| `STITCH_PROMPTS` | Comma-separated numbers or ranges. Blank uses the set default: legacy `0-20`, `dashboard-redesign` `1-8`. Use `18,19,20` for a focused settings/auth run. |
-| `STITCH_DEVICE_TYPE` | Blank plans desktop-only (1440 px) for the current phase; or explicitly `DESKTOP`, `MOBILE`, `TABLET`, `AGNOSTIC` for an intentional later pass. `dashboard-redesign` rejects non-`DESKTOP` devices. |
+| `STITCH_MODE` | `generate` (default), `inspect` (read-only list/download of existing project screens), or `edit` (targeted V2 Canvas edit using `STITCH_EDIT_NODE_IDS` + `STITCH_EDIT_PROMPT`). |
+| `STITCH_PROMPT_SET` | `legacy` (default: `DESIGN.md` + `STITCH-PROMPTS.md`, prompts 0–21), `dashboard-redesign` (v1 docs, prompts 1–8, existing project + `DESKTOP` only), or `dashboard-redesign-v2` (`docs/design/stitch-dashboard-redesign-v2/PROMPTS.md`, prompts 1–12, `DESKTOP` only; new Canvas project + seeded `DESIGN.md` via `project_mode=new-canvas`). |
+| `STITCH_PROJECT_MODE` | `auto` (default), `existing` (requires project ID), or `new-canvas` (v2 only; creates a new Canvas project, seeds its `DESIGN.md`, records the new ID, and never touches the landing project). |
+| `STITCH_PROJECT_ID` / `STITCH_PROJECT_ID_INPUT` | Optional existing project ID for legacy; required for `inspect`, `edit`, `dashboard-redesign`, and v2 `project_mode=existing`. A `projects/` prefix is accepted. The workflow passes `inputs.project_id` as `STITCH_PROJECT_ID_INPUT` and repository variable `STITCH_PROJECT_ID` separately; an explicit environment variable is also honored. |
+| `STITCH_PROMPTS` | Comma-separated numbers or ranges. Blank uses the set default: legacy `0-20`, `dashboard-redesign` `1-8`, `dashboard-redesign-v2` `1-12`. Use `18,19,20` for a focused settings/auth run. |
+| `STITCH_EDIT_NODE_IDS` / `STITCH_EDIT_PROMPT` | Required for `mode=edit`: comma-separated Canvas node IDs (short `node_*` or full `projects/.../canvasNodes/...`) and the targeted edit instruction. |
+| `STITCH_DEVICE_TYPE` | Blank plans desktop-only (1440 px) for the current phase; or explicitly `DESKTOP`, `MOBILE`, `TABLET`, `AGNOSTIC` for an intentional later pass. `dashboard-redesign` and `dashboard-redesign-v2` reject non-`DESKTOP` devices. |
 | `STITCH_MODEL_ID` | Optional `GEMINI_3_PRO`, `GEMINI_3_FLASH`, `GEMINI_3_1_PRO`, `GEMINI_3_8_FLASH`, or `GEMINI_3_5_FLASH_LITE`. |
 
 The default `0-20` legacy selection is intended to build a new project sequentially.
@@ -83,8 +85,12 @@ generation. Legacy projects use V1 `generate_screen_from_text`; existing
 Stitch Canvas (`DESIGN_V2`) projects use V2 `/mcp/v2`
 (`conversation_send_message`, `canvas_list`, `file_get`) for generation,
 download the HTML, and render a 1440 px screenshot with the Wasistant token
-config. See `docs/design/stitch-dashboard-redesign/README.md` for the #312
-workflow and `GENERATED.md` for the recorded desktop batch.
+config. For `dashboard-redesign-v2`, `project_mode=new-canvas` first creates the
+new Canvas project, seeds `DESIGN.md` with `file_save` + `canvas_add`, verifies
+the design-system node, and records the new project ID before generation; an
+existing v2 project can be continued with `project_mode=existing` and its ID.
+See `docs/design/stitch-dashboard-redesign/README.md` for v1 and
+`docs/design/stitch-dashboard-redesign-v2/README.md` for the v2 audit iteration.
 When continuing an existing project, use a focused selection such as `18,19,20`
 to avoid regenerating earlier screens. If no project ID is supplied, the runner
 creates a project and writes its ID to `artifacts/stitch/manifest.json` **before**

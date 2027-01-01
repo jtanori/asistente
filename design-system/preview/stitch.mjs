@@ -43,6 +43,18 @@ const PROMPT_SETS = {
     requireExistingProject: true,
     allowedDevices: ["DESKTOP"],
   },
+  "dashboard-redesign-v2": {
+    id: "dashboard-redesign-v2",
+    masterPath: null,
+    designMdPath: "docs/design/stitch-dashboard-redesign-v2/DESIGN.md",
+    promptsPath: "docs/design/stitch-dashboard-redesign-v2/PROMPTS.md",
+    defaultPromptSelection: "1-12",
+    minPrompt: 1,
+    maxPrompt: 12,
+    requireExistingProject: false,
+    allowedDevices: ["DESKTOP"],
+    projectTitle: "Wasistant Dashboard Redesign v2 — 2027-01-01",
+  },
 };
 
 function getPromptSet(id) {
@@ -86,18 +98,58 @@ function parseDeviceType(value) {
 
 export function resolveRunConfig(env = process.env) {
   const mode = (env.STITCH_MODE || "generate").trim().toLowerCase();
-  if (!["generate", "inspect"].includes(mode)) fail(`invalid STITCH_MODE: ${mode}`);
+  if (!["generate", "inspect", "edit"].includes(mode)) fail(`invalid STITCH_MODE: ${mode}`);
   const promptSet = getPromptSet((env.STITCH_PROMPT_SET || "legacy").trim());
+  const projectModeInput = (env.STITCH_PROJECT_MODE || "auto").trim().toLowerCase();
+  if (!["auto", "existing", "new-canvas"].includes(projectModeInput)) {
+    fail(`invalid STITCH_PROJECT_MODE: ${projectModeInput}`);
+  }
   const projectIdInput = env.STITCH_PROJECT_ID_INPUT?.trim();
   const projectIdEnvironment = env.STITCH_PROJECT_ID?.trim();
-  const suppliedProjectId = (projectIdInput || projectIdEnvironment || "").replace(/^projects\//, "");
-  const projectIdSource = projectIdInput
+  let suppliedProjectId = (projectIdInput || projectIdEnvironment || "").replace(/^projects\//, "");
+  let projectIdSource = projectIdInput
     ? "workflow-input"
     : projectIdEnvironment
       ? "STITCH_PROJECT_ID"
       : "create-project";
+
+  let projectMode = projectModeInput;
+  let createCanvasProject = false;
+  if (promptSet.id === "dashboard-redesign-v2") {
+    if (mode !== "generate" && projectModeInput === "new-canvas") {
+      fail(`STITCH_PROMPT_SET=${promptSet.id} only supports project_mode=new-canvas in generate mode`);
+    }
+    if (mode === "inspect" || mode === "edit") {
+      projectMode = "existing";
+    } else if (projectModeInput === "auto") {
+      fail(
+        `STITCH_PROMPT_SET=${promptSet.id} requires STITCH_PROJECT_MODE=new-canvas ` +
+          "(new seeded Canvas project) or existing (with a v2 project ID)"
+      );
+    } else if (projectModeInput === "new-canvas") {
+      if (projectIdInput) {
+        fail(
+          `STITCH_PROJECT_MODE=new-canvas does not accept an explicit project_id; ` +
+            "leave it blank so a new Canvas project is recorded"
+        );
+      }
+      suppliedProjectId = "";
+      projectIdSource = "create-canvas-v2";
+      createCanvasProject = true;
+    } else if (!suppliedProjectId) {
+      fail(`STITCH_PROJECT_MODE=existing for ${promptSet.id} requires a Stitch project ID`);
+    }
+  } else {
+    if (projectModeInput === "new-canvas") {
+      fail("STITCH_PROJECT_MODE=new-canvas is only supported for STITCH_PROMPT_SET=dashboard-redesign-v2");
+    }
+    projectMode = "existing";
+  }
   if (mode === "inspect" && !suppliedProjectId) {
     fail("STITCH_MODE=inspect requires an existing Stitch project ID; project creation is disabled");
+  }
+  if (mode === "edit" && !suppliedProjectId) {
+    fail("STITCH_MODE=edit requires an existing Stitch project ID");
   }
   if (mode === "generate" && promptSet.requireExistingProject && !suppliedProjectId) {
     fail(
@@ -116,6 +168,16 @@ export function resolveRunConfig(env = process.env) {
   const promptNumbers = mode === "generate"
     ? parsePromptSelection(env.STITCH_PROMPTS, { promptSet })
     : [];
+  const editNodeIds = mode === "edit"
+    ? (env.STITCH_EDIT_NODE_IDS || "").split(",").map((item) => item.trim()).filter(Boolean)
+    : [];
+  const editPrompt = mode === "edit" ? (env.STITCH_EDIT_PROMPT || "").trim() : "";
+  if (mode === "edit" && editNodeIds.length === 0) {
+    fail("STITCH_MODE=edit requires STITCH_EDIT_NODE_IDS");
+  }
+  if (mode === "edit" && !editPrompt) {
+    fail("STITCH_MODE=edit requires STITCH_EDIT_PROMPT");
+  }
   const modelId = env.STITCH_MODEL_ID?.trim() || undefined;
   if (
     modelId &&
@@ -126,9 +188,13 @@ export function resolveRunConfig(env = process.env) {
   return {
     mode,
     promptSet,
+    projectMode,
+    createCanvasProject,
     suppliedProjectId,
     projectIdSource,
     promptNumbers,
+    editNodeIds,
+    editPrompt,
     deviceSetting,
     requestedDevice,
     useManifestDevices: !deviceSetting,
@@ -561,6 +627,79 @@ function resolveV2BaseUrl(baseOverride) {
   return `${base.replace(/\/$/, "")}/mcp/v2`;
 }
 
+export function extractCreatedProjectId(response) {
+  if (!response || typeof response !== "object") return null;
+  const candidates = [
+    response.projectId,
+    response.id,
+    response.name,
+    response.project?.projectId,
+    response.project?.id,
+    response.project?.name,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate !== "string" || !candidate.trim()) continue;
+    const value = candidate.trim();
+    if (value.startsWith("projects/")) return value.slice("projects/".length);
+    if (/^[A-Za-z0-9_-]+$/.test(value)) return value;
+  }
+  return null;
+}
+
+async function bootstrapCanvasV2Project({ v2Client, promptSet, artifact }) {
+  if (!promptSet.projectTitle || !promptSet.designMdPath) {
+    fail(`STITCH_PROMPT_SET=${promptSet.id} is missing bootstrap configuration`);
+  }
+  const created = await v2Client.callTool("project_create", { title: promptSet.projectTitle });
+  let projectId = extractCreatedProjectId(created);
+  if (!projectId) {
+    try {
+      const listed = await v2Client.callTool("project_list", {});
+      const projects = listed?.projects ?? listed?.projectList ?? listed;
+      const match = Array.isArray(projects)
+        ? projects.find((project) => (project?.title ?? project?.displayName) === promptSet.projectTitle)
+        : null;
+      projectId = extractCreatedProjectId(match);
+    } catch {
+      // Fall through to the explicit failure below.
+    }
+  }
+  if (!projectId) fail("V2 project_create did not return a project ID");
+  artifact.projectId = projectId;
+  artifact.projectIdSource = "created-canvas-v2";
+  artifact.projectCreated = true;
+  await writeArtifact(artifact);
+
+  const designMd = (await readFile(path.join(repositoryRoot, promptSet.designMdPath), "utf8")).trim();
+  await v2Client.callTool("file_save", {
+    projectId,
+    files: [
+      {
+        path: "DESIGN.md",
+        content: designMd,
+        mimeType: "text/markdown",
+      },
+    ],
+  });
+  await v2Client.callTool("canvas_add", {
+    projectId,
+    sourceUri: "DESIGN.md",
+    sourceType: "DESIGN_SYSTEM",
+    title: "Wasistant — Design System v2",
+  });
+  artifact.designMd = {
+    path: promptSet.designMdPath,
+    sha256: createHash("sha256").update(designMd).digest("hex"),
+    seeded: true,
+  };
+  await writeArtifact(artifact);
+  const nodes = await listCanvasNodesV2(v2Client, projectId);
+  if (!nodes.some((node) => node?.sourceUri === "DESIGN.md")) {
+    fail("DESIGN.md was seeded but did not appear on the new Stitch canvas");
+  }
+  return projectId;
+}
+
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -610,32 +749,53 @@ globalThis.tailwind.config = {
   theme: {
     extend: {
       colors: {
-        canvas: "#F7F8F4",
-        "on-canvas": "#1E2126",
+        canvas: "#F3F5F3",
+        "on-canvas": "#24332F",
+        workspace: "#F3F5F3",
+        nav: "#EAF0EC",
+        "nav-surface": "#EAF0EC",
         surface: "#FFFFFF",
-        "on-surface": "#1E2126",
-        "border-subtle": "#ECEAE4",
-        muted: "#62666F",
-        primary: "#0F766E",
+        "on-surface": "#24332F",
+        subtle: "#EEF3F0",
+        selected: "#D6ECE8",
+        "border-subtle": "#D7E1DC",
+        "border-strong": "#C4D2CB",
+        muted: "#5B6862",
+        primary: "#0B766E",
         "on-primary": "#FFFFFF",
-        "primary-hover": "#115E59",
-        "ai-soft": "#E6F4F1",
-        "on-ai-soft": "#0F766E",
+        "primary-hover": "#095B55",
+        "primary-dark": "#095B55",
+        "ai-soft": "#E4F3F0",
+        "on-ai-soft": "#095B55",
         terracotta: "#9C4737",
         "on-terracotta": "#FFFFFF",
+        "terracotta-hover": "#833A2D",
         "terracotta-soft": "#F8EBE6",
         "on-terracotta-soft": "#8A3D2E",
         "terracotta-decor": "#B85C4A",
-        amber: "#D97706",
+        amber: "#B45309",
+        warning: "#B45309",
         "amber-soft": "#FEF3C7",
-        "on-amber-soft": "#3F2D0B",
-        indigo: "#4F46E5",
+        "warning-soft": "#FEF3C7",
+        "on-amber-soft": "#5A3B00",
+        "on-warning-soft": "#5A3B00",
+        indigo: "#4338CA",
+        human: "#4338CA",
         "indigo-soft": "#EEF2FF",
-        "on-indigo-soft": "#4F46E5",
+        "human-soft": "#EEF2FF",
+        "on-indigo-soft": "#3730A3",
+        "on-human-soft": "#3730A3",
+        info: "#1D4ED8",
+        "info-soft": "#E8EEFF",
+        "on-info-soft": "#1E40AF",
         success: "#15803D",
         "on-success": "#FFFFFF",
+        "success-soft": "#DDF3E4",
+        "on-success-soft": "#136F36",
         destructive: "#B42318",
         "on-destructive": "#FFFFFF",
+        "destructive-soft": "#FDE8E6",
+        "on-destructive-soft": "#991B1B",
       },
       borderRadius: { xs: "4px", sm: "6px", md: "8px", lg: "8px", xl: "12px", DEFAULT: "8px" },
       fontFamily: {
@@ -998,6 +1158,138 @@ async function runInspect({ apiKey, config }) {
   }
 }
 
+function normalizeCanvasNodeId(value) {
+  const raw = String(value || "").trim();
+  if (raw.startsWith("projects/") && raw.includes("/canvasNodes/")) {
+    return raw.split("/").filter(Boolean).pop();
+  }
+  return raw;
+}
+
+async function runEdit({ apiKey, config }) {
+  const { suppliedProjectId, projectIdSource, editNodeIds, editPrompt, promptSet } = config;
+  const nodeIds = editNodeIds.map(normalizeCanvasNodeId);
+  await rm(path.join(outputRoot, "edit"), { recursive: true, force: true });
+  const artifact = {
+    kind: "stitch-edit",
+    status: "running",
+    sdk: `@google/stitch-sdk@${sdkVersion}`,
+    projectId: suppliedProjectId,
+    projectIdSource,
+    projectCreated: false,
+    promptSet: promptSet.id,
+    nodeIds,
+    editPromptSha256: createHash("sha256").update(editPrompt).digest("hex"),
+    note: "Targeted Stitch Canvas V2 edit. Download URLs and API keys are not stored in this manifest.",
+    screens: [],
+  };
+  await writeArtifact(artifact);
+
+  let v2Client;
+  try {
+    const { StitchToolClient } = await import("@google/stitch-sdk");
+    v2Client = new StitchToolClient({ apiKey, baseUrl: resolveV2BaseUrl() });
+    const before = await listCanvasNodesV2(v2Client, suppliedProjectId);
+    const beforeById = new Map(before.map((node) => [nodeIdFromCanvasNode(node), node]));
+    for (const id of nodeIds) {
+      if (!beforeById.has(id)) fail(`Stitch edit target canvas node not found: ${id}`);
+    }
+    const hasDesignMd = before.some((node) => node?.sourceUri === "DESIGN.md");
+    let response = null;
+    let sendError = null;
+    try {
+      const args = {
+        projectId: suppliedProjectId,
+        text: editPrompt,
+        canvasNodeIds: nodeIds,
+      };
+      if (hasDesignMd) args.contextPaths = ["DESIGN.md"];
+      response = await v2Client.callTool("conversation_send_message", args);
+    } catch (error) {
+      sendError = error;
+    }
+
+    let updatedNodes = [];
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      const nodes = await listCanvasNodesV2(v2Client, suppliedProjectId);
+      const byId = new Map(nodes.map((node) => [nodeIdFromCanvasNode(node), node]));
+      updatedNodes = nodeIds.map((id) => byId.get(id)).filter(Boolean);
+      const changed = updatedNodes.length === nodeIds.length && updatedNodes.every((node) => {
+        const previous = beforeById.get(nodeIdFromCanvasNode(node));
+        return previous && (node.etag !== previous.etag || node.updateTime !== previous.updateTime);
+      });
+      if (changed) break;
+      if (attempt < 19) await sleep(15_000);
+    }
+    const changed = updatedNodes.length === nodeIds.length && updatedNodes.every((node) => {
+      const previous = beforeById.get(nodeIdFromCanvasNode(node));
+      return previous && (node.etag !== previous.etag || node.updateTime !== previous.updateTime);
+    });
+    if (!changed) {
+      if (sendError) throw sendError;
+      fail("Stitch V2 edit did not persist to the target canvas node(s)");
+    }
+    artifact.v2Response = summarizeV2Response(response, apiKey);
+    if (sendError) artifact.v2SendError = redactSensitiveText(sendError.message, apiKey);
+
+    for (const node of updatedNodes) {
+      const screenId = nodeIdFromCanvasNode(node);
+      const base = `edit-${safeFilename(screenId)}`;
+      const htmlPath = path.join(outputRoot, "edit", "html", `${base}.html`);
+      const imagePath = path.join(outputRoot, "edit", "screenshots", `${base}.png`);
+      const entry = {
+        screenId,
+        canvasNodeName: node.name ?? null,
+        sourceUri: node.sourceUri ?? null,
+        html: path.relative(outputRoot, htmlPath),
+        screenshot: path.relative(outputRoot, imagePath),
+        status: "updated",
+      };
+      artifact.screens.push(entry);
+      await writeArtifact(artifact);
+      const fileResponse = await v2Client.callTool("file_get", {
+        projectId: suppliedProjectId,
+        paths: [node.sourceUri],
+      });
+      const file = contentFromFileGet(fileResponse, node.sourceUri);
+      if (!file) fail(`Stitch V2 file_get returned no content for ${node.sourceUri}`);
+      await mkdir(path.dirname(htmlPath), { recursive: true });
+      await writeFile(htmlPath, file.content, "utf8");
+      entry.htmlBytes = Buffer.byteLength(file.content, "utf8");
+      entry.htmlSource = "v2:file_get";
+      await writeArtifact(artifact);
+      try {
+        await mkdir(path.dirname(imagePath), { recursive: true });
+        await captureHtmlScreenshot(htmlPath, imagePath);
+        entry.imageBytes = (await stat(imagePath)).size;
+        entry.imageSource = "v2:html-render";
+      } catch (error) {
+        entry.imageError = redactSensitiveText(error.message, apiKey);
+        entry.status = "download_failed";
+        await writeArtifact(artifact);
+        fail(`${entry.status} for edited screen ${screenId}: ${entry.imageError}`);
+      }
+      entry.status = "downloaded";
+      await writeArtifact(artifact);
+      console.log(`Edited Stitch canvas node ${screenId}`);
+    }
+    artifact.status = "completed";
+    await writeArtifact(artifact);
+    console.log(
+      `Stitch edit complete for project ${suppliedProjectId}; ` +
+        `manifest: ${path.relative(repositoryRoot, manifestPath)}`
+    );
+  } catch (error) {
+    const details = stitchErrorDetails(error);
+    artifact.status = "failed";
+    artifact.error = redactSensitiveText(details.message, apiKey);
+    await writeArtifact(artifact).catch(() => {});
+    throw new Error(artifact.error);
+  } finally {
+    if (v2Client) await v2Client.close().catch(() => {});
+  }
+}
+
 async function main() {
   // Validate before importing the SDK or making any network request.
   const apiKey = process.env.STITCH_API_KEY?.trim();
@@ -1006,9 +1298,13 @@ async function main() {
   const {
     mode,
     promptSet,
+    projectMode,
+    createCanvasProject,
     suppliedProjectId,
     projectIdSource,
     promptNumbers,
+    editNodeIds,
+    editPrompt,
     requestedDevice,
     useManifestDevices,
     modelId,
@@ -1016,6 +1312,10 @@ async function main() {
 
   if (mode === "inspect") {
     await runInspect({ apiKey, config });
+    return;
+  }
+  if (mode === "edit") {
+    await runEdit({ apiKey, config });
     return;
   }
 
@@ -1032,8 +1332,13 @@ async function main() {
     status: "running",
     sdk: `@google/stitch-sdk@${sdkVersion}`,
     projectId: suppliedProjectId || null,
-    projectIdSource: suppliedProjectId ? projectIdSource : "create-project",
+    projectIdSource: suppliedProjectId
+      ? projectIdSource
+      : createCanvasProject
+        ? "create-canvas-v2"
+        : "create-project",
     projectCreated: !suppliedProjectId,
+    projectMode,
     promptSet: promptSet.id,
     promptSelection: promptNumbers,
     deviceMode: useManifestDevices ? "manifest-primary-screens" : "explicit",
@@ -1053,39 +1358,65 @@ async function main() {
   let v2Client;
   try {
     const { Stitch, StitchToolClient } = await import("@google/stitch-sdk");
-    client = new StitchToolClient({ apiKey });
-    const sdk = new Stitch(client);
-    if (suppliedProjectId) {
-      project = sdk.project(suppliedProjectId);
-    } else {
-      project = await sdk.createProject("Wasistant — restaurant-first Warm Hospitality Operations");
-      artifact.projectId = project.id || project.projectId;
-      if (!artifact.projectId) fail("created project did not return a project ID");
-      artifact.projectIdSource = "created";
-      // Persist the ID before any paid generation request can fail.
-      await writeArtifact(artifact);
-    }
-    const projectIdForGeneration = project.id || project.projectId || artifact.projectId;
+    let projectIdForGeneration;
     let projectType = null;
-    try {
-      const rawProject = await client.callTool("get_project", {
-        name: `projects/${projectIdForGeneration}`,
-      });
-      projectType = rawProject?.projectType ?? null;
-      artifact.projectTitle = rawProject?.title ?? null;
-    } catch {
-      // Fall back to V1 when project metadata is unavailable.
-    }
-    const useCanvasV2 = projectType === "DESIGN_V2";
-    artifact.projectType = projectType;
-    artifact.generationProtocol = useCanvasV2 ? "v2-canvas" : "v1";
-    if (useCanvasV2) {
+    let useCanvasV2 = false;
+    let designSystemId = null;
+    if (createCanvasProject) {
       v2Client = new StitchToolClient({ apiKey, baseUrl: resolveV2BaseUrl() });
       artifact.v2BaseUrl = resolveV2BaseUrl();
+      projectIdForGeneration = await bootstrapCanvasV2Project({
+        v2Client,
+        promptSet,
+        artifact,
+      });
+      useCanvasV2 = true;
+      projectType = "DESIGN_V2";
+      artifact.projectTitle = promptSet.projectTitle;
+    } else {
+      client = new StitchToolClient({ apiKey });
+      const sdk = new Stitch(client);
+      if (suppliedProjectId) {
+        project = sdk.project(suppliedProjectId);
+      } else {
+        project = await sdk.createProject("Wasistant — restaurant-first Warm Hospitality Operations");
+        artifact.projectId = project.id || project.projectId;
+        if (!artifact.projectId) fail("created project did not return a project ID");
+        artifact.projectIdSource = "created";
+        // Persist the ID before any paid generation request can fail.
+        await writeArtifact(artifact);
+      }
+      projectIdForGeneration = project.id || project.projectId || artifact.projectId;
+      try {
+        const rawProject = await client.callTool("get_project", {
+          name: `projects/${projectIdForGeneration}`,
+        });
+        projectType = rawProject?.projectType ?? null;
+        artifact.projectTitle = rawProject?.title ?? null;
+        if (
+          promptSet.id === "dashboard-redesign-v2" &&
+          rawProject?.title !== promptSet.projectTitle
+        ) {
+          fail(
+            `STITCH_PROMPT_SET=${promptSet.id} cannot target project ` +
+              `"${rawProject?.title ?? "unknown"}"; use project_mode=new-canvas or the recorded v2 project`
+          );
+        }
+      } catch (error) {
+        if (promptSet.id === "dashboard-redesign-v2") throw error;
+        // Fall back to V1 when project metadata is unavailable.
+      }
+      useCanvasV2 = projectType === "DESIGN_V2";
+      if (useCanvasV2) {
+        v2Client = new StitchToolClient({ apiKey, baseUrl: resolveV2BaseUrl() });
+        artifact.v2BaseUrl = resolveV2BaseUrl();
+      }
+      designSystemId = !useCanvasV2 && promptSet.id === "dashboard-redesign"
+        ? await findProjectDesignSystem(client, projectIdForGeneration)
+        : null;
     }
-    const designSystemId = !useCanvasV2 && promptSet.id === "dashboard-redesign"
-      ? await findProjectDesignSystem(client, projectIdForGeneration)
-      : null;
+    artifact.projectType = projectType;
+    artifact.generationProtocol = useCanvasV2 ? "v2-canvas" : "v1";
     artifact.designSystemId = designSystemId;
     await writeArtifact(artifact);
 
