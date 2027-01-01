@@ -97,7 +97,9 @@ Use semantic text colors on soft fills; do not place white text on Success
 compact indicators or large/graphical marks.
 
 Semantic utility/token names: `canvas`/`workspace`, `on-canvas`, `nav`, `on-nav`,
-`nav-muted`, `nav-selected`, `on-nav-selected`, `nav-border`, `header`,
+`nav-muted`, `nav-selected`, `on-nav-selected`, `nav-border`, `nav-charcoal`,
+`on-nav-charcoal`, `on-nav-charcoal-muted`, `nav-charcoal-border`,
+`nav-charcoal-hover`, `nav-charcoal-selected`, `header`,
 `on-header`, `surface`, `on-surface`, `inset`, `hover`, `selected`/`brand-soft`,
 `brand-soft-border`, `border-subtle`, `border-strong`, `muted`, `primary`,
 `on-primary`, `primary-hover`, `primary-pressed`, `focus-ring`, `success`,
