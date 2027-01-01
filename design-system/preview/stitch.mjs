@@ -604,8 +604,65 @@ function contentFromFileGet(response, targetPath) {
   };
 }
 
+const FALLBACK_TAILWIND_CONFIG = `globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: "class",
+  theme: {
+    extend: {
+      colors: {
+        canvas: "#F7F8F4",
+        "on-canvas": "#1E2126",
+        surface: "#FFFFFF",
+        "on-surface": "#1E2126",
+        "border-subtle": "#ECEAE4",
+        muted: "#62666F",
+        primary: "#0F766E",
+        "on-primary": "#FFFFFF",
+        "primary-hover": "#115E59",
+        "ai-soft": "#E6F4F1",
+        "on-ai-soft": "#0F766E",
+        terracotta: "#9C4737",
+        "on-terracotta": "#FFFFFF",
+        "terracotta-soft": "#F8EBE6",
+        "on-terracotta-soft": "#8A3D2E",
+        "terracotta-decor": "#B85C4A",
+        amber: "#D97706",
+        "amber-soft": "#FEF3C7",
+        "on-amber-soft": "#3F2D0B",
+        indigo: "#4F46E5",
+        "indigo-soft": "#EEF2FF",
+        "on-indigo-soft": "#4F46E5",
+        success: "#15803D",
+        "on-success": "#FFFFFF",
+        destructive: "#B42318",
+        "on-destructive": "#FFFFFF",
+      },
+      borderRadius: { xs: "4px", sm: "6px", md: "8px", lg: "8px", xl: "12px", DEFAULT: "8px" },
+      fontFamily: {
+        display: ['"Plus Jakarta Sans"', "sans-serif"],
+        headline: ['"Plus Jakarta Sans"', "sans-serif"],
+        title: ['"Plus Jakarta Sans"', "sans-serif"],
+        body: ['"Plus Jakarta Sans"', "sans-serif"],
+        label: ['"Plus Jakarta Sans"', "sans-serif"],
+      },
+    },
+  },
+};`;
+
 async function captureHtmlScreenshot(htmlPath, imagePath) {
   const { chromium: playwrightChromium } = await import("@playwright/test");
+  const html = await readFile(htmlPath, "utf8");
+  let previewPath = htmlPath;
+  let previewTempPath = null;
+  if (/<script[^>]+src=["'][^"']*tailwind\.config\.js["'][^>]*><\/script>/i.test(html)) {
+    const inlined = html.replace(
+      /<script[^>]+src=["'][^"']*tailwind\.config\.js["'][^>]*><\/script>/i,
+      `<script id="stitch-tailwind-config">${FALLBACK_TAILWIND_CONFIG}</script>`,
+    );
+    previewTempPath = path.join(path.dirname(htmlPath), `${path.basename(htmlPath)}.preview.html`);
+    await writeFile(previewTempPath, inlined, "utf8");
+    previewPath = previewTempPath;
+  }
   let browser;
   try {
     if (process.platform !== "linux") {
@@ -634,7 +691,7 @@ async function captureHtmlScreenshot(htmlPath, imagePath) {
       deviceScaleFactor: 1,
     });
     const page = await context.newPage();
-    await page.goto(pathToFileURL(path.resolve(htmlPath)).href, {
+    await page.goto(pathToFileURL(path.resolve(previewPath)).href, {
       waitUntil: "load",
       timeout: 60_000,
     });
@@ -646,6 +703,7 @@ async function captureHtmlScreenshot(htmlPath, imagePath) {
     await context.close();
   } finally {
     if (browser) await browser.close().catch(() => {});
+    if (previewTempPath) await rm(previewTempPath, { force: true }).catch(() => {});
   }
 }
 
