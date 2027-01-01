@@ -95,8 +95,6 @@ test("resolveScreenAssets falls back to get_screen when refs are missing", async
   assert.equal(calls.length, 1);
   assert.equal(calls[0].name, "get_screen");
   assert.deepEqual(calls[0].args, {
-    projectId: "p",
-    screenId: "screen-1",
     name: "projects/p/screens/screen-1",
   });
   assert.equal(refs.screenshotRef.name, "projects/p/files/shot");

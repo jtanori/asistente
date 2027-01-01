@@ -439,9 +439,9 @@ export async function resolveScreenAssets(client, screen, projectId, screenId) {
   let htmlRef = raw.htmlCode ?? raw.html_code ?? null;
   if (client?.callTool && (!hasRefContent(screenshotRef) || !hasRefContent(htmlRef))) {
     try {
+      // Stitch get_screen accepts only the resource name; sending extra
+      // projectId/screenId fields makes the server reject the call.
       const got = await client.callTool("get_screen", {
-        projectId,
-        screenId,
         name: `projects/${projectId}/screens/${screenId}`,
       });
       if (got && typeof got === "object") {
@@ -605,10 +605,44 @@ async function runInspect({ apiKey, config }) {
     const sdk = new Stitch(client);
     try {
       const projects = await sdk.projects();
-      const project = projects.find((item) => (item.id || item.projectId) === suppliedProjectId);
-      artifact.projectTitle = project?.title ?? null;
+      const listedProject = projects.find((item) => (item.id || item.projectId) === suppliedProjectId);
+      artifact.projectTitle = listedProject?.title ?? null;
     } catch {
-      // Project title is informational; list_screens below is authoritative.
+      // Project title is informational; get_project/list_screens below are authoritative.
+    }
+    try {
+      const rawProject = await client.callTool("get_project", {
+        name: `projects/${suppliedProjectId}`,
+      });
+      const meta = rawProject && typeof rawProject === "object" ? rawProject : {};
+      artifact.projectTitle = meta.title ?? artifact.projectTitle;
+      artifact.projectMeta = {
+        title: meta.title ?? null,
+        projectType: meta.projectType ?? null,
+        deviceType: meta.deviceType ?? null,
+        origin: meta.origin ?? null,
+        visibility: meta.visibility ?? null,
+        createTime: meta.createTime ?? null,
+        updateTime: meta.updateTime ?? null,
+        screenInstanceCount: Array.isArray(meta.screenInstances) ? meta.screenInstances.length : null,
+        hasDesignTheme: Boolean(meta.designTheme),
+        designTheme: meta.designTheme ?? null,
+      };
+    } catch (error) {
+      artifact.projectMetaError = redactSensitiveText(error.message, apiKey);
+    }
+    try {
+      const designSystems = await client.callTool("list_design_systems", {
+        projectId: suppliedProjectId,
+      });
+      artifact.designSystems = Array.isArray(designSystems?.designSystems)
+        ? designSystems.designSystems.map((item) => ({
+          name: item.name ?? null,
+          title: item.title ?? item.displayName ?? null,
+        }))
+        : [];
+    } catch (error) {
+      artifact.designSystemsError = redactSensitiveText(error.message, apiKey);
     }
     const project = sdk.project(suppliedProjectId);
     const screens = await project.screens();
