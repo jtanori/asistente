@@ -6,9 +6,10 @@
  * workflow. It never runs during static-fixture preparation.
  */
 import { createHash } from "node:crypto";
-import { mkdir, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import manifest from "./manifest.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -560,6 +561,140 @@ function resolveV2BaseUrl() {
   return `${base.replace(/\/$/, "")}/mcp/v2`;
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function listCanvasNodesV2(v2Client, projectId) {
+  const canvas = await v2Client.callTool("canvas_list", { projectId });
+  const nodes = canvas?.nodes ?? canvas?.canvasNodes ?? canvas;
+  return Array.isArray(nodes) ? nodes : [];
+}
+
+function nodeIdFromCanvasNode(node) {
+  if (typeof node?.name === "string" && node.name.includes("/")) {
+    return node.name.split("/").filter(Boolean).pop();
+  }
+  return node?.id ?? node?.canvasNodeId ?? null;
+}
+
+function summarizeV2Response(response, apiKey) {
+  if (!response || typeof response !== "object") return null;
+  const summary = {
+    keys: Object.keys(response),
+  };
+  if (typeof response.responseText === "string") {
+    summary.responseText = redactSensitiveText(response.responseText, apiKey).slice(0, 4000);
+  }
+  if (typeof response.conversationId === "string") summary.conversationId = response.conversationId;
+  return summary;
+}
+
+function contentFromFileGet(response, targetPath) {
+  const entries = response?.fileEntries ?? response?.files ?? [];
+  if (!Array.isArray(entries) || entries.length === 0) return null;
+  const entry = entries.find((item) => item?.path === targetPath) ?? entries[0];
+  if (!entry || typeof entry !== "object") return null;
+  const content = entry.content ?? entry.text ?? entry.data ?? null;
+  if (typeof content !== "string") return null;
+  return {
+    content,
+    mimeType: entry.mimeType ?? entry.mime_type ?? null,
+    path: entry.path ?? targetPath,
+  };
+}
+
+async function captureHtmlScreenshot(htmlPath, imagePath) {
+  const { chromium: playwrightChromium } = await import("@playwright/test");
+  let browser;
+  try {
+    if (process.platform !== "linux") {
+      browser = await playwrightChromium.launch({ headless: true });
+    } else {
+      const chromiumPackModule = await import("@sparticuz/chromium");
+      const chromiumPack = chromiumPackModule.default;
+      const { inflate } = chromiumPackModule;
+      const executablePath = process.env.CHROMIUM_PATH
+        || process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+        || await chromiumPack.executablePath();
+      const require = createRequire(import.meta.url);
+      const modulePath = require.resolve("@sparticuz/chromium");
+      const binDirectory = path.resolve(path.dirname(modulePath), "../bin");
+      await inflate(path.join(binDirectory, "al2023.tar.br"));
+      const libraryDirectory = path.join("/tmp", "al2023", "lib");
+      process.env.LD_LIBRARY_PATH = [libraryDirectory, process.env.LD_LIBRARY_PATH].filter(Boolean).join(":");
+      browser = await playwrightChromium.launch({
+        executablePath,
+        args: [...chromiumPack.args, "--no-sandbox", "--disable-dev-shm-usage"],
+        headless: true,
+      });
+    }
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 1000 },
+      deviceScaleFactor: 1,
+    });
+    const page = await context.newPage();
+    await page.goto(pathToFileURL(path.resolve(htmlPath)).href, {
+      waitUntil: "load",
+      timeout: 60_000,
+    });
+    await page.waitForTimeout(1500);
+    await page.evaluate(async () => {
+      if (document.fonts) await document.fonts.ready;
+    });
+    await page.screenshot({ path: imagePath, fullPage: true });
+    await context.close();
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+  }
+}
+
+async function generateScreenV2({ v2Client, projectId, prompt, apiKey }) {
+  const before = await listCanvasNodesV2(v2Client, projectId);
+  const beforeNames = new Set(before.map((node) => node?.name).filter(Boolean));
+  const hasDesignMd = before.some((node) => node?.sourceUri === "DESIGN.md");
+  const args = { projectId, text: prompt };
+  if (hasDesignMd) args.contextPaths = ["DESIGN.md"];
+
+  let response = null;
+  let sendError = null;
+  try {
+    response = await v2Client.callTool("conversation_send_message", args);
+  } catch (error) {
+    sendError = error;
+  }
+
+  let newScreens = [];
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const nodes = await listCanvasNodesV2(v2Client, projectId);
+    newScreens = nodes.filter(
+      (node) => node?.sourceType === "SCREEN" && !beforeNames.has(node?.name),
+    );
+    if (newScreens.length > 0) break;
+    if (attempt < 19) await sleep(15_000);
+  }
+  if (newScreens.length === 0) {
+    if (sendError) throw sendError;
+    fail("Stitch V2 conversation produced no new SCREEN canvas node");
+  }
+  const node = newScreens[0];
+  const screenId = nodeIdFromCanvasNode(node);
+  if (!screenId) fail("Stitch V2 screen node has no canvas node ID");
+  const fileResponse = await v2Client.callTool("file_get", {
+    projectId,
+    paths: [node.sourceUri],
+  });
+  const file = contentFromFileGet(fileResponse, node.sourceUri);
+  if (!file) fail(`Stitch V2 file_get returned no content for ${node.sourceUri}`);
+  return {
+    screenId,
+    node,
+    html: file.content,
+    summary: summarizeV2Response(response, apiKey),
+    sendError: sendError ? redactSensitiveText(sendError.message, apiKey) : null,
+  };
+}
+
 async function findProjectDesignSystem(client, projectId) {
   try {
     const response = await client.callTool("list_design_systems", { projectId });
@@ -853,6 +988,7 @@ async function main() {
   // runtime dependency of this manually dispatched path only.
   let client;
   let project;
+  let v2Client;
   try {
     const { Stitch, StitchToolClient } = await import("@google/stitch-sdk");
     client = new StitchToolClient({ apiKey });
@@ -868,7 +1004,24 @@ async function main() {
       await writeArtifact(artifact);
     }
     const projectIdForGeneration = project.id || project.projectId || artifact.projectId;
-    const designSystemId = promptSet.id === "dashboard-redesign"
+    let projectType = null;
+    try {
+      const rawProject = await client.callTool("get_project", {
+        name: `projects/${projectIdForGeneration}`,
+      });
+      projectType = rawProject?.projectType ?? null;
+      artifact.projectTitle = rawProject?.title ?? null;
+    } catch {
+      // Fall back to V1 when project metadata is unavailable.
+    }
+    const useCanvasV2 = projectType === "DESIGN_V2";
+    artifact.projectType = projectType;
+    artifact.generationProtocol = useCanvasV2 ? "v2-canvas" : "v1";
+    if (useCanvasV2) {
+      v2Client = new StitchToolClient({ apiKey, baseUrl: resolveV2BaseUrl() });
+      artifact.v2BaseUrl = resolveV2BaseUrl();
+    }
+    const designSystemId = !useCanvasV2 && promptSet.id === "dashboard-redesign"
       ? await findProjectDesignSystem(client, projectIdForGeneration)
       : null;
     artifact.designSystemId = designSystemId;
@@ -876,6 +1029,58 @@ async function main() {
 
     for (const item of plan) {
       const source = promptSources.get(item.prompt);
+      if (useCanvasV2) {
+        const generated = await generateScreenV2({
+          v2Client,
+          projectId: projectIdForGeneration,
+          prompt: source.text,
+          apiKey,
+        });
+        const screenId = generated.screenId;
+        const base = `prompt-${String(item.prompt).padStart(2, "0")}-${item.device.toLowerCase()}-${safeFilename(screenId)}`;
+        const htmlPath = path.join(outputRoot, "html", `${base}.html`);
+        const imagePath = path.join(outputRoot, "screenshots", `${base}.png`);
+        const entry = {
+          prompt: item.prompt,
+          device: item.device,
+          screenId,
+          canvasNodeName: generated.node?.name ?? null,
+          sourceUri: generated.node?.sourceUri ?? null,
+          promptSource: source.source,
+          promptSha256: source.sha256,
+          html: path.relative(outputRoot, htmlPath),
+          screenshot: path.relative(outputRoot, imagePath),
+          status: "generated",
+        };
+        if (generated.summary) entry.v2Response = generated.summary;
+        if (generated.sendError) entry.v2SendError = generated.sendError;
+        artifact.screens.push(entry);
+        await writeArtifact(artifact);
+
+        await mkdir(path.dirname(htmlPath), { recursive: true });
+        await writeFile(htmlPath, generated.html, "utf8");
+        entry.htmlBytes = Buffer.byteLength(generated.html, "utf8");
+        entry.htmlSource = "v2:file_get";
+        await writeArtifact(artifact);
+        try {
+          await mkdir(path.dirname(imagePath), { recursive: true });
+          await captureHtmlScreenshot(htmlPath, imagePath);
+          entry.imageBytes = (await stat(imagePath)).size;
+          entry.imageSource = "v2:html-render";
+        } catch (error) {
+          entry.imageError = redactSensitiveText(error.message, apiKey);
+          entry.status = "download_failed";
+          await writeArtifact(artifact);
+          fail(
+            `${entry.status} for prompt ${item.prompt} (${item.device}) screen ${screenId}: ` +
+              entry.imageError
+          );
+        }
+        entry.status = "downloaded";
+        await writeArtifact(artifact);
+        console.log(`Downloaded Stitch prompt ${item.prompt} (${item.device}) as ${screenId}`);
+        continue;
+      }
       const generation = await generateScreen({
         client,
         project,
@@ -964,6 +1169,7 @@ async function main() {
     await writeArtifact(artifact).catch(() => {});
     throw new Error(artifact.error);
   } finally {
+    if (v2Client) await v2Client.close().catch(() => {});
     if (client) await client.close().catch(() => {});
   }
 }
