@@ -805,6 +805,16 @@ globalThis.tailwind.config = {
         body: ['"Plus Jakarta Sans"', "sans-serif"],
         label: ['"Plus Jakarta Sans"', "sans-serif"],
       },
+      fontSize: {
+        display: ["30px", { lineHeight: "38px", fontWeight: "600" }],
+        h1: ["24px", { lineHeight: "32px", fontWeight: "600" }],
+        h2: ["19px", { lineHeight: "26px", fontWeight: "600" }],
+        h3: ["15px", { lineHeight: "22px", fontWeight: "600" }],
+        body: ["14px", { lineHeight: "20px", fontWeight: "400" }],
+        secondary: ["13px", { lineHeight: "18px", fontWeight: "400" }],
+        caption: ["12px", { lineHeight: "16px", fontWeight: "500" }],
+        overline: ["11px", { lineHeight: "14px", fontWeight: "600" }],
+      },
     },
   },
 };`;
@@ -1568,6 +1578,7 @@ async function main() {
 }
 
 export {
+  captureHtmlScreenshot,
   contentFromFileGet,
   defaultPlan,
   nodeIdFromCanvasNode,
