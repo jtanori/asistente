@@ -554,6 +554,12 @@ export async function downloadStitchAsset({
   fail(`${label}: Stitch file reference has no resource name, inline content, or download URL`);
 }
 
+function resolveV2BaseUrl() {
+  const base = process.env.STITCH_BASE_URL?.trim() || "https://stitch.googleapis.com/mcp";
+  if (/\/mcp(?:\/v[12])?\/?$/.test(base)) return base.replace(/\/mcp(?:\/v[12])?\/?$/, "/mcp/v2");
+  return `${base.replace(/\/$/, "")}/mcp/v2`;
+}
+
 async function findProjectDesignSystem(client, projectId) {
   try {
     const response = await client.callTool("list_design_systems", { projectId });
@@ -685,6 +691,29 @@ async function runInspect({ apiKey, config }) {
         : [];
     } catch (error) {
       artifact.designSystemsError = redactSensitiveText(error.message, apiKey);
+    }
+    if (artifact.projectMeta?.projectType === "DESIGN_V2") {
+      let v2Client;
+      try {
+        v2Client = new StitchToolClient({ apiKey, baseUrl: resolveV2BaseUrl() });
+        artifact.v2BaseUrl = resolveV2BaseUrl();
+        const canvas = await v2Client.callTool("canvas_list", { projectId: suppliedProjectId });
+        artifact.canvas = canvas?.nodes ?? canvas?.canvasNodes ?? canvas;
+        const designNode = Array.isArray(artifact.canvas)
+          ? artifact.canvas.find((node) => node?.sourceUri === "DESIGN.md" || node?.sourceType === "DESIGN_SYSTEM")
+          : null;
+        if (designNode) {
+          const designFile = await v2Client.callTool("file_get", {
+            projectId: suppliedProjectId,
+            paths: ["DESIGN.md"],
+          });
+          artifact.designMdFile = designFile;
+        }
+      } catch (error) {
+        artifact.canvasError = redactSensitiveText(error.message, apiKey);
+      } finally {
+        if (v2Client) await v2Client.close().catch(() => {});
+      }
     }
     const project = sdk.project(suppliedProjectId);
     const screens = await project.screens();
