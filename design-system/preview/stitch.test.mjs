@@ -527,3 +527,26 @@ test("each visual direction loads its own Tailwind token config", async () => {
   const config03 = await loadTailwindConfig({ directionConfig: VISUAL_DIRECTIONS["03"] });
   assert.match(config03, /nav: "#292522"/);
 });
+
+test("warm-coral-merged config and prompt sources load prompts 1-3", async () => {
+  const config = resolveRunConfig({
+    STITCH_MODE: "generate",
+    STITCH_PROMPT_SET: "warm-coral-merged",
+    STITCH_PROJECT_MODE: "new-canvas",
+    STITCH_PROJECT_ID: "ignored-repository-variable",
+  });
+  assert.equal(config.createCanvasProject, true);
+  assert.equal(config.promptSet.projectTitle, "Wasistant — Merged Warm Coral Candidate — 2027-01-01");
+  assert.deepEqual(config.promptNumbers, [1, 2, 3]);
+  const sources = await loadPromptSources("warm-coral-merged");
+  assert.deepEqual([...sources.keys()].sort((a, b) => a - b), [1, 2, 3]);
+  for (const [number, source] of sources) {
+    assert.match(source.text, new RegExp(`^## PROMPT ${number}\\s+—`));
+    assert.equal(source.source, "docs/design/stitch-warm-coral-merged/PROMPTS.md");
+    assert.equal(/\b#[0-9a-fA-F]{6}\b/.test(source.text), false);
+  }
+  const tailwind = await loadTailwindConfig({ promptSet: config.promptSet });
+  assert.match(tailwind, /#C84B2C/);
+  assert.match(tailwind, /#E9DED3/);
+  assert.match(tailwind, /#6B6158/);
+});

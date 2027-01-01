@@ -66,6 +66,19 @@ const PROMPT_SETS = {
     allowedDevices: ["DESKTOP"],
     requiresDirection: true,
   },
+  "warm-coral-merged": {
+    id: "warm-coral-merged",
+    masterPath: null,
+    designMdPath: "docs/design/stitch-warm-coral-merged/DESIGN.md",
+    tailwindConfigPath: "docs/design/stitch-warm-coral-merged/tailwind.config.js",
+    promptsPath: "docs/design/stitch-warm-coral-merged/PROMPTS.md",
+    defaultPromptSelection: "1-3",
+    minPrompt: 1,
+    maxPrompt: 3,
+    requireExistingProject: false,
+    allowedDevices: ["DESKTOP"],
+    projectTitle: "Wasistant — Merged Warm Coral Candidate — 2027-01-01",
+  },
 };
 
 export const VISUAL_DIRECTIONS = {
@@ -163,7 +176,9 @@ export function resolveRunConfig(env = process.env) {
 
   let projectMode = projectModeInput;
   let createCanvasProject = false;
-  const isCanvasV2Set = promptSet.id === "dashboard-redesign-v2" || promptSet.id === "visual-direction";
+  const isCanvasV2Set = promptSet.id === "dashboard-redesign-v2"
+    || promptSet.id === "visual-direction"
+    || promptSet.id === "warm-coral-merged";
   if (isCanvasV2Set) {
     if (mode !== "generate" && projectModeInput === "new-canvas") {
       fail(`STITCH_PROMPT_SET=${promptSet.id} only supports project_mode=new-canvas in generate mode`);
@@ -191,7 +206,7 @@ export function resolveRunConfig(env = process.env) {
   } else {
     if (projectModeInput === "new-canvas") {
       fail(
-        "STITCH_PROJECT_MODE=new-canvas is only supported for STITCH_PROMPT_SET=dashboard-redesign-v2 or visual-direction"
+        "STITCH_PROJECT_MODE=new-canvas is only supported for STITCH_PROMPT_SET=dashboard-redesign-v2, visual-direction, or warm-coral-merged"
       );
     }
     projectMode = "existing";
@@ -1522,17 +1537,21 @@ async function main() {
         projectType = rawProject?.projectType ?? null;
         artifact.projectTitle = rawProject?.title ?? null;
         const expectedTitle = directionConfig?.projectTitle ?? promptSet.projectTitle;
-        if (
-          (promptSet.id === "dashboard-redesign-v2" || promptSet.id === "visual-direction") &&
-          rawProject?.title !== expectedTitle
-        ) {
+        const requiresTitle = promptSet.id === "dashboard-redesign-v2"
+          || promptSet.id === "visual-direction"
+          || promptSet.id === "warm-coral-merged";
+        if (requiresTitle && rawProject?.title !== expectedTitle) {
           fail(
             `STITCH_PROMPT_SET=${promptSet.id} cannot target project ` +
               `"${rawProject?.title ?? "unknown"}"; use project_mode=new-canvas or the recorded project`
           );
         }
       } catch (error) {
-        if (promptSet.id === "dashboard-redesign-v2" || promptSet.id === "visual-direction") throw error;
+        if (promptSet.id === "dashboard-redesign-v2"
+          || promptSet.id === "visual-direction"
+          || promptSet.id === "warm-coral-merged") {
+          throw error;
+        }
         // Fall back to V1 when project metadata is unavailable.
       }
       useCanvasV2 = projectType === "DESIGN_V2";
