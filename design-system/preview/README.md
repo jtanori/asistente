@@ -68,12 +68,19 @@ has no push or pull-request trigger. It uses the pinned official
 | Variable | Meaning |
 | --- | --- |
 | `STITCH_API_KEY` | Required; supplied by the GitHub Actions secret when the user chooses to run step 2. |
-| `STITCH_PROJECT_ID` / `STITCH_PROJECT_ID_INPUT` | Optional existing project ID. A `projects/` prefix is accepted. The workflow input (or repository variable `STITCH_PROJECT_ID`) is passed through `STITCH_PROJECT_ID_INPUT`; an explicit environment variable is also honored. |
-| `STITCH_PROMPTS` | Comma-separated numbers or ranges; default `0-20`. Use `18,19,20` for a focused settings/auth run. |
-| `STITCH_DEVICE_TYPE` | Blank plans desktop-only (1440 px) for the current phase; or explicitly `DESKTOP`, `MOBILE`, `TABLET`, `AGNOSTIC` for an intentional later pass. |
+| `STITCH_MODE` | `generate` (default) or `inspect` (read-only list/download of existing project screens; never generates or creates a project). |
+| `STITCH_PROMPT_SET` | `legacy` (default: `DESIGN.md` + `STITCH-PROMPTS.md`, prompts 0–21) or `dashboard-redesign` (`docs/design/stitch-dashboard-redesign/PROMPTS.md`, prompts 1–8, existing project + `DESKTOP` only). |
+| `STITCH_PROJECT_ID` / `STITCH_PROJECT_ID_INPUT` | Optional existing project ID for legacy; required for `inspect` and `dashboard-redesign`. A `projects/` prefix is accepted. The workflow input (or repository variable `STITCH_PROJECT_ID`) is passed through `STITCH_PROJECT_ID_INPUT`; an explicit environment variable is also honored. |
+| `STITCH_PROMPTS` | Comma-separated numbers or ranges. Blank uses the set default: legacy `0-20`, `dashboard-redesign` `1-8`. Use `18,19,20` for a focused settings/auth run. |
+| `STITCH_DEVICE_TYPE` | Blank plans desktop-only (1440 px) for the current phase; or explicitly `DESKTOP`, `MOBILE`, `TABLET`, `AGNOSTIC` for an intentional later pass. `dashboard-redesign` rejects non-`DESKTOP` devices. |
 | `STITCH_MODEL_ID` | Optional `GEMINI_3_PRO`, `GEMINI_3_FLASH`, `GEMINI_3_1_PRO`, `GEMINI_3_8_FLASH`, or `GEMINI_3_5_FLASH_LITE`. |
 
-The default `0-20` selection is intended to build a new project sequentially.
+The default `0-20` legacy selection is intended to build a new project sequentially.
+`dashboard-redesign` requires an existing project ID and never creates a
+project; `inspect` requires an existing project ID and writes `manifest.json`
+plus downloaded screens under `artifacts/stitch/inspect/` without any paid
+generation. See `docs/design/stitch-dashboard-redesign/README.md` for the
+#312 workflow.
 When continuing an existing project, use a focused selection such as `18,19,20`
 to avoid regenerating earlier screens. If no project ID is supplied, the runner
 creates a project and writes its ID to `artifacts/stitch/manifest.json` **before**

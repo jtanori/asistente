@@ -21,15 +21,47 @@ function fail(message) {
   throw new Error(`[stitch] ${message}`);
 }
 
-function parsePromptSelection(value) {
-  const input = (value || manifest.stitchPromptNumbers.join(",")).trim();
+const PROMPT_SETS = {
+  legacy: {
+    id: "legacy",
+    masterPath: "DESIGN.md",
+    promptsPath: "STITCH-PROMPTS.md",
+    defaultPromptSelection: manifest.stitchPromptNumbers.join(","),
+    minPrompt: 0,
+    maxPrompt: 21,
+    requireExistingProject: false,
+    allowedDevices: ["DESKTOP", "MOBILE", "TABLET", "AGNOSTIC"],
+  },
+  "dashboard-redesign": {
+    id: "dashboard-redesign",
+    masterPath: null,
+    promptsPath: "docs/design/stitch-dashboard-redesign/PROMPTS.md",
+    defaultPromptSelection: "1-8",
+    minPrompt: 1,
+    maxPrompt: 8,
+    requireExistingProject: true,
+    allowedDevices: ["DESKTOP"],
+  },
+};
+
+function getPromptSet(id) {
+  const promptSet = PROMPT_SETS[id || "legacy"];
+  if (!promptSet) fail(`invalid STITCH_PROMPT_SET: ${id}`);
+  return promptSet;
+}
+
+function parsePromptSelection(value, options = {}) {
+  const promptSet = options.promptSet ?? PROMPT_SETS.legacy;
+  const input = (value || promptSet.defaultPromptSelection).trim();
+  const min = promptSet.minPrompt;
+  const max = promptSet.maxPrompt;
   if (!input) fail("STITCH_PROMPTS cannot be empty");
   const numbers = [];
   for (const part of input.split(",").map((item) => item.trim()).filter(Boolean)) {
     const range = part.match(/^(\d+)-(\d+)$/)?.slice(1).map(Number);
     if (range) {
       const [start, end = start] = range;
-      if (end < start || start < 0 || end > 21) fail(`invalid prompt range: ${part}`);
+      if (end < start || start < min || end > max) fail(`invalid prompt range: ${part}`);
       for (let number = start; number <= end; number += 1) numbers.push(number);
     } else if (/^\d+$/.test(part)) {
       numbers.push(Number(part));
@@ -39,7 +71,9 @@ function parsePromptSelection(value) {
   }
   const unique = [...new Set(numbers)].sort((a, b) => a - b);
   if (unique.length !== numbers.length) fail("STITCH_PROMPTS contains duplicate prompts");
-  if (unique.some((number) => number < 0 || number > 21)) fail("prompt numbers must be between 0 and 21");
+  if (unique.some((number) => number < min || number > max)) {
+    fail(`prompt numbers must be between ${min} and ${max}`);
+  }
   return unique;
 }
 
@@ -49,10 +83,65 @@ function parseDeviceType(value) {
   return device;
 }
 
-async function loadPromptSources() {
+export function resolveRunConfig(env = process.env) {
+  const mode = (env.STITCH_MODE || "generate").trim().toLowerCase();
+  if (!["generate", "inspect"].includes(mode)) fail(`invalid STITCH_MODE: ${mode}`);
+  const promptSet = getPromptSet((env.STITCH_PROMPT_SET || "legacy").trim());
+  const projectIdInput = env.STITCH_PROJECT_ID_INPUT?.trim();
+  const projectIdEnvironment = env.STITCH_PROJECT_ID?.trim();
+  const suppliedProjectId = (projectIdInput || projectIdEnvironment || "").replace(/^projects\//, "");
+  const projectIdSource = projectIdInput
+    ? "workflow-input"
+    : projectIdEnvironment
+      ? "STITCH_PROJECT_ID"
+      : "create-project";
+  if (mode === "inspect" && !suppliedProjectId) {
+    fail("STITCH_MODE=inspect requires an existing Stitch project ID; project creation is disabled");
+  }
+  if (mode === "generate" && promptSet.requireExistingProject && !suppliedProjectId) {
+    fail(
+      `STITCH_PROMPT_SET=${promptSet.id} requires an existing Stitch project ID; ` +
+        "creating a new project is disabled for this sequence"
+    );
+  }
+  const deviceSetting = env.STITCH_DEVICE_TYPE?.trim();
+  const requestedDevice = parseDeviceType(deviceSetting);
+  if (!promptSet.allowedDevices.includes(requestedDevice)) {
+    fail(
+      `STITCH_PROMPT_SET=${promptSet.id} only supports ${promptSet.allowedDevices.join(", ")}; ` +
+        `got STITCH_DEVICE_TYPE=${requestedDevice}`
+    );
+  }
+  const promptNumbers = mode === "generate"
+    ? parsePromptSelection(env.STITCH_PROMPTS, { promptSet })
+    : [];
+  const modelId = env.STITCH_MODEL_ID?.trim() || undefined;
+  if (
+    modelId &&
+    !["GEMINI_3_PRO", "GEMINI_3_FLASH", "GEMINI_3_1_PRO", "GEMINI_3_8_FLASH", "GEMINI_3_5_FLASH_LITE"].includes(modelId)
+  ) {
+    fail(`invalid STITCH_MODEL_ID: ${modelId}`);
+  }
+  return {
+    mode,
+    promptSet,
+    suppliedProjectId,
+    projectIdSource,
+    promptNumbers,
+    deviceSetting,
+    requestedDevice,
+    useManifestDevices: !deviceSetting,
+    modelId,
+  };
+}
+
+export async function loadPromptSources(options = {}) {
+  const promptSet = typeof options === "string" ? getPromptSet(options) : (options.promptSet ?? PROMPT_SETS.legacy);
   const [master, sequential] = await Promise.all([
-    readFile(path.join(repositoryRoot, "DESIGN.md"), "utf8"),
-    readFile(path.join(repositoryRoot, "STITCH-PROMPTS.md"), "utf8"),
+    promptSet.masterPath
+      ? readFile(path.join(repositoryRoot, promptSet.masterPath), "utf8")
+      : Promise.resolve(null),
+    readFile(path.join(repositoryRoot, promptSet.promptsPath), "utf8"),
   ]);
   // Include the unnumbered final-polish heading as a sentinel so Prompt 21
   // does not accidentally absorb that separate section.
@@ -65,10 +154,12 @@ async function loadPromptSources() {
     const start = heading.index;
     const end = index + 1 < headings.length ? headings[index + 1].index : sequential.length;
     const body = sequential.slice(start, end).replace(/\n---\s*$/g, "").trim();
+    const useMaster = number === 0 && master !== null;
+    const text = useMaster ? master.trim() : body;
     sources.set(number, {
-      text: number === 0 ? master.trim() : body,
-      source: number === 0 ? "DESIGN.md" : "STITCH-PROMPTS.md",
-      sha256: createHash("sha256").update(number === 0 ? master.trim() : body).digest("hex"),
+      text,
+      source: useMaster ? promptSet.masterPath : promptSet.promptsPath,
+      sha256: createHash("sha256").update(text).digest("hex"),
     });
   }
   return sources;
@@ -463,24 +554,164 @@ export async function downloadStitchAsset({
   fail(`${label}: Stitch file reference has no resource name, inline content, or download URL`);
 }
 
+async function downloadScreenAssets({ client, screen, projectId, screenId, apiKey, jobs }) {
+  const refs = await resolveScreenAssets(client, screen, projectId, screenId);
+  const results = {};
+  for (const job of jobs) {
+    const ref = job.kind === "html" ? refs.htmlRef : refs.screenshotRef;
+    try {
+      let nextRef = ref;
+      if (!hasRefContent(nextRef)) {
+        nextRef = { downloadUrl: await job.urlFallback() };
+      }
+      const downloaded = await downloadStitchAsset({
+        client,
+        ref: nextRef,
+        kind: job.kind,
+        destination: job.destination,
+        label: job.label,
+        apiKey,
+        urlFallback: job.urlFallback,
+      });
+      results[job.kind] = { ...downloaded, error: null };
+    } catch (error) {
+      results[job.kind] = { error: redactSensitiveText(error.message, apiKey) };
+    }
+  }
+  return results;
+}
+
+async function runInspect({ apiKey, config }) {
+  const { suppliedProjectId, projectIdSource, promptSet } = config;
+  await rm(path.join(outputRoot, "inspect"), { recursive: true, force: true });
+  const artifact = {
+    kind: "stitch-inspect",
+    status: "running",
+    sdk: `@google/stitch-sdk@${sdkVersion}`,
+    projectId: suppliedProjectId,
+    projectIdSource,
+    projectCreated: false,
+    promptSet: promptSet.id,
+    projectTitle: null,
+    note: "Read-only Stitch project audit. Download URLs and API keys are not stored in this manifest.",
+    screens: [],
+  };
+  await writeArtifact(artifact);
+
+  let client;
+  try {
+    const { Stitch, StitchToolClient } = await import("@google/stitch-sdk");
+    client = new StitchToolClient({ apiKey });
+    const sdk = new Stitch(client);
+    try {
+      const projects = await sdk.projects();
+      const project = projects.find((item) => (item.id || item.projectId) === suppliedProjectId);
+      artifact.projectTitle = project?.title ?? null;
+    } catch {
+      // Project title is informational; list_screens below is authoritative.
+    }
+    const project = sdk.project(suppliedProjectId);
+    const screens = await project.screens();
+    for (let index = 0; index < screens.length; index += 1) {
+      const listed = screens[index];
+      const screenId = listed.id || listed.screenId;
+      if (!screenId) continue;
+      const base = `screen-${String(index + 1).padStart(2, "0")}-${safeFilename(screenId)}`;
+      const htmlPath = path.join(outputRoot, "inspect", "html", `${base}.html`);
+      const imagePath = path.join(outputRoot, "inspect", "screenshots", `${base}.png`);
+      const entry = {
+        screenId,
+        title: listed.title ?? null,
+        html: path.relative(outputRoot, htmlPath),
+        screenshot: path.relative(outputRoot, imagePath),
+        status: "listed",
+      };
+      artifact.screens.push(entry);
+      await writeArtifact(artifact);
+
+      let screen = listed;
+      try {
+        screen = await project.getScreen(screenId);
+        entry.title = screen.title ?? entry.title;
+      } catch (error) {
+        entry.getScreenError = redactSensitiveText(error.message, apiKey);
+      }
+      const results = await downloadScreenAssets({
+        client,
+        screen,
+        projectId: suppliedProjectId,
+        screenId,
+        apiKey,
+        jobs: [
+          {
+            kind: "html",
+            destination: htmlPath,
+            urlFallback: () => screen.getHtmlUrl(),
+            label: `screen ${screenId} HTML`,
+          },
+          {
+            kind: "image",
+            destination: imagePath,
+            urlFallback: () => screen.getImageUrl(),
+            label: `screen ${screenId} image`,
+          },
+        ],
+      });
+      if (results.html?.error) entry.htmlError = results.html.error;
+      else {
+        entry.htmlBytes = results.html.bytes;
+        entry.htmlSource = results.html.source;
+      }
+      if (results.image?.error) entry.imageError = results.image.error;
+      else {
+        entry.imageBytes = results.image.bytes;
+        entry.imageSource = results.image.source;
+      }
+      entry.status = entry.htmlError || entry.imageError ? "download_failed" : "downloaded";
+      await writeArtifact(artifact);
+      console.log(`Inspected Stitch screen ${screenId} (${entry.status})`);
+    }
+    artifact.status = artifact.screens.some((screen) => screen.status === "download_failed")
+      ? "partial"
+      : "completed";
+    await writeArtifact(artifact);
+    console.log(
+      `Stitch inspect complete for project ${suppliedProjectId} (${artifact.screens.length} screens); ` +
+        `manifest: ${path.relative(repositoryRoot, manifestPath)}`
+    );
+  } catch (error) {
+    const details = stitchErrorDetails(error);
+    artifact.status = "failed";
+    artifact.error = redactSensitiveText(details.message, apiKey);
+    await writeArtifact(artifact).catch(() => {});
+    throw new Error(artifact.error);
+  } finally {
+    if (client) await client.close().catch(() => {});
+  }
+}
+
 async function main() {
   // Validate before importing the SDK or making any network request.
   const apiKey = process.env.STITCH_API_KEY?.trim();
   if (!apiKey) fail("STITCH_API_KEY is required. Set it in the GitHub Actions secret before dispatching this workflow.");
-  const projectIdInput = process.env.STITCH_PROJECT_ID_INPUT?.trim();
-  const projectIdEnvironment = process.env.STITCH_PROJECT_ID?.trim();
-  const suppliedProjectId = (projectIdInput || projectIdEnvironment || "").replace(/^projects\//, "");
-  const projectIdSource = projectIdInput ? "workflow-input" : projectIdEnvironment ? "STITCH_PROJECT_ID" : "create-project";
-  const promptNumbers = parsePromptSelection(process.env.STITCH_PROMPTS);
-  const deviceSetting = process.env.STITCH_DEVICE_TYPE?.trim();
-  const requestedDevice = parseDeviceType(deviceSetting);
-  const useManifestDevices = !deviceSetting;
-  const modelId = process.env.STITCH_MODEL_ID?.trim() || undefined;
-  if (modelId && !["GEMINI_3_PRO", "GEMINI_3_FLASH", "GEMINI_3_1_PRO", "GEMINI_3_8_FLASH", "GEMINI_3_5_FLASH_LITE"].includes(modelId)) {
-    fail(`invalid STITCH_MODEL_ID: ${modelId}`);
+  const config = resolveRunConfig(process.env);
+  const {
+    mode,
+    promptSet,
+    suppliedProjectId,
+    projectIdSource,
+    promptNumbers,
+    requestedDevice,
+    useManifestDevices,
+    modelId,
+  } = config;
+
+  if (mode === "inspect") {
+    await runInspect({ apiKey, config });
+    return;
   }
 
-  const promptSources = await loadPromptSources();
+  const promptSources = await loadPromptSources({ promptSet });
   const missing = promptNumbers.filter((number) => !promptSources.has(number));
   if (missing.length > 0) fail(`missing prompt source(s): ${missing.join(", ")}`);
   const plan = defaultPlan(promptNumbers, requestedDevice, useManifestDevices);
@@ -495,6 +726,7 @@ async function main() {
     projectId: suppliedProjectId || null,
     projectIdSource: suppliedProjectId ? projectIdSource : "create-project",
     projectCreated: !suppliedProjectId,
+    promptSet: promptSet.id,
     promptSelection: promptNumbers,
     deviceMode: useManifestDevices ? "manifest-primary-screens" : "explicit",
     requestedDevice: useManifestDevices ? "MANIFEST" : requestedDevice,
@@ -556,64 +788,43 @@ async function main() {
       artifact.screens.push(entry);
       await writeArtifact(artifact);
 
-      const refs = await resolveScreenAssets(client, screen, projectId, screenId);
-      const assetJobs = [
-        {
-          kind: "html",
-          destination: htmlPath,
-          ref: refs.htmlRef,
-          urlFallback: () => screen.getHtmlUrl(),
-          label: `prompt ${item.prompt} HTML`,
-        },
-        {
-          kind: "image",
-          destination: imagePath,
-          ref: refs.screenshotRef,
-          urlFallback: () => screen.getImageUrl(),
-          label: `prompt ${item.prompt} image`,
-        },
-      ];
-      let htmlError = null;
-      let imageError = null;
-      for (const job of assetJobs) {
-        try {
-          let ref = job.ref;
-          if (!hasRefContent(ref)) {
-            ref = { downloadUrl: await job.urlFallback() };
-          }
-          const downloaded = await downloadStitchAsset({
-            client,
-            ref,
-            kind: job.kind,
-            destination: job.destination,
-            label: job.label,
-            apiKey,
-            urlFallback: job.urlFallback,
-          });
-          if (job.kind === "html") {
-            entry.htmlBytes = downloaded.bytes;
-            entry.htmlSource = downloaded.source;
-          } else {
-            entry.imageBytes = downloaded.bytes;
-            entry.imageSource = downloaded.source;
-          }
-        } catch (error) {
-          const message = redactSensitiveText(error.message, apiKey);
-          if (job.kind === "html") {
-            htmlError = new Error(message);
-            entry.htmlError = message;
-          } else {
-            imageError = new Error(message);
-            entry.imageError = message;
-          }
-        }
+      const results = await downloadScreenAssets({
+        client,
+        screen,
+        projectId,
+        screenId,
+        apiKey,
+        jobs: [
+          {
+            kind: "html",
+            destination: htmlPath,
+            urlFallback: () => screen.getHtmlUrl(),
+            label: `prompt ${item.prompt} HTML`,
+          },
+          {
+            kind: "image",
+            destination: imagePath,
+            urlFallback: () => screen.getImageUrl(),
+            label: `prompt ${item.prompt} image`,
+          },
+        ],
+      });
+      if (results.html?.error) entry.htmlError = results.html.error;
+      else {
+        entry.htmlBytes = results.html.bytes;
+        entry.htmlSource = results.html.source;
       }
-      if (htmlError || imageError) {
+      if (results.image?.error) entry.imageError = results.image.error;
+      else {
+        entry.imageBytes = results.image.bytes;
+        entry.imageSource = results.image.source;
+      }
+      if (entry.htmlError || entry.imageError) {
         entry.status = "download_failed";
         await writeArtifact(artifact);
         fail(
           `${entry.status} for prompt ${item.prompt} (${item.device}) screen ${screenId}: ` +
-            [htmlError?.message, imageError?.message].filter(Boolean).join("; ")
+            [entry.htmlError, entry.imageError].filter(Boolean).join("; ")
         );
       }
       entry.status = "downloaded";
@@ -635,7 +846,7 @@ async function main() {
   }
 }
 
-export { defaultPlan, loadPromptSources, parsePromptSelection, stitchErrorDetails };
+export { defaultPlan, parsePromptSelection, stitchErrorDetails };
 
 const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isDirectRun) {

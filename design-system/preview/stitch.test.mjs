@@ -7,9 +7,12 @@ import {
   DEFAULT_STITCH_DEVICE,
   defaultPlan,
   downloadStitchAsset,
+  loadPromptSources,
   normalizeFileRef,
   parseDownloadFileResult,
+  parsePromptSelection,
   redactSensitiveText,
+  resolveRunConfig,
   resolveScreenAssets,
   writeJsonAtomic,
 } from "./stitch.mjs";
@@ -277,4 +280,76 @@ test("defaultPlan honors an explicit future device override", () => {
     { prompt: 1, device: "MOBILE" },
     { prompt: 11, device: "MOBILE" },
   ]);
+});
+
+test("legacy config keeps project creation and prompt 0-20 defaults", () => {
+  const config = resolveRunConfig({});
+  assert.equal(config.mode, "generate");
+  assert.equal(config.promptSet.id, "legacy");
+  assert.equal(config.suppliedProjectId, "");
+  assert.equal(config.projectIdSource, "create-project");
+  assert.deepEqual(config.promptNumbers, Array.from({ length: 21 }, (_, index) => index));
+});
+
+test("dashboard-redesign requires an existing project and only DESKTOP", () => {
+  assert.throws(
+    () => resolveRunConfig({ STITCH_MODE: "generate", STITCH_PROMPT_SET: "dashboard-redesign" }),
+    /requires an existing Stitch project ID/
+  );
+  assert.throws(
+    () =>
+      resolveRunConfig({
+        STITCH_MODE: "generate",
+        STITCH_PROMPT_SET: "dashboard-redesign",
+        STITCH_PROJECT_ID_INPUT: "projects/existing-id",
+        STITCH_DEVICE_TYPE: "MOBILE",
+      }),
+    /only supports DESKTOP/
+  );
+  const config = resolveRunConfig({
+    STITCH_MODE: "generate",
+    STITCH_PROMPT_SET: "dashboard-redesign",
+    STITCH_PROJECT_ID_INPUT: "projects/existing-id",
+  });
+  assert.equal(config.promptSet.id, "dashboard-redesign");
+  assert.equal(config.suppliedProjectId, "existing-id");
+  assert.equal(config.projectIdSource, "workflow-input");
+  assert.deepEqual(config.promptNumbers, [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.equal(config.requestedDevice, "DESKTOP");
+});
+
+test("inspect mode requires an existing project and plans no generation", () => {
+  assert.throws(
+    () => resolveRunConfig({ STITCH_MODE: "inspect" }),
+    /requires an existing Stitch project ID/
+  );
+  const config = resolveRunConfig({
+    STITCH_MODE: "inspect",
+    STITCH_PROJECT_ID_INPUT: "existing-id",
+  });
+  assert.equal(config.mode, "inspect");
+  assert.deepEqual(config.promptNumbers, []);
+});
+
+test("prompt selection enforces prompt-set bounds", () => {
+  assert.deepEqual(parsePromptSelection("1,3-4", { promptSet: { minPrompt: 1, maxPrompt: 8 } }), [1, 3, 4]);
+  assert.throws(
+    () => parsePromptSelection("0", { promptSet: { minPrompt: 1, maxPrompt: 8 } }),
+    /prompt numbers must be between 1 and 8/
+  );
+  assert.throws(
+    () => parsePromptSelection("9", { promptSet: { minPrompt: 1, maxPrompt: 8 } }),
+    /prompt numbers must be between 1 and 8/
+  );
+});
+
+test("dashboard-redesign prompt sources load prompts 1-8 without a master prompt", async () => {
+  const sources = await loadPromptSources("dashboard-redesign");
+  assert.deepEqual([...sources.keys()].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.equal(sources.has(0), false);
+  for (const [number, source] of sources) {
+    assert.match(source.text, new RegExp(`^## PROMPT ${number}\\s+—`));
+    assert.equal(source.source, "docs/design/stitch-dashboard-redesign/PROMPTS.md");
+    assert.match(source.sha256, /^[a-f0-9]{64}$/);
+  }
 });

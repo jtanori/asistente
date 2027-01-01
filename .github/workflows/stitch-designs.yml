@@ -5,17 +5,33 @@ name: Stitch designs
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: "generate creates screens; inspect lists/downloads existing project screens without generating"
+        required: true
+        default: "generate"
+        type: choice
+        options:
+          - generate
+          - inspect
+      prompt_set:
+        description: "legacy uses DESIGN.md/STITCH-PROMPTS.md; dashboard-redesign uses docs/design/stitch-dashboard-redesign/PROMPTS.md and requires an existing project"
+        required: true
+        default: "legacy"
+        type: choice
+        options:
+          - legacy
+          - dashboard-redesign
       project_id:
-        description: "Optional existing Stitch project ID; blank creates and records a new project"
+        description: "Existing Stitch project ID. Required for inspect and dashboard-redesign; legacy blank creates a new project"
         required: false
         type: string
       prompts:
-        description: "Prompt numbers or ranges (for example 0-20 or 18,19,20)"
-        required: true
-        default: "0-20"
+        description: "Prompt numbers or ranges. Blank uses the prompt-set default (legacy 0-20, dashboard-redesign 1-8)"
+        required: false
+        default: ""
         type: string
       device_type:
-        description: "Blank plans desktop-only (1440 px) for now; otherwise DESKTOP, MOBILE, TABLET, or AGNOSTIC for an explicit later pass"
+        description: "Blank plans desktop-only (1440 px); dashboard-redesign supports DESKTOP only"
         required: false
         default: ""
         type: string
@@ -38,6 +54,8 @@ jobs:
     timeout-minutes: 90
     env:
       STITCH_API_KEY: ${{ secrets.STITCH_API_KEY }}
+      STITCH_MODE: ${{ inputs.mode }}
+      STITCH_PROMPT_SET: ${{ inputs.prompt_set }}
       STITCH_PROJECT_ID_INPUT: ${{ inputs.project_id || vars.STITCH_PROJECT_ID }}
       STITCH_PROMPTS: ${{ inputs.prompts }}
       STITCH_DEVICE_TYPE: ${{ inputs.device_type }}
@@ -53,6 +71,15 @@ jobs:
         run: |
           if [ -z "${STITCH_API_KEY:-}" ]; then
             echo "::error::STITCH_API_KEY secret is required. Set it in GitHub Actions secrets before dispatching this workflow."
+            exit 1
+          fi
+
+      # Inspect and dashboard-redesign must never create a new Stitch project.
+      - name: Require existing Stitch project
+        if: ${{ inputs.mode == 'inspect' || inputs.prompt_set == 'dashboard-redesign' }}
+        run: |
+          if [ -z "${STITCH_PROJECT_ID_INPUT:-}" ]; then
+            echo "::error::An existing Stitch project ID is required for this mode/prompt set. Set inputs.project_id or the STITCH_PROJECT_ID repository variable; project creation is disabled."
             exit 1
           fi
 
