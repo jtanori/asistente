@@ -1201,8 +1201,17 @@ async function runEdit({ apiKey, config }) {
     v2Client = new StitchToolClient({ apiKey, baseUrl: resolveV2BaseUrl() });
     const before = await listCanvasNodesV2(v2Client, suppliedProjectId);
     const beforeById = new Map(before.map((node) => [nodeIdFromCanvasNode(node), node]));
+    const beforeHashes = new Map();
     for (const id of nodeIds) {
-      if (!beforeById.has(id)) fail(`Stitch edit target canvas node not found: ${id}`);
+      const node = beforeById.get(id);
+      if (!node) fail(`Stitch edit target canvas node not found: ${id}`);
+      const fileResponse = await v2Client.callTool("file_get", {
+        projectId: suppliedProjectId,
+        paths: [node.sourceUri],
+      });
+      const file = contentFromFileGet(fileResponse, node.sourceUri);
+      if (!file) fail(`Stitch edit target file not readable: ${node.sourceUri}`);
+      beforeHashes.set(id, createHash("sha256").update(file.content).digest("hex"));
     }
     const hasDesignMd = before.some((node) => node?.sourceUri === "DESIGN.md");
     let response = null;
@@ -1224,21 +1233,37 @@ async function runEdit({ apiKey, config }) {
     await writeArtifact(artifact);
 
     let updatedNodes = [];
+    let updatedContents = new Map();
+    let changed = false;
     for (let attempt = 0; attempt < 20; attempt += 1) {
       const nodes = await listCanvasNodesV2(v2Client, suppliedProjectId);
       const byId = new Map(nodes.map((node) => [nodeIdFromCanvasNode(node), node]));
       updatedNodes = nodeIds.map((id) => byId.get(id)).filter(Boolean);
-      const changed = updatedNodes.length === nodeIds.length && updatedNodes.every((node) => {
-        const previous = beforeById.get(nodeIdFromCanvasNode(node));
-        return previous && (node.etag !== previous.etag || node.updateTime !== previous.updateTime);
-      });
+      updatedContents = new Map();
+      changed = updatedNodes.length === nodeIds.length;
+      if (changed) {
+        for (const node of updatedNodes) {
+          const id = nodeIdFromCanvasNode(node);
+          const fileResponse = await v2Client.callTool("file_get", {
+            projectId: suppliedProjectId,
+            paths: [node.sourceUri],
+          });
+          const file = contentFromFileGet(fileResponse, node.sourceUri);
+          if (!file) {
+            changed = false;
+            break;
+          }
+          const hash = createHash("sha256").update(file.content).digest("hex");
+          if (hash === beforeHashes.get(id)) {
+            changed = false;
+            break;
+          }
+          updatedContents.set(id, file.content);
+        }
+      }
       if (changed) break;
       if (attempt < 19) await sleep(15_000);
     }
-    const changed = updatedNodes.length === nodeIds.length && updatedNodes.every((node) => {
-      const previous = beforeById.get(nodeIdFromCanvasNode(node));
-      return previous && (node.etag !== previous.etag || node.updateTime !== previous.updateTime);
-    });
     if (!changed) {
       if (sendError) throw sendError;
       fail("Stitch V2 edit did not persist to the target canvas node(s)");
@@ -1259,15 +1284,11 @@ async function runEdit({ apiKey, config }) {
       };
       artifact.screens.push(entry);
       await writeArtifact(artifact);
-      const fileResponse = await v2Client.callTool("file_get", {
-        projectId: suppliedProjectId,
-        paths: [node.sourceUri],
-      });
-      const file = contentFromFileGet(fileResponse, node.sourceUri);
-      if (!file) fail(`Stitch V2 file_get returned no content for ${node.sourceUri}`);
+      const content = updatedContents.get(screenId);
+      if (typeof content !== "string") fail(`Stitch edit content missing for ${screenId}`);
       await mkdir(path.dirname(htmlPath), { recursive: true });
-      await writeFile(htmlPath, file.content, "utf8");
-      entry.htmlBytes = Buffer.byteLength(file.content, "utf8");
+      await writeFile(htmlPath, content, "utf8");
+      entry.htmlBytes = Buffer.byteLength(content, "utf8");
       entry.htmlSource = "v2:file_get";
       await writeArtifact(artifact);
       try {
