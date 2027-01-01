@@ -554,6 +554,39 @@ export async function downloadStitchAsset({
   fail(`${label}: Stitch file reference has no resource name, inline content, or download URL`);
 }
 
+async function findProjectDesignSystem(client, projectId) {
+  try {
+    const response = await client.callTool("list_design_systems", { projectId });
+    const first = (response?.designSystems ?? []).find((item) => item?.name || item?.assetId);
+    if (!first) return null;
+    const id = first.name || first.assetId;
+    return id.startsWith("assets/") ? id : `assets/${id}`;
+  } catch {
+    return null;
+  }
+}
+
+async function generateScreen({ client, project, projectId, prompt, deviceType, modelId, designSystem }) {
+  if (!designSystem) {
+    return project.generate(prompt, { deviceType, modelId });
+  }
+  const args = { projectId, prompt, deviceType, designSystem };
+  if (modelId) args.modelId = modelId;
+  const raw = await client.callTool("generate_screen_from_text", args);
+  const firstRaw = (raw?.outputComponents ?? [])
+    .flatMap((component) => component?.design?.screens ?? [])[0];
+  if (!firstRaw) return { first: null, raw };
+  const screenId = firstRaw.id || firstRaw.screenId;
+  if (!screenId) return { first: null, raw };
+  const screen = project.screen(screenId);
+  screen.data = {
+    ...(screen.data && typeof screen.data === "object" ? screen.data : {}),
+    ...firstRaw,
+    projectId,
+  };
+  return { first: screen, raw };
+}
+
 async function downloadScreenAssets({ client, screen, projectId, screenId, apiKey, jobs }) {
   const refs = await resolveScreenAssets(client, screen, projectId, screenId);
   const results = {};
@@ -625,6 +658,15 @@ async function runInspect({ apiKey, config }) {
         createTime: meta.createTime ?? null,
         updateTime: meta.updateTime ?? null,
         screenInstanceCount: Array.isArray(meta.screenInstances) ? meta.screenInstances.length : null,
+        screenInstances: Array.isArray(meta.screenInstances)
+          ? meta.screenInstances.slice(0, 30).map((instance) => ({
+            id: instance.id ?? null,
+            sourceScreen: instance.sourceScreen ?? null,
+            type: instance.type ?? null,
+            label: instance.label ?? null,
+            hidden: instance.hidden ?? null,
+          }))
+          : null,
         hasDesignTheme: Boolean(meta.designTheme),
         designTheme: meta.designTheme ?? null,
       };
@@ -653,8 +695,10 @@ async function runInspect({ apiKey, config }) {
       const base = `screen-${String(index + 1).padStart(2, "0")}-${safeFilename(screenId)}`;
       const htmlPath = path.join(outputRoot, "inspect", "html", `${base}.html`);
       const imagePath = path.join(outputRoot, "inspect", "screenshots", `${base}.png`);
+      const screenName = listed.data?.name || `projects/${suppliedProjectId}/screens/${screenId}`;
       const entry = {
         screenId,
+        resourceName: screenName,
         title: listed.title ?? null,
         html: path.relative(outputRoot, htmlPath),
         screenshot: path.relative(outputRoot, imagePath),
@@ -665,8 +709,12 @@ async function runInspect({ apiKey, config }) {
 
       let screen = listed;
       try {
-        screen = await project.getScreen(screenId);
-        entry.title = screen.title ?? entry.title;
+        const rawScreen = await client.callTool("get_screen", { name: screenName });
+        if (rawScreen && typeof rawScreen === "object") {
+          screen = project.screen(screenId);
+          screen.data = { ...(listed.data ?? {}), ...rawScreen, projectId: suppliedProjectId };
+          entry.title = rawScreen.title ?? entry.title;
+        }
       } catch (error) {
         entry.getScreenError = redactSensitiveText(error.message, apiKey);
       }
@@ -790,12 +838,23 @@ async function main() {
       // Persist the ID before any paid generation request can fail.
       await writeArtifact(artifact);
     }
+    const projectIdForGeneration = project.id || project.projectId || artifact.projectId;
+    const designSystemId = promptSet.id === "dashboard-redesign"
+      ? await findProjectDesignSystem(client, projectIdForGeneration)
+      : null;
+    artifact.designSystemId = designSystemId;
+    await writeArtifact(artifact);
 
     for (const item of plan) {
       const source = promptSources.get(item.prompt);
-      const generation = await project.generate(source.text, {
+      const generation = await generateScreen({
+        client,
+        project,
+        projectId: projectIdForGeneration,
+        prompt: source.text,
         deviceType: item.device,
         modelId,
+        designSystem: designSystemId,
       });
       // SDK 0.4.0 returns a Generation container. Keep the existing
       // one-screen-per-plan-item contract by selecting its first screen.
