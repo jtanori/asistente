@@ -555,8 +555,8 @@ export async function downloadStitchAsset({
   fail(`${label}: Stitch file reference has no resource name, inline content, or download URL`);
 }
 
-function resolveV2BaseUrl() {
-  const base = process.env.STITCH_BASE_URL?.trim() || "https://stitch.googleapis.com/mcp";
+function resolveV2BaseUrl(baseOverride) {
+  const base = baseOverride ?? (process.env.STITCH_BASE_URL?.trim() || "https://stitch.googleapis.com/mcp");
   if (/\/mcp(?:\/v[12])?\/?$/.test(base)) return base.replace(/\/mcp(?:\/v[12])?\/?$/, "/mcp/v2");
   return `${base.replace(/\/$/, "")}/mcp/v2`;
 }
@@ -910,6 +910,7 @@ async function runInspect({ apiKey, config }) {
     }
     const project = sdk.project(suppliedProjectId);
     const screens = await project.screens();
+    const isCanvasV2 = artifact.projectMeta?.projectType === "DESIGN_V2";
     for (let index = 0; index < screens.length; index += 1) {
       const listed = screens[index];
       const screenId = listed.id || listed.screenId;
@@ -923,7 +924,7 @@ async function runInspect({ apiKey, config }) {
         resourceName: screenName,
         title: listed.title ?? null,
         html: path.relative(outputRoot, htmlPath),
-        screenshot: path.relative(outputRoot, imagePath),
+        screenshot: isCanvasV2 ? null : path.relative(outputRoot, imagePath),
         status: "listed",
       };
       artifact.screens.push(entry);
@@ -940,26 +941,29 @@ async function runInspect({ apiKey, config }) {
       } catch (error) {
         entry.getScreenError = redactSensitiveText(error.message, apiKey);
       }
+      const assetJobs = [
+        {
+          kind: "html",
+          destination: htmlPath,
+          urlFallback: () => screen.getHtmlUrl(),
+          label: `screen ${screenId} HTML`,
+        },
+      ];
+      if (!isCanvasV2) {
+        assetJobs.push({
+          kind: "image",
+          destination: imagePath,
+          urlFallback: () => screen.getImageUrl(),
+          label: `screen ${screenId} image`,
+        });
+      }
       const results = await downloadScreenAssets({
         client,
         screen,
         projectId: suppliedProjectId,
         screenId,
         apiKey,
-        jobs: [
-          {
-            kind: "html",
-            destination: htmlPath,
-            urlFallback: () => screen.getHtmlUrl(),
-            label: `screen ${screenId} HTML`,
-          },
-          {
-            kind: "image",
-            destination: imagePath,
-            urlFallback: () => screen.getImageUrl(),
-            label: `screen ${screenId} image`,
-          },
-        ],
+        jobs: assetJobs,
       });
       if (results.html?.error) entry.htmlError = results.html.error;
       else {
@@ -967,7 +971,7 @@ async function runInspect({ apiKey, config }) {
         entry.htmlSource = results.html.source;
       }
       if (results.image?.error) entry.imageError = results.image.error;
-      else {
+      else if (results.image) {
         entry.imageBytes = results.image.bytes;
         entry.imageSource = results.image.source;
       }
@@ -1232,7 +1236,14 @@ async function main() {
   }
 }
 
-export { defaultPlan, parsePromptSelection, stitchErrorDetails };
+export {
+  contentFromFileGet,
+  defaultPlan,
+  nodeIdFromCanvasNode,
+  parsePromptSelection,
+  resolveV2BaseUrl,
+  stitchErrorDetails,
+};
 
 const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isDirectRun) {

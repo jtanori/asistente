@@ -5,15 +5,18 @@ import os from "node:os";
 import path from "node:path";
 import {
   DEFAULT_STITCH_DEVICE,
+  contentFromFileGet,
   defaultPlan,
   downloadStitchAsset,
   loadPromptSources,
+  nodeIdFromCanvasNode,
   normalizeFileRef,
   parseDownloadFileResult,
   parsePromptSelection,
   redactSensitiveText,
   resolveRunConfig,
   resolveScreenAssets,
+  resolveV2BaseUrl,
   writeJsonAtomic,
 } from "./stitch.mjs";
 
@@ -350,4 +353,22 @@ test("dashboard-redesign prompt sources load prompts 1-8 without a master prompt
     assert.equal(source.source, "docs/design/stitch-dashboard-redesign/PROMPTS.md");
     assert.match(source.sha256, /^[a-f0-9]{64}$/);
   }
+});
+
+test("Canvas V2 helpers derive endpoint, node IDs, and file content", () => {
+  assert.equal(resolveV2BaseUrl("https://stitch.googleapis.com/mcp"), "https://stitch.googleapis.com/mcp/v2");
+  assert.equal(resolveV2BaseUrl("https://stitch.googleapis.com/mcp/v1"), "https://stitch.googleapis.com/mcp/v2");
+  assert.equal(resolveV2BaseUrl("https://stitch.googleapis.com/mcp/v2"), "https://stitch.googleapis.com/mcp/v2");
+  assert.equal(
+    nodeIdFromCanvasNode({ name: "projects/1/canvasNodes/node_123" }),
+    "node_123"
+  );
+  assert.deepEqual(
+    contentFromFileGet(
+      { fileEntries: [{ path: "screens/home.html", content: "<!doctype html>", mimeType: "text/html" }] },
+      "screens/home.html"
+    ),
+    { content: "<!doctype html>", mimeType: "text/html", path: "screens/home.html" }
+  );
+  assert.equal(contentFromFileGet({ fileEntries: [] }, "screens/home.html"), null);
 });

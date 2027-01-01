@@ -41,6 +41,10 @@
 - [`PROMPTS.md`](./PROMPTS.md) — prompts 1–8, one screen per prompt, in order.
   `PROMPTS.md` is the only generation source for the `dashboard-redesign`
   prompt set; prompt 1 establishes the dashboard shell and Inicio.
+- [`GENERATED.md`](./GENERATED.md) — generated screen IDs, canvas source
+  paths, prompt hashes, and review notes; screenshots live in
+  [`screenshots/`](./screenshots/). The batch is pending explicit maintainer
+  approval in #312.
 
 ## Running the workflow
 

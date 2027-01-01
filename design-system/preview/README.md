@@ -79,8 +79,12 @@ The default `0-20` legacy selection is intended to build a new project sequentia
 `dashboard-redesign` requires an existing project ID and never creates a
 project; `inspect` requires an existing project ID and writes `manifest.json`
 plus downloaded screens under `artifacts/stitch/inspect/` without any paid
-generation. See `docs/design/stitch-dashboard-redesign/README.md` for the
-#312 workflow.
+generation. Legacy projects use V1 `generate_screen_from_text`; existing
+Stitch Canvas (`DESIGN_V2`) projects use V2 `/mcp/v2`
+(`conversation_send_message`, `canvas_list`, `file_get`) for generation,
+download the HTML, and render a 1440 px screenshot with the Wasistant token
+config. See `docs/design/stitch-dashboard-redesign/README.md` for the #312
+workflow and `GENERATED.md` for the recorded desktop batch.
 When continuing an existing project, use a focused selection such as `18,19,20`
 to avoid regenerating earlier screens. If no project ID is supplied, the runner
 creates a project and writes its ID to `artifacts/stitch/manifest.json` **before**
