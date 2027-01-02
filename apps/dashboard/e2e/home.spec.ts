@@ -413,7 +413,7 @@ test("home onboarding card shows completed review state", async ({ page }) => {
   await page.goto("/");
 
   await expect(page.getByText("Puesta en marcha completada")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Revisar" })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Revisar", exact: true })).toHaveAttribute(
     "href",
     "/onboarding",
   );
