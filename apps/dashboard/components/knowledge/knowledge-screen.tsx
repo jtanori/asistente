@@ -195,6 +195,7 @@ export function KnowledgeScreen() {
   const questionInputRef = useRef<HTMLInputElement>(null);
   const pendingQuestionFocusRef = useRef(false);
   const errorSummaryRef = useRef<HTMLDivElement>(null);
+  const editorPanelRef = useRef<HTMLDivElement>(null);
   const formRef = useRef(form);
   const mountedRef = useRef(true);
   const draftRestoredRef = useRef<string | null>(null);
@@ -595,7 +596,9 @@ export function KnowledgeScreen() {
         answer: item.answer,
         updatedAt: item.updatedAt,
       });
-      window.scrollTo({ top: 0 });
+      requestAnimationFrame(() => {
+        editorPanelRef.current?.scrollIntoView({ block: "start" });
+      });
     };
     if (dirty) confirmDiscard(applyEdit);
     else applyEdit();
@@ -1043,97 +1046,6 @@ export function KnowledgeScreen() {
                       />
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-foreground">
-                        {t("knowledge.tabs.questions")}
-                      </span>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        disabled={pending}
-                        onClick={() => {
-                          if (dirty) confirmDiscard(discardForm);
-                          else discardForm();
-                        }}
-                      >
-                        {t("knowledge.heading.new")}
-                      </Button>
-                    </div>
-
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="grid gap-1.5">
-                        <Label htmlFor="knowledge-search">
-                          {t("knowledge.filters.searchLabel")}
-                        </Label>
-                        <Input
-                          id="knowledge-search"
-                          type="search"
-                          value={searchQuery}
-                          placeholder={t("knowledge.filters.searchPlaceholder")}
-                          onChange={(event) => setSearchQuery(event.target.value)}
-                        />
-                      </div>
-                      <div className="grid gap-1.5">
-                        <Label htmlFor="knowledge-status-filter">
-                          {t("knowledge.filters.statusLabel")}
-                        </Label>
-                        <SelectField
-                          id="knowledge-status-filter"
-                          value={statusFilter}
-                          options={[
-                            { value: "active", label: t("knowledge.filters.status.active") },
-                            { value: "published", label: t("knowledge.filters.status.published") },
-                            { value: "draft", label: t("knowledge.filters.status.draft") },
-                            { value: "archived", label: t("knowledge.filters.status.archived") },
-                          ]}
-                          onValueChange={(value) => {
-                            const next = value as KnowledgeStatusFilter;
-                            setStatusFilter(next);
-                            setCategoryFilter("all");
-                            if (next === "archived" && archivedItems === null) {
-                              loadArchivedItems();
-                            }
-                          }}
-                        />
-                      </div>
-                    </div>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="grid gap-1.5">
-                        <Label htmlFor="knowledge-locale-filter">
-                          {t("knowledge.filters.localeLabel")}
-                        </Label>
-                        <SelectField
-                          id="knowledge-locale-filter"
-                          value={localeFilter}
-                          options={[
-                            { value: "all", label: t("knowledge.filters.allLocales") },
-                            { value: "es", label: t("config.locale.es") },
-                            { value: "en", label: t("config.locale.en") },
-                          ]}
-                          onValueChange={(value) =>
-                            setLocaleFilter(value as KnowledgeLocaleFilter)
-                          }
-                        />
-                      </div>
-                      <div className="grid gap-1.5">
-                        <Label htmlFor="knowledge-category-filter">
-                          {t("knowledge.filters.categoryLabel")}
-                        </Label>
-                        <SelectField
-                          id="knowledge-category-filter"
-                          value={categoryFilter}
-                          options={[
-                            { value: "all", label: t("knowledge.filters.allCategories") },
-                            ...categories.map((category) => ({
-                              value: category,
-                              label: category,
-                            })),
-                          ]}
-                          onValueChange={setCategoryFilter}
-                        />
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-xs text-muted-foreground" aria-live="polite">
                         {filteredItems
                           ? t("knowledge.filters.count", { count: filteredItems.length })
@@ -1180,7 +1092,6 @@ export function KnowledgeScreen() {
                           return (
                             <li
                               key={item.id}
-                              role="row"
                               aria-label={item.question}
                               data-selected={selected ? "true" : undefined}
                               className={cn(

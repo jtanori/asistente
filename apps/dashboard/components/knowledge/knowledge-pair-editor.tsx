@@ -370,11 +370,11 @@ export function KnowledgePairEditor({
         className="grid min-w-0 gap-4 rounded-lg border border-border bg-card p-4"
         onSubmit={(event) => event.preventDefault()}
       >
-        <h3 className="text-base font-semibold">
+        <h2 className="text-base font-semibold">
           {draft.pairId
             ? t("knowledge.pair.editorTitle")
             : t("knowledge.pair.newTitle")}
-        </h3>
+        </h2>
         <div className="grid gap-1.5">
           <Label htmlFor="pair-category">{t("knowledge.pair.category")}</Label>
           <Input
