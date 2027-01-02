@@ -35,9 +35,6 @@ import {
   healthReasonText,
 } from "./home-health-card";
 
-const SUMMARY_CARD_CLASS =
-  "block h-full rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
-
 function normalizeSummary(data: Summary): Summary {
   return {
     ...data,
@@ -308,200 +305,182 @@ export function HomeScreen() {
           }
         >
           {(data) => (
-            <div className="grid gap-4">
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <Link href="/inbox" className={SUMMARY_CARD_CLASS}>
-                  <Card variant="interactive" className="h-full">
-                    <CardHeader className="p-4 pb-2">
-                      <CardDescription>{t("summary.cards.openConversations")}</CardDescription>
-                      <CardTitle
-                        role="heading"
-                        aria-level={3}
-                        className="text-3xl font-semibold tabular-nums"
-                      >
-                        {formatNumber(data.openConversations, locale)}
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="grid gap-1 px-4 pb-4 pt-0">
-                      <p className="text-xs text-muted-foreground">
-                        {t("home.metrics.openConversations.definition")}
-                      </p>
-                      <span className="text-sm font-medium text-link">
-                        {t("summary.viewInbox")}
-                      </span>
-                    </CardContent>
-                  </Card>
-                </Link>
-
-                <Link href="/inbox?owner=automated" className={SUMMARY_CARD_CLASS}>
-                  <Card variant="interactive" className="h-full">
-                    <CardHeader className="p-4 pb-2">
-                      <CardDescription>{t("summary.cards.withAssistant")}</CardDescription>
-                      <CardTitle
-                        role="heading"
-                        aria-level={3}
-                        className="text-3xl font-semibold tabular-nums"
-                      >
-                        {formatNumber(data.automatedConversations, locale)}
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="grid gap-1 px-4 pb-4 pt-0">
-                      <p className="text-xs text-muted-foreground">
-                        {t("home.metrics.withAssistant.definition")}
-                      </p>
-                      <span className="text-sm font-medium text-link">
-                        {t("summary.cards.withAssistantMeta")}
-                      </span>
-                    </CardContent>
-                  </Card>
-                </Link>
-
-                <Card className="h-full">
-                  <CardHeader className="p-4 pb-2">
-                    <CardDescription>{t("summary.cards.activeHandoffs")}</CardDescription>
-                    <CardTitle
-                      role="heading"
-                      aria-level={3}
-                      className="text-3xl font-semibold tabular-nums"
-                    >
-                      {formatNumber(data.activeHandoffs, locale)}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid gap-1 px-4 pb-4 pt-0">
-                    <p className="text-xs text-muted-foreground">
-                      {t("home.metrics.activeHandoffs.definition")}
-                    </p>
-                    <span className="flex flex-wrap gap-3 text-sm font-medium">
-                      <Link
-                        href="/inbox?owner=handoff_requested"
-                        className="text-link underline underline-offset-2"
-                      >
-                        {t("summary.cards.needsAttention")}
-                      </Link>
-                      <Link
-                        href="/inbox?owner=human_owned"
-                        className="text-link underline underline-offset-2"
-                      >
-                        {t("summary.cards.withMe")}
-                      </Link>
+            <div
+              data-slot="home-summary"
+              className="grid gap-0 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card"
+            >
+              <section className="grid gap-1 p-4" aria-label={t("home.summary.activity")}>
+                <h3 className="pb-1 text-xs font-semibold uppercase tracking-wide text-secondary-text">
+                  {t("home.summary.activity")}
+                </h3>
+                <Link
+                  href="/inbox"
+                  className="grid gap-1 rounded-lg px-2 py-2 outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                >
+                  <span className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="text-sm font-medium text-foreground">
+                      {t("summary.cards.openConversations")}
                     </span>
-                  </CardContent>
-                </Card>
-
-                <Link href="/leads" className={SUMMARY_CARD_CLASS}>
-                  <Card variant="interactive" className="h-full">
-                    <CardHeader className="p-4 pb-2">
-                      <CardDescription>{t("summary.cards.newLeads")}</CardDescription>
-                      <CardTitle
-                        role="heading"
-                        aria-level={3}
-                        className="text-3xl font-semibold tabular-nums"
-                      >
-                        {formatNumber(data.newLeads, locale)}
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="grid gap-1 px-4 pb-4 pt-0">
-                      <p className="text-xs text-muted-foreground">
-                        {t("home.metrics.newLeads.definition")}
-                      </p>
-                      <span className="text-sm font-medium text-link">
-                        {t("summary.viewLeads")}
-                      </span>
-                    </CardContent>
-                  </Card>
+                    <span className="text-2xl font-semibold tabular-nums text-foreground">
+                      {formatNumber(data.openConversations, locale)}
+                    </span>
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {t("home.metrics.openConversations.definition")}
+                  </span>
+                  <span className="text-xs font-medium text-link">{t("summary.viewInbox")}</span>
                 </Link>
-
-                <Link href="/leads" className={SUMMARY_CARD_CLASS}>
-                  <Card variant="interactive" className="h-full">
-                    <CardHeader className="p-4 pb-2">
-                      <CardDescription>
-                        {t("summary.cards.pendingReservations")}
-                      </CardDescription>
-                      <CardTitle
-                        role="heading"
-                        aria-level={3}
-                        className="text-3xl font-semibold tabular-nums"
-                      >
-                        {formatNumber(data.pendingReservations, locale)}
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="grid gap-1 px-4 pb-4 pt-0">
-                      <p className="text-xs text-muted-foreground">
-                        {data.pendingReservations === 0
-                          ? t("home.metrics.pendingReservations.empty")
-                          : t("home.metrics.pendingReservations.definition")}
-                      </p>
-                      <span className="text-sm font-medium text-link">
-                        {t("summary.viewLeads")}
-                      </span>
-                    </CardContent>
-                  </Card>
+                <Link
+                  href="/inbox?owner=automated"
+                  className="grid gap-1 rounded-lg px-2 py-2 outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                >
+                  <span className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="text-sm font-medium text-foreground">
+                      {t("summary.cards.withAssistant")}
+                    </span>
+                    <span className="text-2xl font-semibold tabular-nums text-foreground">
+                      {formatNumber(data.automatedConversations, locale)}
+                    </span>
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {t("home.metrics.withAssistant.definition")}
+                  </span>
+                  <span className="text-xs font-medium text-link">
+                    {t("summary.cards.withAssistantMeta")}
+                  </span>
                 </Link>
+                <Link
+                  href="/leads"
+                  className="grid gap-1 rounded-lg px-2 py-2 outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                >
+                  <span className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="text-sm font-medium text-foreground">
+                      {t("summary.cards.newLeads")}
+                    </span>
+                    <span className="text-2xl font-semibold tabular-nums text-foreground">
+                      {formatNumber(data.newLeads, locale)}
+                    </span>
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {t("home.metrics.newLeads.definition")}
+                  </span>
+                  <span className="text-xs font-medium text-link">{t("summary.viewLeads")}</span>
+                </Link>
+              </section>
 
-                <Card className="h-full" data-slot="home-knowledge-card">
-                  <CardHeader className="p-4 pb-2">
-                    <CardDescription>
-                      {t("summary.cards.knowledgeImprovement")}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="grid gap-2 px-4 pb-4 pt-0">
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="grid gap-0.5">
-                        <span className="text-3xl font-semibold tabular-nums">
-                          {formatNumber(data.knowledgeGaps, locale)}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {t("home.metrics.knowledgeGaps.label")}
-                        </span>
-                      </div>
-                      <div className="grid gap-0.5">
-                        <span className="text-3xl font-semibold tabular-nums">
-                          {formatNumber(data.knowledgeDrafts, locale)}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {t("home.metrics.knowledgeDrafts.label")}
-                        </span>
-                      </div>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {data.knowledgeGaps === 0 && data.knowledgeDrafts === 0
-                        ? t("home.metrics.knowledgeImprovement.empty")
-                        : t("home.metrics.knowledgeImprovement.definition")}
-                    </p>
+              <section className="grid gap-1 p-4" aria-label={t("home.summary.pending")}>
+                <h3 className="pb-1 text-xs font-semibold uppercase tracking-wide text-secondary-text">
+                  {t("home.summary.pending")}
+                </h3>
+                <div className="grid gap-1 rounded-lg px-2 py-2">
+                  <span className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="text-sm font-medium text-foreground">
+                      {t("summary.cards.activeHandoffs")}
+                    </span>
+                    <span className="text-2xl font-semibold tabular-nums text-foreground">
+                      {formatNumber(data.activeHandoffs, locale)}
+                    </span>
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {t("home.metrics.activeHandoffs.definition")}
+                  </span>
+                  <span className="flex flex-wrap gap-3 text-xs font-medium">
                     <Link
-                      href="/knowledge"
-                      className="text-sm font-medium text-link underline underline-offset-2"
+                      href="/inbox?owner=handoff_requested"
+                      className="text-link underline underline-offset-2"
                     >
-                      {t("summary.viewKnowledge")}
+                      {t("summary.cards.needsAttention")}
                     </Link>
-                  </CardContent>
-                </Card>
-
-                <Card className="h-full">
-                  <CardHeader className="p-4 pb-2">
-                    <CardDescription>{t("summary.cards.failed")}</CardDescription>
-                    <CardTitle
-                      role="heading"
-                      aria-level={3}
-                      className="text-3xl font-semibold tabular-nums"
+                    <Link
+                      href="/inbox?owner=human_owned"
+                      className="text-link underline underline-offset-2"
                     >
-                      {formatNumber(data.failedMessages, locale)}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid gap-1 px-4 pb-4 pt-0">
-                    <p className="text-xs text-muted-foreground">
-                      {t("home.metrics.failedMessages.definition")}
-                    </p>
-                  </CardContent>
-                </Card>
-              </div>
+                      {t("summary.cards.withMe")}
+                    </Link>
+                  </span>
+                </div>
+                <Link
+                  href="/leads"
+                  className="grid gap-1 rounded-lg px-2 py-2 outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                >
+                  <span className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="text-sm font-medium text-foreground">
+                      {t("summary.cards.pendingReservations")}
+                    </span>
+                    <span className="text-2xl font-semibold tabular-nums text-foreground">
+                      {formatNumber(data.pendingReservations, locale)}
+                    </span>
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {data.pendingReservations === 0
+                      ? t("home.metrics.pendingReservations.empty")
+                      : t("home.metrics.pendingReservations.definition")}
+                  </span>
+                  <span className="text-xs font-medium text-link">{t("summary.viewLeads")}</span>
+                </Link>
+                <div
+                  data-slot="home-knowledge-card"
+                  className="grid gap-2 rounded-lg px-2 py-2"
+                >
+                  <span className="text-sm font-medium text-foreground">
+                    {t("summary.cards.knowledgeImprovement")}
+                  </span>
+                  <div className="grid grid-cols-2 gap-3">
+                    <span className="flex items-baseline gap-2">
+                      <span className="text-2xl font-semibold tabular-nums text-foreground">
+                        {formatNumber(data.knowledgeGaps, locale)}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {t("home.metrics.knowledgeGaps.label")}
+                      </span>
+                    </span>
+                    <span className="flex items-baseline gap-2">
+                      <span className="text-2xl font-semibold tabular-nums text-foreground">
+                        {formatNumber(data.knowledgeDrafts, locale)}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {t("home.metrics.knowledgeDrafts.label")}
+                      </span>
+                    </span>
+                  </div>
+                  <span className="text-xs text-muted-foreground">
+                    {data.knowledgeGaps === 0 && data.knowledgeDrafts === 0
+                      ? t("home.metrics.knowledgeImprovement.empty")
+                      : t("home.metrics.knowledgeImprovement.definition")}
+                  </span>
+                  <Link
+                    href="/knowledge"
+                    className="text-xs font-medium text-link underline underline-offset-2"
+                  >
+                    {t("summary.viewKnowledge")}
+                  </Link>
+                </div>
+              </section>
 
-              <p className="text-xs text-muted-foreground">
-                <span>{t("summary.lastEvent")}</span>{" "}
-                {data.lastEventAt
-                  ? formatDateTime(data.lastEventAt, tenantTimezone, locale)
-                  : t("summary.noEvents")}
-              </p>
+              <section className="grid gap-1 p-4" aria-label={t("home.summary.system")}>
+                <h3 className="pb-1 text-xs font-semibold uppercase tracking-wide text-secondary-text">
+                  {t("home.summary.system")}
+                </h3>
+                <div className="grid gap-1 rounded-lg px-2 py-2">
+                  <span className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="text-sm font-medium text-foreground">
+                      {t("summary.cards.failed")}
+                    </span>
+                    <span className="text-2xl font-semibold tabular-nums text-foreground">
+                      {formatNumber(data.failedMessages, locale)}
+                    </span>
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {t("home.metrics.failedMessages.definition")}
+                  </span>
+                </div>
+                <span className="px-2 pt-1 text-xs text-muted-foreground">
+                  <span>{t("summary.lastEvent")}</span>{" "}
+                  {data.lastEventAt
+                    ? formatDateTime(data.lastEventAt, tenantTimezone, locale)
+                    : t("summary.noEvents")}
+                </span>
+              </section>
             </div>
           )}
         </DataState>
