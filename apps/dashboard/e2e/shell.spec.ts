@@ -103,13 +103,25 @@ test("desktop shell exposes sidebar navigation, health, catalog and compact acco
   expect(
     await header.evaluate((element) => Math.round(element.getBoundingClientRect().height)),
   ).toBe(64);
+  expect(
+    await sidebar.evaluate((element) => getComputedStyle(element).backgroundColor),
+    "Warm Sand sidebar surface",
+  ).toBe("rgb(233, 222, 211)");
+  expect(
+    await header.evaluate((element) => getComputedStyle(element).backgroundColor),
+    "white shell header surface",
+  ).toBe("rgb(255, 255, 255)");
   await expect(sidebar.getByText("Casa Prueba")).toBeVisible();
 
   const nav = page.getByRole("navigation", { name: "Secciones" });
-  await expect(nav.getByRole("link", { name: "Inicio" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  const activeHome = nav.getByRole("link", { name: "Inicio" });
+  await expect(activeHome).toHaveAttribute("aria-current", "page");
+  const indicator = await activeHome.evaluate((element) => {
+    const style = getComputedStyle(element, "::before");
+    return { width: style.width, opacity: style.opacity };
+  });
+  expect(indicator.width).toBe("3px");
+  expect(indicator.opacity).toBe("1");
   for (const [name, href] of [
     ["Bandeja", "/inbox"],
     ["Clientes", "/leads"],

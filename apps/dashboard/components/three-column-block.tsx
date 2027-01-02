@@ -34,7 +34,7 @@ export function ThreeColumnBlock<T extends MasterDetailItem>({
         selectedId={selectedId}
       />
 
-      <aside className="hidden min-h-0 overflow-auto border-l p-4 xl:block">
+      <aside className="hidden min-h-0 overflow-auto border-l border-border-strong bg-inset p-4 xl:block">
         {renderResources(selected)}
       </aside>
     </div>

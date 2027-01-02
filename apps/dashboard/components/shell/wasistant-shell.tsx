@@ -315,7 +315,7 @@ export function WasistantShell({
                   </SidebarMenuCollapsible>
                 </SidebarMenu>
               </SidebarGroup>
-              <SidebarGroup>
+              <SidebarGroup className="border-t border-sidebar-border pt-3">
                 <SidebarMenu>
                   <SidebarMenuItem>
                     <SidebarMenuButton
@@ -393,7 +393,7 @@ export function WasistantShell({
           </SidebarContent>
         </Sidebar>
         <SidebarInset>
-          <header className="sticky top-0 z-(--z-header) flex h-16 shrink-0 items-center gap-2 border-b border-border bg-background/85 px-4 backdrop-blur-sm">
+          <header className="sticky top-0 z-(--z-header) flex h-16 shrink-0 items-center gap-2 border-b border-border bg-card px-4">
             <SidebarTrigger
               className="shrink-0"
               messages={{
@@ -402,7 +402,10 @@ export function WasistantShell({
               }}
             />
             <Separator orientation="vertical" className="h-5" />
-            <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+            <span
+              data-slot="shell-page-title"
+              className="min-w-0 flex-1 truncate text-lg font-semibold leading-7 text-foreground"
+            >
               {activeDestination ? t(activeDestination.labelKey) : ""}
             </span>
             <div className="flex shrink-0 items-center gap-2">
