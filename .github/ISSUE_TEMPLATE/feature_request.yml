@@ -32,6 +32,18 @@ body:
     attributes:
       label: Fuera de alcance
       description: Qué NO incluye este cambio (para evitar scope creep).
+  - type: textarea
+    id: risks
+    attributes:
+      label: "Risks / edge cases (optional)"
+      description: Riesgos conocidos, contratos/datos, estados vacío/error/carga, accesibilidad, compatibilidad y pruebas afectadas.
+      placeholder: "Ej.: datos nulos o parciales; no fabricar estado; impacto en E2E/i18n; rollback."
+  - type: textarea
+    id: plan_review
+    attributes:
+      label: "Plan review (optional)"
+      description: Enlace/ruta al plan de desarrollo y al registro de revisión adversarial; rondas y disposiciones antes de implementar.
+      placeholder: "Ej.: docs/planning/.../NNN-plan.md + NNN-adversarial-review.md; ronda 2 sin hallazgos."
   - type: dropdown
     id: area
     attributes:
