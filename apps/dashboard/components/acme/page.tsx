@@ -21,7 +21,7 @@ function PageHeader({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 function PageTitle({ className, ...props }: React.ComponentProps<"h1">) {
-  return <h1 data-slot="page-title" className={cn("text-2xl font-semibold leading-8 tracking-tight", className)} {...props} />;
+  return <h1 data-slot="page-title" className={cn("text-xl font-semibold tracking-tight", className)} {...props} />;
 }
 
 function PageDescription({ className, ...props }: React.ComponentProps<"p">) {
