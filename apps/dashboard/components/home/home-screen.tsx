@@ -69,21 +69,35 @@ function HomeNextStepsCard({ summary }: { summary: Summary }) {
       <CardContent className="grid gap-3">
         {steps.length > 0 ? (
           <ul className="grid gap-3 sm:grid-cols-2">
-            {steps.map((step) => (
-              <li key={step.id}>
-                <Link
-                  href={step.href}
-                  className="block rounded-lg border border-border bg-card p-3 outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                >
-                  <span className="block text-sm font-medium text-foreground">
-                    {t(step.titleKey)}
-                  </span>
-                  <span className="mt-1 block text-xs text-muted-foreground">
-                    {homeNextStepDescription(step, t, summary)}
-                  </span>
-                </Link>
-              </li>
-            ))}
+            {steps.map((step) => {
+              const stripe =
+                step.id === "handoffs" || step.id === "pendingReservations"
+                  ? "border-l-warning"
+                  : step.id === "failedMessages"
+                    ? "border-l-destructive"
+                    : "border-l-info";
+              return (
+                <li key={step.id}>
+                  <Link
+                    href={step.href}
+                    data-step-id={step.id}
+                    className={`block rounded-lg border border-border border-l-[3px] bg-card p-3 outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${stripe}`}
+                  >
+                    <span className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-sm font-medium text-foreground">
+                        {t(step.titleKey)}
+                      </span>
+                      <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+                        {step.count}
+                      </span>
+                    </span>
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      {homeNextStepDescription(step, t, summary)}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <div className="grid gap-2">
