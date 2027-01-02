@@ -23,6 +23,7 @@ import {
 } from "@/components/acme/empty";
 import { PageLayout } from "@/components/acme/page";
 import { Skeleton } from "@/components/acme/skeleton";
+import { OperationalStatusBadge } from "@/components/ui/status";
 import { DataState } from "@/components/acme/data-state";
 import { ApiError, api, messageFromBody } from "@/lib/api";
 import { formatDateTime, formatNumber } from "@/lib/format";
@@ -50,11 +51,19 @@ function HomeNextStepsCard({ summary }: { summary: Summary }) {
   const { t } = useI18n();
   const steps = deriveHomeNextSteps(summary);
   return (
-    <Card data-slot="home-next-steps">
+    <Card
+      data-slot="home-next-steps"
+      className={steps.length > 0 ? "border-warning-border" : "border-success-border"}
+    >
       <CardHeader>
-        <CardTitle role="heading" aria-level={2} className="text-base">
-          {t("home.nextSteps.title")}
-        </CardTitle>
+        <div className="flex flex-wrap items-center gap-2">
+          <CardTitle role="heading" aria-level={2} className="text-base">
+            {t("home.nextSteps.title")}
+          </CardTitle>
+          <OperationalStatusBadge tone={steps.length > 0 ? "warning" : "success"}>
+            {steps.length}
+          </OperationalStatusBadge>
+        </div>
         <CardDescription>{t("home.nextSteps.description")}</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
@@ -64,7 +73,7 @@ function HomeNextStepsCard({ summary }: { summary: Summary }) {
               <li key={step.id}>
                 <Link
                   href={step.href}
-                  className="block rounded-lg border border-border bg-background p-3 outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  className="block rounded-lg border border-border bg-card p-3 outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 >
                   <span className="block text-sm font-medium text-foreground">
                     {t(step.titleKey)}
@@ -215,6 +224,9 @@ export function HomeScreen() {
 
       <OnboardingBanner variant="acme" />
 
+      {summary ? <HomeNextStepsCard summary={summary} /> : null}
+
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <section className="grid gap-4" aria-labelledby="home-summary-title">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="home-summary-title" className="text-base font-semibold">
@@ -482,8 +494,7 @@ export function HomeScreen() {
       </section>
 
       <HomeHealthCard />
-
-      {summary ? <HomeNextStepsCard summary={summary} /> : null}
+      </div>
 
     </PageLayout>
   );
