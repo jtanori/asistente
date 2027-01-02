@@ -872,3 +872,13 @@ contract (#155), CSS/theme isolation (#160), onboarding (#156), and public
 legal pages (#157) are done; internal route ports are next in the recorded
 order. Static fixtures/Stitch remain exploratory and manual; do not launch
 Stitch runs from this gate.
+
+## Warm Coral local-ownership notes (2026-01-02)
+
+ACME-UI remains the standard/starting library; installed primitives and blocks are consumer-owned once adopted. Warm Coral local adaptations:
+
+- Focus geometry: 2 px full-opacity `--ring` + 2 px offset in `@ab/ui/theme.css`, `.auth-shell`, and shared form primitives (upstream candidate: standardize 2 px focus contract).
+- Shared primitives: Badge soft variants use semantic `*-soft`/`*-border` tokens and 8 px radius; Alert/InlineNotice/Button use semantic token pairs and `primary-hover`.
+- New Wasistant compositions in `components/ui/status.tsx`: OperationalStatusBadge, ConfigurationStatusBadge, SevereAllergyBadge, OwnershipIndicator, AttentionBanner (composed on ACME Badge/Alert; domain-specific, not upstream primitives). Ownership dots use Info/Warning/Human indigo; severe allergy uses Danger soft tokens.
+- Shell/layout foundations (#341): shell header/sidebar surfaces and 3 px active indicator, account/health token alignment, master-detail/three-column inset/card surfaces composed from ACME blocks.
+- Sync rule: keep these intentional local adaptations when reconciling ACME updates; propose generic improvements upstream instead of creating duplicate primitives.
