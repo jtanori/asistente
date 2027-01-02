@@ -99,8 +99,8 @@ export function MasterDetailBlock<T extends MasterDetailItem>({
   }, [items, query]);
 
   return (
-    <div className="grid min-h-0 flex-1 md:grid-cols-[20rem_1fr]">
-      <aside className="flex max-h-[40svh] min-h-0 flex-col border-r md:max-h-none">
+    <div className="grid min-h-0 flex-1 bg-card md:grid-cols-[20rem_1fr]">
+      <aside className="flex max-h-[40svh] min-h-0 flex-col border-r border-border-strong bg-inset md:max-h-none">
         <div className="border-b p-3">
           {listTitle ? (
             <div className="mb-2 flex items-center justify-between gap-2 px-1">
@@ -195,7 +195,7 @@ export function MasterDetailBlock<T extends MasterDetailItem>({
         </div>
       </aside>
 
-      <section className="min-w-0 overflow-auto p-6">
+      <section className="min-w-0 overflow-auto bg-card p-6">
         {selected ? (
           renderDetail(selected)
         ) : (

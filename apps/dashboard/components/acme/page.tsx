@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 const PAGE_CONTAINER_CLASS =
-  "mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:p-6";
+  "mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:p-6";
 
 function PageContainer({ className, ...props }: React.ComponentProps<"div">) {
   return (
@@ -21,7 +21,7 @@ function PageHeader({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 function PageTitle({ className, ...props }: React.ComponentProps<"h1">) {
-  return <h1 data-slot="page-title" className={cn("text-xl font-semibold tracking-tight", className)} {...props} />;
+  return <h1 data-slot="page-title" className={cn("text-2xl font-semibold leading-8 tracking-tight", className)} {...props} />;
 }
 
 function PageDescription({ className, ...props }: React.ComponentProps<"p">) {

@@ -54,7 +54,7 @@ export function ShellAccountMenu() {
           variant="ghost"
           size="sm"
           aria-label={t("header.account")}
-          className="max-w-44 gap-2 px-2"
+          className="max-w-44 gap-2 border border-border bg-card px-2 text-foreground hover:bg-hover hover:text-foreground"
         >
           <span
             aria-hidden="true"
