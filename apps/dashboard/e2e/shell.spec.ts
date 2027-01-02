@@ -246,6 +246,20 @@ test("sidebar submenus navigate deep links and roll up active parent/child state
   await page.goto("/knowledge");
 
   const nav = page.getByRole("navigation", { name: "Secciones", exact: true });
+  for (const label of ["Conocimiento", "Asistente", "Ajustes"]) {
+    const parentButton = nav.getByRole("button", { name: label });
+    expect(
+      await parentButton.evaluate((element) => getComputedStyle(element).textAlign),
+      `${label} parent button text alignment`,
+    ).toBe("left");
+    expect(
+      await parentButton
+        .locator("span")
+        .first()
+        .evaluate((element) => getComputedStyle(element).textAlign),
+      `${label} parent label alignment`,
+    ).toBe("left");
+  }
   const knowledgeParent = nav.getByRole("button", { name: "Conocimiento" });
   await expect(knowledgeParent).toHaveAttribute("aria-expanded", "true");
   await expect(knowledgeParent).toHaveAttribute("data-active", "true");
