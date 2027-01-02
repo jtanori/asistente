@@ -1483,13 +1483,25 @@ test("#201 human_handoff fallback auto-resolves prerequisites and publishes", as
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Publicar" })).toBeDisabled();
 
-  // Complete the webhook in Settings and publish from Assistant.
+  // Navigate with the guarded sidebar, saving the draft so prerequisites stay.
   await page
-    .getByRole("link", { name: "Configurar en Integraciones" })
+    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("link", { name: "Atención humana" })
     .click();
   const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Guardar borrador y salir" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=atencion-humana`);
+  await expect(page.getByLabel("Activar traspaso a una persona")).toBeChecked();
+  await expect(
+    page.getByRole("button", { name: "Publicar" }),
+  ).toBeDisabled();
+
+  // Complete the webhook in Settings and publish from Assistant.
+  await page
+    .getByRole("link", { name: "Configurar en Integraciones" })
+    .click();
+  await expect(page).toHaveURL(/\/settings#integraciones$/);
   await page.getByLabel("URL del webhook de traspaso").fill(
     "https://hooks.example.com/handoff",
   );
