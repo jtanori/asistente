@@ -335,7 +335,10 @@ modes:
    create mode in the right detail panel; do not keep the creation form
    permanently mixed into browsing). Compact search/filter toolbar (`Buscar
    pregunta, respuesta o categoría`, status `Activas`, language `Todos los
-   idiomas`, category `Todas las categorías`, count). Question list rows, not
+   idiomas`, category `Todas las categorías`, count). Put the three selects in a
+   clean two-row layout inside the ~336 px list panel (for example Estado +
+   Idioma side by side on row 1 and Categoría full width on row 2) so every
+   option label is fully readable without truncation. Question list rows, not
    cards: dominant question title, one/two-line answer preview (clamped),
    metadata row (category, language versions `ES/EN` or `Solo ES`, updated),
    separate publication status (`Publicada` green, `Borrador` amber, `Archivada`
