@@ -18,27 +18,28 @@ function lead(overrides: Partial<Lead>): Lead {
 }
 
 describe("isReservationLead", () => {
-  it("detects structured reservations and booking intents only", () => {
+  it("uses booking intent as authoritative evidence for API-shaped leads", () => {
     expect(isReservationLead(lead({}))).toBe(true);
+    expect(isReservationLead(lead({ payload: { intent: "booking_request" } }))).toBe(true);
     expect(
       isReservationLead(
         lead({
-          payload: { intent: "service_inquiry" },
+          payload: { intent: "service_inquiry", service: "tour" },
           reservation: {
-            name: "Ana",
-            date: "2026-06-01",
-            time: "15:00",
-            partySize: 2,
-            service: null,
+            name: "Carlos",
+            date: null,
+            time: null,
+            partySize: null,
+            service: "tour",
             area: null,
             notes: null,
             proposedTime: null,
-            complete: true,
+            complete: false,
           },
         }),
       ),
-    ).toBe(true);
-    expect(isReservationLead(lead({ payload: { intent: "service_inquiry" } }))).toBe(false);
+    ).toBe(false);
+    expect(isReservationLead(lead({ payload: { intent: "other" } }))).toBe(false);
   });
 });
 
@@ -50,6 +51,7 @@ describe("reservationFieldsForLead", () => {
           intent: "booking_request",
           date: "fin de semana",
           partySize: 4,
+          missingFields: ["time"],
         },
       }),
       t,
@@ -58,6 +60,7 @@ describe("reservationFieldsForLead", () => {
       { label: "Intención", value: "Reserva" },
       { label: "Fecha", value: "fin de semana" },
       { label: "Personas", value: "4" },
+      { label: "Faltan", value: "Hora" },
     ]);
   });
 

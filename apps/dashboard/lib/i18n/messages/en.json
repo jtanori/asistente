@@ -1315,5 +1315,6 @@
   "context.title.client": "Customer · relationship & lifecycle",
   "context.title.intent": "Current intent",
   "context.leadCreated": "Captured",
-  "context.reviewRequest": "Review request in Clients"
+  "context.reviewRequest": "Review request in Clients",
+  "thread.banner.handoff": "This conversation is waiting for a person. Take over the conversation to reply; the assistant will not reply in the meantime."
 }

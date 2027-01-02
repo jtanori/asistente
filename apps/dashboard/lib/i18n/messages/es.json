@@ -1315,5 +1315,6 @@
   "context.title.client": "Cliente · relación y ciclo",
   "context.title.intent": "Intención actual",
   "context.leadCreated": "Capturado",
-  "context.reviewRequest": "Revisar solicitud en Clientes"
+  "context.reviewRequest": "Revisar solicitud en Clientes",
+  "thread.banner.handoff": "Esta conversación espera atención humana. Toma la conversación para responder; el asistente no responderá mientras tanto."
 }

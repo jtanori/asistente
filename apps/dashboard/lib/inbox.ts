@@ -112,7 +112,10 @@ export function leadStatusLabelFor(status: string, t: Translator): string {
 }
 
 export function isReservationLead(lead: Lead): boolean {
-  return Boolean(lead.reservation) || lead.payload.intent === "booking_request";
+  // The API always serializes a reservation object (merging payload fields),
+  // so presence alone is not booking evidence; intent is the authoritative
+  // booking signal and prevents non-booking leads from showing request state.
+  return lead.payload.intent === "booking_request";
 }
 
 function fieldText(value: unknown): string {
@@ -157,6 +160,18 @@ export function reservationFieldsForLead(
     const value =
       fieldText(structured) || fieldText(payload[spec.key]);
     if (value) rows.push({ label: t(spec.labelKey), value });
+  }
+
+  const missing = payload.missingFields;
+  if (Array.isArray(missing)) {
+    const value = missing
+      .filter((item): item is string => typeof item === "string")
+      .map((item) => leadFieldLabel(item, t))
+      .join(", ");
+    if (value) rows.push({ label: t("leadPayload.missingFields"), value });
+  } else {
+    const value = fieldText(missing);
+    if (value) rows.push({ label: t("leadPayload.missingFields"), value });
   }
 
   return rows;

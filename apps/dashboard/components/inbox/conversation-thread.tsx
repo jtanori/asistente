@@ -61,12 +61,41 @@ export function ConversationThread({
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
+  const nearBottomRef = useRef(true);
+  const forceScrollRef = useRef(false);
+  const previousConversationIdRef = useRef<string | null>(null);
+  const previousLatestMessageIdRef = useRef<string | null>(null);
+  const wasErrorRef = useRef(false);
+  const messages = detail?.messages ?? [];
+  const conversationId = detail?.conversation.id ?? null;
+  const latestMessageId = messages[messages.length - 1]?.id ?? null;
 
   useEffect(() => {
+    if (error) {
+      wasErrorRef.current = true;
+      return;
+    }
     const el = logRef.current;
     if (!el) return;
-    el.scrollTop = el.scrollHeight;
-  }, [detail?.conversation.id, detail?.messages.length]);
+    const conversationChanged =
+      previousConversationIdRef.current !== conversationId;
+    const recovered = wasErrorRef.current;
+    const newLatestMessage =
+      previousLatestMessageIdRef.current !== latestMessageId;
+    const shouldScroll =
+      conversationChanged ||
+      recovered ||
+      forceScrollRef.current ||
+      (newLatestMessage && nearBottomRef.current);
+    if (shouldScroll) {
+      el.scrollTop = el.scrollHeight;
+      nearBottomRef.current = true;
+    }
+    previousConversationIdRef.current = conversationId;
+    previousLatestMessageIdRef.current = latestMessageId;
+    wasErrorRef.current = false;
+    forceScrollRef.current = false;
+  }, [conversationId, latestMessageId, error]);
 
   if (error) {
     return (
@@ -112,8 +141,9 @@ export function ConversationThread({
     );
   }
 
-  const { conversation, messages } = detail;
+  const { conversation } = detail;
   const owned = conversation.owner === "human_owned";
+  const waitingForAttention = conversation.owner === "handoff_requested";
   const capturedRequest = lead && isReservationLead(lead) ? lead : null;
   const requestFields = capturedRequest
     ? reservationFieldsForLead(capturedRequest, t)
@@ -158,6 +188,7 @@ export function ConversationThread({
         method: "POST",
         body: { text },
       });
+      forceScrollRef.current = true;
       setDraft("");
       await onRefresh();
       setNotice(t("thread.notice.sent"));
@@ -242,21 +273,27 @@ export function ConversationThread({
 
       <div
         data-slot="ownership-banner"
-        data-owner={owned ? "human" : "assistant"}
+        data-owner={owned ? "human" : waitingForAttention ? "attention" : "assistant"}
         className={`rounded-lg border px-3 py-2 text-sm text-foreground ${
           owned
             ? "border-border-strong bg-inset"
-            : "border-brand-soft-border bg-brand-soft"
+            : waitingForAttention
+              ? "border-warning-border bg-inset"
+              : "border-brand-soft-border bg-brand-soft"
         }`}
       >
-        {owned ? t("thread.banner.human") : t("thread.banner.assistant")}
+        {owned
+          ? t("thread.banner.human")
+          : waitingForAttention
+            ? t("thread.banner.handoff")
+            : t("thread.banner.assistant")}
       </div>
 
       {capturedRequest && requestFields.length > 0 ? (
         <section
           data-slot="captured-request"
           aria-label={t("thread.capturedRequest")}
-          className="grid gap-2 rounded-lg border border-border bg-inset p-3"
+          className="grid max-h-48 gap-2 overflow-y-auto rounded-lg border border-border bg-inset p-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">
@@ -286,6 +323,11 @@ export function ConversationThread({
         aria-label={t("thread.logAria")}
         aria-live="polite"
         aria-relevant="additions"
+        onScroll={(event) => {
+          const el = event.currentTarget;
+          nearBottomRef.current =
+            el.scrollHeight - el.scrollTop - el.clientHeight <= 48;
+        }}
       >
         {messages.length === 0 ? (
           <p className="text-sm text-muted-foreground">

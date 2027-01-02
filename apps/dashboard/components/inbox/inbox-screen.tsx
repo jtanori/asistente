@@ -44,6 +44,7 @@ export function InboxScreen() {
   const selectedId = parseConversationParam(searchParams.get("c"));
 
   const [conversations, setConversations] = useState<ConversationListItem[] | null>(null);
+  const [conversationsOwner, setConversationsOwner] = useState<"" | Owner | null>(null);
   const [conversationsLoading, setConversationsLoading] = useState(true);
   const [conversationsError, setConversationsError] = useState<string | null>(null);
 
@@ -81,6 +82,7 @@ export function InboxScreen() {
       .then((data) => {
         if (seq !== listSeq.current) return;
         setConversations(data.conversations);
+        setConversationsOwner(owner);
         setConversationsError(null);
       })
       .catch((cause: unknown) => {
@@ -200,12 +202,13 @@ export function InboxScreen() {
 
   useEffect(() => {
     if (!conversations || conversations.length === 0) return;
+    if (conversationsOwner !== owner) return;
     if (selectedId && conversations.some((conversation) => conversation.id === selectedId)) return;
     if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) return;
     const first = conversations[0];
     if (!first) return;
     navigate({ owner, conversationId: first.id }, "replace");
-  }, [conversations, selectedId, owner, navigate]);
+  }, [conversations, conversationsOwner, selectedId, owner, navigate]);
 
   useEffect(() => {
     if (!contextOpen) return;

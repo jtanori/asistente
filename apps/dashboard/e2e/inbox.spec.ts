@@ -468,6 +468,9 @@ test("desktop defaults to first conversation while preserving explicit deep link
   await page.goto("/inbox?c=conv-2");
   await expect(page).toHaveURL(/c=conv-2/);
   await expect(page.getByRole("heading", { name: "Carlos Ruiz" })).toBeVisible();
+  await expect(page.locator('[data-slot="ownership-banner"]')).toContainText(
+    "El asistente responde automáticamente.",
+  );
 
   await page.goto("/inbox?owner=automated&c=conv-1");
   await expect(page).toHaveURL(/owner=automated/);
@@ -492,7 +495,7 @@ test("thread shows ownership banner, captured request, scrolls to latest message
 
   await expect(page.getByRole("heading", { name: "María López" })).toBeVisible();
   await expect(page.locator('[data-slot="ownership-banner"]')).toContainText(
-    "El asistente responde automáticamente.",
+    "Esta conversación espera atención humana.",
   );
 
   const captured = page.locator('[data-slot="captured-request"]');
