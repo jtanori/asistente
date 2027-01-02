@@ -15,3 +15,9 @@
 ## Round 2
 
 Re-checked full-height/scroll contract, selection/deep-link loop safety, truthful allergy data handling, existing test/i18n/mobile preservation, ACME primitives/status composition, and no API/schema changes. No further findings.
+
+## Implementation notes (pre-merge)
+
+- **Frozen surfaces/behavior landed:** full-height Bandeja without `PageLayout`, shell `h1`, desktop default selection with explicit deep links/owner filters preserved, independent list/thread/context scroll with scroll-to-latest on conversation/message changes, collapsed-context handle, flat context sections with real intent/reservation data, ownership banner, captured-request block, disabled read-only composer, warning attention row accent, loading skeletons, and filtered-empty state with clear-filter action.
+- **Data-contract gaps (not fabricated):** `ConversationListItem` has no structured severe-allergy metadata, so the `Alergia grave` Danger badge remains deferred until the API exposes real data; the attention row still renders truthful Warning `Espera atención` from `owner`. Historical failed messages show `No se entregó`; retrying a failed delivery needs a real API endpoint (not added in #332). Existing send errors preserve the draft and allow retrying by submitting again.
+- **Deferred:** mobile redesign (#313) and new API/schema fields remain out of scope.

@@ -1300,5 +1300,20 @@
   "home.health.noFailures": "Sin fallos recientes",
   "home.health.version": "Versión publicada",
   "home.health.noVersion": "Sin versión publicada",
-  "home.freshness.at": "Actualizado: {time}"
+  "home.freshness.at": "Actualizado: {time}",
+  "inbox.list.openCount": "{count} abiertas",
+  "inbox.list.emptyTitle": "Sin conversaciones",
+  "inbox.list.clearFilter": "Ver todas",
+  "inbox.context.hide": "Ocultar",
+  "inbox.context.show": "Mostrar contexto",
+  "thread.banner.assistant": "El asistente responde automáticamente. Toma la conversación para responder. El asistente no responderá mientras tanto.",
+  "thread.banner.human": "La atiende una persona. El asistente no responderá mientras tanto.",
+  "thread.capturedRequest": "Solicitud capturada",
+  "thread.request.received": "Solicitud recibida, no confirmada",
+  "thread.request.confirmed": "Solicitud confirmada",
+  "thread.readOnlyPlaceholder": "Toma la conversación para responder",
+  "context.title.client": "Cliente · relación y ciclo",
+  "context.title.intent": "Intención actual",
+  "context.leadCreated": "Capturado",
+  "context.reviewRequest": "Revisar solicitud en Clientes"
 }

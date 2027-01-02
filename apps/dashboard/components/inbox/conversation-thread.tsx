@@ -6,11 +6,14 @@ import { useI18n } from "@/components/i18n-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { OperationalStatusBadge, OwnershipIndicator } from "@/components/ui/status";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError, api, messageFromBody } from "@/lib/api";
-import { formatTime, OWNER_DOT_CLASS, ownerLabel } from "@/lib/format";
+import { formatTime, ownerLabel } from "@/lib/format";
+import { isReservationLead, reservationFieldsForLead } from "@/lib/inbox";
 import type { MessageKey, Translator } from "@/lib/i18n";
-import type { ConversationDetail, MessageItem } from "@/lib/types";
+import { ownershipKindForOwner } from "@/lib/status";
+import type { ConversationDetail, Lead, MessageItem } from "@/lib/types";
 import { InboxEmpty, InboxErrorState, InboxLoading } from "./inbox-state";
 
 const SENDER_KEYS: Record<string, MessageKey> = {
@@ -32,6 +35,7 @@ function captionFor(
 
 interface ConversationThreadProps {
   detail: ConversationDetail | null;
+  lead?: Lead | null;
   loading: boolean;
   error: string | null;
   onRetry: () => void;
@@ -42,6 +46,7 @@ interface ConversationThreadProps {
 
 export function ConversationThread({
   detail,
+  lead = null,
   loading,
   error,
   onRetry,
@@ -109,6 +114,11 @@ export function ConversationThread({
 
   const { conversation, messages } = detail;
   const owned = conversation.owner === "human_owned";
+  const capturedRequest = lead && isReservationLead(lead) ? lead : null;
+  const requestFields = capturedRequest
+    ? reservationFieldsForLead(capturedRequest, t)
+    : [];
+  const requestConfirmed = capturedRequest?.status === "converted";
 
   async function toggleOwnership() {
     setPending("takeover");
@@ -183,16 +193,9 @@ export function ConversationThread({
             {conversation.contactName ?? t("common.noName")}
           </h2>
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                className={
-                  OWNER_DOT_CLASS[conversation.owner] ??
-                  "size-2 shrink-0 rounded-full bg-muted-foreground"
-                }
-                aria-hidden="true"
-              />
+            <OwnershipIndicator kind={ownershipKindForOwner(conversation.owner)}>
               {ownerLabel(conversation.owner, t)}
-            </span>
+            </OwnershipIndicator>
             <span>{conversation.phone}</span>
           </div>
         </div>
@@ -238,6 +241,45 @@ export function ConversationThread({
       ) : null}
 
       <div
+        data-slot="ownership-banner"
+        data-owner={owned ? "human" : "assistant"}
+        className={`rounded-lg border px-3 py-2 text-sm text-foreground ${
+          owned
+            ? "border-border-strong bg-inset"
+            : "border-brand-soft-border bg-brand-soft"
+        }`}
+      >
+        {owned ? t("thread.banner.human") : t("thread.banner.assistant")}
+      </div>
+
+      {capturedRequest && requestFields.length > 0 ? (
+        <section
+          data-slot="captured-request"
+          aria-label={t("thread.capturedRequest")}
+          className="grid gap-2 rounded-lg border border-border bg-inset p-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">
+              {t("thread.capturedRequest")}
+            </h3>
+            <OperationalStatusBadge tone={requestConfirmed ? "success" : "warning"}>
+              {requestConfirmed
+                ? t("thread.request.confirmed")
+                : t("thread.request.received")}
+            </OperationalStatusBadge>
+          </div>
+          <dl className="grid gap-1 text-sm sm:grid-cols-2">
+            {requestFields.map((field) => (
+              <div key={field.label}>
+                <dt className="text-xs text-muted-foreground">{field.label}</dt>
+                <dd>{field.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ) : null}
+
+      <div
         ref={logRef}
         className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto"
         role="log"
@@ -267,7 +309,7 @@ export function ConversationThread({
                 }`}
               >
                 <div
-                  className={`bubble whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-sm ${
+                  className={`bubble whitespace-pre-wrap break-words rounded-lg px-3 py-2 text-sm ${
                     customer
                       ? "border border-border-strong bg-card text-foreground"
                       : assistant
@@ -324,9 +366,23 @@ export function ConversationThread({
             </Button>
           </form>
         ) : (
-          <p className="text-sm text-muted-foreground">
-            {t("thread.takeToReply")}
-          </p>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <div className="grid min-w-0 flex-1 gap-1">
+              <Label htmlFor="respuesta-solo-lectura" className="sr-only">
+                {t("thread.messageLabel")}
+              </Label>
+              <Textarea
+                id="respuesta-solo-lectura"
+                rows={2}
+                className="min-h-10"
+                placeholder={t("thread.readOnlyPlaceholder")}
+                disabled
+              />
+            </div>
+            <Button type="button" disabled>
+              {t("thread.send")}
+            </Button>
+          </div>
         )}
       </div>
     </section>

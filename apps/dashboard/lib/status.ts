@@ -47,3 +47,9 @@ export const OWNER_DOT_CLASS: Record<string, string> = {
 
 export const SEVERE_ALLERGY_BADGE_CLASS =
   "rounded-md border-destructive-border bg-destructive-soft text-destructive-soft-foreground";
+
+export function ownershipKindForOwner(owner: string): OwnershipKind {
+  if (owner === "human_owned") return "human";
+  if (owner === "handoff_requested") return "attention";
+  return "assistant";
+}

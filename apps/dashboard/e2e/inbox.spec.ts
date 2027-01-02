@@ -76,6 +76,7 @@ interface MockState {
   sendStatus?: number;
   leadsFailRemaining?: number;
   conversationsFailRemaining?: number;
+  conversationsDelayMs?: number;
 }
 
 function initialState(): MockState {
@@ -227,6 +228,11 @@ async function mockApi(page: Page, state: MockState): Promise<void> {
           body: JSON.stringify({ error: "unavailable" }),
         });
         return;
+      }
+      if (state.conversationsDelayMs) {
+        await new Promise((resolve) =>
+          setTimeout(resolve, state.conversationsDelayMs),
+        );
       }
       const owner = url.searchParams.get("owner");
       const items = owner
@@ -449,15 +455,127 @@ test("shell shows real tenant, final destinations and compact account menu", asy
   await expect(menu).toHaveCount(0);
 });
 
+test("desktop defaults to first conversation while preserving explicit deep links and owner filters", async ({
+  page,
+}) => {
+  const state = initialState();
+  await mockApi(page, state);
+  await page.goto("/inbox");
+
+  await expect(page).toHaveURL(/c=conv-1/);
+  await expect(page.getByRole("heading", { name: "María López" })).toBeVisible();
+
+  await page.goto("/inbox?c=conv-2");
+  await expect(page).toHaveURL(/c=conv-2/);
+  await expect(page.getByRole("heading", { name: "Carlos Ruiz" })).toBeVisible();
+
+  await page.goto("/inbox?owner=automated&c=conv-1");
+  await expect(page).toHaveURL(/owner=automated/);
+  await expect(page).toHaveURL(/c=conv-2/);
+  await expect(page.getByRole("heading", { name: "Carlos Ruiz" })).toBeVisible();
+});
+
+test("thread shows ownership banner, captured request, scrolls to latest message and collapses context", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.details["conv-1"]!.messages = Array.from({ length: 30 }, (_, index) => ({
+    id: `bulk-${index}`,
+    sender: index % 2 === 0 ? "customer" : "assistant",
+    direction: index % 2 === 0 ? "inbound" : "outbound",
+    status: "sent",
+    body: `Mensaje de prueba ${index + 1}`,
+    createdAt: NOW,
+  }));
+  await mockApi(page, state);
+  await page.goto("/inbox?c=conv-1");
+
+  await expect(page.getByRole("heading", { name: "María López" })).toBeVisible();
+  await expect(page.locator('[data-slot="ownership-banner"]')).toContainText(
+    "El asistente responde automáticamente.",
+  );
+
+  const captured = page.locator('[data-slot="captured-request"]');
+  await expect(captured).toBeVisible();
+  await expect(captured.getByRole("heading", { name: "Solicitud capturada" })).toBeVisible();
+  await expect(captured).toContainText("Solicitud recibida, no confirmada");
+  await expect(captured).toContainText("Reserva");
+  await expect(captured).toContainText("4");
+
+  const log = page.getByRole("log");
+  await expect(log).toBeVisible();
+  await expect(log).toHaveCSS("overflow-y", "auto");
+  await expect
+    .poll(() =>
+      log.evaluate(
+        (element) =>
+          element.scrollTop + element.clientHeight >= element.scrollHeight - 2,
+      ),
+    )
+    .toBe(true);
+
+  const mainContained = await page
+    .locator("#contenido")
+    .evaluate((element) => element.scrollHeight <= element.clientHeight + 1);
+  expect(mainContained).toBe(true);
+
+  const context = page.getByRole("complementary", { name: "Contexto" });
+  await expect(context).toBeVisible();
+  await expect(context.getByRole("heading", { name: "Intención actual" })).toBeVisible();
+  await expect(
+    context.getByRole("link", { name: "Revisar solicitud en Clientes" }),
+  ).toHaveAttribute("href", "/leads");
+  await context.getByRole("button", { name: "Ocultar" }).click();
+  await expect(context).toHaveCount(0);
+  await page.getByRole("button", { name: "Mostrar contexto" }).click();
+  await expect(page.getByRole("complementary", { name: "Contexto" })).toBeVisible();
+});
+
+test("inbox shows loading skeleton while conversations load", async ({ page }) => {
+  const state = initialState();
+  state.conversationsDelayMs = 1000;
+  await mockApi(page, state);
+  await page.goto("/inbox");
+
+  await expect(
+    page.getByRole("status").filter({ hasText: "Cargando conversaciones…" }),
+  ).toBeVisible();
+  await expect(
+    page.locator('[data-slot="inbox-board-loading"] [data-slot="skeleton"]').first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /María López/ }),
+  ).toBeVisible();
+});
+
+test("filtered empty inbox explains the state and clears the active filter", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.conversations = [state.conversations[1]!];
+  await mockApi(page, state);
+  await page.goto("/inbox?owner=handoff_requested");
+
+  await expect(
+    page.getByText("No hay conversaciones con este filtro."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Ver todas" }).click();
+  await expect(page).not.toHaveURL(/owner=/);
+  await expect(page.getByRole("button", { name: /Carlos Ruiz/ })).toBeVisible();
+});
+
 test("filters conversations by owner and opens thread with lead context", async ({ page }) => {
   const state = initialState();
   await mockApi(page, state);
   await page.goto("/inbox");
 
+  const attentionRow = page.locator('[data-owner-accent="warning"]');
+  await expect(attentionRow).toHaveCount(1);
+  await expect(attentionRow).toContainText("Espera atención");
   await page.getByRole("button", { name: "Requieren atención" }).click();
   await expect(page).toHaveURL(/owner=handoff_requested/);
-  await expect(page.getByText("María López", { exact: true })).toBeVisible();
-  await expect(page.getByText("Carlos Ruiz")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /María López/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Carlos Ruiz/ })).toHaveCount(0);
   expect(state.lastConversationsUrl).toContain("owner=handoff_requested");
 
   await page.getByRole("button", { name: /María López/ }).click();

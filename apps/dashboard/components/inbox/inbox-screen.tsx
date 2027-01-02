@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { ApiError, api, messageFromBody } from "@/lib/api";
 import {
   inboxHref,
+  leadsForPhone,
   parseConversationParam,
   parseOwnerParam,
 } from "@/lib/inbox";
@@ -27,7 +28,8 @@ import {
   type InboxConversationItem,
 } from "./conversation-list";
 import { ConversationThread } from "./conversation-thread";
-import { InboxLoading } from "./inbox-state";
+import { InboxBoardLoading } from "./inbox-state";
+import { PanelRightOpen } from "lucide-react";
 
 export function InboxScreen() {
   const { t } = useI18n();
@@ -53,6 +55,7 @@ export function InboxScreen() {
   const [detailError, setDetailError] = useState<string | null>(null);
 
   const [contextOpen, setContextOpen] = useState(false);
+  const [contextCollapsed, setContextCollapsed] = useState(false);
 
   const listSeq = useRef(0);
   const leadsSeq = useRef(0);
@@ -199,7 +202,9 @@ export function InboxScreen() {
     if (!conversations || conversations.length === 0) return;
     if (selectedId && conversations.some((conversation) => conversation.id === selectedId)) return;
     if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) return;
-    navigate({ owner, conversationId: conversations[0].id }, "replace");
+    const first = conversations[0];
+    if (!first) return;
+    navigate({ owner, conversationId: first.id }, "replace");
   }, [conversations, selectedId, owner, navigate]);
 
   useEffect(() => {
@@ -236,6 +241,17 @@ export function InboxScreen() {
     navigate({ owner, conversationId: null }, "push");
   }
 
+  function handleContextToggle() {
+    const desktop =
+      typeof window !== "undefined" &&
+      window.matchMedia("(min-width: 1280px)").matches;
+    if (desktop) {
+      setContextCollapsed((collapsed) => !collapsed);
+      return;
+    }
+    setContextOpen(true);
+  }
+
   function retryConversations() {
     setConversationsLoading(true);
     loadConversations();
@@ -248,6 +264,10 @@ export function InboxScreen() {
 
   const activeDetail =
     detail && selectedId && detail.conversation.id === selectedId ? detail : null;
+  const activeLead =
+    activeDetail && leads
+      ? (leadsForPhone(leads, activeDetail.conversation.phone)[0] ?? null)
+      : null;
 
   const masterItems: InboxConversationItem[] | undefined = conversations?.map(
     (conversation) => ({
@@ -294,9 +314,7 @@ export function InboxScreen() {
 
       {conversations === null ? (
         conversationsError ? null : (
-          <div className="p-4">
-            <InboxLoading label={t("inbox.list.loading")} />
-          </div>
+          <InboxBoardLoading label={t("inbox.list.loading")} />
         )
       ) : (
         <div
@@ -315,12 +333,38 @@ export function InboxScreen() {
             onSelect={(item) => handleSelectConversation(item.id)}
             listTitle={t("inbox.list.title")}
             listCount={conversations.length}
+            listCountLabel={t("inbox.list.openCount", {
+              count: String(conversations.length),
+            })}
+            getRowAccent={(item) =>
+              item.conversation.owner === "handoff_requested"
+                ? "warning"
+                : "none"
+            }
+            onClearListFilter={owner ? () => handleOwnerChange("") : undefined}
+            resourcesCollapsed={contextCollapsed}
+            renderCollapsedResources={() => (
+              <button
+                type="button"
+                onClick={() => setContextCollapsed(false)}
+                aria-label={t("inbox.context.show")}
+                title={t("inbox.context.show")}
+                className="grid size-9 place-items-center rounded-md text-secondary-text outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                <PanelRightOpen aria-hidden="true" className="size-4" />
+              </button>
+            )}
             messages={{
               searchPlaceholder: t("inbox.search.placeholder"),
               searchLabel: t("inbox.search.label"),
               emptyResultsTitle: t("inbox.search.emptyTitle"),
               emptyResultsDescription: t("inbox.search.emptyDescription"),
               clearSearch: t("inbox.search.clear"),
+              emptyListTitle: t("inbox.list.emptyTitle"),
+              emptyListDescription: owner
+                ? t("inbox.list.emptyFiltered")
+                : t("inbox.list.empty"),
+              clearFilters: t("inbox.list.clearFilter"),
               selectItem: t("inbox.empty.selectConversationTitle"),
               selectItemDescription: t("inbox.empty.selectConversation"),
             }}
@@ -334,12 +378,13 @@ export function InboxScreen() {
                 <ConversationThread
                   key={item.id}
                   detail={currentDetail}
+                  lead={activeDetail?.conversation.id === item.id ? activeLead : null}
                   loading={!currentDetail && !detailError}
                   error={detailError}
                   onRetry={() => loadDetail()}
                   onRefresh={refreshThread}
                   onBack={handleBackToList}
-                  onOpenContext={() => setContextOpen(true)}
+                  onOpenContext={handleContextToggle}
                 />
               );
             }}
@@ -347,8 +392,20 @@ export function InboxScreen() {
               <div
                 role="complementary"
                 aria-label={t("inbox.context")}
-                className="grid gap-3"
+                className="grid content-start gap-3"
               >
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-semibold">{t("inbox.context")}</h2>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => setContextCollapsed(true)}
+                  >
+                    {t("inbox.context.hide")}
+                  </Button>
+                </div>
                 {activeDetail ? (
                   <ContextPanel
                     conversation={activeDetail.conversation}

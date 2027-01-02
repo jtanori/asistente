@@ -3,8 +3,10 @@
 import type { MasterDetailItem } from "@/components/master-detail-block";
 import { useTenantTimezone } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
-import { formatDateTime, OWNER_DOT_CLASS, ownerLabel } from "@/lib/format";
+import { OperationalStatusBadge, OwnershipIndicator } from "@/components/ui/status";
+import { formatDateTime, ownerLabel } from "@/lib/format";
 import { INBOX_FILTERS } from "@/lib/inbox";
+import { ownershipKindForOwner } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import type { ConversationListItem, Owner } from "@/lib/types";
 
@@ -53,32 +55,37 @@ export function ConversationRow({ item }: { item: InboxConversationItem }) {
   const { locale, t } = useI18n();
   const tenantTimezone = useTenantTimezone();
   const conversation = item.conversation;
+  const waitingForAttention = conversation.owner === "handoff_requested";
   return (
     <span className="grid min-w-0 gap-1">
       <span className="flex min-w-0 items-center justify-between gap-2">
         <span className="truncate text-sm font-medium">
           {conversation.contactName ?? t("common.noName")}
         </span>
-        <span className="shrink-0 text-[11px] text-muted-foreground">
+        <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
           {formatDateTime(conversation.lastMessageAt, tenantTimezone, locale)}
         </span>
       </span>
       <span className="truncate text-xs text-muted-foreground">
         {conversation.phone}
       </span>
-      <span className="line-clamp-2 text-xs text-muted-foreground">
+      <span className="line-clamp-2 text-xs text-secondary-text">
         {conversation.lastMessage?.body ?? "—"}
       </span>
-      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <span
-          className={
-            OWNER_DOT_CLASS[conversation.owner] ??
-            "size-2 shrink-0 rounded-full bg-muted-foreground"
-          }
-          aria-hidden="true"
-        />
-        {ownerLabel(conversation.owner, t)}
-      </span>
+      {waitingForAttention ? (
+        <span className="mt-0.5 flex items-center">
+          <OperationalStatusBadge tone="warning">
+            {ownerLabel(conversation.owner, t)}
+          </OperationalStatusBadge>
+        </span>
+      ) : (
+        <OwnershipIndicator
+          kind={ownershipKindForOwner(conversation.owner)}
+          className="mt-0.5"
+        >
+          {ownerLabel(conversation.owner, t)}
+        </OwnershipIndicator>
+      )}
     </span>
   );
 }
