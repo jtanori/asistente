@@ -9,6 +9,7 @@ import {
   defaultPlan,
   downloadStitchAsset,
   extractCreatedProjectId,
+  generateScreenV2,
   loadPromptSources,
   loadTailwindConfig,
   nodeIdFromCanvasNode,
@@ -292,6 +293,10 @@ test("legacy config keeps project creation and prompt 0-20 defaults", () => {
   assert.equal(config.suppliedProjectId, "");
   assert.equal(config.projectIdSource, "create-project");
   assert.deepEqual(config.promptNumbers, Array.from({ length: 21 }, (_, index) => index));
+  assert.throws(
+    () => resolveRunConfig({ STITCH_MODE: "generate", STITCH_PROJECT_MODE: "existing" }),
+    /STITCH_PROJECT_MODE=existing requires a Stitch project ID/
+  );
 });
 
 test("retired exploration prompt sets are rejected", () => {
@@ -426,6 +431,48 @@ test("warm-coral-final new-canvas ignores a repository project variable", () => 
   );
 });
 
+test("generateScreenV2 reports the screen ID before file_get can fail", async () => {
+  let listCalls = 0;
+  const calls = [];
+  const v2Client = {
+    callTool: async (name) => {
+      calls.push(name);
+      if (name === "canvas_list") {
+        listCalls += 1;
+        return {
+          nodes: listCalls === 1
+            ? []
+            : [{
+                name: "projects/p/canvasNodes/node_new",
+                sourceType: "SCREEN",
+                sourceUri: "screens/new/New.html",
+              }],
+        };
+      }
+      if (name === "conversation_send_message") return { conversationId: "conv-1" };
+      if (name === "file_get") throw new Error("file_get unavailable");
+      throw new Error(`unexpected tool ${name}`);
+    },
+  };
+  let found = null;
+  await assert.rejects(
+    () =>
+      generateScreenV2({
+        v2Client,
+        projectId: "p",
+        prompt: "Design the screen",
+        apiKey: "test-key",
+        onScreenFound: async (screen) => {
+          found = screen;
+        },
+      }),
+    /file_get unavailable/
+  );
+  assert.equal(found.screenId, "node_new");
+  assert.equal(found.node.sourceUri, "screens/new/New.html");
+  assert.deepEqual(calls, ["canvas_list", "conversation_send_message", "canvas_list", "file_get"]);
+});
+
 test("edit mode requires project ID, node IDs, and edit prompt", () => {
   assert.throws(
     () =>
@@ -464,10 +511,12 @@ test("warm-coral-final config and prompt sources load the frozen 61-prompt batch
     [...sources.keys()].sort((a, b) => a - b),
     Array.from({ length: 61 }, (_, index) => index + 1)
   );
+  const rawHexColor = /#[0-9a-fA-F]{6}\b/;
+  assert.equal(rawHexColor.test("Use `#C84B2C` on the primary CTA"), true);
   for (const [number, source] of sources) {
     assert.match(source.text, new RegExp(`^## PROMPT ${number}\\s+—`));
     assert.equal(source.source, "docs/design/stitch-warm-coral-final/PROMPTS.md");
-    assert.equal(/\b#[0-9a-fA-F]{6}\b/.test(source.text), false);
+    assert.equal(rawHexColor.test(source.text), false);
   }
   const tailwind = await loadTailwindConfig({ promptSet: config.promptSet });
   assert.match(tailwind, /#C84B2C/);

@@ -98,7 +98,7 @@ jobs:
       - name: Require existing Stitch project
         if: ${{ inputs.mode == 'inspect' || inputs.mode == 'edit' || (inputs.prompt_set == 'warm-coral-final' && inputs.project_mode == 'existing') }}
         run: |
-          if [ -z "${STITCH_PROJECT_ID_INPUT:-}" ]; then
+          if [ -z "${STITCH_PROJECT_ID_INPUT:-}" ] && [ -z "${STITCH_PROJECT_ID:-}" ]; then
             echo "::error::An existing Stitch project ID is required for this mode/prompt set. Set inputs.project_id or the STITCH_PROJECT_ID repository variable; project creation is disabled."
             exit 1
           fi
@@ -106,7 +106,7 @@ jobs:
       - name: Validate new-canvas project mode
         if: ${{ inputs.prompt_set == 'warm-coral-final' && inputs.project_mode == 'new-canvas' }}
         run: |
-          if [ -n "${{ inputs.project_id }}" ]; then
+          if [ -n "${STITCH_PROJECT_ID_INPUT:-}" ]; then
             echo "::error::project_mode=new-canvas requires project_id to be blank; the runner creates and records a new Canvas project."
             exit 1
           fi

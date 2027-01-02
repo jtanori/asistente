@@ -26,7 +26,7 @@
 | 5 | 03 Clientes | `node_12919758862578410607` | `screens/03-clientes/Clientes.html` | `b4961176007e` | [03-clientes.png](./screenshots/03-clientes.png) |
 | 6 | 04 Catálogo · Cuadrícula | `node_7913990706720018086` | `screens/04-catalogo/Catalogo.html` | `1b44478af510` | [04-catalogo-cuadricula.png](./screenshots/04-catalogo-cuadricula.png) |
 | 7 | 04b Catálogo · Lista | `node_13654902390000100478` | `screens/04b-catalogo-lista/CatalogoLista.html` | `62966822de19` | [04b-catalogo-lista.png](./screenshots/04b-catalogo-lista.png) |
-| 8 | 05 Conocimiento · Preguntas | `node_9306677677199989815` | `screens/05-conocimiento-preguntas/ConocimientoPreguntas.html` | `cd6970e4ca9a` | [05-conocimiento-preguntas.png](./screenshots/05-conocimiento-preguntas.png) |
+| 8 | 05 Conocimiento · Preguntas | `node_9306677677199989815` | `screens/05-conocimiento-preguntas/ConocimientoPreguntas.html` | `cd6970e4ca9a` (original generation) / `3d2b9c9f0537` (current prompt, two-row filter edit) | [05-conocimiento-preguntas.png](./screenshots/05-conocimiento-preguntas.png) |
 | 9 | 06 Asistente · Personalidad | `node_5575410881048465807` | `screens/06-asistente-personalidad/AsistentePersonalidad.html` | `a615ac96260d` | [06-asistente-personalidad.png](./screenshots/06-asistente-personalidad.png) |
 | 10 | 07 Ayuda · Centro de ayuda | `node_2130517253635727410` | `screens/07-ayuda/Ayuda.html` | `d9ddd819037e` | [07-ayuda-centro.png](./screenshots/07-ayuda-centro.png) |
 | 11 | 07b Ayuda · Artículo | `node_14291353737423766103` | `screens/07b-ayuda-articulo/AyudaArticulo.html` | `431d4efbee20` | [07b-ayuda-articulo.png](./screenshots/07b-ayuda-articulo.png) |

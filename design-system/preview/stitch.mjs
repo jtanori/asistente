@@ -135,6 +135,9 @@ export function resolveRunConfig(env = process.env) {
     if (projectModeInput === "new-canvas") {
       fail("STITCH_PROJECT_MODE=new-canvas is only supported for STITCH_PROMPT_SET=warm-coral-final");
     }
+    if (mode === "generate" && projectModeInput === "existing" && !suppliedProjectId) {
+      fail("STITCH_PROJECT_MODE=existing requires a Stitch project ID");
+    }
     projectMode = "existing";
   }
   if (mode === "inspect" && !suppliedProjectId) {
@@ -893,7 +896,7 @@ async function captureHtmlScreenshot(htmlPath, imagePath, options = {}) {
   }
 }
 
-async function generateScreenV2({ v2Client, projectId, prompt, apiKey }) {
+export async function generateScreenV2({ v2Client, projectId, prompt, apiKey, onScreenFound }) {
   const before = await listCanvasNodesV2(v2Client, projectId);
   const beforeNames = new Set(before.map((node) => node?.name).filter(Boolean));
   const hasDesignMd = before.some((node) => node?.sourceUri === "DESIGN.md");
@@ -924,6 +927,13 @@ async function generateScreenV2({ v2Client, projectId, prompt, apiKey }) {
   const node = newScreens[0];
   const screenId = nodeIdFromCanvasNode(node);
   if (!screenId) fail("Stitch V2 screen node has no canvas node ID");
+  const summary = summarizeV2Response(response, apiKey);
+  const sendErrorMessage = sendError ? redactSensitiveText(sendError.message, apiKey) : null;
+  // Persist the prompt-to-screen mapping before file_get so a read failure
+  // cannot orphan a screen that was already generated.
+  if (onScreenFound) {
+    await onScreenFound({ screenId, node, summary, sendError: sendErrorMessage });
+  }
   const fileResponse = await v2Client.callTool("file_get", {
     projectId,
     paths: [node.sourceUri],
@@ -934,8 +944,8 @@ async function generateScreenV2({ v2Client, projectId, prompt, apiKey }) {
     screenId,
     node,
     html: file.content,
-    summary: summarizeV2Response(response, apiKey),
-    sendError: sendError ? redactSensitiveText(sendError.message, apiKey) : null,
+    summary,
+    sendError: sendErrorMessage,
   };
 }
 
@@ -1209,6 +1219,24 @@ async function runEdit({ apiKey, config }) {
   let v2Client;
   try {
     const { StitchToolClient } = await import("@google/stitch-sdk");
+    if (promptSet.id === "warm-coral-final") {
+      const metadataClient = new StitchToolClient({ apiKey });
+      try {
+        const rawProject = await metadataClient.callTool("get_project", {
+          name: `projects/${suppliedProjectId}`,
+        });
+        artifact.projectTitle = rawProject?.title ?? null;
+        if (rawProject?.title !== promptSet.projectTitle) {
+          fail(
+            `STITCH_PROMPT_SET=${promptSet.id} cannot edit project ` +
+              `"${rawProject?.title ?? "unknown"}"; use project_mode=existing with the recorded project`
+          );
+        }
+        await writeArtifact(artifact);
+      } finally {
+        await metadataClient.close().catch(() => {});
+      }
+    }
     v2Client = new StitchToolClient({ apiKey, baseUrl: resolveV2BaseUrl() });
     const before = await listCanvasNodesV2(v2Client, suppliedProjectId);
     const beforeById = new Map(before.map((node) => [nodeIdFromCanvasNode(node), node]));
@@ -1463,32 +1491,38 @@ async function main() {
     for (const item of plan) {
       const source = promptSources.get(item.prompt);
       if (useCanvasV2) {
+        let entry = null;
         const generated = await generateScreenV2({
           v2Client,
           projectId: projectIdForGeneration,
           prompt: source.text,
           apiKey,
+          onScreenFound: async ({ screenId, node, summary, sendError }) => {
+            const base = `prompt-${String(item.prompt).padStart(2, "0")}-${item.device.toLowerCase()}-${safeFilename(screenId)}`;
+            const htmlPath = path.join(outputRoot, "html", `${base}.html`);
+            const imagePath = path.join(outputRoot, "screenshots", `${base}.png`);
+            entry = {
+              prompt: item.prompt,
+              device: item.device,
+              screenId,
+              canvasNodeName: node?.name ?? null,
+              sourceUri: node?.sourceUri ?? null,
+              promptSource: source.source,
+              promptSha256: source.sha256,
+              html: path.relative(outputRoot, htmlPath),
+              screenshot: path.relative(outputRoot, imagePath),
+              status: "generated",
+            };
+            if (summary) entry.v2Response = summary;
+            if (sendError) entry.v2SendError = sendError;
+            artifact.screens.push(entry);
+            await writeArtifact(artifact);
+          },
         });
+        if (!entry) fail(`prompt ${item.prompt}: V2 generation did not register a screen`);
         const screenId = generated.screenId;
-        const base = `prompt-${String(item.prompt).padStart(2, "0")}-${item.device.toLowerCase()}-${safeFilename(screenId)}`;
-        const htmlPath = path.join(outputRoot, "html", `${base}.html`);
-        const imagePath = path.join(outputRoot, "screenshots", `${base}.png`);
-        const entry = {
-          prompt: item.prompt,
-          device: item.device,
-          screenId,
-          canvasNodeName: generated.node?.name ?? null,
-          sourceUri: generated.node?.sourceUri ?? null,
-          promptSource: source.source,
-          promptSha256: source.sha256,
-          html: path.relative(outputRoot, htmlPath),
-          screenshot: path.relative(outputRoot, imagePath),
-          status: "generated",
-        };
-        if (generated.summary) entry.v2Response = generated.summary;
-        if (generated.sendError) entry.v2SendError = generated.sendError;
-        artifact.screens.push(entry);
-        await writeArtifact(artifact);
+        const htmlPath = path.join(outputRoot, entry.html);
+        const imagePath = path.join(outputRoot, entry.screenshot);
 
         await mkdir(path.dirname(htmlPath), { recursive: true });
         await writeFile(htmlPath, generated.html, "utf8");
