@@ -111,6 +111,16 @@ function leadStatusText(lead: Lead, t: Translator): string {
   return key ? t(key) : lead.status;
 }
 
+function leadSchedule(lead: Lead): { date: string; time: string } {
+  const date =
+    lead.reservation?.date ??
+    (typeof lead.payload.date === "string" ? lead.payload.date : null);
+  const time =
+    lead.reservation?.time ??
+    (typeof lead.payload.time === "string" ? lead.payload.time : null);
+  return { date: date ?? "—", time: time ?? "" };
+}
+
 function LeadBadges({
   lead,
   complete,
@@ -432,19 +442,25 @@ export function LeadsScreen() {
           : []),
       ]
     : [];
-  const canActOnReservation =
-    selectedLead !== null &&
-    selectedIsBooking &&
-    (selectedLead.status === "new" || selectedLead.status === "contacted");
+  const selectedPayloadRows = selectedLead
+    ? formatLeadPayload(selectedLead.payload, t)
+    : [];
+  const selectedReservationLabels = new Set(
+    selectedReservationRows.map((row) => row.label),
+  );
+  const selectedExtraPayloadRows = selectedIsBooking
+    ? selectedPayloadRows.filter((row) => !selectedReservationLabels.has(row.label))
+    : selectedPayloadRows;
+  const canActOnReservation = selectedLead !== null && selectedIsBooking;
 
   return (
     <div
-      className="flex min-h-0 min-w-0 flex-1 flex-col lg:overflow-hidden"
+      className="flex min-w-0 flex-col lg:min-h-0 lg:flex-1 lg:overflow-hidden"
       data-slot="leads-screen"
     >
       <div
         className={cn(
-          "grid min-h-0 min-w-0 flex-1 grid-cols-1",
+          "grid min-w-0 grid-cols-1 lg:min-h-0 lg:flex-1",
           viewMode === "list"
             ? "lg:grid-cols-[28rem_minmax(0,1fr)]"
             : "lg:grid-cols-[minmax(0,1fr)_22rem]",
@@ -452,7 +468,7 @@ export function LeadsScreen() {
       >
         <section
           aria-label={t("clients.aria")}
-          className="flex min-h-0 min-w-0 flex-col border-border-strong bg-inset max-lg:border-b lg:border-r"
+          className="flex min-w-0 flex-col border-border-strong bg-inset max-lg:border-b lg:min-h-0 lg:border-r"
           data-slot="leads-list-panel"
         >
           <header className="flex shrink-0 flex-col gap-3 border-b border-border p-4">
@@ -608,7 +624,7 @@ export function LeadsScreen() {
 
           {viewMode === "board" && displayLeads && filteredLeads && filteredLeads.length > 0 ? (
             <div
-              className="flex min-h-0 flex-1 gap-2 overflow-x-auto p-3"
+              className="flex gap-2 overflow-x-auto p-3 lg:min-h-0 lg:flex-1"
               role="tabpanel"
               aria-label={t("clients.view.board")}
               data-slot="leads-board"
@@ -617,14 +633,14 @@ export function LeadsScreen() {
                 const column = filteredLeads.filter((lead) => lead.status === option.value);
                 return (
                   <section
-                    className="flex min-h-0 min-w-[9.5rem] flex-1 flex-col rounded-lg border border-border bg-card"
+                    className="flex min-w-[9.5rem] flex-1 flex-col rounded-lg border border-border bg-card lg:min-h-0"
                     key={option.value}
                     aria-label={t(option.labelKey)}
                   >
                     <h2 className="shrink-0 border-b border-border px-3 py-2 text-sm font-semibold">
                       {t(option.labelKey)} · {formatNumber(column.length, locale)}
                     </h2>
-                    <div className="grid min-h-0 flex-1 content-start gap-2 overflow-y-auto p-2">
+                    <div className="grid content-start gap-2 overflow-y-auto p-2 lg:min-h-0 lg:flex-1">
                       {column.map((lead) => {
                         const complete = isComplete(lead);
                         const request = requestStateFor(lead, t);
@@ -649,11 +665,17 @@ export function LeadsScreen() {
                             <span className="text-xs text-muted-foreground">
                               {lead.phone}
                             </span>
-                            <span className="text-xs text-secondary-text">
-                              {formatDateTime(lead.createdAt, tenantTimezone, locale)} ·{" "}
+                            <span className="text-xs tabular-nums text-secondary-text">
+                              {(() => {
+                                const schedule = leadSchedule(lead);
+                                return `${schedule.date}${schedule.time ? ` ${schedule.time}` : ""}`;
+                              })()}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
                               {typeof lead.payload.intent === "string"
                                 ? intentLabel(lead.payload.intent, t)
-                                : t("clients.defaultIntent")}
+                                : t("clients.defaultIntent")}{" "}
+                              · {formatDateTime(lead.createdAt, tenantTimezone, locale)}
                             </span>
                             <LeadBadges
                               lead={lead}
@@ -674,7 +696,7 @@ export function LeadsScreen() {
 
           {viewMode === "list" && displayLeads && filteredLeads && filteredLeads.length > 0 ? (
             <div
-              className="min-h-0 flex-1 overflow-y-auto p-3"
+              className="overflow-y-auto p-3 lg:min-h-0 lg:flex-1"
               role="tabpanel"
               aria-label={t("clients.view.list")}
               data-slot="leads-list"
@@ -880,7 +902,7 @@ export function LeadsScreen() {
 
           {!(displayLeads && filteredLeads && filteredLeads.length > 0) ? (
             <div
-              className="min-h-0 flex-1 overflow-y-auto p-3"
+              className="overflow-y-auto p-3 lg:min-h-0 lg:flex-1"
               data-slot="leads-list-states"
             >
               {loading && !leads ? <LeadsListLoading /> : null}
@@ -913,7 +935,7 @@ export function LeadsScreen() {
         </section>
 
         <aside
-          className="flex min-h-0 min-w-0 flex-col bg-card lg:overflow-y-auto"
+          className="flex min-w-0 flex-col bg-card lg:min-h-0 lg:overflow-y-auto"
           aria-label={t("clients.detailAria")}
           data-slot="leads-detail-panel"
         >
@@ -1017,8 +1039,19 @@ export function LeadsScreen() {
                     </p>
                     {selectedReservationRows.length > 0 ? (
                       <dl className="grid gap-2 text-sm sm:grid-cols-2">
-                        {selectedReservationRows.map((field) => (
-                          <div key={field.label} className="min-w-0">
+                        {selectedReservationRows.map((field, index) => (
+                          <div key={`${field.label}-${index}`} className="min-w-0">
+                            <dt className="text-xs text-muted-foreground">
+                              {field.label}
+                            </dt>
+                            <dd className="break-words">{field.value}</dd>
+                          </div>
+                        ))}
+                        {selectedExtraPayloadRows.map((field, index) => (
+                          <div
+                            key={`extra-${field.label}-${index}`}
+                            className="min-w-0"
+                          >
                             <dt className="text-xs text-muted-foreground">
                               {field.label}
                             </dt>

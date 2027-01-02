@@ -780,8 +780,8 @@ test("leads shows full-height master-detail, real reservation actions and badges
 
   await expect(page.getByRole("heading", { name: "Clientes" })).toBeVisible();
   await expect(page.getByText("1 cliente")).toBeVisible();
-  await expect(page.getByText("Completa")).toBeVisible();
-  await expect(page.getByText("Por confirmar")).toBeVisible();
+  await expect(page.getByText("Completa", { exact: true })).toBeVisible();
+  await expect(page.getByText("Por confirmar", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Ver cliente Ana López" }).click();
   const detail = page.getByRole("complementary", { name: "Detalle del cliente" });
@@ -854,9 +854,9 @@ test("leads board cards show states and open the selected detail", async ({
   await mockApi(page, state);
   await page.goto("/leads");
 
-  await expect(page.getByText("Incompleta")).toBeVisible();
-  await expect(page.getByText("Faltan datos")).toBeVisible();
-  await expect(page.getByText("En seguimiento")).toBeVisible();
+  await expect(page.getByText("Incompleta", { exact: true })).toBeVisible();
+  await expect(page.getByText("Faltan datos", { exact: true })).toBeVisible();
+  await expect(page.getByText("En seguimiento", { exact: true })).toBeVisible();
 
   await page.getByRole("tab", { name: "Tablero" }).click();
   const board = page.getByRole("tabpanel", { name: "Tablero" });
