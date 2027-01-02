@@ -208,7 +208,13 @@ test("contextual help tips support keyboard, focus, Escape and real links", asyn
   await expect(personalityTrigger).toHaveAttribute("aria-expanded", "false");
   await expect(personalityTrigger).toBeFocused();
 
-  await page.getByRole("tab", { name: "Atención humana" }).click();
+  await page
+    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("link", { name: "Atención humana" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Atención humana" }),
+  ).toBeVisible();
   const handoffTrigger = page.getByRole("button", {
     name: "Ayuda sobre atención humana",
   });

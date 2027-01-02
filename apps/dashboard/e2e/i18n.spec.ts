@@ -281,11 +281,13 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
     .getByRole("link", { name: "Personality" })
     .click();
   await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=personalidad`);
-  await expect(page.getByRole("heading", { name: "Assistant" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Personality" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await expect(page.getByRole("heading", { name: "Personality" })).toBeVisible();
+  await expect(page.getByRole("tablist")).toHaveCount(0);
+  await expect(
+    page
+      .getByRole("navigation", { name: "Sections" })
+      .getByRole("link", { name: "Personality" }),
+  ).toHaveAttribute("aria-current", "page");
   await expect(page.getByLabel("Tone")).toBeVisible();
   await page.goto("/knowledge");
   await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
@@ -319,7 +321,7 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
     .getByRole("link", { name: "Personality" })
     .click();
   await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=personalidad`);
-  await expect(page.getByRole("heading", { name: "Assistant" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Personality" })).toBeVisible();
   await page.getByRole("button", { name: "Test assistant" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Test assistant" })).toBeVisible();

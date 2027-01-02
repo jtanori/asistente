@@ -525,56 +525,51 @@ test.beforeEach(async ({ page }) => {
   ]);
 });
 
-test("assistant route exposes target tabs and defaults unknown tabs to personality", async ({
+test("assistant route exposes sidebar-driven sections and active headings", async ({
   page,
 }) => {
   const state = initialState();
   await mockApi(page, state);
   await page.goto("/assistant");
 
-  await expect(page.getByRole("heading", { name: "Asistente" })).toBeVisible();
-  const tabs = page.getByRole("tablist", { name: "Secciones de Asistente" });
-  await expect(tabs.getByRole("tab", { name: "Personalidad" })).toHaveAttribute(
-    "aria-selected",
-    "true",
+  const nav = page.getByRole("navigation", { name: "Secciones" });
+  await expect(page.getByRole("heading", { name: "Personalidad" })).toBeVisible();
+  await expect(page.getByRole("tablist")).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Personalidad" })).toHaveAttribute(
+    "aria-current",
+    "page",
   );
-  await expect(tabs.getByRole("tab", { name: "Reservas" })).toBeVisible();
-  await expect(tabs.getByRole("tab", { name: "Atención humana" })).toBeVisible();
-  await expect(tabs.getByRole("tab", { name: "Si no sabe" })).toBeVisible();
   await expect(page.getByLabel("Tono")).toBeVisible();
   await expect(page.getByLabel("El asistente responde mensajes")).toBeVisible();
   await expect(page.getByLabel("Respuestas automáticas activadas")).toBeVisible();
   await expect(
-    page.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: "Catálogo" }),
+    nav.getByRole("link", { name: "Catálogo" }),
   ).toHaveAttribute("href", "/catalog");
 
-  await tabs.getByRole("tab", { name: "Reservas" }).click();
+  await nav.getByRole("link", { name: "Reservas" }).click();
   await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=reservas`);
-  await expect(tabs.getByRole("tab", { name: "Reservas" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await expect(page.getByRole("heading", { name: "Reservas" })).toBeVisible();
   await expect(page.getByLabel("Nombre", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Servicio", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Fecha", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Hora", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Personas", { exact: true })).toBeVisible();
 
-  await tabs.getByRole("tab", { name: "Atención humana" }).click();
+  await nav.getByRole("link", { name: "Atención humana" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Atención humana" }),
+  ).toBeVisible();
   await expect(page.getByLabel("Activar traspaso a una persona")).toBeVisible();
   await expect(page.getByLabel("Solo en horario laboral")).toBeVisible();
   await expect(page.getByText("Reglas de seguridad bloqueadas")).toBeVisible();
   await expect(page.getByText("Alergias y temas médicos")).toBeVisible();
 
-  await tabs.getByRole("tab", { name: "Si no sabe" }).click();
+  await nav.getByRole("link", { name: "Si no sabe" }).click();
+  await expect(page.getByRole("heading", { name: "Si no sabe" })).toBeVisible();
   await expect(page.getByLabel("Si no sabe responder")).toHaveText("Rechazo cortés");
 
   await page.goto("/assistant?tab=inventada");
-  await expect(
-    page
-      .getByRole("tablist", { name: "Secciones de Asistente" })
-      .getByRole("tab", { name: "Personalidad" }),
-  ).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: "Personalidad" })).toBeVisible();
   await expect(page.getByLabel("Tono")).toBeVisible();
 });
 
@@ -1081,7 +1076,7 @@ test("knowledge form confirms before discarding unsaved changes on navigation", 
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Descartar y salir" }).click();
   await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=personalidad`);
-  await expect(page.getByRole("heading", { name: "Asistente" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Personalidad" })).toBeVisible();
 });
 
 test("browser back guard preserves knowledge form on cancel and supports explicit discard", async ({
@@ -1208,7 +1203,10 @@ test("browser back and forward navigate normally without unsaved changes", async
   await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=personalidad`);
   await expect(page.getByLabel("Tono")).toBeVisible();
 
-  await page.getByRole("tab", { name: "Reservas" }).click();
+  await page
+    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("link", { name: "Reservas" })
+    .click();
   await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=reservas`);
   await expect(page.getByLabel("Nombre", { exact: true })).toBeVisible();
 
@@ -1246,9 +1244,15 @@ test("assistant configuration saves draft, publishes and maps validation errors"
   await expect(
     page.getByText("Campos del paquete de restaurante"),
   ).toHaveCount(0);
-  await page.getByRole("tab", { name: "Reservas" }).click();
+  await page
+    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("link", { name: "Reservas" })
+    .click();
   await expect(page.getByLabel("Hora", { exact: true })).toBeVisible();
-  await page.getByRole("tab", { name: "Personalidad" }).click();
+  await page
+    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("link", { name: "Personalidad" })
+    .click();
 
   await selectRadixOption(page, "Tono", "Formal");
   await page.getByLabel("Ofrecer traspaso a una persona").check();
@@ -1319,9 +1323,6 @@ test("enabling handoff auto-enables the module, warns, disables publish, and sav
     warning.getByRole("link", { name: "Ir a Configuración" }),
   ).toHaveAttribute("href", "/settings#integraciones");
   await expect(page.getByRole("button", { name: "Publicar" })).toBeDisabled();
-  await page.getByRole("tab", { name: "Personalidad" }).click();
-  await expect(page.getByLabel("Ofrecer traspaso a una persona")).toBeChecked();
-  await page.getByRole("tab", { name: "Atención humana" }).click();
 
   await page.getByRole("button", { name: "Guardar borrador" }).click();
   await expect.poll(() => state.lastDraftPut).toBeTruthy();
@@ -1329,6 +1330,13 @@ test("enabling handoff auto-enables the module, warns, disables publish, and sav
   expect(draftBody.config.handoff).toMatchObject({ enabled: true });
   expect(draftBody.config.modules).toMatchObject({ humanHandoff: true });
   await expect(page.getByRole("status")).toContainText("Borrador guardado");
+
+  await page
+    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("link", { name: "Personalidad" })
+    .click();
+  await expect(page.getByRole("heading", { name: "Personalidad" })).toBeVisible();
+  await expect(page.getByLabel("Ofrecer traspaso a una persona")).toBeChecked();
 });
 
 test("selecting human handoff fallback enables handoff prerequisites", async ({
@@ -1344,9 +1352,19 @@ test("selecting human handoff fallback enables handoff prerequisites", async ({
       .getByRole("alert")
       .filter({ hasText: "El traspaso está activo, pero falta la URL del webhook" }),
   ).toBeVisible();
-  await page.getByRole("tab", { name: "Personalidad" }).click();
+  await page
+    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("link", { name: "Personalidad" })
+    .click();
+  const saveDialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
+  await expect(saveDialog).toBeVisible();
+  await saveDialog.getByRole("button", { name: "Guardar borrador y salir" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=personalidad`);
   await expect(page.getByLabel("Ofrecer traspaso a una persona")).toBeChecked();
-  await page.getByRole("tab", { name: "Atención humana" }).click();
+  await page
+    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("link", { name: "Atención humana" })
+    .click();
   await expect(page.getByLabel("Activar traspaso a una persona")).toBeChecked();
 });
 
@@ -1444,6 +1462,7 @@ test("#201 handoff enablement guides requirements in place and publishes", async
     enabled: true,
     notifyWebhookUrl: "https://hooks.example.com/handoff",
   });
+  expect(publishBody.config.modules).toMatchObject({ humanHandoff: true });
   await expect(page.getByRole("status")).toContainText("Configuración publicada");
 });
 
@@ -1463,18 +1482,26 @@ test("#201 human_handoff fallback auto-resolves prerequisites and publishes", as
       .filter({ hasText: "El traspaso está activo, pero falta la URL del webhook" }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Publicar" })).toBeDisabled();
-  await page.getByRole("tab", { name: "Personalidad" }).click();
-  await expect(page.getByLabel("Ofrecer traspaso a una persona")).toBeChecked();
-  await page.getByRole("tab", { name: "Atención humana" }).click();
+
+  // Navigate with the guarded sidebar, saving the draft so prerequisites stay.
+  await page
+    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("link", { name: "Atención humana" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Guardar borrador y salir" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=atencion-humana`);
   await expect(page.getByLabel("Activar traspaso a una persona")).toBeChecked();
+  await expect(
+    page.getByRole("button", { name: "Publicar" }),
+  ).toBeDisabled();
 
   // Complete the webhook in Settings and publish from Assistant.
   await page
     .getByRole("link", { name: "Configurar en Integraciones" })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole("button", { name: "Guardar borrador y salir" }).click();
+  await expect(page).toHaveURL(/\/settings#integraciones$/);
   await page.getByLabel("URL del webhook de traspaso").fill(
     "https://hooks.example.com/handoff",
   );
@@ -1493,6 +1520,7 @@ test("#201 human_handoff fallback auto-resolves prerequisites and publishes", as
     enabled: true,
     notifyWebhookUrl: "https://hooks.example.com/handoff",
   });
+  expect(publishBody.config.modules).toMatchObject({ humanHandoff: true });
   await expect(page.getByRole("status")).toContainText("Configuración publicada");
 });
 
@@ -1502,16 +1530,19 @@ test("assistant tabs are usable on mobile without horizontal overflow", async ({
   await mockApi(page, state);
   await page.goto("/assistant");
 
-  await expect(page.getByRole("heading", { name: "Asistente" })).toBeVisible();
-  const tabs = page.getByRole("tablist", { name: "Secciones de Asistente" });
-  await expect(tabs.getByRole("tab", { name: "Personalidad" })).toBeVisible();
-  await tabs.getByRole("tab", { name: "Reservas" }).click();
+  await expect(page.getByRole("heading", { name: "Personalidad" })).toBeVisible();
+  await page.getByRole("button", { name: "Alternar navegación" }).click();
+  const drawer = page.locator('[data-slot="sidebar-offcanvas"]');
+  await drawer.getByRole("link", { name: "Reservas" }).click();
+  await page.keyboard.press("Escape");
   await expect(page.getByLabel("Nombre", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Probar asistente" }).click();
   await expect(page.getByLabel("Pregunta de prueba")).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await tabs.getByRole("tab", { name: "Atención humana" }).click();
+  await page.getByRole("button", { name: "Alternar navegación" }).click();
+  await drawer.getByRole("link", { name: "Atención humana" }).click();
+  await page.keyboard.press("Escape");
   await expect(
     page.locator('[data-slot="locked-safety-rules"]'),
   ).toBeVisible();
@@ -1540,11 +1571,7 @@ test("assistant reservations tab uses agency pack vocabulary without party-size 
   await mockApi(page, state);
   await page.goto("/assistant?tab=reservas");
 
-  const tabs = page.getByRole("tablist", { name: "Secciones de Asistente" });
-  await expect(tabs.getByRole("tab", { name: "Prospectos" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await expect(page.getByRole("heading", { name: "Prospectos" })).toBeVisible();
   await expect(page.getByLabel("Servicio", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Personas", { exact: true })).not.toBeChecked();
 });
@@ -1568,11 +1595,7 @@ test("vacation rental lead fields show pack-aware guidance and save contract", a
   await mockApi(page, state);
   await page.goto("/assistant?tab=reservas");
 
-  const tabs = page.getByRole("tablist", { name: "Secciones de Asistente" });
-  await expect(tabs.getByRole("tab", { name: "Solicitudes" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await expect(page.getByRole("heading", { name: "Solicitudes" })).toBeVisible();
   await expect(
     page.getByText(
       "Marca los datos que el asistente pedirá cuando falten al registrar Solicitud.",
@@ -1629,11 +1652,7 @@ test("tours lead fields render English guidance without mobile overflow", async 
   await mockApi(page, state);
   await page.goto("/assistant?tab=reservas");
 
-  const tablist = page.getByRole("tablist", { name: "Assistant sections" });
-  await expect(tablist.getByRole("tab", { name: "Requests" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await expect(page.getByRole("heading", { name: "Requests" })).toBeVisible();
   await expect(
     page.getByText("Recommended by the pack: Name, Tour, Date, Guests"),
   ).toBeVisible();
