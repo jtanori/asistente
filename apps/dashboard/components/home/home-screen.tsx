@@ -474,12 +474,12 @@ export function HomeScreen() {
                     {t("home.metrics.failedMessages.definition")}
                   </span>
                 </div>
-                <span className="px-2 pt-1 text-xs text-muted-foreground">
+                <p className="px-2 pt-1 text-xs text-muted-foreground">
                   <span>{t("summary.lastEvent")}</span>{" "}
                   {data.lastEventAt
                     ? formatDateTime(data.lastEventAt, tenantTimezone, locale)
                     : t("summary.noEvents")}
-                </span>
+                </p>
               </section>
             </div>
           )}
