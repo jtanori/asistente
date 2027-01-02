@@ -253,7 +253,7 @@ test("home renders real summary, health, onboarding resume and canonical links",
 
   const healthCard = page.locator('[data-slot="home-health-card"]');
   await expect(
-    healthCard.getByRole("heading", { name: "Salud de conexión" }),
+    healthCard.getByRole("heading", { name: "Estado del asistente" }),
   ).toBeVisible();
   await expect(healthCard.getByText("Operativo", { exact: true })).toBeVisible();
   await expect(healthCard.getByText("Configurado y activo")).toBeVisible();
@@ -271,7 +271,7 @@ test("home renders real summary, health, onboarding resume and canonical links",
   await expect(page.getByRole("heading", { name: "Próximamente" })).toHaveCount(0);
   await expect(page.getByText("Métricas del restaurante")).toHaveCount(0);
   const nextSteps = page.locator('[data-slot="home-next-steps"]');
-  await expect(nextSteps.getByRole("heading", { name: "Siguientes pasos" })).toBeVisible();
+  await expect(nextSteps.getByRole("heading", { name: "Requiere tu atención" })).toBeVisible();
   await expect(
     nextSteps.getByRole("link", { name: /Atiende conversaciones que esperan a una persona/ }),
   ).toHaveAttribute("href", "/inbox?owner=handoff_requested");
@@ -413,7 +413,7 @@ test("home onboarding card shows completed review state", async ({ page }) => {
   await page.goto("/");
 
   await expect(page.getByText("Puesta en marcha completada")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Revisar" })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Revisar", exact: true })).toHaveAttribute(
     "href",
     "/onboarding",
   );

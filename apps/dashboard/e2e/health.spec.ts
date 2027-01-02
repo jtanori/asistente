@@ -162,12 +162,11 @@ test("shows operational indicator and health summary card", async ({ page }) => 
 
   await page.goto("/");
   const card = page.locator("#salud");
-  await expect(card.getByRole("heading", { name: "Salud de conexión" })).toBeVisible();
+  await expect(card.getByRole("heading", { name: "Estado del asistente" })).toBeVisible();
   await expect(card.getByText("Operativo", { exact: true })).toBeVisible();
   await expect(card.getByText("Configurado y activo")).toBeVisible();
-  await expect(card.getByText("En línea")).toBeVisible();
   await expect(card.getByText("Sin mensajes recientes")).toBeVisible();
-  await expect(card.getByText("Sin fallos registrados")).toBeVisible();
+  await expect(card.getByText("Sin fallos recientes")).toBeVisible();
   await expect(page.locator('[data-slot="home-health-alert"]')).toHaveCount(0);
   const awaiting = card.getByRole("link", { name: "0 esperando atención" });
   await expect(awaiting).toHaveAttribute("href", "/inbox?owner=handoff_requested");

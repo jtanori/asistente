@@ -39,6 +39,16 @@ body:
       label: Evidencia
       description: "Archivo y línea, logs, captura o query que respalda el diagnóstico. Sin evidencia no hay bug."
       placeholder: "Ej.: apps/dashboard/app/(app)/conversations/[id]/page.tsx — la clase message-staff se usa para sender=assistant."
+  - type: textarea
+    id: risks
+    attributes:
+      label: "Risks / edge cases (optional)"
+      description: Riesgos conocidos, datos/contratos, estados alternos, accesibilidad y pruebas afectadas.
+  - type: textarea
+    id: plan_review
+    attributes:
+      label: "Plan review (optional)"
+      description: Plan de desarrollo y revisión adversarial (rondas/disposiciones) antes de implementar.
   - type: dropdown
     id: area
     attributes:
