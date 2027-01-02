@@ -1335,5 +1335,8 @@
   "clients.conversation.lastMessage": "Último mensaje",
   "knowledge.pair.editorTitle": "Editar par ES/EN",
   "knowledge.pair.newTitle": "Nuevo par ES/EN",
-  "knowledge.gaps.info": "Las preguntas se agrupan por idioma. Si descartas una, puede volver a aparecer cuando un cliente haga una pregunta similar."
+  "knowledge.gaps.info": "Las preguntas se agrupan por idioma. Si descartas una, puede volver a aparecer cuando un cliente haga una pregunta similar.",
+  "assistant.description.personality": "Define cómo se comunica tu asistente con los clientes.",
+  "assistant.description.reservations": "Elige qué datos pide el asistente al registrar una solicitud.",
+  "assistant.description.handoff": "Configura cuándo y cómo pasar conversaciones a una persona."
 }

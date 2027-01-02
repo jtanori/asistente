@@ -20,12 +20,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { SelectField } from "@/components/ui/select-field";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs";
 import { HelpTip } from "@/components/help/help-tip";
 import { LockedSafetyRules } from "./locked-safety-rules";
 import { useTenantConfigDraft } from "@/components/settings/use-tenant-config";
@@ -41,7 +35,7 @@ import {
   type LeadField,
   type TenantConfig,
 } from "@/lib/config-model";
-import { ASSISTANT_TABS, type AssistantTab } from "@/lib/assistant-tabs";
+import type { AssistantTab } from "@/lib/assistant-tabs";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import {
   HEALTH_STATUS_LABEL_KEYS,
@@ -87,13 +81,7 @@ const SUPPORTED_MODULE_OPTIONS: Array<{
 
 
 
-export function AssistantConfig({
-  activeTab,
-  onTabChange,
-}: {
-  activeTab: AssistantTab;
-  onTabChange: (tab: AssistantTab) => void;
-}) {
+export function AssistantConfig({ activeTab }: { activeTab: AssistantTab }) {
   const { locale, t } = useI18n();
   const {
     health,
@@ -194,30 +182,9 @@ export function AssistantConfig({
         formatIssue={(issue) => issueLabel(issue, t)}
       />
 
-      <Tabs
-        value={activeTab}
-        className="min-w-0"
-        onValueChange={(value) => onTabChange(value as AssistantTab)}
-      >
-        <TabsList
-          variant="underline"
-          className="w-full max-w-full overflow-x-auto"
-          aria-label={t("assistant.tabs.label")}
-        >
-          {ASSISTANT_TABS.map((tab) => (
-            <TabsTrigger key={tab.id} value={tab.id}>
-              {tab.id === "reservas" &&
-              config.business.verticalId !== "generic" &&
-              config.business.verticalId !== "restaurant"
-                ? getVerticalPack(config.business.verticalId).vocabulary.leads[
-                    locale
-                  ]
-                : t(tab.labelKey)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+      <div className="min-w-0">
 
-        <TabsContent value="personalidad">
+        {activeTab === "personalidad" ? (
           <Card className="min-w-0">
             <CardContent className="grid min-w-0 gap-4 pt-6">
           <HelpTip
@@ -339,9 +306,9 @@ export function AssistantConfig({
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
+        ) : null}
 
-        <TabsContent value="reservas">
+        {activeTab === "reservas" ? (
           <Card className="min-w-0">
             <CardContent className="grid min-w-0 gap-4 pt-6">
           <HelpTip
@@ -416,9 +383,9 @@ export function AssistantConfig({
               ) : null}
             </CardContent>
           </Card>
-        </TabsContent>
+        ) : null}
 
-        <TabsContent value="atencion-humana">
+        {activeTab === "atencion-humana" ? (
           <Card className="min-w-0">
             <CardContent className="grid min-w-0 gap-4 pt-6">
           <HelpTip
@@ -748,9 +715,9 @@ export function AssistantConfig({
               <LockedSafetyRules />
             </CardContent>
           </Card>
-        </TabsContent>
+        ) : null}
 
-        <TabsContent value="si-no-sabe">
+        {activeTab === "si-no-sabe" ? (
           <Card className="min-w-0">
             <CardContent className="grid min-w-0 gap-4 pt-6">
           <HelpTip
@@ -781,8 +748,8 @@ export function AssistantConfig({
               </FormField>
             </CardContent>
           </Card>
-        </TabsContent>
-      </Tabs>
+        ) : null}
+      </div>
 
       {isHandoffWebhookMissing(config) ? (
         <Alert variant="warning">

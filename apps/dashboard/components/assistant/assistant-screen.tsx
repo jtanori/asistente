@@ -5,21 +5,36 @@ import { useUnsavedChanges } from "@/components/unsaved-changes-provider";
 import { useI18n } from "@/components/i18n-provider";
 import { PageLayout } from "@/components/acme/page";
 import { Button } from "@/components/ui/button";
-import { parseAssistantTab, type AssistantTab } from "@/lib/assistant-tabs";
+import { ASSISTANT_TABS, parseAssistantTab } from "@/lib/assistant-tabs";
 import { AssistantConfig } from "./assistant-config";
 import { PreviewSheet } from "./preview-sheet";
+import { usePreviewSettings } from "./use-preview-settings";
 
 export function AssistantScreen() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { confirmDiscard } = useUnsavedChanges();
+  const { pack } = usePreviewSettings();
   const activeTab = parseAssistantTab(searchParams.get("tab"));
   const previewOpen = searchParams.get("preview") === "1";
-
-  function changeTab(next: AssistantTab) {
-    router.push(`/assistant?tab=${next}`, { scroll: false });
-  }
+  const activeTabMeta =
+    ASSISTANT_TABS.find((tab) => tab.id === activeTab) ?? ASSISTANT_TABS[0]!;
+  const activeTabTitle =
+    activeTab === "reservas" &&
+    pack &&
+    pack.id !== "generic" &&
+    pack.id !== "restaurant"
+      ? pack.vocabulary.leads[locale]
+      : t(activeTabMeta.labelKey);
+  const activeTabDescription =
+    activeTab === "personalidad"
+      ? t("assistant.description.personality")
+      : activeTab === "reservas"
+        ? t("assistant.description.reservations")
+        : activeTab === "atencion-humana"
+          ? t("assistant.description.handoff")
+          : t("assistant.fallbackHelp");
 
   function changePreview(open: boolean) {
     const params = new URLSearchParams(searchParams.toString());
@@ -31,8 +46,8 @@ export function AssistantScreen() {
 
   return (
     <PageLayout
-      title={t("assistant.title")}
-      description={t("assistant.subtitle")}
+      title={activeTabTitle}
+      description={activeTabDescription}
       actions={
         <PreviewSheet
           open={previewOpen}
@@ -56,7 +71,7 @@ export function AssistantScreen() {
         />
       }
     >
-      <AssistantConfig activeTab={activeTab} onTabChange={changeTab} />
+      <AssistantConfig activeTab={activeTab} />
     </PageLayout>
   );
 }

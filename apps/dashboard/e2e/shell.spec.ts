@@ -435,7 +435,7 @@ test("mobile shell exposes bottom navigation and accessible off-canvas drawer", 
   await mockApi(page);
   await page.goto("/assistant");
 
-  await expect(page.getByRole("heading", { name: "Asistente" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Personalidad" })).toBeVisible();
   const bottomNav = page.getByRole("navigation", { name: "Navegación principal" });
   await expect(bottomNav).toBeVisible();
   for (const [name, href] of [
