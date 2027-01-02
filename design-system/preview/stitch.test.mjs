@@ -550,3 +550,25 @@ test("warm-coral-merged config and prompt sources load prompts 1-3", async () =>
   assert.match(tailwind, /#E9DED3/);
   assert.match(tailwind, /#6B6158/);
 });
+
+test("warm-coral-final config and prompt sources load the frozen 12-screen batch", async () => {
+  const config = resolveRunConfig({
+    STITCH_MODE: "generate",
+    STITCH_PROMPT_SET: "warm-coral-final",
+    STITCH_PROJECT_MODE: "new-canvas",
+    STITCH_PROJECT_ID: "ignored-repository-variable",
+  });
+  assert.equal(config.createCanvasProject, true);
+  assert.equal(config.promptSet.projectTitle, "Wasistant — Warm Coral Hospitality (Frozen) — 2027-01-01");
+  assert.deepEqual(config.promptNumbers, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  const sources = await loadPromptSources("warm-coral-final");
+  assert.deepEqual([...sources.keys()].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  for (const [number, source] of sources) {
+    assert.match(source.text, new RegExp(`^## PROMPT ${number}\\s+—`));
+    assert.equal(source.source, "docs/design/stitch-warm-coral-final/PROMPTS.md");
+    assert.equal(/\b#[0-9a-fA-F]{6}\b/.test(source.text), false);
+  }
+  const tailwind = await loadTailwindConfig({ promptSet: config.promptSet });
+  assert.match(tailwind, /#C84B2C/);
+  assert.match(tailwind, /nav-charcoal/);
+});

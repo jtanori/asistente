@@ -15,7 +15,7 @@ on:
           - inspect
           - edit
       prompt_set:
-        description: "legacy uses DESIGN.md/STITCH-PROMPTS.md; dashboard-redesign uses v1 docs; dashboard-redesign-v2 uses v2 docs; visual-direction uses direction 01/02/03; warm-coral-merged uses the merged candidate validation batch"
+        description: "legacy uses DESIGN.md/STITCH-PROMPTS.md; dashboard-redesign uses v1 docs; dashboard-redesign-v2 uses v2 docs; visual-direction uses direction 01/02/03; warm-coral-merged uses merged validation; warm-coral-final uses the frozen Warm Coral batch"
         required: true
         default: "legacy"
         type: choice
@@ -25,6 +25,7 @@ on:
           - dashboard-redesign-v2
           - visual-direction
           - warm-coral-merged
+          - warm-coral-final
       direction:
         description: "Visual direction for prompt_set=visual-direction: 01 Warm Coral, 02 Terracotta Hospitality, or 03 Charcoal & Coral"
         required: false
@@ -35,16 +36,16 @@ on:
           - "02"
           - "03"
       project_mode:
-        description: "Project handling: auto (prompt-set default), existing (requires project_id), or new-canvas (dashboard-redesign-v2 / visual-direction / warm-coral-merged; creates and seeds a new Canvas project)"
+        description: "Project handling: auto (prompt-set default), existing (requires project_id), or new-canvas (dashboard-redesign-v2 / visual-direction / warm-coral-merged / warm-coral-final; creates and seeds a new Canvas project)"
         required: false
         default: "auto"
         type: string
       project_id:
-        description: "Existing Stitch project ID. Required for inspect, edit, dashboard-redesign and v2/visual-direction/warm-coral-merged existing; legacy blank creates a legacy project"
+        description: "Existing Stitch project ID. Required for inspect, edit, dashboard-redesign and v2/visual-direction/warm-coral-merged/warm-coral-final existing; legacy blank creates a legacy project"
         required: false
         type: string
       prompts:
-        description: "Prompt numbers or ranges. Blank uses the prompt-set default (legacy 0-20, dashboard-redesign 1-8, dashboard-redesign-v2 1-12, visual-direction 1-2, warm-coral-merged 1-3)"
+        description: "Prompt numbers or ranges. Blank uses the prompt-set default (legacy 0-20, dashboard-redesign 1-8, dashboard-redesign-v2 1-12, visual-direction 1-2, warm-coral-merged 1-3, warm-coral-final 1-12)"
         required: false
         default: ""
         type: string
@@ -109,7 +110,7 @@ jobs:
 
       # Inspect, edit and v1 dashboard-redesign must never create a new Stitch project.
       - name: Require existing Stitch project
-        if: ${{ inputs.mode == 'inspect' || inputs.mode == 'edit' || inputs.prompt_set == 'dashboard-redesign' || ((inputs.prompt_set == 'dashboard-redesign-v2' || inputs.prompt_set == 'visual-direction' || inputs.prompt_set == 'warm-coral-merged') && inputs.project_mode == 'existing') }}
+        if: ${{ inputs.mode == 'inspect' || inputs.mode == 'edit' || inputs.prompt_set == 'dashboard-redesign' || ((inputs.prompt_set == 'dashboard-redesign-v2' || inputs.prompt_set == 'visual-direction' || inputs.prompt_set == 'warm-coral-merged' || inputs.prompt_set == 'warm-coral-final') && inputs.project_mode == 'existing') }}
         run: |
           if [ -z "${STITCH_PROJECT_ID_INPUT:-}" ]; then
             echo "::error::An existing Stitch project ID is required for this mode/prompt set. Set inputs.project_id or the STITCH_PROJECT_ID repository variable; project creation is disabled."
@@ -117,7 +118,7 @@ jobs:
           fi
 
       - name: Validate new-canvas project mode
-        if: ${{ (inputs.prompt_set == 'dashboard-redesign-v2' || inputs.prompt_set == 'visual-direction' || inputs.prompt_set == 'warm-coral-merged') && inputs.project_mode == 'new-canvas' }}
+        if: ${{ (inputs.prompt_set == 'dashboard-redesign-v2' || inputs.prompt_set == 'visual-direction' || inputs.prompt_set == 'warm-coral-merged' || inputs.prompt_set == 'warm-coral-final') && inputs.project_mode == 'new-canvas' }}
         run: |
           if [ -n "${{ inputs.project_id }}" ]; then
             echo "::error::project_mode=new-canvas requires project_id to be blank; the runner creates and records a new Canvas project."

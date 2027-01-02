@@ -79,6 +79,19 @@ const PROMPT_SETS = {
     allowedDevices: ["DESKTOP"],
     projectTitle: "Wasistant — Merged Warm Coral Candidate — 2027-01-01",
   },
+  "warm-coral-final": {
+    id: "warm-coral-final",
+    masterPath: null,
+    designMdPath: "docs/design/stitch-warm-coral-final/DESIGN.md",
+    tailwindConfigPath: "docs/design/stitch-warm-coral-final/tailwind.config.js",
+    promptsPath: "docs/design/stitch-warm-coral-final/PROMPTS.md",
+    defaultPromptSelection: "1-12",
+    minPrompt: 1,
+    maxPrompt: 12,
+    requireExistingProject: false,
+    allowedDevices: ["DESKTOP"],
+    projectTitle: "Wasistant — Warm Coral Hospitality (Frozen) — 2027-01-01",
+  },
 };
 
 export const VISUAL_DIRECTIONS = {
@@ -178,7 +191,8 @@ export function resolveRunConfig(env = process.env) {
   let createCanvasProject = false;
   const isCanvasV2Set = promptSet.id === "dashboard-redesign-v2"
     || promptSet.id === "visual-direction"
-    || promptSet.id === "warm-coral-merged";
+    || promptSet.id === "warm-coral-merged"
+    || promptSet.id === "warm-coral-final";
   if (isCanvasV2Set) {
     if (mode !== "generate" && projectModeInput === "new-canvas") {
       fail(`STITCH_PROMPT_SET=${promptSet.id} only supports project_mode=new-canvas in generate mode`);
@@ -206,7 +220,7 @@ export function resolveRunConfig(env = process.env) {
   } else {
     if (projectModeInput === "new-canvas") {
       fail(
-        "STITCH_PROJECT_MODE=new-canvas is only supported for STITCH_PROMPT_SET=dashboard-redesign-v2, visual-direction, or warm-coral-merged"
+        "STITCH_PROJECT_MODE=new-canvas is only supported for STITCH_PROMPT_SET=dashboard-redesign-v2, visual-direction, warm-coral-merged, or warm-coral-final"
       );
     }
     projectMode = "existing";
@@ -1539,7 +1553,8 @@ async function main() {
         const expectedTitle = directionConfig?.projectTitle ?? promptSet.projectTitle;
         const requiresTitle = promptSet.id === "dashboard-redesign-v2"
           || promptSet.id === "visual-direction"
-          || promptSet.id === "warm-coral-merged";
+          || promptSet.id === "warm-coral-merged"
+          || promptSet.id === "warm-coral-final";
         if (requiresTitle && rawProject?.title !== expectedTitle) {
           fail(
             `STITCH_PROMPT_SET=${promptSet.id} cannot target project ` +
@@ -1549,7 +1564,8 @@ async function main() {
       } catch (error) {
         if (promptSet.id === "dashboard-redesign-v2"
           || promptSet.id === "visual-direction"
-          || promptSet.id === "warm-coral-merged") {
+          || promptSet.id === "warm-coral-merged"
+          || promptSet.id === "warm-coral-final") {
           throw error;
         }
         // Fall back to V1 when project metadata is unavailable.
