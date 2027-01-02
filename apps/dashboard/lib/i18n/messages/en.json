@@ -1300,5 +1300,21 @@
   "home.health.noFailures": "No recent failures",
   "home.health.version": "Published version",
   "home.health.noVersion": "No published version",
-  "home.freshness.at": "Updated: {time}"
+  "home.freshness.at": "Updated: {time}",
+  "inbox.list.openCount": "{count} open",
+  "inbox.list.emptyTitle": "No conversations",
+  "inbox.list.clearFilter": "View all",
+  "inbox.context.hide": "Hide",
+  "inbox.context.show": "Show context",
+  "thread.banner.assistant": "The assistant replies automatically. Take over the conversation to reply. The assistant will not reply in the meantime.",
+  "thread.banner.human": "A person is handling this conversation. The assistant will not reply in the meantime.",
+  "thread.capturedRequest": "Captured request",
+  "thread.request.received": "Request received, not confirmed",
+  "thread.request.confirmed": "Request confirmed",
+  "thread.readOnlyPlaceholder": "Take over the conversation to reply",
+  "context.title.client": "Customer · relationship & lifecycle",
+  "context.title.intent": "Current intent",
+  "context.leadCreated": "Captured",
+  "context.reviewRequest": "Review request in Clients",
+  "thread.banner.handoff": "This conversation is waiting for a person. Take over the conversation to reply; the assistant will not reply in the meantime."
 }

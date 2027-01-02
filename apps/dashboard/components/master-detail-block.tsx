@@ -22,6 +22,9 @@ export type MasterDetailMessages = {
   emptyResultsTitle: string;
   emptyResultsDescription: string;
   clearSearch: string;
+  emptyListTitle: string;
+  emptyListDescription: string;
+  clearFilters: string;
   selectItem: string;
   selectItemDescription: string;
 };
@@ -32,6 +35,9 @@ export const defaultMasterDetailMessages: MasterDetailMessages = {
   emptyResultsTitle: "Sin resultados",
   emptyResultsDescription: "No hay elementos para «{query}».",
   clearSearch: "Limpiar búsqueda",
+  emptyListTitle: "Sin elementos",
+  emptyListDescription: "Todavía no hay elementos para mostrar.",
+  clearFilters: "Limpiar filtros",
   selectItem: "Selecciona un elemento",
   selectItemDescription: "Elige un elemento de la lista para ver su detalle.",
 };
@@ -61,8 +67,14 @@ export type MasterDetailBlockProps<T extends MasterDetailItem> = {
   listTitle?: string;
   /** Count chip override; defaults to the total number of items. */
   listCount?: number;
+  /** Optional text label replacing the numeric count chip (e.g. "5 open"). */
+  listCountLabel?: string;
   /** Optional action rendered at the right of the list header. */
   listHeaderAction?: React.ReactNode;
+  /** Optional left accent for non-selected rows (warning/danger attention). */
+  getRowAccent?: (item: T) => "none" | "warning" | "danger";
+  /** Clears the active list-level filter from the empty state. */
+  onClearListFilter?: () => void;
   /**
    * Custom row composition (the block still provides the button, the
    * `--accent` selected background and the left primary bar). Without it,
@@ -81,7 +93,10 @@ export function MasterDetailBlock<T extends MasterDetailItem>({
   renderDetail,
   listTitle,
   listCount,
+  listCountLabel,
   listHeaderAction,
+  getRowAccent,
+  onClearListFilter,
   renderItem,
   messages,
 }: MasterDetailBlockProps<T>) {
@@ -99,16 +114,22 @@ export function MasterDetailBlock<T extends MasterDetailItem>({
   }, [items, query]);
 
   return (
-    <div className="grid min-h-0 flex-1 bg-card md:grid-cols-[20rem_1fr]">
+    <div className="grid min-h-0 min-w-0 flex-1 bg-card md:grid-cols-[20.5rem_minmax(0,1fr)]">
       <aside className="flex max-h-[40svh] min-h-0 flex-col border-r border-border-strong bg-inset md:max-h-none">
         <div className="border-b p-3">
           {listTitle ? (
             <div className="mb-2 flex items-center justify-between gap-2 px-1">
               <span className="text-sm font-medium">{listTitle}</span>
               <div className="flex items-center gap-2">
-                <Badge variant="secondary" className="rounded-full tabular-nums">
-                  {listCount ?? items?.length ?? 0}
-                </Badge>
+                {listCountLabel ? (
+                  <span className="text-xs tabular-nums text-muted-foreground">
+                    {listCountLabel}
+                  </span>
+                ) : (
+                  <Badge variant="secondary" className="rounded-full tabular-nums">
+                    {listCount ?? items?.length ?? 0}
+                  </Badge>
+                )}
                 {listHeaderAction}
               </div>
             </div>
@@ -153,27 +174,47 @@ export function MasterDetailBlock<T extends MasterDetailItem>({
                     </Button>
                   </EmptyContent>
                 </Empty>
-              ) : undefined
+              ) : (
+                <Empty className="border-0">
+                  <EmptyTitle>{t.emptyListTitle}</EmptyTitle>
+                  <EmptyDescription>{t.emptyListDescription}</EmptyDescription>
+                  {onClearListFilter ? (
+                    <EmptyContent>
+                      <Button variant="outline" size="sm" onClick={onClearListFilter}>
+                        {t.clearFilters}
+                      </Button>
+                    </EmptyContent>
+                  ) : null}
+                </Empty>
+              )
             }
           >
             {(list) => (
               <div className="grid gap-1">
                 {list.map((item) => {
                   const isSelected = item.id === selectedId;
+                  const accent = getRowAccent?.(item) ?? "none";
                   return (
                     <button
                       key={item.id}
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => onSelect(item)}
-                      className={`relative flex w-full flex-col gap-1 rounded-md p-3 text-left text-sm transition-colors hover:bg-accent ${
-                        isSelected ? "bg-accent font-medium" : ""
+                      data-owner-accent={accent === "none" ? undefined : accent}
+                      className={`relative flex w-full flex-col gap-1 rounded-md border-l-[3px] p-3 text-left text-sm transition-colors hover:bg-hover ${
+                        isSelected ? "bg-brand-soft font-medium" : ""
+                      } ${
+                        accent === "warning"
+                          ? "border-l-warning"
+                          : accent === "danger"
+                            ? "border-l-destructive"
+                            : "border-l-transparent"
                       }`}
                     >
                       {isSelected ? (
                         <span
                           aria-hidden="true"
-                          className="absolute inset-y-2 left-0 w-1 rounded-full bg-primary"
+                          className="absolute inset-y-0 left-0 w-[3px] bg-primary"
                         />
                       ) : null}
                       {renderItem ? (
@@ -195,7 +236,7 @@ export function MasterDetailBlock<T extends MasterDetailItem>({
         </div>
       </aside>
 
-      <section className="min-w-0 overflow-auto bg-card p-6">
+      <section className="min-w-0 overflow-hidden bg-card">
         {selected ? (
           renderDetail(selected)
         ) : (

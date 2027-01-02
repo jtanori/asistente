@@ -5,18 +5,24 @@ import { GuardedLink as Link } from "@/components/guarded-link";
 import { useTenantTimezone } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { SelectField } from "@/components/ui/select-field";
+import { OwnershipIndicator } from "@/components/ui/status";
 import { ApiError, api, messageFromBody } from "@/lib/api";
 import {
   formatDateTime,
   LEAD_STATUS_OPTIONS,
-  OWNER_DOT_CLASS,
   ownerLabel,
 } from "@/lib/format";
-import { formatLeadPayload, leadsForPhone } from "@/lib/inbox";
+import {
+  formatLeadPayload,
+  isReservationLead,
+  leadsForPhone,
+  reservationFieldsForLead,
+} from "@/lib/inbox";
 import { applyOptimisticLeadUpdate } from "@/lib/lead-optimistic";
+import { ownershipKindForOwner } from "@/lib/status";
+import { cn } from "@/lib/utils";
 import type { ConversationDetail, Lead } from "@/lib/types";
 import { InboxEmpty, InboxErrorState, InboxLoading } from "./inbox-state";
 
@@ -51,6 +57,12 @@ export function ContextPanel({
   const matchedLeads = leads
     ? leadsForPhone(optimisticLeads, conversation.phone).slice(0, 3)
     : [];
+  const primaryLead = matchedLeads[0] ?? null;
+  const primaryIntentFields = primaryLead
+    ? isReservationLead(primaryLead)
+      ? reservationFieldsForLead(primaryLead, t)
+      : formatLeadPayload(primaryLead.payload, t)
+    : [];
 
   function changeLeadStatus(leadId: string, status: string) {
     if (pendingLeadIdRef.current !== null) return;
@@ -79,38 +91,33 @@ export function ContextPanel({
   }
 
   return (
-    <div className="grid gap-5">
+    <div className="grid gap-4" data-slot="context-panel">
       <section className="grid gap-2">
         <h3 className="text-sm font-semibold">{t("context.title.contact")}</h3>
         <dl className="grid gap-2 text-sm">
-          <div>
+          <div className="flex items-baseline justify-between gap-3">
             <dt className="text-xs text-muted-foreground">{t("context.name")}</dt>
-            <dd>{conversation.contactName ?? t("common.noName")}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">{t("context.phone")}</dt>
-            <dd>{conversation.phone}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">{t("context.status")}</dt>
-            <dd>
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  className={
-                    OWNER_DOT_CLASS[conversation.owner] ??
-                    "size-2 shrink-0 rounded-full bg-muted-foreground"
-                  }
-                  aria-hidden="true"
-                />
-                {ownerLabel(conversation.owner, t)}
-              </span>
+            <dd className="min-w-0 break-words text-right">
+              {conversation.contactName ?? t("common.noName")}
             </dd>
           </div>
-          <div>
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-xs text-muted-foreground">{t("context.phone")}</dt>
+            <dd className="min-w-0 break-words text-right">{conversation.phone}</dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-xs text-muted-foreground">{t("context.status")}</dt>
+            <dd className="min-w-0 text-right">
+              <OwnershipIndicator kind={ownershipKindForOwner(conversation.owner)}>
+                {ownerLabel(conversation.owner, t)}
+              </OwnershipIndicator>
+            </dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-3">
             <dt className="text-xs text-muted-foreground">
               {t("context.lastMessage")}
             </dt>
-            <dd>
+            <dd className="min-w-0 text-right tabular-nums">
               {formatDateTime(
                 conversation.lastMessageAt,
                 tenantTimezone,
@@ -118,18 +125,18 @@ export function ContextPanel({
               )}
             </dd>
           </div>
-          <div>
+          <div className="flex items-baseline justify-between gap-3">
             <dt className="text-xs text-muted-foreground">{t("context.since")}</dt>
-            <dd>
+            <dd className="min-w-0 text-right tabular-nums">
               {formatDateTime(conversation.createdAt, tenantTimezone, locale)}
             </dd>
           </div>
         </dl>
       </section>
 
-      <section className="grid gap-3">
+      <section className="grid gap-3 border-t border-border pt-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold">{t("context.client")}</h3>
+          <h3 className="text-sm font-semibold">{t("context.title.client")}</h3>
           <Link
             href="/leads"
             className="text-xs font-medium text-link underline underline-offset-2"
@@ -156,7 +163,7 @@ export function ContextPanel({
         ) : null}
 
         {leadsLoading && !leads ? (
-          <InboxLoading label={t("context.loading")} />
+          <InboxLoading label={t("context.loading")} variant="context" className="p-0" />
         ) : null}
 
         {leads && matchedLeads.length === 0 ? (
@@ -164,21 +171,28 @@ export function ContextPanel({
         ) : null}
 
         {matchedLeads.map((lead, index) => {
-          const fields = formatLeadPayload(lead.payload, t);
+          const primary = index === 0;
+          const secondaryFields = primary ? [] : formatLeadPayload(lead.payload, t);
           const statusLabel =
-            index === 0
+            primary
               ? t("context.statusAria")
               : t("context.statusAriaIndexed", { index: index + 1 });
           const statusId = `context-lead-status-${lead.id}`;
           return (
-            <article
-              className="grid gap-2 rounded-xl border border-border bg-background/60 p-3"
+            <div
+              className="grid gap-2 border-t border-border-subtle pt-3 first:border-t-0 first:pt-0"
               key={lead.id}
+              data-slot="context-lead"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs text-muted-foreground">
-                  {formatDateTime(lead.createdAt, tenantTimezone, locale)}
-                </span>
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div className="grid gap-0.5">
+                  <span className="text-xs text-muted-foreground">
+                    {t("context.leadCreated")}
+                  </span>
+                  <span className="text-sm tabular-nums">
+                    {formatDateTime(lead.createdAt, tenantTimezone, locale)}
+                  </span>
+                </div>
                 <div className="grid gap-1">
                   <Label htmlFor={statusId} className="sr-only">
                     {statusLabel}
@@ -198,23 +212,25 @@ export function ContextPanel({
                   />
                 </div>
               </div>
-              {fields.length > 0 ? (
-                <dl className="grid gap-1 text-sm">
-                  {fields.map((field) => (
-                    <div key={field.label}>
-                      <dt className="text-xs text-muted-foreground">
-                        {field.label}
-                      </dt>
-                      <dd>{field.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  {t("context.noData")}
-                </p>
-              )}
-            </article>
+              {!primary ? (
+                secondaryFields.length > 0 ? (
+                  <dl className="grid gap-1 text-sm">
+                    {secondaryFields.map((field) => (
+                      <div key={field.label}>
+                        <dt className="text-xs text-muted-foreground">
+                          {field.label}
+                        </dt>
+                        <dd>{field.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    {t("context.noData")}
+                  </p>
+                )
+              ) : null}
+            </div>
           );
         })}
 
@@ -224,6 +240,45 @@ export function ContextPanel({
           </p>
         ) : null}
       </section>
+
+      {primaryLead && primaryIntentFields.length > 0 ? (
+        <section className="grid gap-2 border-t border-border pt-4">
+          <h3 className="text-sm font-semibold">{t("context.title.intent")}</h3>
+          <dl className="grid gap-1 text-sm">
+            {primaryIntentFields.map((field) => (
+              <div
+                key={field.label}
+                className="flex items-baseline justify-between gap-3"
+              >
+                <dt className="text-xs text-muted-foreground">{field.label}</dt>
+                <dd className="min-w-0 text-right">{field.value}</dd>
+              </div>
+            ))}
+          </dl>
+          {isReservationLead(primaryLead) ? (
+            <>
+              <p
+                className={cn(
+                  "rounded-md border px-2.5 py-1.5 text-xs text-foreground",
+                  primaryLead.status === "converted"
+                    ? "border-success-border bg-success-soft"
+                    : "border-warning-border bg-warning-soft",
+                )}
+              >
+                {primaryLead.status === "converted"
+                  ? t("thread.request.confirmed")
+                  : t("thread.request.received")}
+              </p>
+              <Link
+                href="/leads"
+                className="w-fit text-xs font-medium text-link underline underline-offset-2"
+              >
+                {t("context.reviewRequest")}
+              </Link>
+            </>
+          ) : null}
+        </section>
+      ) : null}
     </div>
   );
 }

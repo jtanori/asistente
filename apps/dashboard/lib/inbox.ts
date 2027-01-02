@@ -110,3 +110,69 @@ export function leadsForPhone(leads: Lead[], phone: string): Lead[] {
 export function leadStatusLabelFor(status: string, t: Translator): string {
   return leadStatusLabel(status, t);
 }
+
+export function isReservationLead(lead: Lead): boolean {
+  // The API always serializes a reservation object (merging payload fields),
+  // so presence alone is not booking evidence; intent is the authoritative
+  // booking signal and prevents non-booking leads from showing request state.
+  return lead.payload.intent === "booking_request";
+}
+
+function fieldText(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "number") return String(value);
+  if (typeof value === "string") return value.trim();
+  return stringifyValue(value);
+}
+
+/**
+ * Real captured reservation/intent fields for a lead. Prefers structured
+ * reservation data when the API provides it, otherwise falls back to payload
+ * fields that were actually captured; never invents missing values.
+ */
+export function reservationFieldsForLead(
+  lead: Lead,
+  t: Translator,
+): Array<{ label: string; value: string }> {
+  const rows: Array<{ label: string; value: string }> = [];
+  const payload = lead.payload;
+  const reservation = lead.reservation;
+
+  const intent = payload.intent;
+  if (typeof intent === "string" && intent.trim().length > 0) {
+    rows.push({ label: t("leadPayload.intent"), value: intentLabel(intent, t) });
+  }
+
+  const specs: Array<{
+    key: "date" | "time" | "partySize" | "service" | "area" | "notes";
+    labelKey: MessageKey;
+  }> = [
+    { key: "date", labelKey: "leadField.date" },
+    { key: "time", labelKey: "leadField.time" },
+    { key: "partySize", labelKey: "leadField.partySize" },
+    { key: "service", labelKey: "leadField.service" },
+    { key: "area", labelKey: "leadField.area" },
+    { key: "notes", labelKey: "leadField.notes" },
+  ];
+
+  for (const spec of specs) {
+    const structured = reservation ? reservation[spec.key] : undefined;
+    const value =
+      fieldText(structured) || fieldText(payload[spec.key]);
+    if (value) rows.push({ label: t(spec.labelKey), value });
+  }
+
+  const missing = payload.missingFields;
+  if (Array.isArray(missing)) {
+    const value = missing
+      .filter((item): item is string => typeof item === "string")
+      .map((item) => leadFieldLabel(item, t))
+      .join(", ");
+    if (value) rows.push({ label: t("leadPayload.missingFields"), value });
+  } else {
+    const value = fieldText(missing);
+    if (value) rows.push({ label: t("leadPayload.missingFields"), value });
+  }
+
+  return rows;
+}

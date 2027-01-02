@@ -1,16 +1,19 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTenantTimezone } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { OperationalStatusBadge, OwnershipIndicator } from "@/components/ui/status";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError, api, messageFromBody } from "@/lib/api";
-import { formatTime, OWNER_DOT_CLASS, ownerLabel } from "@/lib/format";
+import { formatTime, ownerLabel } from "@/lib/format";
+import { isReservationLead, reservationFieldsForLead } from "@/lib/inbox";
 import type { MessageKey, Translator } from "@/lib/i18n";
-import type { ConversationDetail, MessageItem } from "@/lib/types";
+import { ownershipKindForOwner } from "@/lib/status";
+import type { ConversationDetail, Lead, MessageItem } from "@/lib/types";
 import { InboxEmpty, InboxErrorState, InboxLoading } from "./inbox-state";
 
 const SENDER_KEYS: Record<string, MessageKey> = {
@@ -32,6 +35,7 @@ function captionFor(
 
 interface ConversationThreadProps {
   detail: ConversationDetail | null;
+  lead?: Lead | null;
   loading: boolean;
   error: string | null;
   onRetry: () => void;
@@ -42,6 +46,7 @@ interface ConversationThreadProps {
 
 export function ConversationThread({
   detail,
+  lead = null,
   loading,
   error,
   onRetry,
@@ -55,11 +60,47 @@ export function ConversationThread({
   const [pending, setPending] = useState<"takeover" | "send" | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const logRef = useRef<HTMLDivElement>(null);
+  const nearBottomRef = useRef(true);
+  const forceScrollRef = useRef(false);
+  const previousConversationIdRef = useRef<string | null>(null);
+  const previousLatestMessageIdRef = useRef<string | null>(null);
+  const wasErrorRef = useRef(false);
+  const messages = detail?.messages ?? [];
+  const conversationId = detail?.conversation.id ?? null;
+  const latestMessageId = messages[messages.length - 1]?.id ?? null;
+
+  useEffect(() => {
+    if (error) {
+      wasErrorRef.current = true;
+      return;
+    }
+    const el = logRef.current;
+    if (!el) return;
+    const conversationChanged =
+      previousConversationIdRef.current !== conversationId;
+    const recovered = wasErrorRef.current;
+    const newLatestMessage =
+      previousLatestMessageIdRef.current !== latestMessageId;
+    const shouldScroll =
+      conversationChanged ||
+      recovered ||
+      forceScrollRef.current ||
+      (newLatestMessage && nearBottomRef.current);
+    if (shouldScroll) {
+      el.scrollTop = el.scrollHeight;
+      nearBottomRef.current = true;
+    }
+    previousConversationIdRef.current = conversationId;
+    previousLatestMessageIdRef.current = latestMessageId;
+    wasErrorRef.current = false;
+    forceScrollRef.current = false;
+  }, [conversationId, latestMessageId, error]);
 
   if (error) {
     return (
       <section
-        className="grid min-h-0 content-start gap-4 p-4 md:p-6"
+        className="flex h-full min-h-0 flex-col gap-4 p-4 md:p-6"
         aria-label={t("thread.aria")}
       >
         <Button
@@ -79,7 +120,7 @@ export function ConversationThread({
   if (!detail) {
     return (
       <section
-        className="grid min-h-0 content-start gap-4 p-4 md:p-6"
+        className="flex h-full min-h-0 flex-col gap-4 p-4 md:p-6"
         aria-label={t("thread.aria")}
       >
         <Button
@@ -100,8 +141,14 @@ export function ConversationThread({
     );
   }
 
-  const { conversation, messages } = detail;
+  const { conversation } = detail;
   const owned = conversation.owner === "human_owned";
+  const waitingForAttention = conversation.owner === "handoff_requested";
+  const capturedRequest = lead && isReservationLead(lead) ? lead : null;
+  const requestFields = capturedRequest
+    ? reservationFieldsForLead(capturedRequest, t)
+    : [];
+  const requestConfirmed = capturedRequest?.status === "converted";
 
   async function toggleOwnership() {
     setPending("takeover");
@@ -141,6 +188,7 @@ export function ConversationThread({
         method: "POST",
         body: { text },
       });
+      forceScrollRef.current = true;
       setDraft("");
       await onRefresh();
       setNotice(t("thread.notice.sent"));
@@ -158,7 +206,7 @@ export function ConversationThread({
 
   return (
     <section
-      className="grid min-h-0 content-start gap-4 p-4 md:p-6"
+      className="flex h-full min-h-0 flex-col gap-4 p-4 md:p-6"
       aria-label={t("thread.aria")}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -176,16 +224,9 @@ export function ConversationThread({
             {conversation.contactName ?? t("common.noName")}
           </h2>
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                className={
-                  OWNER_DOT_CLASS[conversation.owner] ??
-                  "size-2 shrink-0 rounded-full bg-muted-foreground"
-                }
-                aria-hidden="true"
-              />
+            <OwnershipIndicator kind={ownershipKindForOwner(conversation.owner)}>
               {ownerLabel(conversation.owner, t)}
-            </span>
+            </OwnershipIndicator>
             <span>{conversation.phone}</span>
           </div>
         </div>
@@ -231,11 +272,62 @@ export function ConversationThread({
       ) : null}
 
       <div
-        className="flex flex-col gap-4"
+        data-slot="ownership-banner"
+        data-owner={owned ? "human" : waitingForAttention ? "attention" : "assistant"}
+        className={`rounded-lg border px-3 py-2 text-sm text-foreground ${
+          owned
+            ? "border-border-strong bg-inset"
+            : waitingForAttention
+              ? "border-warning-border bg-inset"
+              : "border-brand-soft-border bg-brand-soft"
+        }`}
+      >
+        {owned
+          ? t("thread.banner.human")
+          : waitingForAttention
+            ? t("thread.banner.handoff")
+            : t("thread.banner.assistant")}
+      </div>
+
+      {capturedRequest && requestFields.length > 0 ? (
+        <section
+          data-slot="captured-request"
+          aria-label={t("thread.capturedRequest")}
+          className="grid max-h-48 gap-2 overflow-y-auto rounded-lg border border-border bg-inset p-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">
+              {t("thread.capturedRequest")}
+            </h3>
+            <OperationalStatusBadge tone={requestConfirmed ? "success" : "warning"}>
+              {requestConfirmed
+                ? t("thread.request.confirmed")
+                : t("thread.request.received")}
+            </OperationalStatusBadge>
+          </div>
+          <dl className="grid gap-1 text-sm sm:grid-cols-2">
+            {requestFields.map((field) => (
+              <div key={field.label}>
+                <dt className="text-xs text-muted-foreground">{field.label}</dt>
+                <dd>{field.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ) : null}
+
+      <div
+        ref={logRef}
+        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto"
         role="log"
         aria-label={t("thread.logAria")}
         aria-live="polite"
         aria-relevant="additions"
+        onScroll={(event) => {
+          const el = event.currentTarget;
+          nearBottomRef.current =
+            el.scrollHeight - el.scrollTop - el.clientHeight <= 48;
+        }}
       >
         {messages.length === 0 ? (
           <p className="text-sm text-muted-foreground">
@@ -259,14 +351,15 @@ export function ConversationThread({
                 }`}
               >
                 <div
-                  className={`bubble whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-sm ${
+                  className={`bubble whitespace-pre-wrap break-words rounded-lg px-3 py-2 text-sm ${
                     customer
-                      ? "bg-muted text-foreground"
+                      ? "border border-border-strong bg-card text-foreground"
                       : assistant
-                        ? "border border-info/40 bg-info/10 text-foreground"
+                        ? "border border-brand-soft-border bg-brand-soft text-foreground"
                         : "border border-border bg-card text-card-foreground"
                   }`}
                 >
+                  {assistant ? <span aria-hidden="true">✦ </span> : null}
                   {message.body}
                 </div>
                 <div className="caption mt-1 text-xs text-muted-foreground">
@@ -315,9 +408,23 @@ export function ConversationThread({
             </Button>
           </form>
         ) : (
-          <p className="text-sm text-muted-foreground">
-            {t("thread.takeToReply")}
-          </p>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <div className="grid min-w-0 flex-1 gap-1">
+              <Label htmlFor="respuesta-solo-lectura" className="sr-only">
+                {t("thread.messageLabel")}
+              </Label>
+              <Textarea
+                id="respuesta-solo-lectura"
+                rows={2}
+                className="min-h-10"
+                placeholder={t("thread.readOnlyPlaceholder")}
+                disabled
+              />
+            </div>
+            <Button type="button" disabled>
+              {t("thread.send")}
+            </Button>
+          </div>
         )}
       </div>
     </section>

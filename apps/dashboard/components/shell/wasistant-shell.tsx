@@ -402,12 +402,21 @@ export function WasistantShell({
               }}
             />
             <Separator orientation="vertical" className="h-5" />
-            <span
-              data-slot="shell-page-title"
-              className="min-w-0 flex-1 truncate text-lg font-semibold leading-7 text-foreground"
-            >
-              {activeDestination ? t(activeDestination.labelKey) : ""}
-            </span>
+            {pathname === "/inbox" ? (
+              <h1
+                data-slot="shell-page-title"
+                className="min-w-0 flex-1 truncate text-lg font-semibold leading-7 text-foreground"
+              >
+                {activeDestination ? t(activeDestination.labelKey) : ""}
+              </h1>
+            ) : (
+              <span
+                data-slot="shell-page-title"
+                className="min-w-0 flex-1 truncate text-lg font-semibold leading-7 text-foreground"
+              >
+                {activeDestination ? t(activeDestination.labelKey) : ""}
+              </span>
+            )}
             <div className="flex shrink-0 items-center gap-2">
               <ShellHealthIndicator />
               <ShellAccountMenu />
