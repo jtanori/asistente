@@ -664,7 +664,7 @@ test("settings form discards, saves draft and guards unsaved changes on navigati
 
   await page.getByLabel("Nombre del negocio").fill("Cambio sin guardar");
   await page
-    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("navigation", { name: "Secciones", exact: true })
     .getByRole("link", { name: "Bandeja" })
     .click();
   const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
@@ -676,7 +676,7 @@ test("settings form discards, saves draft and guards unsaved changes on navigati
   expect(state.lastDraftPut).toBeUndefined();
 
   await page
-    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("navigation", { name: "Secciones", exact: true })
     .getByRole("link", { name: "Bandeja" })
     .click();
   await expect(dialog).toBeVisible();
@@ -713,7 +713,7 @@ test("account section switches language, opens legal shell and logs out", async 
     `/cambiar-password?email=${encodeURIComponent("owner@demo.local")}`,
   );
 
-  const shellNav = page.getByRole("navigation", { name: "Sections" });
+  const shellNav = page.getByRole("navigation", { name: "Sections", exact: true });
   await expect(shellNav.getByRole("link", { name: "Legal", exact: true })).toHaveAttribute(
     "href",
     "/settings/legal",
@@ -725,11 +725,11 @@ test("account section switches language, opens legal shell and logs out", async 
   await expect(page).toHaveURL(`${BASE_URL}/settings/legal`);
   await expect(page.getByRole("heading", { name: "Legal content" })).toBeVisible();
   await expect(
-    page.getByRole("navigation", { name: "Sections" }),
+    page.getByRole("navigation", { name: "Sections", exact: true }),
   ).toBeVisible();
 
   await page
-    .getByRole("navigation", { name: "Sections" })
+    .getByRole("navigation", { name: "Sections", exact: true })
     .getByRole("link", { name: "System" })
     .click();
   await expect(page).toHaveURL(`${BASE_URL}/settings`);
@@ -792,7 +792,7 @@ test("legal content links stay hidden for non-platform roles", async ({ page }) 
   await page.goto("/settings");
 
   await expect(page.getByRole("heading", { name: "Sistema" })).toBeVisible();
-  const shellNav = page.getByRole("navigation", { name: "Secciones" });
+  const shellNav = page.getByRole("navigation", { name: "Secciones", exact: true });
   await expect(shellNav.getByRole("link", { name: "Legal", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Contenido legal" })).toHaveCount(0);
 });
@@ -918,7 +918,7 @@ test("assistant config no longer duplicates settings-owned fields", async ({ pag
   await expect(page.getByLabel("Teléfono del dueño")).toHaveCount(0);
   await expect(page.getByLabel("URL del webhook de traspaso")).toHaveCount(0);
   await expect(page.getByLabel("Configuración avanzada (JSON)")).toHaveCount(0);
-  const shellNav = page.getByRole("navigation", { name: "Secciones" });
+  const shellNav = page.getByRole("navigation", { name: "Secciones", exact: true });
   await shellNav.getByRole("button", { name: "Ajustes" }).click();
   await expect(shellNav.getByRole("link", { name: "Sistema" })).toHaveAttribute(
     "href",

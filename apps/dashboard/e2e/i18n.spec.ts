@@ -224,11 +224,11 @@ test("defaults to Spanish, switches to English, persists and keeps unsaved forms
   await expect(page.getByRole("button", { name: "Account", exact: true })).toBeVisible();
 
   await page
-    .getByRole("navigation", { name: "Sections" })
+    .getByRole("navigation", { name: "Sections", exact: true })
     .getByRole("button", { name: "Assistant" })
     .click();
   await page
-    .getByRole("navigation", { name: "Sections" })
+    .getByRole("navigation", { name: "Sections", exact: true })
     .getByRole("link", { name: "Personality" })
     .click();
   const dialog = page.getByRole("dialog", { name: "Unsaved changes" });
@@ -273,11 +273,11 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
   await expect(page.getByRole("heading", { name: "Leads" })).toBeVisible();
 
   await page
-    .getByRole("navigation", { name: "Sections" })
+    .getByRole("navigation", { name: "Sections", exact: true })
     .getByRole("button", { name: "Assistant" })
     .click();
   await page
-    .getByRole("navigation", { name: "Sections" })
+    .getByRole("navigation", { name: "Sections", exact: true })
     .getByRole("link", { name: "Personality" })
     .click();
   await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=personalidad`);
@@ -285,7 +285,7 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
   await expect(page.getByRole("tablist")).toHaveCount(0);
   await expect(
     page
-      .getByRole("navigation", { name: "Sections" })
+      .getByRole("navigation", { name: "Sections", exact: true })
       .getByRole("link", { name: "Personality" }),
   ).toHaveAttribute("aria-current", "page");
   await expect(page.getByLabel("Tone")).toBeVisible();
@@ -293,7 +293,7 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
   await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
   await expect(page.getByRole("heading", { name: "Questions" })).toBeVisible();
   await expect(page.getByRole("tablist")).toHaveCount(0);
-  const knowledgeNav = page.getByRole("navigation", { name: "Sections" });
+  const knowledgeNav = page.getByRole("navigation", { name: "Sections", exact: true });
   await expect(knowledgeNav.getByRole("link", { name: "Questions" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -313,11 +313,11 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByRole("status")).toContainText("Draft saved");
   await page
-    .getByRole("navigation", { name: "Sections" })
+    .getByRole("navigation", { name: "Sections", exact: true })
     .getByRole("button", { name: "Assistant" })
     .click();
   await page
-    .getByRole("navigation", { name: "Sections" })
+    .getByRole("navigation", { name: "Sections", exact: true })
     .getByRole("link", { name: "Personality" })
     .click();
   await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=personalidad`);

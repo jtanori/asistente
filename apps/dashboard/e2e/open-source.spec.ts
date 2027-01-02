@@ -37,7 +37,7 @@ test("open-source landing is public, lists verified projects and keeps legal nav
     page.getByRole("heading", { name: "Proyectos", exact: true }),
   ).toBeVisible();
   await expect(page.locator('[data-slot="public-pages"]')).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Secciones" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Secciones", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Cuenta" })).toHaveCount(0);
 
   const nav = page.getByRole("navigation", { name: "Páginas públicas" });

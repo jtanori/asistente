@@ -112,7 +112,7 @@ test("help page is reachable from sidebar and account menu with real task guidan
   await mockApi(page);
   await page.goto("/");
 
-  const nav = page.getByRole("navigation", { name: "Secciones" });
+  const nav = page.getByRole("navigation", { name: "Secciones", exact: true });
   await nav.getByRole("link", { name: "Ayuda" }).click();
   await expect(page).toHaveURL(`${BASE_URL}/help`);
   await expect(page.getByRole("heading", { name: "Ayuda" })).toBeVisible();
@@ -209,7 +209,7 @@ test("contextual help tips support keyboard, focus, Escape and real links", asyn
   await expect(personalityTrigger).toBeFocused();
 
   await page
-    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("navigation", { name: "Secciones", exact: true })
     .getByRole("link", { name: "Atención humana" })
     .click();
   await expect(
@@ -227,7 +227,7 @@ test("contextual help tips support keyboard, focus, Escape and real links", asyn
 
   await page.goto("/knowledge");
   await expect(page.getByRole("heading", { name: "Preguntas" })).toBeVisible();
-  const knowledgeNav = page.getByRole("navigation", { name: "Secciones" });
+  const knowledgeNav = page.getByRole("navigation", { name: "Secciones", exact: true });
   await knowledgeNav.getByRole("link", { name: "Información y políticas" }).click();
   await expect(
     page.getByRole("heading", { name: "Información y políticas" }),

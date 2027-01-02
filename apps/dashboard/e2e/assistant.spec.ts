@@ -532,7 +532,7 @@ test("assistant route exposes sidebar-driven sections and active headings", asyn
   await mockApi(page, state);
   await page.goto("/assistant");
 
-  const nav = page.getByRole("navigation", { name: "Secciones" });
+  const nav = page.getByRole("navigation", { name: "Secciones", exact: true });
   await expect(page.getByRole("heading", { name: "Personalidad" })).toBeVisible();
   await expect(page.getByRole("tablist")).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Personalidad" })).toHaveAttribute(
@@ -602,7 +602,7 @@ test("knowledge route exposes sidebar-driven views and active headings", async (
   await mockApi(page, state);
   await page.goto("/knowledge");
 
-  const nav = page.getByRole("navigation", { name: "Secciones" });
+  const nav = page.getByRole("navigation", { name: "Secciones", exact: true });
   await expect(page.getByRole("heading", { name: "Preguntas" })).toBeVisible();
   await expect(page.getByRole("tablist")).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Preguntas" })).toHaveAttribute(
@@ -819,7 +819,7 @@ test("knowledge route manages FAQ CRUD, publishes drafts and prefills from gaps"
   );
   await expect(page.getByRole("status")).toContainText("Pregunta archivada");
 
-  const shellNav = page.getByRole("navigation", { name: "Secciones" });
+  const shellNav = page.getByRole("navigation", { name: "Secciones", exact: true });
   await page.getByLabel("Categoría").fill("Borrador temporal");
   await shellNav.getByRole("link", { name: "Por enseñar" }).click();
   const replaceDialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
@@ -1054,11 +1054,11 @@ test("knowledge form confirms before discarding unsaved changes on navigation", 
   expect(beforeUnloadPrevented).toBe(true);
 
   await page
-    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("navigation", { name: "Secciones", exact: true })
     .getByRole("button", { name: "Asistente" })
     .click();
   await page
-    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("navigation", { name: "Secciones", exact: true })
     .getByRole("link", { name: "Personalidad" })
     .click();
   const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
@@ -1070,7 +1070,7 @@ test("knowledge form confirms before discarding unsaved changes on navigation", 
   await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("Borrador sin guardar");
 
   await page
-    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("navigation", { name: "Secciones", exact: true })
     .getByRole("link", { name: "Personalidad" })
     .click();
   await expect(dialog).toBeVisible();
@@ -1127,7 +1127,7 @@ test("browser forward history stays available after a knowledge form becomes dir
   await page.goto("/knowledge");
   await expect(page.getByLabel("Pregunta", { exact: true })).toBeVisible();
   await page
-    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("navigation", { name: "Secciones", exact: true })
     .getByRole("link", { name: "Ayuda" })
     .click();
   await expect(page).toHaveURL(`${BASE_URL}/help`);
@@ -1164,11 +1164,11 @@ test("browser back guard can save an assistant config draft before leaving", asy
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
   await page
-    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("navigation", { name: "Secciones", exact: true })
     .getByRole("button", { name: "Asistente" })
     .click();
   await page
-    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("navigation", { name: "Secciones", exact: true })
     .getByRole("link", { name: "Personalidad" })
     .click();
   await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=personalidad`);
@@ -1193,18 +1193,18 @@ test("browser back and forward navigate normally without unsaved changes", async
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
   await page
-    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("navigation", { name: "Secciones", exact: true })
     .getByRole("button", { name: "Asistente" })
     .click();
   await page
-    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("navigation", { name: "Secciones", exact: true })
     .getByRole("link", { name: "Personalidad" })
     .click();
   await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=personalidad`);
   await expect(page.getByLabel("Tono")).toBeVisible();
 
   await page
-    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("navigation", { name: "Secciones", exact: true })
     .getByRole("link", { name: "Reservas" })
     .click();
   await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=reservas`);
@@ -1234,7 +1234,7 @@ test("assistant configuration saves draft, publishes and maps validation errors"
 
   await expect(page.getByLabel("Tono")).toHaveText("Amigable");
   await expect(page.getByLabel("Nombre del negocio")).toHaveCount(0);
-  const shellNav = page.getByRole("navigation", { name: "Secciones" });
+  const shellNav = page.getByRole("navigation", { name: "Secciones", exact: true });
   await shellNav.getByRole("button", { name: "Ajustes" }).click();
   await expect(shellNav.getByRole("link", { name: "Sistema" })).toHaveAttribute(
     "href",
@@ -1245,12 +1245,12 @@ test("assistant configuration saves draft, publishes and maps validation errors"
     page.getByText("Campos del paquete de restaurante"),
   ).toHaveCount(0);
   await page
-    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("navigation", { name: "Secciones", exact: true })
     .getByRole("link", { name: "Reservas" })
     .click();
   await expect(page.getByLabel("Hora", { exact: true })).toBeVisible();
   await page
-    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("navigation", { name: "Secciones", exact: true })
     .getByRole("link", { name: "Personalidad" })
     .click();
 
@@ -1332,7 +1332,7 @@ test("enabling handoff auto-enables the module, warns, disables publish, and sav
   await expect(page.getByRole("status")).toContainText("Borrador guardado");
 
   await page
-    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("navigation", { name: "Secciones", exact: true })
     .getByRole("link", { name: "Personalidad" })
     .click();
   await expect(page.getByRole("heading", { name: "Personalidad" })).toBeVisible();
@@ -1353,7 +1353,7 @@ test("selecting human handoff fallback enables handoff prerequisites", async ({
       .filter({ hasText: "El traspaso está activo, pero falta la URL del webhook" }),
   ).toBeVisible();
   await page
-    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("navigation", { name: "Secciones", exact: true })
     .getByRole("link", { name: "Personalidad" })
     .click();
   const saveDialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
@@ -1362,7 +1362,7 @@ test("selecting human handoff fallback enables handoff prerequisites", async ({
   await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=personalidad`);
   await expect(page.getByLabel("Ofrecer traspaso a una persona")).toBeChecked();
   await page
-    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("navigation", { name: "Secciones", exact: true })
     .getByRole("link", { name: "Atención humana" })
     .click();
   await expect(page.getByLabel("Activar traspaso a una persona")).toBeChecked();
@@ -1384,7 +1384,7 @@ test("assistant config confirms before discarding unsaved changes and saves befo
   expect(beforeUnloadPrevented).toBe(true);
 
   const homeLink = page
-    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("navigation", { name: "Secciones", exact: true })
     .getByRole("link", { name: "Inicio" });
   await homeLink.click();
   const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
@@ -1485,7 +1485,7 @@ test("#201 human_handoff fallback auto-resolves prerequisites and publishes", as
 
   // Navigate with the guarded sidebar, saving the draft so prerequisites stay.
   await page
-    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("navigation", { name: "Secciones", exact: true })
     .getByRole("link", { name: "Atención humana" })
     .click();
   const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });

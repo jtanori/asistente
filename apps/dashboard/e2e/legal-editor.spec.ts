@@ -195,7 +195,7 @@ test("legal editor renders ACME shell, fields, document/locale tabs, placeholder
   await expect(
     legalSections.getByRole("link", { name: "Documentos legales" }),
   ).toHaveAttribute("href", "#legal-documents");
-  const shellNav = page.getByRole("navigation", { name: "Secciones" });
+  const shellNav = page.getByRole("navigation", { name: "Secciones", exact: true });
   await expect(shellNav.getByRole("link", { name: "Sistema" })).toHaveAttribute(
     "href",
     "/settings",
@@ -442,7 +442,7 @@ test("legal editor guards unsaved changes on shell navigation and can save draft
 
   await page.getByLabel("Razón social completa").fill("Cambio sin guardar");
   await page
-    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("navigation", { name: "Secciones", exact: true })
     .getByRole("link", { name: "Sistema" })
     .click();
   const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
@@ -456,7 +456,7 @@ test("legal editor guards unsaved changes on shell navigation and can save draft
   expect(state.lastPut).toBeUndefined();
 
   await page
-    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("navigation", { name: "Secciones", exact: true })
     .getByRole("link", { name: "Sistema" })
     .click();
   await expect(dialog).toBeVisible();
@@ -502,7 +502,7 @@ test("settings and legal settings share page layout width and section navigation
   await expect(rootLayout).toBeVisible();
   const rootBox = await rootLayout.boundingBox();
   await expect(page.locator('[data-slot="settings-tabs-nav"]')).toHaveCount(0);
-  const shellNav = page.getByRole("navigation", { name: "Secciones" });
+  const shellNav = page.getByRole("navigation", { name: "Secciones", exact: true });
   await expect(shellNav.getByRole("link", { name: "Sistema" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -519,7 +519,7 @@ test("settings and legal settings share page layout width and section navigation
   expect(Math.round(legalBox?.width ?? 0)).toBe(Math.round(rootBox?.width ?? 0));
 
   await expect(page.locator('[data-slot="settings-tabs-nav"]')).toHaveCount(0);
-  const legalShellNav = page.getByRole("navigation", { name: "Secciones" });
+  const legalShellNav = page.getByRole("navigation", { name: "Secciones", exact: true });
   await expect(legalShellNav.getByRole("link", { name: "Legal", exact: true })).toHaveAttribute(
     "aria-current",
     "page",

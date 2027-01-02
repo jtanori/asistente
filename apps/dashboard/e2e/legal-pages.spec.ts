@@ -32,7 +32,7 @@ test("public legal pages render without session or operator navigation", async (
   await page.goto("/privacy-policy");
 
   await expect(page.locator('[data-slot="public-pages"]')).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Secciones" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Secciones", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Cuenta" })).toHaveCount(0);
 
   const nav = page.getByRole("navigation", { name: "Páginas públicas" });

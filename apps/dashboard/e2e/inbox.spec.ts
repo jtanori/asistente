@@ -425,7 +425,7 @@ test("shell shows real tenant, final destinations and compact account menu", asy
   ).toBeVisible();
   await expect(page.locator("body")).not.toContainText("Casa Pelícano");
 
-  const nav = page.getByRole("navigation", { name: "Secciones" });
+  const nav = page.getByRole("navigation", { name: "Secciones", exact: true });
   await expect(nav.getByRole("link")).toHaveCount(5);
   await expect(nav.getByRole("link", { name: "Inicio" })).toHaveAttribute("href", "/");
   await expect(nav.getByRole("link", { name: "Bandeja" })).toBeVisible();

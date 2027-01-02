@@ -218,7 +218,7 @@ test("settings route loads ACME theme without legacy globals", async ({ page }) 
   expect(tokens.legacyAccent).toBe("");
   expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
   await expect(
-    page.getByRole("navigation", { name: "Secciones" }),
+    page.getByRole("navigation", { name: "Secciones", exact: true }),
   ).toBeVisible();
 });
 
@@ -292,7 +292,7 @@ test("settings legal route loads ACME theme without legacy globals", async ({
   expect(tokens.acmeCanvas).toBe("#f7f5f2");
   expect(tokens.legacyAccent).toBe("");
   expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
-  const shellNav = page.getByRole("navigation", { name: "Secciones" });
+  const shellNav = page.getByRole("navigation", { name: "Secciones", exact: true });
   await expect(shellNav.getByRole("link", { name: "Legal", exact: true })).toHaveAttribute(
     "aria-current",
     "page",
