@@ -98,11 +98,7 @@ export const OWNER_LABEL_KEYS: Record<string, MessageKey> = {
 };
 
 /** 8px status dot using ACME semantic tokens. */
-export const OWNER_DOT_CLASS: Record<string, string> = {
-  automated: "size-2 shrink-0 rounded-full bg-muted-foreground",
-  handoff_requested: "size-2 shrink-0 rounded-full bg-warning",
-  human_owned: "size-2 shrink-0 rounded-full bg-primary",
-};
+export { OWNER_DOT_CLASS } from "./status";
 
 export const LEAD_STATUS_OPTIONS: ReadonlyArray<{
   value: string;

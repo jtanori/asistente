@@ -10,10 +10,10 @@ interface InlineNoticeProps {
 }
 
 const TONE_CLASSES: Record<NoticeTone, string> = {
-  success: "border-success/40 bg-success/10 text-foreground",
-  info: "border-info/40 bg-info/10 text-foreground",
-  warning: "border-warning/40 bg-warning/10 text-foreground",
-  error: "border-destructive/40 bg-destructive/10 text-foreground",
+  success: "border-success-border bg-success-soft text-foreground",
+  info: "border-info-border bg-info-soft text-foreground",
+  warning: "border-warning-border bg-warning-soft text-foreground",
+  error: "border-destructive-border bg-destructive-soft text-foreground",
 };
 
 export function InlineNotice({
