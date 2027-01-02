@@ -529,3 +529,469 @@ cuenta.`
   publish action. Preserve accessible form labels, helper/error readiness,
   clear section spacing and restrained card usage. No fake tabs, no mobile
   frames.
+
+---
+
+## PROMPT 13 — 05 Conocimiento · Traducciones ES/EN
+
+Add the desktop 1440 px **Conocimiento · Traducciones ES/EN** screen to this final Warm Coral Hospitality project. Sidebar Conocimiento expanded with Traducciones ES/EN active; topbar Conocimiento. No internal tabs. Heading **Traducciones ES/EN**; description `Agrupa cada pregunta con su versión en inglés y revisa estados de borrador o publicación.`
+
+Use a master-detail knowledge workspace consistent with Preguntas:
+- Left pair list (~380px, subtle surface): count `6 pares · 2 con traducción faltante`; filter segmented control `Todos` active / `Solo faltantes`; search; pair rows as list rows (not cards) showing Spanish and English question titles, category, independent language/status indicators (`ES · Publicada`, `EN · Publicada`, `EN · Falta`, `ES · Borrador`), updated date; selected row Horario with Brand Soft Fill + Brand Solid left indicator. Mock pairs: Horario (ES/EN Publicada), Ubicación (ES/EN Publicada), Cómo reservar (ES/EN Publicada), Métodos de pago (ES/EN Publicada), Mascotas (ES/EN Borrador), ¿Tienen estacionamiento? (ES Borrador, EN faltante).
+- Right pair editor (white): title `Editar par ES/EN`; help tip link; side-by-side/stacked language sections: Español (ES) and English (EN) with question and answer fields, status badges, translation completeness callout for missing EN; `Guardar borrador ES/EN` secondary and `Aprobar ES/EN` primary actions (approve disabled/explained while translation missing); keep language versions as one entry, not separate unrelated questions; integrate a compact read-only preview of the English pair if useful. Preserve Warm Sand shell, white header, lifecycle/status semantics, no fake controls or mobile frames.
+
+---
+
+## PROMPT 14 — 05 Conocimiento · Por enseñar
+
+Add desktop 1440 px **Conocimiento · Por enseñar** screen. Sidebar Conocimiento expanded with Por enseñar active; topbar Conocimiento; no internal tabs. Heading **Por enseñar**, description `Temas que el asistente no pudo responder con el conocimiento publicado.`
+
+Standard workspace content:
+- Header/toolbar with period select `Periodo: 30 días` (7/30/90), language filter `Todos los idiomas`, compact HelpTip `Resolver preguntas sin respuesta`; summary count.
+- Grouped unanswered gap list (not cards): Mark Davis parking question `Do you have parking?` with EN badge, `2 veces`, last seen metadata; `¿Tienen mesa para 6?` with ES badge, `1 vez`; each entry shows original question dominant, metadata, and contextual actions `Usar como pregunta`, `Resolver`, `Vincular a pregunta publicada`, `Descartar` — keep actions clearly grouped and not competing with row title. Use semantic status/language badges; no fake.
+- Include a compact info callout explaining gaps grouped by language and that resolving/dismissing behavior (dismissed may return if asked again) without adding fake controls. Warm Sand shell and white header; no mobile frames.
+
+---
+
+## PROMPT 15 — 05 Conocimiento · Por enseñar · Descartar dialog
+
+Add desktop 1440 px **Por enseñar — Descartar dialog** state screen: same Por enseñar workspace background under a dark modal scrim, with an AlertDialog centered/sized appropriately:
+- Title `Descartar pregunta sin respuesta`; description `Dejará de mostrarse por ahora, pero volverá a aparecer si un cliente hace una pregunta similar después. ¿Quieres descartarla?`; identify the gap question `Do you have parking? · EN · 2 veces`; actions `Cancelar` secondary and `Descartar` primary destructive/danger styling; visible focus ring and clear close affordance.
+Keep the background screen faithful to Por enseñar (dimmed); use frozen tokens, no fake extra options/mobile frames.
+
+---
+
+## PROMPT 16 — 05 Conocimiento · Por enseñar · Vincular dialog
+
+Add desktop 1440 px **Por enseñar — Vincular dialog** state screen: Por enseñar workspace dimmed under modal scrim; centered AlertDialog or small dialog:
+- Title `Vincular a pregunta publicada`; description `Elige una pregunta publicada que responda a “Do you have parking?”.`
+- A searchable single-choice list/radio list of published questions (mock: Horario, Ubicación, Cómo reservar, Métodos de pago), with category/language metadata; one selected state clearly visible; if no compatible questions, show the real empty message `No hay preguntas publicadas compatibles. Publica o crea una primero.` as a designed state (keep dialog with disabled confirm).
+- Actions `Cancelar` and `Vincular` primary (disabled until selection); Warm Sand tokens, focus ring, no fake options/mobile frames.
+
+---
+
+## PROMPT 17 — 05 Conocimiento · Información y políticas
+
+Add desktop 1440 px **Conocimiento · Información y políticas** screen. Sidebar Conocimiento expanded with Información y políticas active; topbar Conocimiento; no internal tabs. Heading **Información y políticas**; description `Horarios y políticas se editan solo aquí y alimentan al asistente.`
+
+Standard workspace with grouped form sections:
+- Warm/connection note HelpTip; lifecycle/config statuses as appropriate (draft/published).
+- **Horarios de servicio:** service blocks for Mar–Dom with day chips, open/close time inputs (13:00–23:00), last seating minutes input (30), holiday closures textarea (one YYYY-MM-DD per line); add/remove block affordance only if real.
+- **Políticas:** reservation policy select `Recomendamos reservar`, late arrival tolerance, cancellations, pets, children, dress code, takeout/delivery, parking, accessibility fields with clear labels/helpers; synthetic Casa Pelícano content.
+- Sticky/lower action bar with `Guardar borrador` secondary and `Publicar` primary; no internal tabs or fake features. Warm Sand shell, restrained cards/sections with single dividers.
+
+---
+
+## PROMPT 18 — 05 Conocimiento · Preguntas · Nueva pregunta
+
+Add desktop 1440 px **Conocimiento · Preguntas — Nueva pregunta** create mode screen. Sidebar Conocimiento expanded Preguntas active; heading Preguntas. Keep the left saved-questions list visible in browse mode and open the right detail editor in a distinct **Nueva pregunta** create mode (not permanently mixed into browsing).
+
+Right panel: `Nueva pregunta` with form fields Categoría select, Idioma Español, Pregunta input (placeholder `¿Tienen opciones sin gluten?`), Respuesta aprobada textarea; show validation error readiness (e.g., error summary + one field error state with helper) and a read-only `Vista previa de la respuesta` card; buttons `Guardar` primary and `Cancelar` secondary; note `El asistente solo responde con preguntas publicadas.` Left list shows 6 preguntas with selected/available rows; no duplicate warning active unless a small neutral hint; Warm Sand shell, no tabs/mobile frames.
+
+---
+
+## PROMPT 19 — 05 Conocimiento · Preguntas · Conflicto de edición
+
+Add desktop 1440 px **Conocimiento · Preguntas — Conflicto de edición** state. Same Preguntas master-detail workspace with a prominent conflict panel/banner for an item edited by another person:
+- Title `Otra persona actualizó esta pregunta`; message `Tu texto local se conserva. Revisa la versión actual y decide cómo continuar antes de guardar.`; current version metadata (date/status/category/language); show current server question/answer and preserved local text/context; actions `Usar revisión actual con mi texto` and `Descartar mi texto y cargar versión actual` — clear hierarchy, no silent overwrite.
+Keep left question list and editor context; Warm Sand shell, white header, no tabs/mobile frames.
+
+---
+
+## PROMPT 20 — 05 Conocimiento · Preguntas · Archivadas
+
+Add desktop 1440 px **Conocimiento · Preguntas — Archivadas** state. Same master-detail Preguntas workspace with status filter set to `Archivadas`; show archived question rows (e.g., `¿Tienen menú vegano?` and `¿Aceptan cheques?`) with Archivada neutral badge, category/language/updated metadata, action `Restaurar` with simple loading/disabled indication; info note that restoring returns the question as a draft for review/publication; empty-archived copy available if none. No internal tabs; Warm Sand shell; no fake controls/mobile frames.
+
+---
+
+## PROMPT 21 — 06 Asistente · Reservas
+
+Add desktop 1440 px **Asistente · Reservas** screen. Sidebar Asistente expanded with Reservas active; topbar Asistente; no internal tabs. Heading **Reservas**; description focused on the data the assistant asks for when registering a reservation request.
+
+- Shared lifecycle header: `Producción · v3`, `Borrador v4 · No publicado`, `Cambios sin guardar`; action `✦ Probar borrador v4` with hint tests use saved draft v4; help link `Datos que pide el asistente`.
+- Card/group `Datos que pide el asistente`: note recommended by Casa Pelícano package `Nombre, Fecha, Hora, Personas`; field rows/cards for Nombre, Fecha, Hora, Personas, Área, Notas with real editable checkboxes/toggles (Nombre/Fecha/Hora/Personas on; Área/Notas off), `Recomendado` badge where applicable, description/example per field, impact helper `Si lo marcas, el asistente lo pedirá cuando falte; si no, no será obligatorio.`; clarify this does not confirm availability/requests and links to Clientes.
+- Bottom action bar `Guardar borrador` / `Publicar v4`; Warm Sand shell, white header, no fake tabs/mobile frames.
+
+---
+
+## PROMPT 22 — 06 Asistente · Atención humana
+
+Add desktop 1440 px **Asistente · Atención humana** screen. Sidebar Asistente expanded with Atención humana active; topbar Asistente; no internal tabs. Heading **Atención humana**; lifecycle header and `Probar borrador v4` as in frozen system.
+
+Sections:
+- `Traspaso a una persona`: switches/checkboxes `Activar traspaso a una persona` (on) and `Solo en horario laboral` (on/off); help tip; requirements panel showing module `Ofrecer traspaso a una persona` listo, `URL del webhook de traspaso` configurada/listo with real link to Ajustes › Integraciones; helper note about publish requirements.
+- `Estado del traspaso` (live health panel): real status badge `Asistente activo` / channel WhatsApp `Activo`, pending handoffs 1 link `Requieren atención`, human conversations 1 link `Conmigo`, last successful time, last failure/no recent failures, refresh action; note this is real channel/panel status, not a webhook test.
+- `Reglas de seguridad bloqueadas`: locked rules list (alergias/alimentos, médico, legal, etc.) with `Bloqueada` badges and explanation cannot be disabled in Ajustes/JSON/API; no toggle controls.
+Bottom action bar Guardar borrador/Publicar v4; Warm Sand shell, no fake controls.
+
+---
+
+## PROMPT 23 — 06 Asistente · Si no sabe
+
+Add desktop 1440 px **Asistente · Si no sabe** screen. Sidebar Asistente expanded with Si no sabe active; topbar Asistente; no internal tabs. Heading **Si no sabe**; description/help tip `Qué hace el asistente cuando no tiene una respuesta aprobada.`; shared lifecycle header and `Probar borrador v4`.
+
+Main focused form:
+- FormField `Si no sabe responder` select with options `Pasar a una persona` (selected) and `Rechazo cortés`; helper `Pasar a una persona activa el traspaso y el módulo correspondiente.`; visible validation/error readiness; note/link to configure handoff in Asistente › Atención humana and webhook in Ajustes › Integraciones; avoid capability clutter.
+- Keep compact style; bottom action bar Guardar borrador / Publicar v4; Warm Sand shell, white header, no fake/mobile frames.
+
+---
+
+## PROMPT 24 — 06 Asistente · Probar borrador v4
+
+Add desktop 1440 px **Asistente — Probar asistente** simulator state in the same frozen Warm Coral Hospitality system. Show the Assistant screen context dimmed/scrimmed with a large right-side Sheet/panel (or centered wide dialog) for simulation:
+- Header `✦ Probar asistente`, subtitle `Simulación local: no se envía por WhatsApp ni se guarda la conversación.`, close control.
+- Visible test environment banner `Probando borrador guardado v4 (no publicado)` and notice `La prueba incluye borradores de conocimiento; no se usan en producción hasta publicarse.` / config note.
+- Conversation test panel: user message `¿Cuál es su horario de atención?`, assistant reply using published FAQ, metadata chips in muted text: `Respuesta rápida`, `Fuentes usadas: Horario`, `Pasaría a persona: No`, `Datos detectados (sin guardar): ...` where relevant; one example allergy test message/result showing `Regla de seguridad: alergias` and `Pasaría a persona: Sí` (or show scenario chips and one test in progress). Include example scenario chips `Horario`, `Opciones vegetarianas`, `Solicitud de reserva`, `Alergia a cacahuates`; input `Pregunta de prueba` + primary `Enviar`, `Nueva conversación`.
+- Clear read-only/simulation cues, focus ring; no fake WhatsApp delivery.
+
+---
+
+## PROMPT 25 — 08 Ajustes · Contenido legal
+
+Add desktop 1440 px **Ajustes · Contenido legal** screen. Sidebar Ajustes expanded with Contenido legal active; topbar Ajustes; no SettingsTabsNav/internal tabs. Heading **Contenido legal**; description `Administra los datos legales, los documentos públicos y su aprobación.`
+
+Standard workspace:
+- Header status badge `DRAFT` (warning) + actions primary `Guardar` and secondary `Aprobar contenido legal` (approve disabled/explained when unsaved or placeholders pending); control legal Alert callout explaining saving returns content to DRAFT, DRAFT banner disappears only on Aprobar, single-language docs show only in that language.
+- Legales workspace with sticky left section nav (Datos legales, Aviso de privacidad, Términos, Tus derechos etc) and content: grouped legal data form fields Razón social, Domicilio, URL sitio, correo ARCO, URL formulario ARCO, domicilio ARCO, teléfono privacidad, encargado de protección de datos, correo/teléfono, URL aviso integral, última actualización, transferencias; markdown editor + preview for document selected (Aviso de privacidad ES/EN) with locale switch as content control, `Insertar placeholder`, placeholder warnings; synthetic Casa Pelícano legal placeholders pending; save feedback/error states prepared. Warm Sand shell, white header, no fake tabs/mobile frames.
+
+---
+
+## PROMPT 26 — 08 Ajustes · Contenido legal · Aprobar dialog
+
+Add desktop 1440 px **Contenido legal — Confirmar aprobación** state. Keep Contenido legal screen dimmed under modal scrim; centered AlertDialog:
+- Title `Confirmar aprobación del contenido legal`; description with admin self-review confirmation `Confirmo que revisé el contenido legal y los placeholders están completos (autorrevisión de admin).`; show summary of documents/locales to approve and placeholder status; if placeholders unresolved show warning/disabled explanation `Guarda los cambios antes de aprobar` / `El contenido inicial aún no está guardado...` as real disabled state context; actions `Cancelar` secondary and `Aprobar contenido legal` primary; visible focus.
+Warm Sand tokens, no fake options/mobile frames.
+
+---
+
+## PROMPT 27 — 08 Ajustes · Sistema · Avisos
+
+Add desktop 1440 px **Ajustes · Sistema — Avisos** section screen. Sidebar Ajustes expanded Sistema active; heading Sistema; local settings navigation grouped Negocio/Canales y comunicación/Sistema with Avisos active. Shared lifecycle header (Producción v3, Borrador v4, Cambios sin guardar), concrete draft diff awareness, header `Revisar y publicar`.
+
+Main panels:
+- `Avisos por WhatsApp al dueño`: switch `Avisarme por WhatsApp cuando haya handoffs o clientes nuevos` (on) with helper about publish requirements; fields Teléfono del dueño with + international format helper, Nombre de la plantilla de WhatsApp max 64, Idioma de la plantilla (es, en, es_MX, en_US); requirements summary/listo-pendiente badges; note save draft doesn't require data, publish does.
+- Optional webhooks for new clients/alerts URL fields with placeholders and helper `ambas URLs son opcionales`; link to Integraciones; sticky bottom unsaved bar (Descartar / Guardar borrador) if dirty; Warm Sand shell, no fake controls/mobile frames.
+
+---
+
+## PROMPT 28 — 08 Ajustes · Sistema · Integraciones
+
+Add desktop 1440 px **Ajustes · Sistema — Integraciones** section. Sidebar Ajustes expanded Sistema; local nav Integraciones active; heading Sistema; lifecycle header.
+
+Main panels:
+- `Webhook de traspaso`: URL field (configured synthetic URL or placeholder), requirement callout `Obligatorio al publicar si el traspaso a una persona está activo.` with estado listo/pendiente, link to Asistente › Atención humana.
+- `Capacidades de integración`: real WhatsApp channel card showing active/connected/managed-by-support state without fake connect button; configured webhooks list (handoff/lead/alert with Configurado/Sin configurar); `Próximamente` disabled integrations Calendario/reservas en línea and Pagos en línea with `Próximamente` tag and no connect button.
+- Help link `Ver guía de integraciones en Ayuda`, optional savebar; Warm Sand shell, no fake integrations/mobile frames.
+
+---
+
+## PROMPT 29 — 08 Ajustes · Sistema · Estado del servicio
+
+Add desktop 1440 px **Ajustes · Sistema — Estado del servicio** section. Sidebar Ajustes expanded Sistema; local nav Estado del servicio active; heading Sistema; lifecycle header.
+
+Main:
+- Health summary panel using real statuses: overall `Asistente activo` / success; rows Base de datos (Activo), Canal de WhatsApp (Activo), Modelo/IA (Operativo), last updated time, refresh button `Actualizar estado`; pending handoffs 1 / human conversations 1 links; last success/failure info; include a secondary error/degraded example callout showing how `Requiere atención`/`Sin conexión` and retry would appear (without fake toggle/connection actions). Note connection is managed by Wasistant support, not from panel. Warm Sand shell, no fake controls/mobile frames.
+
+---
+
+## PROMPT 30 — 08 Ajustes · Sistema · Cuenta
+
+Add desktop 1440 px **Ajustes · Sistema — Cuenta** section. Sidebar Ajustes expanded Sistema; local nav Cuenta active; heading Sistema; lifecycle/status context not needed for account (account changes are immediate; avoid publish button confusion).
+
+Main panels:
+- Perfil: Nombre Carlos Mendoza, Correo carlos@casapelicano.mx (synthetic), role/tenant caption; Idioma de la interfaz select Español/English; helper about language change; password section button/link `Cambiar contraseña`; Páginas legales links Privacidad, Términos, Tus derechos (and Contenido legal only for admin/legal role note); logout/account actions if real; no fake toggles; Warm Sand shell, white header, no mobile frames.
+
+---
+
+## PROMPT 31 — 08 Ajustes · Sistema · Avanzado
+
+Add desktop 1440 px **Ajustes · Sistema — Avanzado** section. Sidebar Ajustes expanded Sistema; local nav Avanzado active; heading Sistema; lifecycle header.
+
+Main:
+- `Opciones avanzadas (JSON)` panel with explanation that editing valid JSON updates form and invalid JSON must be fixed or discarded; large JSON textarea using readable body font (no monospace), showing synthetic Casa Pelícano config JSON snippet; show an inline validation error banner `Tienes un error en el JSON avanzado...`, error line/area, action `Descartar cambios JSON`; sticky bottom unsaved bar `Cambios sin guardar` with `Descartar` and `Guardar borrador`; header `Revisar y publicar`. Do not include real secrets. Warm Sand shell, no fake controls/mobile frames.
+
+---
+
+## PROMPT 32 — 08 Ajustes · Sistema · Cambio de paquete dialog
+
+Add desktop 1440 px **Ajustes — Cambiar tipo de negocio (AlertDialog)** state. Keep Sistema settings screen dimmed under modal scrim; centered AlertDialog:
+- Title `Cambiar tipo de negocio a Renta vacacional`; description `Pasaste de Restaurante a Renta vacacional. Revisa lo que se actualizará y conservará antes de aplicar el cambio.`; two digest sections: `Se actualizará` (tipo de negocio, versión del paquete, vocabulario, módulos/horarios/políticas/moneda defaults) and `Se conservará` (datos personalizados de clientes/horarios/políticas/moneda when applicable); note `Tus clientes, catálogo, conocimiento y mensajes no se eliminan ni se sobrescriben.`; actions `Cancelar` secondary and `Aplicar cambio` primary. Clear focus ring; frozen tokens, no fake options/mobile frames.
+
+---
+
+## PROMPT 33 — 08 Ajustes · Sistema · Revisar y publicar
+
+Add desktop 1440 px **Ajustes — Revisar y publicar borrador v4** review state. Show Sistema settings context dimmed/scrimmed with a clear publish review panel/dialog:
+- Header `Revisar y publicar borrador v4`; summary `Producción · v3` → `Borrador v4`; concrete diff sections Horarios (2 cambios: apertura martes a domingo / cierre) and Políticas de reserva actualizada; validation checklist with blocking errors vs warnings (show one warning resolved/ready state and one error example state maybe as note; if blocking errors, publish disabled with link to field); note `Los clientes siguen viendo Producción v3 hasta que publiques.`; actions `Cancelar` and `Publicar v4` primary (disabled when blocking validation). Frozen Warm Sand tokens, no fake/mobile frames.
+
+---
+
+## PROMPT 34 — 02 Bandeja · Estados de datos
+
+Add desktop 1440 px **Bandeja — Data states reference board** in the frozen Warm Coral Hospitality system. Use a clean 2x2 labeled state board (not four full shells) demonstrating Bandeja data states with frozen tokens, Warm Sand rail swatch/header context where relevant:
+1. `Cargando` — skeleton rows for conversation list, thread messages, context panel; accessible loading label `Cargando conversaciones…`.
+2. `Vacía` — no conversations yet copy `Aún no hay conversaciones. Cuando llegue un mensaje por WhatsApp aparecerá aquí.` with guidance to WhatsApp connection; no fake new conversation button.
+3. `Error / Reintentar` — inline error state for conversations and thread with `No se pudieron cargar las conversaciones.` + `Reintentar` actions, preserving layout geometry.
+4. `Búsqueda / filtro sin resultados` — search `zzz` or active `Requieren atención` filter with no results; clear search/filter action and helpful empty copy.
+Label each state; use semantic danger/warning tokens only as needed; no mobile frames.
+
+---
+
+## PROMPT 35 — 02 Bandeja · Conversación humana y envío
+
+Add desktop 1440 px **Bandeja — Human-owned conversation and sending states** screen using frozen Warm Coral Hospitality system and Warm Sand rail. Full-height 1440x1000 three-column layout, no page scroll:
+- Selected conversation **Elena Gómez** human-owned (`La atiende una persona` Human indigo inline indicator, not warning/coral); header action `Devolver al asistente` secondary plus Contexto; ownership banner indicates a human owns this conversation and assistant will not reply.
+- Active composer enabled: textarea `Escribe tu respuesta` + primary `Enviar`; show an inline sent/processed notice or message delivery metadata for a recent staff message and a failed message example `No se entregó` with retry affordance; keep states distinguishable without fake success.
+- Right context rail collapsed state (narrow handle/expand control) plus a compact inset showing context loading and context error/retry examples if space allows, or show context loading/error on a secondary small panel; preserve Contacto/Cliente/Intención sections model. Keep filter chips fit, ownership dots Info blue/slate for Asistente/Human indigo for human; no mobile frames.
+
+---
+
+## PROMPT 36 — 03 Clientes · Tablero
+
+Add desktop 1440 px **Clientes — Tablero (board)** view. Sidebar Clientes active; topbar Clientes; full-height operational layout (no PageLayout header/exterior padding) consistent with Lista.
+
+- Top/list header: `Clientes` + `5 clientes`, segmented view `Lista` / `Tablero` active; compact filter toolbar search + status + completeness.
+- Board columns (4) with independent scroll and subtle inset/white surfaces: `Requieren atención`, `Pendientes de confirmar`, `Confirmadas`, `Cerradas`; count per column; compact list cards with customer name, phone/date/time/intent, separate completeness badge (`Completa`/`Incompleta · Faltan datos`), customer lifecycle (`Nuevo`/`Contactado`/`Convertido`), request status (`Por confirmar`/`Confirmada`/`En seguimiento`/`Consulta general`); cards are clickable to open detail (no fake drag/drop unless visibly real; avoid adding drag affordances as fake). Mock Elena Gómez, Ana López, Lucía Ramírez, Tom Becker, Mark Davis placed appropriately. Warm Sand shell; no mobile frames.
+
+---
+
+## PROMPT 37 — 03 Clientes · Estados y variantes
+
+Add desktop 1440 px **Clientes — States and variants reference board** using frozen Warm Coral Hospitality tokens. Show labeled 2x2/2x3 state panels:
+1. `Filtros activos / sin resultados` — active filter chips/clear filters, empty result copy `No hay clientes que coincidan con los filtros.` + `Limpiar filtros`.
+2. `Cargando` — list/detail skeletons with loading label.
+3. `Vacío` — no customers yet copy `Aún no hay clientes. Cuando el asistente tome los datos de un mensaje aparecerán aquí.`.
+4. `Error / Reintentar` — error state with retry.
+5. `Detalle incompleto` — Mark Davis or Elena Gómez with `Incompleta · Faltan datos` callout, missing fields highlighted, request/consulta details, no fake confirm action.
+6. `Proponer otra hora` — reservation detail with time input, `Enviar propuesta` primary, `Cancelar`, note asking customer confirmation. Use Warm Sand tokens, readable labels, no mobile frames.
+
+---
+
+## PROMPT 38 — 04 Catálogo · Crear/editar elemento
+
+Add desktop 1440 px **Catálogo — Crear/editar elemento** state using frozen Warm Coral Hospitality system. Keep Catálogo page context (header/actions/filter/list) visible behind a right-side Sheet/panel (or centered form panel) for editing:
+- Panel header `Editar elemento` / `Agregar elemento`, close control; form fields Nombre, Descripción, Categoría, Precio, Moneda, Periodo de servicio select, Etiquetas dietéticas (comma separated), Alérgenos (comma separated), switches/checkboxes `Disponible` and `Alérgenos revisados`; show validation error state (`Completa nombre y categoría` or invalid price) and helper copy; `Guardar` primary + `Cancelar` secondary; show allergen review distinction visibly (declaration vs review toggle).
+- Use synthetic Pasta Alfredo example with incomplete declaration/pending review; no fake tabs/mobile frames; Warm Sand tokens.
+
+---
+
+## PROMPT 39 — 04 Catálogo · Importar CSV
+
+Add desktop 1440 px **Catálogo — Importar CSV** state using frozen Warm Coral Hospitality. Catálogo page context + large import panel/card:
+- Header `Importar catálogo desde CSV`, description about UTF-8 canonical headers and preview-before-commit; button `Descargar plantilla CSV`; file input `Archivo CSV` + helper max 200 KB; CSV textarea `Contenido CSV` with synthetic header/sample rows; `Duplicados` select (Omitir duplicados / Agregar todos / Fusionar existentes) + help about name/category matching and merge resets fields; actions `Vista previa`, `Confirmar importación` (disabled state), `Cancelar`.
+- Preview area with summary `Total: 5 · Válidas: 3 · Inválidas: 1 · Duplicadas: 1`, row list with Válida/Duplicada/Inválida badges, row line numbers, name/category/price, validation errors, duplicate reason; error callout if needed; mutation not implied until confirm. Frozen tokens, no fake/mobile frames.
+
+---
+
+## PROMPT 40 — 04 Catálogo · Diálogos y estados
+
+Add desktop 1440 px **Catálogo — Dialogs and states reference board** using frozen tokens. Show labeled panels:
+1. Bulk confirmation AlertDialog for `Marcar como no disponibles` / `Marcar como disponibles` with selected count and Cancelar/Confirmar.
+2. Delete confirmation AlertDialog for `Eliminar` item with danger action and cancel.
+3. `Cargando` catalog skeleton grid + loading label.
+4. `Vacío` catalog empty state copy `Aún no hay elementos en el catálogo. Agrega el primero para que el asistente pueda consultarlo.` with primary `Agregar elemento`.
+5. `Error / Reintentar` with retry. Use warm surfaces, focus rings, semantic danger only for destructive/error, no fake options/mobile frames.
+
+---
+
+## PROMPT 41 — 01 Inicio · Estados
+
+Add desktop 1440 px **Inicio — States reference board** using frozen Warm Coral Hospitality tokens. Show labeled state panels:
+1. `Cargando` skeleton for attention queue, operational summary and health panel.
+2. `Vacío / negocio nuevo` empty first-run state with guidance to configure business/knowledge/assistant and no fabricated metrics.
+3. `Error / Reintentar` summary error with `No se pudo cargar el resumen` + `Reintentar`.
+4. `Todo al día` no pending actions positive state with `Todo al día` and review catalog/knowledge/assistant links.
+5. `Salud: requiere atención / sin conexión` alert states showing health alert tone/inline action `Ver estado del servicio` while keeping metrics visible. Warm Sand tokens, readable labels, no fake controls/mobile frames.
+
+---
+
+## PROMPT 42 — 07 Ayuda · Resultados de búsqueda
+
+Add desktop 1440 px **Ayuda — Search results** screen in frozen Warm Coral Hospitality. Sidebar Ayuda active; topbar Ayuda; standard workspace with Help Center search input active query `reservas` and clear button.
+Show result count `4 guías encontradas` and grouped result rows/cards: `Cómo reservar`, `Reservas`, `Preguntas frecuentes`, `Ajustes del paquete` (use grounded config/guide titles), each with category, concise snippet, relevant link `Abrir guía`; left category filter groups; keep search query state; recommended guides/product links secondary; footer disclaimer retained. Use white cards/inline rows with clear hierarchy; no fake search engine claims; no mobile frames.
+
+---
+
+## PROMPT 43 — 07 Ayuda · Búsqueda sin resultados
+
+Add desktop 1440 px **Ayuda — Search no results** state using frozen tokens. Same Help shell/search input query `whatsapp conexión fallida` active; show empty state panel `No encontramos guías para «whatsapp conexión fallida».` with guidance/suggestions `Prueba con: WhatsApp, Estado del servicio, Integraciones`; button/link `Limpiar búsqueda` and recommended guides; categories nav remains; no fake live support/chat; Warm Sand shell, no mobile frames.
+
+---
+
+## PROMPT 44 — 07b Ayuda · Artículo — Conocimiento
+
+Add desktop 1440 px **Ayuda — Artículo: Conocimiento** screen in the frozen Warm Coral Hospitality system. Sidebar Ayuda active; topbar Ayuda. Reuse the established article reading layout (same as Puesta en marcha):
+- Left sticky Help category navigation on subtle surface with search; current category **Conocimiento y respuestas** active with Brand Soft Fill + Brand Solid left indicator; article `Conocimiento` selected in list; other categories compact.
+- Main white reading column: breadcrumb `Ayuda › Conocimiento y respuestas › Conocimiento`; title `Conocimiento`; metadata `Actualizado 30 dic 2026 · 3 min de lectura`; introduction grounded in the approved guide content: `Registra preguntas frecuentes en español e inglés, revisa las preguntas sin respuesta y mantén los pares completos. Las preguntas en borrador no se usan hasta publicarse.`; provide numbered/structured steps or sections derived strictly from this approved content (do not invent features); a highlighted `Siguiente paso` panel with `Crea o completa pares de preguntas, publica los borradores y convierte las brechas en conocimiento aprobado.`; primary contextual action button `Abrir Conocimiento` linking to `/knowledge`; secondary action where useful.
+- Right outline/related panel: `En esta guía` anchors based on the sections; `Guías relacionadas` with 2–3 relevant guides; footer disclaimer retained `Estas guías explican cómo usar el panel. No sustituyen los documentos legales ni abren soporte en vivo.`
+Use semantic tokens, readable hierarchy, accessible links/focus; no fake controls/mobile frames.
+
+---
+
+## PROMPT 45 — 07b Ayuda · Artículo — Traducciones ES/EN
+
+Add desktop 1440 px **Ayuda — Artículo: Traducciones ES/EN** screen in the frozen Warm Coral Hospitality system. Sidebar Ayuda active; topbar Ayuda. Reuse the established article reading layout (same as Puesta en marcha):
+- Left sticky Help category navigation on subtle surface with search; current category **Conocimiento y respuestas** active with Brand Soft Fill + Brand Solid left indicator; article `Traducciones ES/EN` selected in list; other categories compact.
+- Main white reading column: breadcrumb `Ayuda › Conocimiento y respuestas › Traducciones ES/EN`; title `Traducciones ES/EN`; metadata `Actualizado 30 dic 2026 · 3 min de lectura`; introduction grounded in the approved guide content: `Agrupa cada pregunta con su versión en inglés, revisa filtros y estados de borrador o publicación, y aprueba el par cuando ambas versiones estén listas.`; provide numbered/structured steps or sections derived strictly from this approved content (do not invent features); a highlighted `Siguiente paso` panel with `Abre Traducciones ES/EN, filtra las que faltan y guarda o aprueba el par completo.`; primary contextual action button `Abrir Traducciones ES/EN` linking to `/knowledge?view=translations`; secondary action where useful.
+- Right outline/related panel: `En esta guía` anchors based on the sections; `Guías relacionadas` with 2–3 relevant guides; footer disclaimer retained `Estas guías explican cómo usar el panel. No sustituyen los documentos legales ni abren soporte en vivo.`
+Use semantic tokens, readable hierarchy, accessible links/focus; no fake controls/mobile frames.
+
+---
+
+## PROMPT 46 — 07b Ayuda · Artículo — Preguntas archivadas
+
+Add desktop 1440 px **Ayuda — Artículo: Preguntas archivadas** screen in the frozen Warm Coral Hospitality system. Sidebar Ayuda active; topbar Ayuda. Reuse the established article reading layout (same as Puesta en marcha):
+- Left sticky Help category navigation on subtle surface with search; current category **Conocimiento y respuestas** active with Brand Soft Fill + Brand Solid left indicator; article `Preguntas archivadas` selected in list; other categories compact.
+- Main white reading column: breadcrumb `Ayuda › Conocimiento y respuestas › Preguntas archivadas`; title `Preguntas archivadas`; metadata `Actualizado 30 dic 2026 · 3 min de lectura`; introduction grounded in the approved guide content: `Archivar retira una pregunta de la lista activa sin borrar su historial. Puedes encontrarla con el filtro Archivadas y restaurarla como borrador para revisarla y publicarla de nuevo.`; provide numbered/structured steps or sections derived strictly from this approved content (do not invent features); a highlighted `Siguiente paso` panel with `Filtra por Archivadas, elige una pregunta y usa Restaurar si vuelve a ser útil.`; primary contextual action button `Abrir Conocimiento` linking to `/knowledge`; secondary action where useful.
+- Right outline/related panel: `En esta guía` anchors based on the sections; `Guías relacionadas` with 2–3 relevant guides; footer disclaimer retained `Estas guías explican cómo usar el panel. No sustituyen los documentos legales ni abren soporte en vivo.`
+Use semantic tokens, readable hierarchy, accessible links/focus; no fake controls/mobile frames.
+
+---
+
+## PROMPT 47 — 07b Ayuda · Artículo — Editar horarios y políticas
+
+Add desktop 1440 px **Ayuda — Artículo: Editar horarios y políticas** screen in the frozen Warm Coral Hospitality system. Sidebar Ayuda active; topbar Ayuda. Reuse the established article reading layout (same as Puesta en marcha):
+- Left sticky Help category navigation on subtle surface with search; current category **Conocimiento y respuestas** active with Brand Soft Fill + Brand Solid left indicator; article `Editar horarios y políticas` selected in list; other categories compact.
+- Main white reading column: breadcrumb `Ayuda › Conocimiento y respuestas › Editar horarios y políticas`; title `Editar horarios y políticas`; metadata `Actualizado 30 dic 2026 · 3 min de lectura`; introduction grounded in the approved guide content: `Los horarios, cierres, última hora de servicio y políticas se editan solo en Conocimiento › Información y políticas. Los cambios se guardan como borrador y el asistente usa la versión publicada.`; provide numbered/structured steps or sections derived strictly from this approved content (do not invent features); a highlighted `Siguiente paso` panel with `Entra a Información y políticas, ajusta los datos y publica la configuración para aplicarlos.`; primary contextual action button `Editar información y políticas` linking to `/knowledge?view=information`; secondary action where useful.
+- Right outline/related panel: `En esta guía` anchors based on the sections; `Guías relacionadas` with 2–3 relevant guides; footer disclaimer retained `Estas guías explican cómo usar el panel. No sustituyen los documentos legales ni abren soporte en vivo.`
+Use semantic tokens, readable hierarchy, accessible links/focus; no fake controls/mobile frames.
+
+---
+
+## PROMPT 48 — 07b Ayuda · Artículo — Duplicados, validación y vista previa
+
+Add desktop 1440 px **Ayuda — Artículo: Duplicados, validación y vista previa** screen in the frozen Warm Coral Hospitality system. Sidebar Ayuda active; topbar Ayuda. Reuse the established article reading layout (same as Puesta en marcha):
+- Left sticky Help category navigation on subtle surface with search; current category **Conocimiento y respuestas** active with Brand Soft Fill + Brand Solid left indicator; article `Duplicados, validación y vista previa` selected in list; other categories compact.
+- Main white reading column: breadcrumb `Ayuda › Conocimiento y respuestas › Duplicados, validación y vista previa`; title `Duplicados, validación y vista previa`; metadata `Actualizado 30 dic 2026 · 3 min de lectura`; introduction grounded in the approved guide content: `Antes de guardar una pregunta, el panel avisa si ya existe otra igual en el mismo idioma y te permite seguir editando o guardar de todos modos. Los errores de validación te llevan al campo correspondiente y la vista previa muestra la pregunta y respuesta aprobada en solo texto.`; provide numbered/structured steps or sections derived strictly from this approved content (do not invent features); a highlighted `Siguiente paso` panel with `Revisa el aviso de duplicados, corrige los campos marcados y confirma la vista previa antes de guardar.`; primary contextual action button `Abrir preguntas` linking to `/knowledge?view=questions`; secondary action where useful.
+- Right outline/related panel: `En esta guía` anchors based on the sections; `Guías relacionadas` with 2–3 relevant guides; footer disclaimer retained `Estas guías explican cómo usar el panel. No sustituyen los documentos legales ni abren soporte en vivo.`
+Use semantic tokens, readable hierarchy, accessible links/focus; no fake controls/mobile frames.
+
+---
+
+## PROMPT 49 — 07b Ayuda · Artículo — Preguntas sin respuesta
+
+Add desktop 1440 px **Ayuda — Artículo: Preguntas sin respuesta** screen in the frozen Warm Coral Hospitality system. Sidebar Ayuda active; topbar Ayuda. Reuse the established article reading layout (same as Puesta en marcha):
+- Left sticky Help category navigation on subtle surface with search; current category **Conocimiento y respuestas** active with Brand Soft Fill + Brand Solid left indicator; article `Preguntas sin respuesta` selected in list; other categories compact.
+- Main white reading column: breadcrumb `Ayuda › Conocimiento y respuestas › Preguntas sin respuesta`; title `Preguntas sin respuesta`; metadata `Actualizado 30 dic 2026 · 3 min de lectura`; introduction grounded in the approved guide content: `Cuando el asistente no puede responder con conocimiento publicado, la pregunta aparece agrupada por idioma. Puedes usarla como pregunta, marcarla como resuelta, descartarla con confirmación o vincularla a una pregunta publicada; si vuelve a preguntarse después de resolverla, reaparece.`; provide numbered/structured steps or sections derived strictly from this approved content (do not invent features); a highlighted `Siguiente paso` panel with `Revisa el periodo, elige una acción por pregunta y corrige o publica la pregunta base cuando corresponda.`; primary contextual action button `Revisar preguntas sin respuesta` linking to `/knowledge?view=gaps`; secondary action where useful.
+- Right outline/related panel: `En esta guía` anchors based on the sections; `Guías relacionadas` with 2–3 relevant guides; footer disclaimer retained `Estas guías explican cómo usar el panel. No sustituyen los documentos legales ni abren soporte en vivo.`
+Use semantic tokens, readable hierarchy, accessible links/focus; no fake controls/mobile frames.
+
+---
+
+## PROMPT 50 — 07b Ayuda · Artículo — Comportamiento del asistente
+
+Add desktop 1440 px **Ayuda — Artículo: Comportamiento del asistente** screen in the frozen Warm Coral Hospitality system. Sidebar Ayuda active; topbar Ayuda. Reuse the established article reading layout (same as Puesta en marcha):
+- Left sticky Help category navigation on subtle surface with search; current category **Comportamiento del asistente** active with Brand Soft Fill + Brand Solid left indicator; article `Comportamiento del asistente` selected in list; other categories compact.
+- Main white reading column: breadcrumb `Ayuda › Comportamiento del asistente › Comportamiento del asistente`; title `Comportamiento del asistente`; metadata `Actualizado 30 dic 2026 · 3 min de lectura`; introduction grounded in the approved guide content: `En Asistente ajustas tono, largo de respuesta, datos que pide para reservas y qué hace cuando no tiene una respuesta aprobada.`; provide numbered/structured steps or sections derived strictly from this approved content (do not invent features); a highlighted `Siguiente paso` panel with `Guarda un borrador para conservar cambios y publica cuando quieras aplicarlos al asistente activo.`; primary contextual action button `Abrir Asistente` linking to `/assistant`; secondary action where useful.
+- Right outline/related panel: `En esta guía` anchors based on the sections; `Guías relacionadas` with 2–3 relevant guides; footer disclaimer retained `Estas guías explican cómo usar el panel. No sustituyen los documentos legales ni abren soporte en vivo.`
+Use semantic tokens, readable hierarchy, accessible links/focus; no fake controls/mobile frames.
+
+---
+
+## PROMPT 51 — 07b Ayuda · Artículo — Datos que pide el asistente
+
+Add desktop 1440 px **Ayuda — Artículo: Datos que pide el asistente** screen in the frozen Warm Coral Hospitality system. Sidebar Ayuda active; topbar Ayuda. Reuse the established article reading layout (same as Puesta en marcha):
+- Left sticky Help category navigation on subtle surface with search; current category **Comportamiento del asistente** active with Brand Soft Fill + Brand Solid left indicator; article `Datos que pide el asistente` selected in list; other categories compact.
+- Main white reading column: breadcrumb `Ayuda › Comportamiento del asistente › Datos que pide el asistente`; title `Datos que pide el asistente`; metadata `Actualizado 30 dic 2026 · 3 min de lectura`; introduction grounded in the approved guide content: `Marca los datos que el asistente pedirá cuando falten al registrar una solicitud. El paquete del negocio adapta el vocabulario y recomienda campos; los datos sin marcar no son obligatorios y el asistente puede guardar solicitudes incompletas con los datos que la persona ya escribió.`; provide numbered/structured steps or sections derived strictly from this approved content (do not invent features); a highlighted `Siguiente paso` panel with `Entra a Asistente › la pestaña de solicitudes, revisa los recomendados y guarda o publica.`; primary contextual action button `Configurar datos solicitados` linking to `/assistant?tab=reservas`; secondary action where useful.
+- Right outline/related panel: `En esta guía` anchors based on the sections; `Guías relacionadas` with 2–3 relevant guides; footer disclaimer retained `Estas guías explican cómo usar el panel. No sustituyen los documentos legales ni abren soporte en vivo.`
+Use semantic tokens, readable hierarchy, accessible links/focus; no fake controls/mobile frames.
+
+---
+
+## PROMPT 52 — 07b Ayuda · Artículo — Probar el asistente
+
+Add desktop 1440 px **Ayuda — Artículo: Probar el asistente** screen in the frozen Warm Coral Hospitality system. Sidebar Ayuda active; topbar Ayuda. Reuse the established article reading layout (same as Puesta en marcha):
+- Left sticky Help category navigation on subtle surface with search; current category **Comportamiento del asistente** active with Brand Soft Fill + Brand Solid left indicator; article `Probar el asistente` selected in list; other categories compact.
+- Main white reading column: breadcrumb `Ayuda › Comportamiento del asistente › Probar el asistente`; title `Probar el asistente`; metadata `Actualizado 30 dic 2026 · 3 min de lectura`; introduction grounded in the approved guide content: `La prueba es una simulación local: no envía mensajes por WhatsApp ni guarda conversaciones. Usa la configuración guardada (borrador si existe o publicada) y el detalle de conocimiento permitido; los cambios sin guardar no entran en la prueba.`; provide numbered/structured steps or sections derived strictly from this approved content (do not invent features); a highlighted `Siguiente paso` panel with `Guarda un borrador si quieres probar cambios recientes y usa el botón Probar asistente.`; primary contextual action button `Abrir simulación` linking to `/assistant?preview=1`; secondary action where useful.
+- Right outline/related panel: `En esta guía` anchors based on the sections; `Guías relacionadas` with 2–3 relevant guides; footer disclaimer retained `Estas guías explican cómo usar el panel. No sustituyen los documentos legales ni abren soporte en vivo.`
+Use semantic tokens, readable hierarchy, accessible links/focus; no fake controls/mobile frames.
+
+---
+
+## PROMPT 53 — 07b Ayuda · Artículo — Reglas de seguridad bloqueadas
+
+Add desktop 1440 px **Ayuda — Artículo: Reglas de seguridad bloqueadas** screen in the frozen Warm Coral Hospitality system. Sidebar Ayuda active; topbar Ayuda. Reuse the established article reading layout (same as Puesta en marcha):
+- Left sticky Help category navigation on subtle surface with search; current category **Operación y atención humana** active with Brand Soft Fill + Brand Solid left indicator; article `Reglas de seguridad bloqueadas` selected in list; other categories compact.
+- Main white reading column: breadcrumb `Ayuda › Operación y atención humana › Reglas de seguridad bloqueadas`; title `Reglas de seguridad bloqueadas`; metadata `Actualizado 30 dic 2026 · 3 min de lectura`; introduction grounded in the approved guide content: `Estas reglas se aplican en el servidor antes de las respuestas normales y no se pueden desactivar en Ajustes, en el JSON avanzado ni en la API. Si el traspaso a una persona está activo, la conversación pasa a una persona; si no, el asistente responde con un rechazo de seguridad.`; provide numbered/structured steps or sections derived strictly from this approved content (do not invent features); a highlighted `Siguiente paso` panel with `Revisa las categorías bloqueadas en Asistente › Atención humana y configura el traspaso si quieres derivar esos casos.`; primary contextual action button `Ver reglas y traspaso` linking to `/assistant?tab=atencion-humana`; secondary action where useful.
+- Right outline/related panel: `En esta guía` anchors based on the sections; `Guías relacionadas` with 2–3 relevant guides; footer disclaimer retained `Estas guías explican cómo usar el panel. No sustituyen los documentos legales ni abren soporte en vivo.`
+Use semantic tokens, readable hierarchy, accessible links/focus; no fake controls/mobile frames.
+
+---
+
+## PROMPT 54 — 07b Ayuda · Artículo — Atención humana
+
+Add desktop 1440 px **Ayuda — Artículo: Atención humana** screen in the frozen Warm Coral Hospitality system. Sidebar Ayuda active; topbar Ayuda. Reuse the established article reading layout (same as Puesta en marcha):
+- Left sticky Help category navigation on subtle surface with search; current category **Operación y atención humana** active with Brand Soft Fill + Brand Solid left indicator; article `Atención humana` selected in list; other categories compact.
+- Main white reading column: breadcrumb `Ayuda › Operación y atención humana › Atención humana`; title `Atención humana`; metadata `Actualizado 30 dic 2026 · 3 min de lectura`; introduction grounded in the approved guide content: `Al activar el traspaso se habilita también el módulo de traspaso. Para publicar necesitas la URL del webhook en Ajustes › Integraciones; puedes guardar el borrador antes de configurarla. La pestaña Atención humana muestra el estado real del canal y del panel, no una prueba del webhook.`; provide numbered/structured steps or sections derived strictly from this approved content (do not invent features); a highlighted `Siguiente paso` panel with `Activa el traspaso en Asistente, configura el webhook en Integraciones y publica la configuración.`; primary contextual action button `Configurar atención humana` linking to `/assistant?tab=atencion-humana`; secondary action where useful.
+- Right outline/related panel: `En esta guía` anchors based on the sections; `Guías relacionadas` with 2–3 relevant guides; footer disclaimer retained `Estas guías explican cómo usar el panel. No sustituyen los documentos legales ni abren soporte en vivo.`
+Use semantic tokens, readable hierarchy, accessible links/focus; no fake controls/mobile frames.
+
+---
+
+## PROMPT 55 — 07b Ayuda · Artículo — Información y políticas
+
+Add desktop 1440 px **Ayuda — Artículo: Información y políticas** screen in the frozen Warm Coral Hospitality system. Sidebar Ayuda active; topbar Ayuda. Reuse the established article reading layout (same as Puesta en marcha):
+- Left sticky Help category navigation on subtle surface with search; current category **Conocimiento y respuestas** active with Brand Soft Fill + Brand Solid left indicator; article `Información y políticas` selected in list; other categories compact.
+- Main white reading column: breadcrumb `Ayuda › Conocimiento y respuestas › Información y políticas`; title `Información y políticas`; metadata `Actualizado 30 dic 2026 · 3 min de lectura`; introduction grounded in the approved guide content: `Horarios, cierres, última hora de servicio y políticas se editan solo en Conocimiento › Información y políticas. Esos datos alimentan al asistente y se aplican al publicar.`; provide numbered/structured steps or sections derived strictly from this approved content (do not invent features); a highlighted `Siguiente paso` panel with `Revisa horarios y políticas, guarda el borrador y publícalo para que el asistente use la versión vigente.`; primary contextual action button `Abrir Conocimiento` linking to `/knowledge`; secondary action where useful.
+- Right outline/related panel: `En esta guía` anchors based on the sections; `Guías relacionadas` with 2–3 relevant guides; footer disclaimer retained `Estas guías explican cómo usar el panel. No sustituyen los documentos legales ni abren soporte en vivo.`
+Use semantic tokens, readable hierarchy, accessible links/focus; no fake controls/mobile frames.
+
+---
+
+## PROMPT 56 — 07b Ayuda · Artículo — WhatsApp, salud e integraciones
+
+Add desktop 1440 px **Ayuda — Artículo: WhatsApp, salud e integraciones** screen in the frozen Warm Coral Hospitality system. Sidebar Ayuda active; topbar Ayuda. Reuse the established article reading layout (same as Puesta en marcha):
+- Left sticky Help category navigation on subtle surface with search; current category **WhatsApp e integraciones** active with Brand Soft Fill + Brand Solid left indicator; article `WhatsApp, salud e integraciones` selected in list; other categories compact.
+- Main white reading column: breadcrumb `Ayuda › WhatsApp e integraciones › WhatsApp, salud e integraciones`; title `WhatsApp, salud e integraciones`; metadata `Actualizado 30 dic 2026 · 3 min de lectura`; introduction grounded in the approved guide content: `La salud del canal muestra el estado real de WhatsApp, base de datos y modelo. La conexión de WhatsApp se gestiona con soporte; los webhooks y avisos al dueño se configuran en Ajustes.`; provide numbered/structured steps or sections derived strictly from this approved content (do not invent features); a highlighted `Siguiente paso` panel with `Revisa Estado del servicio, configura avisos o webhooks en Ajustes y reintenta si un servicio aparece con error.`; primary contextual action button `Abrir Ajustes` linking to `/settings#whatsapp`; secondary action where useful.
+- Right outline/related panel: `En esta guía` anchors based on the sections; `Guías relacionadas` with 2–3 relevant guides; footer disclaimer retained `Estas guías explican cómo usar el panel. No sustituyen los documentos legales ni abren soporte en vivo.`
+Use semantic tokens, readable hierarchy, accessible links/focus; no fake controls/mobile frames.
+
+---
+
+## PROMPT 57 — 07b Ayuda · Artículo — Tipo de negocio y paquete
+
+Add desktop 1440 px **Ayuda — Artículo: Tipo de negocio y paquete** screen in the frozen Warm Coral Hospitality system. Sidebar Ayuda active; topbar Ayuda. Reuse the established article reading layout (same as Puesta en marcha):
+- Left sticky Help category navigation on subtle surface with search; current category **Cuenta y administración** active with Brand Soft Fill + Brand Solid left indicator; article `Tipo de negocio y paquete` selected in list; other categories compact.
+- Main white reading column: breadcrumb `Ayuda › Cuenta y administración › Tipo de negocio y paquete`; title `Tipo de negocio y paquete`; metadata `Actualizado 30 dic 2026 · 3 min de lectura`; introduction grounded in the approved guide content: `Cambiar el tipo de negocio muestra una vista previa de los valores que se actualizarán y los que conservarás personalizados antes de aplicar el paquete. No sobrescribe tus datos ya editados.`; provide numbered/structured steps or sections derived strictly from this approved content (do not invent features); a highlighted `Siguiente paso` panel with `Selecciona el tipo de negocio en Ajustes › Negocio, revisa la vista previa y confirma.`; primary contextual action button `Elegir tipo de negocio` linking to `/settings#negocio`; secondary action where useful.
+- Right outline/related panel: `En esta guía` anchors based on the sections; `Guías relacionadas` with 2–3 relevant guides; footer disclaimer retained `Estas guías explican cómo usar el panel. No sustituyen los documentos legales ni abren soporte en vivo.`
+Use semantic tokens, readable hierarchy, accessible links/focus; no fake controls/mobile frames.
+
+---
+
+## PROMPT 58 — 07b Ayuda · Artículo — Avisos al dueño y webhooks
+
+Add desktop 1440 px **Ayuda — Artículo: Avisos al dueño y webhooks** screen in the frozen Warm Coral Hospitality system. Sidebar Ayuda active; topbar Ayuda. Reuse the established article reading layout (same as Puesta en marcha):
+- Left sticky Help category navigation on subtle surface with search; current category **Cuenta y administración** active with Brand Soft Fill + Brand Solid left indicator; article `Avisos al dueño y webhooks` selected in list; other categories compact.
+- Main white reading column: breadcrumb `Ayuda › Cuenta y administración › Avisos al dueño y webhooks`; title `Avisos al dueño y webhooks`; metadata `Actualizado 30 dic 2026 · 3 min de lectura`; introduction grounded in the approved guide content: `Los avisos por WhatsApp al dueño son distintos de los webhooks. Para activar avisos y publicar necesitas teléfono, nombre de plantilla e idioma; puedes guardar un borrador antes. Los webhooks de clientes y alertas son opcionales y el de traspaso se configura aparte.`; provide numbered/structured steps or sections derived strictly from this approved content (do not invent features); a highlighted `Siguiente paso` panel with `Configura avisos o webhooks en Ajustes › Avisos e Integraciones y guarda o publica.`; primary contextual action button `Configurar avisos` linking to `/settings#avisos`; secondary action where useful.
+- Right outline/related panel: `En esta guía` anchors based on the sections; `Guías relacionadas` with 2–3 relevant guides; footer disclaimer retained `Estas guías explican cómo usar el panel. No sustituyen los documentos legales ni abren soporte en vivo.`
+Use semantic tokens, readable hierarchy, accessible links/focus; no fake controls/mobile frames.
+
+---
+
+## PROMPT 59 — 07b Ayuda · Artículo — Integraciones y estado real
+
+Add desktop 1440 px **Ayuda — Artículo: Integraciones y estado real** screen in the frozen Warm Coral Hospitality system. Sidebar Ayuda active; topbar Ayuda. Reuse the established article reading layout (same as Puesta en marcha):
+- Left sticky Help category navigation on subtle surface with search; current category **WhatsApp e integraciones** active with Brand Soft Fill + Brand Solid left indicator; article `Integraciones y estado real` selected in list; other categories compact.
+- Main white reading column: breadcrumb `Ayuda › WhatsApp e integraciones › Integraciones y estado real`; title `Integraciones y estado real`; metadata `Actualizado 30 dic 2026 · 3 min de lectura`; introduction grounded in the approved guide content: `Las integraciones muestran solo capacidades reales: el estado del canal de WhatsApp se gestiona con el equipo de Wasistant y los proveedores futuros están deshabilitados sin botones de conexión simulada. Los webhooks se usan cuando sus URLs están configuradas.`; provide numbered/structured steps or sections derived strictly from this approved content (do not invent features); a highlighted `Siguiente paso` panel with `Revisa Integraciones, configura las URLs necesarias y consulta Estado del servicio si algo falla.`; primary contextual action button `Ver integraciones` linking to `/settings#integraciones`; secondary action where useful.
+- Right outline/related panel: `En esta guía` anchors based on the sections; `Guías relacionadas` with 2–3 relevant guides; footer disclaimer retained `Estas guías explican cómo usar el panel. No sustituyen los documentos legales ni abren soporte en vivo.`
+Use semantic tokens, readable hierarchy, accessible links/focus; no fake controls/mobile frames.
+
+---
+
+## PROMPT 60 — 07b Ayuda · Artículo — Validación y cambios sin publicar
+
+Add desktop 1440 px **Ayuda — Artículo: Validación y cambios sin publicar** screen in the frozen Warm Coral Hospitality system. Sidebar Ayuda active; topbar Ayuda. Reuse the established article reading layout (same as Puesta en marcha):
+- Left sticky Help category navigation on subtle surface with search; current category **Cuenta y administración** active with Brand Soft Fill + Brand Solid left indicator; article `Validación y cambios sin publicar` selected in list; other categories compact.
+- Main white reading column: breadcrumb `Ayuda › Cuenta y administración › Validación y cambios sin publicar`; title `Validación y cambios sin publicar`; metadata `Actualizado 30 dic 2026 · 3 min de lectura`; introduction grounded in the approved guide content: `Si la configuración tiene errores, el resumen te permite saltar al campo o a la pantalla que corresponde. El panel de cambios compara el borrador actual con lo publicado por secciones, sin mostrar valores sensibles.`; provide numbered/structured steps or sections derived strictly from this approved content (do not invent features); a highlighted `Siguiente paso` panel with `Corrige los errores, revisa el resumen de cambios y publica cuando esté listo.`; primary contextual action button `Abrir Ajustes` linking to `/settings`; secondary action where useful.
+- Right outline/related panel: `En esta guía` anchors based on the sections; `Guías relacionadas` with 2–3 relevant guides; footer disclaimer retained `Estas guías explican cómo usar el panel. No sustituyen los documentos legales ni abren soporte en vivo.`
+Use semantic tokens, readable hierarchy, accessible links/focus; no fake controls/mobile frames.
+
+---
+
+## PROMPT 61 — 07b Ayuda · Artículo — Cuenta y legal
+
+Add desktop 1440 px **Ayuda — Artículo: Cuenta y legal** screen in the frozen Warm Coral Hospitality system. Sidebar Ayuda active; topbar Ayuda. Reuse the established article reading layout (same as Puesta en marcha):
+- Left sticky Help category navigation on subtle surface with search; current category **Cuenta y administración** active with Brand Soft Fill + Brand Solid left indicator; article `Cuenta y legal` selected in list; other categories compact.
+- Main white reading column: breadcrumb `Ayuda › Cuenta y administración › Cuenta y legal`; title `Cuenta y legal`; metadata `Actualizado 30 dic 2026 · 3 min de lectura`; introduction grounded in the approved guide content: `En Cuenta puedes cambiar el idioma, la contraseña y consultar los enlaces legales públicos. El contenido legal editable solo está disponible para roles admin o legal.`; provide numbered/structured steps or sections derived strictly from this approved content (do not invent features); a highlighted `Siguiente paso` panel with `Actualiza tu contraseña si es necesario y revisa los documentos legales antes de compartirlos con clientes.`; primary contextual action button `Abrir Cuenta` linking to `/settings#cuenta`; secondary action where useful.
+- Right outline/related panel: `En esta guía` anchors based on the sections; `Guías relacionadas` with 2–3 relevant guides; footer disclaimer retained `Estas guías explican cómo usar el panel. No sustituyen los documentos legales ni abren soporte en vivo.`
+Use semantic tokens, readable hierarchy, accessible links/focus; no fake controls/mobile frames.

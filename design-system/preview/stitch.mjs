@@ -87,7 +87,7 @@ const PROMPT_SETS = {
     promptsPath: "docs/design/stitch-warm-coral-final/PROMPTS.md",
     defaultPromptSelection: "1-12",
     minPrompt: 1,
-    maxPrompt: 12,
+    maxPrompt: 61,
     requireExistingProject: false,
     allowedDevices: ["DESKTOP"],
     projectTitle: "Wasistant — Warm Coral Hospitality (Frozen) — 2027-01-01",

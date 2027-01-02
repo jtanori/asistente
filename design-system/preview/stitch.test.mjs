@@ -562,7 +562,10 @@ test("warm-coral-final config and prompt sources load the frozen 12-screen batch
   assert.equal(config.promptSet.projectTitle, "Wasistant — Warm Coral Hospitality (Frozen) — 2027-01-01");
   assert.deepEqual(config.promptNumbers, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
   const sources = await loadPromptSources("warm-coral-final");
-  assert.deepEqual([...sources.keys()].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.deepEqual(
+    [...sources.keys()].sort((a, b) => a - b),
+    Array.from({ length: 61 }, (_, index) => index + 1)
+  );
   for (const [number, source] of sources) {
     assert.match(source.text, new RegExp(`^## PROMPT ${number}\\s+—`));
     assert.equal(source.source, "docs/design/stitch-warm-coral-final/PROMPTS.md");

@@ -34,19 +34,19 @@
   component rules, mock dataset and accessibility guardrails.
 - [`tailwind.config.js`](./tailwind.config.js) — matching seeded token config
   (includes `nav-charcoal*` aliases for future Soft Charcoal mode).
-- [`PROMPTS.md`](./PROMPTS.md) — 12-screen final batch:
-  1. `00A` Design System Foundations
-  2. `00B` Shared Shell & Interaction Patterns
-  3. `01` Inicio
-  4. `02` Bandeja
-  5. `03` Clientes
-  6. `04` Catálogo · Cuadrícula
-  7. `04b` Catálogo · Lista
-  8. `05` Conocimiento · Preguntas
-  9. `06` Asistente · Personalidad
-  10. `07` Ayuda · Centro de ayuda
-  11. `07b` Ayuda · Artículo
-  12. `08` Ajustes · Sistema
+- [`PROMPTS.md`](./PROMPTS.md) — 61 desktop prompts:
+  - 1–12: main batch (`00A`, `00B`, Inicio, Bandeja, Clientes, Catálogo grid/list,
+    Conocimiento Preguntas, Asistente Personalidad, Ayuda center/article,
+    Ajustes Sistema);
+  - 13–20: Conocimiento secondary views/states (Traducciones ES/EN, Por enseñar
+    + dialogs, Información y políticas, Nueva pregunta, conflicto, archivadas);
+  - 21–24: Asistente secondary views (Reservas, Atención humana, Si no sabe,
+    Probar borrador v4);
+  - 25–33: Ajustes Contenido legal + approval dialog, Sistema Avisos/Integraciones/
+    Estado del servicio/Cuenta/Avanzado, pack-change dialog, publish review;
+  - 34–42: Bandeja/Clientes/Catálogo/Inicio states + Ayuda search results;
+  - 43: Ayuda search no-results state;
+  - 44–61: remaining published help guide article layouts (18 guides).
 - [`GENERATED.md`](./GENERATED.md) — project/screen IDs, prompt hashes,
   screenshots, workflow run and review notes.
 
