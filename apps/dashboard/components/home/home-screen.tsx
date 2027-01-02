@@ -299,7 +299,7 @@ export function HomeScreen() {
                       <p className="text-xs text-muted-foreground">
                         {t("home.metrics.openConversations.definition")}
                       </p>
-                      <span className="text-sm font-medium text-primary">
+                      <span className="text-sm font-medium text-link">
                         {t("summary.viewInbox")}
                       </span>
                     </CardContent>
@@ -322,7 +322,7 @@ export function HomeScreen() {
                       <p className="text-xs text-muted-foreground">
                         {t("home.metrics.withAssistant.definition")}
                       </p>
-                      <span className="text-sm font-medium text-primary">
+                      <span className="text-sm font-medium text-link">
                         {t("summary.cards.withAssistantMeta")}
                       </span>
                     </CardContent>
@@ -347,13 +347,13 @@ export function HomeScreen() {
                     <span className="flex flex-wrap gap-3 text-sm font-medium">
                       <Link
                         href="/inbox?owner=handoff_requested"
-                        className="text-primary underline underline-offset-2"
+                        className="text-link underline underline-offset-2"
                       >
                         {t("summary.cards.needsAttention")}
                       </Link>
                       <Link
                         href="/inbox?owner=human_owned"
-                        className="text-primary underline underline-offset-2"
+                        className="text-link underline underline-offset-2"
                       >
                         {t("summary.cards.withMe")}
                       </Link>
@@ -377,7 +377,7 @@ export function HomeScreen() {
                       <p className="text-xs text-muted-foreground">
                         {t("home.metrics.newLeads.definition")}
                       </p>
-                      <span className="text-sm font-medium text-primary">
+                      <span className="text-sm font-medium text-link">
                         {t("summary.viewLeads")}
                       </span>
                     </CardContent>
@@ -404,7 +404,7 @@ export function HomeScreen() {
                           ? t("home.metrics.pendingReservations.empty")
                           : t("home.metrics.pendingReservations.definition")}
                       </p>
-                      <span className="text-sm font-medium text-primary">
+                      <span className="text-sm font-medium text-link">
                         {t("summary.viewLeads")}
                       </span>
                     </CardContent>
@@ -443,7 +443,7 @@ export function HomeScreen() {
                     </p>
                     <Link
                       href="/knowledge"
-                      className="text-sm font-medium text-primary underline underline-offset-2"
+                      className="text-sm font-medium text-link underline underline-offset-2"
                     >
                       {t("summary.viewKnowledge")}
                     </Link>

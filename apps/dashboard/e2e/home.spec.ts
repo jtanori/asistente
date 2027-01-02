@@ -295,7 +295,7 @@ test("home renders real summary, health, onboarding resume and canonical links",
       legacyAccent: root.getPropertyValue("--legacy-accent").trim(),
     };
   });
-  expect(tokens.acmeCanvas).toBe("#f7f8f4");
+  expect(tokens.acmeCanvas).toBe("#f7f5f2");
   expect(tokens.legacyAccent).toBe("");
 
   await openLink.click();

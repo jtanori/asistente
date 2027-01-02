@@ -12,7 +12,7 @@ const legacyComponents: Components = {
 };
 
 const acmeLinkClassName =
-  "break-words font-medium text-primary underline underline-offset-2 hover:text-primary-hover";
+  "break-words font-medium text-link underline underline-offset-2 hover:text-primary-hover";
 
 const acmeComponents: Components = {
   h1: ({ children }) => (

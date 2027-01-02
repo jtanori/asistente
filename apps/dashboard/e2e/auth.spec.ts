@@ -269,11 +269,11 @@ test("legal navigation from login keeps ACME theme tokens", async ({ page }) => 
       legacyAccent: root.getPropertyValue("--legacy-accent").trim(),
     };
   });
-  expect(tokens.acmeCanvas).toBe("#f7f8f4");
+  expect(tokens.acmeCanvas).toBe("#f7f5f2");
   expect(tokens.legacyAccent).toBe("");
   const legalLinkColor = await page
     .locator('[data-slot="public-pages"] nav a')
     .first()
     .evaluate((element) => getComputedStyle(element).color);
-  expect(legalLinkColor).toBe("rgb(98, 102, 111)");
+  expect(legalLinkColor).toBe("rgb(107, 97, 88)");
 });

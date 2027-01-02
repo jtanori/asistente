@@ -65,11 +65,11 @@ pages. See section 6.
 The attachments are not completely consistent. The proposed defaults below are
 explicit so they can be reviewed rather than hidden:
 
-- **Brand:** `wasistant-a` specifies teal `#0F766E`, warm `#FAFAF7`, and Plus
-  Jakarta Sans. Older design documents in this repository specify crimson
-  `#C8103E` and system fonts. ACME-UI defaults to blue and Inter. This document
-  uses the attached teal direction as a **draft**, not as an approved brand
-  decision.
+- **Brand:** The approved frozen system is **Warm Coral Hospitality**
+  (`docs/design/stitch-warm-coral-final/DESIGN.md`, #312/#315/#316): Warm Sand
+  rail `#E9DED3`, canvas `#F7F5F2`, unified coral ramp `#C84B2C`/`#B13E22`/
+  `#96331B`, Plus Jakarta Sans, compact radii. Historical teal `#0F766E`,
+  crimson `#C8103E`, and ACME blue/Inter defaults are not production authority.
 - **Vertical/mock content:** the early Stitch prompts describe a tour operator;
   the later restaurant pack and restaurant-first plan say restaurants are V1.
   Use restaurant mock data for the next round of specs.
@@ -198,8 +198,10 @@ adaptation guidance:
   `dirty`/`saving`, `onSave`/`onDiscard`, and danger sections; `SettingsBlock`
   composes it for its fixed demo model.
 - Upstream publishes `theme-contract.json` + `check-theme.mjs`; Wasistant's
-  theme covers all 116 required tokens/mappings, ink `#1E2126` on `#F7F8F4`
-  gives 15.14:1, and official checker passes.
+  frozen Warm Coral theme extends the pinned contract (150 required tokens, 115
+  mappings, 74 contrast pairs), with ink `#292522` on `#F7F5F2` = 13.96:1 and
+  a documented local 13.5:1 pair minimum; no official-checker pass is claimed
+  unless rerun.
 - Registry dependencies are namespaced (`@acme/*`); `shell`/`crud` are
   router-neutral; `SidebarProvider`/`ShellLayout` accept controlled state;
   `header`/`navbar`/`footer` are configurable/honest; auth contract documents
@@ -245,9 +247,8 @@ adaptation guidance:
   renders only with `onSubscribe` and exposes pending/done/error states. None
   replaces Wasistant's custom shell or real integration behavior.
 
-The **restaurant-first Warm Hospitality Operations plan (evolved from Warm
-Operational SaaS), ten logical route groups,
-and page/view boundaries remain unchanged**. A two-screen ACME demo smoke check
+The **restaurant-first frozen Warm Coral Hospitality plan (#312/#315/#316),
+ten logical route groups, and page/view boundaries remain unchanged**. A two-screen ACME demo smoke check
 covered Login and Ajustes only; it did not test a Wasistant implementation.
 
 The earlier token synchronization updates still apply:
@@ -262,7 +263,7 @@ The earlier token synchronization updates still apply:
   utilities; pixel values in these documents remain design targets, not
   arbitrary-class instructions.
 
-Wasistant intentionally uses its compact Warm Hospitality Operations radii:
+Wasistant intentionally uses its compact Warm Coral Hospitality radii:
 12 px cards (`rounded-xl` / `--radius-xl`), 8 px controls (`rounded-lg`), 8 px
 badges (`rounded-md`, not pill-shaped), and 4 px Checkbox (`rounded-xs`). Do
 not replace these with arbitrary CSS classes or accidentally adopt ACME's

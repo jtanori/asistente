@@ -50,10 +50,10 @@ function Alert({
         aria-hidden="true"
         className={cn(
           "mt-0.5 size-4 shrink-0",
-          variant === "destructive" && "text-destructive",
-          variant === "warning" && "text-warning",
-          variant === "success" && "text-success",
-          variant === "info" && "text-info"
+          variant === "destructive" && "text-destructive-soft-foreground",
+          variant === "warning" && "text-warning-soft-foreground",
+          variant === "success" && "text-success-soft-foreground",
+          variant === "info" && "text-info-soft-foreground"
         )}
       />
       <div data-slot="alert-content" className="grid gap-1">

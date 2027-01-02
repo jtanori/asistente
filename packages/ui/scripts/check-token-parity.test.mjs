@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,16 +46,136 @@ test("canonical theme passes the pinned ACME contract", () => {
   assert.equal(result.summary.pinnedCommit, "83b29a9");
 });
 
-test("canonical theme uses approved Warm Hospitality palette and compact radii", () => {
+test("canonical theme uses frozen Warm Coral palette, typography and compact radii", () => {
   const parsed = parseTheme(readFileSync(path.join(packageRoot, "src/theme.css"), "utf8"));
-  assert.equal(parsed.declarations.get("--ws-canvas"), "#f7f8f4");
-  assert.equal(parsed.declarations.get("--ws-ink"), "#1e2126");
+  assert.equal(parsed.declarations.get("--ws-canvas"), "#f7f5f2");
+  assert.equal(parsed.declarations.get("--ws-surface"), "#ffffff");
+  assert.equal(parsed.declarations.get("--ws-ink"), "#292522");
+  assert.equal(parsed.declarations.get("--ws-muted"), "#6b6158");
+  assert.equal(parsed.declarations.get("--ws-primary"), "#c84b2c");
+  assert.equal(parsed.declarations.get("--ws-primary-hover"), "#b13e22");
+  assert.equal(parsed.declarations.get("--ws-primary-pressed"), "#96331b");
+  assert.equal(parsed.declarations.get("--ws-focus-ring"), "#b13e22");
+  assert.equal(parsed.declarations.get("--ws-link"), "#96331b");
+  assert.equal(parsed.declarations.get("--ws-nav"), "#e9ded3");
+  assert.equal(parsed.declarations.get("--ws-success"), "#1f8a5b");
+  assert.equal(parsed.declarations.get("--ws-success-text"), "#166542");
+  assert.equal(parsed.declarations.get("--ws-info"), "#2b6cb0");
+  assert.equal(parsed.declarations.get("--ws-human"), "#4338ca");
   assert.equal(parsed.declarations.get("--ws-brand-terracotta-decorative"), "#b85c4a");
   assert.equal(parsed.declarations.get("--brand-terracotta"), "var(--ws-brand-terracotta)");
+  assert.equal(parsed.declarations.get("--success"), "var(--ws-success-text)");
+  assert.equal(parsed.declarations.get("--canvas"), "var(--ws-canvas)");
+  assert.equal(parsed.declarations.get("--focus-ring"), "var(--ws-focus-ring)");
+  assert.equal(parsed.declarations.get("--text-display"), "30px");
+  assert.equal(parsed.declarations.get("--text-display--line-height"), "38px");
+  assert.equal(parsed.declarations.get("--text-body-sm"), "13px");
   assert.equal(parsed.themeInline.get("--radius-xs"), "0.25rem");
   assert.equal(parsed.themeInline.get("--radius-md"), "8px");
   assert.equal(parsed.themeInline.get("--radius-lg"), "8px");
   assert.equal(parsed.themeInline.get("--radius-xl"), "12px");
+});
+
+test("frozen token aliases and mappings resolve and every required frozen token is declared", () => {
+  const manifest = JSON.parse(readFileSync(path.join(packageRoot, "acme-contract.json"), "utf8"));
+  const parsed = parseTheme(readFileSync(path.join(packageRoot, "src/theme.css"), "utf8"));
+  for (const token of ["canvas", "nav", "focus-ring", "link", "success-solid", "success-text", "secondary-text", "human-text", "on-ai-soft"]) {
+    assert.ok(manifest.requiredTokens.includes(token), `${token} is in requiredTokens`);
+    assert.ok(parsed.declarations.has(`--${token}`), `--${token} is declared`);
+    assert.equal(manifest.requiredThemeMappings[`--color-${token}`], `--${token}`);
+    assert.equal(parsed.themeInline.get(`--color-${token}`), `var(--${token})`);
+    resolveValue(`--${token}`, parsed.declarations);
+  }
+  const result = checkTheme();
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.summary.requiredTokens, manifest.requiredTokens.length);
+  assert.ok(result.summary.requiredTokens >= 150);
+  assert.ok(result.summary.requiredMappings >= 115);
+  assert.ok(result.summary.contrastPairs >= 74);
+});
+
+test("focus-ring contrast negative control fails on Warm Sand, Hover and Inset", () => {
+  const failed = tempFixture(
+    `:root { --focus-ring: #e06344; --sidebar: #e9ded3; --hover: #efe9e2; --inset: #f2ede7; --canvas: #f7f5f2; --surface: #ffffff; }`,
+    {
+      requiredTokens: ["focus-ring"],
+      requiredContrastPairs: [
+        { foreground: "--focus-ring", background: "--sidebar", min: 3 },
+        { foreground: "--focus-ring", background: "--hover", min: 3 },
+        { foreground: "--focus-ring", background: "--inset", min: 3 },
+        { foreground: "--focus-ring", background: "--canvas", min: 3 },
+        { foreground: "--focus-ring", background: "--surface", min: 3 },
+      ],
+    }
+  );
+  try {
+    const result = checkTheme(failed.options);
+    for (const surface of ["--sidebar", "--hover", "--inset"]) {
+      assert.ok(
+        result.errors.some((error) => error.includes(`contrast --focus-ring on ${surface}`)),
+        `#e06344 must fail on ${surface}`
+      );
+    }
+    assert.equal(result.errors.some((error) => error.includes("on --surface")), false);
+  } finally {
+    failed.cleanup();
+  }
+  const passed = tempFixture(
+    `:root { --focus-ring: #b13e22; --sidebar: #e9ded3; --hover: #efe9e2; --inset: #f2ede7; --canvas: #f7f5f2; --surface: #ffffff; }`,
+    {
+      requiredTokens: ["focus-ring"],
+      requiredContrastPairs: [
+        { foreground: "--focus-ring", background: "--sidebar", min: 3 },
+        { foreground: "--focus-ring", background: "--hover", min: 3 },
+        { foreground: "--focus-ring", background: "--inset", min: 3 },
+        { foreground: "--focus-ring", background: "--canvas", min: 3 },
+        { foreground: "--focus-ring", background: "--surface", min: 3 },
+      ],
+    }
+  );
+  try {
+    assert.deepEqual(checkTheme(passed.options).errors, []);
+  } finally {
+    passed.cleanup();
+  }
+});
+
+test("missing frozen semantic token or mapping fails the parity gate", () => {
+  const fixture = tempFixture(`:root { --primary: #c84b2c; }`, {
+    requiredTokens: ["canvas"],
+    requiredThemeMappings: { "--color-canvas": "--canvas" },
+  });
+  try {
+    const result = checkTheme(fixture.options);
+    assert.ok(result.errors.some((error) => error.includes("missing required token --canvas")));
+    assert.ok(result.errors.some((error) => error.includes("missing required @theme inline mapping --color-canvas")));
+  } finally {
+    fixture.cleanup();
+  }
+});
+
+test("ambiguous frozen utility names text-muted and text-secondary are not used in components", () => {
+  const roots = [
+    path.join(packageRoot, "src"),
+    path.resolve(packageRoot, "../../apps/dashboard/components"),
+  ];
+  const walk = (directory) => {
+    const files = [];
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const full = path.join(directory, entry.name);
+      if (entry.isDirectory()) files.push(...walk(full));
+      else if (/\.(?:css|ts|tsx|js|jsx|mjs)$/.test(entry.name)) files.push(full);
+    }
+    return files;
+  };
+  for (const root of roots) {
+    for (const file of walk(root)) {
+      if (file.endsWith("theme.css")) continue;
+      const text = readFileSync(file, "utf8");
+      assert.equal(/(^|\s)text-muted($|\s)/m.test(text), false, `bare text-muted in ${file}`);
+      assert.equal(/(^|\s)text-secondary($|\s)/m.test(text), false, `bare text-secondary in ${file}`);
+    }
+  }
 });
 
 test("required token declared only in .dark fails the light-only gate", () => {

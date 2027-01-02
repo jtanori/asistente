@@ -1,16 +1,33 @@
 /*
  * Wasistant canonical consumer theme for ACME-UI-derived components.
  *
- * Direction: Warm Hospitality Operations (evolved from Warm Operational SaaS).
+ * Direction: Warm Coral Hospitality (Frozen) — #312/#315/#316.
  * This is the single production theme entrypoint for @ab/ui. It is a
  * light-only Wasistant palette remap based on ACME-UI 83b29a9; raw color
  * values belong only in this file. Do not copy values into component files or
  * docs. Token parity is enforced by packages/ui/scripts/check-token-parity.mjs.
  *
- * Terracotta is brand-only (auth/brand highlights or secondary brand actions),
- * never warning, error, AI, or operational status. The accessible brand pair
- * is --brand-terracotta-foreground on --brand-terracotta (or -hover); the
- * decorative #B85C4A token is decorative-only (not for normal text).
+ * Frozen Warm Coral Hospitality semantics:
+ * - Brand ramp: solid #c84b2c, hover #b13e22, pressed #96331b, soft #fdece7,
+ *   soft border #f6c7ba, focus ring #b13e22 (2 px outline, 2 px offset).
+ * - Surfaces: Warm Sand rail #e9ded3, warm paper canvas #f7f5f2, white
+ *   elevated surfaces #ffffff, inset #f2ede7, hover #efe9e2.
+ * - Status families are independent of brand coral: success #1f8a5b /
+ *   text #166542 / soft #eaf6f0, warning #c98216 / text #8a5600 / soft
+ *   #fdf5e3, danger #c92a2a / text #961c1c / soft #fdecec, info #2b6cb0 /
+ *   text #1e4e8c / soft #ebf3fb, human #4338ca / text #3730a3 / soft #eef2ff.
+ *
+ * Compatibility notes (frozen design names vs ACME surface/status token names):
+ * - Frozen `muted` text maps to --muted-foreground / --color-muted-foreground;
+ *   ACME --muted / --color-muted remain surface tokens (#f2ede7).
+ * - Frozen `secondary` text maps to --secondary-text / --color-secondary-text;
+ *   ACME --secondary / --color-secondary remain surface tokens (#f2ede7).
+ * - Frozen `success` solid/dot (#1f8a5b) is exposed as --success-solid /
+ *   --color-success-solid. ACME --success / --color-success map to the darker
+ *   frozen Success Text #166542 so white-on-solid badges and text-success stay
+ *   AA-compliant (DESIGN.md forbids white text on #1f8a5b).
+ * - --brand-terracotta* aliases the frozen brand ramp; the decorative
+ *   #b85c4a token is decorative-only (not for normal text).
  *
  * Radius scale: xs 4px (checkbox), sm 6px, md 8px (badges), lg 8px
  * (buttons/inputs), xl 12px (cards/surfaces).
@@ -22,40 +39,93 @@
 @import "tailwindcss";
 
 :root {
-  /* Layer 1 — Wasistant brand primitives */
-  --ws-canvas: #f7f8f4;
+  /* Layer 1 — Wasistant brand and surface primitives (frozen Warm Coral) */
+  --ws-canvas: #f7f5f2;
   --ws-surface: #ffffff;
-  --ws-ink: #1e2126;
-  --ws-muted: #62666f;
-  --ws-border: #eceae4;
-  --ws-secondary: #f1f5f3;
-  --ws-muted-surface: #f4f4f1;
+  --ws-ink: #292522;
+  --ws-muted: #6b6158;
+  --ws-border: #e4dcd3;
+  --ws-border-subtle: #e4dcd3;
+  --ws-border-strong: #cfc3b6;
+  --ws-inset: #f2ede7;
+  --ws-hover: #efe9e2;
+  --ws-selected: #fdece7;
+  --ws-secondary: #f2ede7;
+  --ws-secondary-text: #5c544d;
+  --ws-muted-surface: #f2ede7;
 
-  --ws-primary: #0f766e;
-  --ws-primary-hover: #115e59;
+  /* Unified brand ramp */
+  --ws-primary: #c84b2c;
+  --ws-primary-hover: #b13e22;
+  --ws-primary-pressed: #96331b;
   --ws-on-primary: #ffffff;
-  --ws-ai-soft: #e6f4f1;
+  --ws-primary-soft: #fdece7;
+  --ws-primary-soft-border: #f6c7ba;
+  --ws-primary-soft-foreground: #96331b;
+  --ws-focus-ring: #b13e22;
+  --ws-link: #96331b;
+  --ws-ai-soft: #fdece7;
+  --ws-ai-soft-foreground: #292522;
 
-  --ws-attention: #d97706;
-  --ws-attention-soft: #fef3c7;
-  --ws-attention-ink: #3f2d0b;
-  --ws-human: #4f46e5;
-  --ws-human-soft: #eef2ff;
-  --ws-on-human: #ffffff;
-  --ws-success: #15803d;
-  --ws-success-soft-foreground: #136f36;
+  /* Status families (independent from brand) */
+  --ws-warning: #c98216;
+  --ws-attention: #c98216;
+  --ws-attention-soft: #fdf5e3;
+  --ws-attention-ink: #8a5600;
+  --ws-warning-text: #8a5600;
+  --ws-warning-soft: #fdf5e3;
+  --ws-warning-border: #f1d59b;
+
+  --ws-success: #1f8a5b;
+  --ws-success-text: #166542;
+  --ws-success-soft: #eaf6f0;
+  --ws-success-border: #bfe3d1;
+  --ws-success-soft-foreground: #166542;
   --ws-on-success: #ffffff;
-  --ws-danger: #b42318;
+
+  --ws-danger: #c92a2a;
+  --ws-danger-text: #961c1c;
+  --ws-danger-soft: #fdecec;
+  --ws-danger-border: #f5c2c2;
   --ws-on-danger: #ffffff;
 
-  /* Brand-only hospitality accent. Decorative #B85C4A is not safe for normal
+  --ws-info: #2b6cb0;
+  --ws-info-text: #1e4e8c;
+  --ws-info-soft: #ebf3fb;
+  --ws-info-border: #bdd7f2;
+  --ws-on-info: #ffffff;
+
+  --ws-human: #4338ca;
+  --ws-human-text: #3730a3;
+  --ws-human-soft: #eef2ff;
+  --ws-human-border: #c7d2fe;
+  --ws-on-human: #ffffff;
+
+  /* Warm Sand default rail + future-only Soft Charcoal aliases */
+  --ws-nav: #e9ded3;
+  --ws-on-nav: #292522;
+  --ws-nav-muted: #5c544d;
+  --ws-nav-selected: #fdece7;
+  --ws-on-nav-selected: #292522;
+  --ws-nav-border: #d6c8ba;
+  --ws-rail-divider: #d6c8ba;
+  --ws-header: #ffffff;
+  --ws-nav-charcoal: #292522;
+  --ws-on-nav-charcoal: #ffffff;
+  --ws-on-nav-charcoal-muted: #c7beb5;
+  --ws-nav-charcoal-border: #3d3733;
+  --ws-nav-charcoal-hover: #3d3733;
+  --ws-nav-charcoal-selected: #3d3733;
+
+  /* Brand-only hospitality accent. Decorative #b85c4a is not safe for normal
      text; use the darker accessible pair for text/actions. */
   --ws-brand-terracotta-decorative: #b85c4a;
-  --ws-brand-terracotta: #9c4737;
-  --ws-brand-terracotta-hover: #833a2d;
-  --ws-brand-terracotta-soft: #f8ebe6;
-  --ws-brand-terracotta-soft-foreground: #8a3d2e;
+  --ws-brand-terracotta: #c84b2c;
+  --ws-brand-terracotta-hover: #b13e22;
+  --ws-brand-terracotta-soft: #fdece7;
+  --ws-brand-terracotta-soft-foreground: #96331b;
   --ws-on-brand-terracotta: #ffffff;
+  --ws-brand-terracotta-soft-border: #f6c7ba;
 
   /* Layer 2 — ACME-compatible semantic tokens */
   --background: var(--ws-canvas);
@@ -67,42 +137,42 @@
   --primary: var(--ws-primary);
   --primary-foreground: var(--ws-on-primary);
   --primary-hover: var(--ws-primary-hover);
-  --primary-soft-foreground: var(--ws-primary-hover);
+  --primary-soft-foreground: var(--ws-primary-soft-foreground);
   --secondary: var(--ws-secondary);
   --secondary-foreground: var(--ws-ink);
   --muted: var(--ws-muted-surface);
   --muted-foreground: var(--ws-muted);
   --accent: var(--ws-ai-soft);
-  --accent-foreground: var(--ws-primary);
+  --accent-foreground: var(--ws-ink);
   --destructive: var(--ws-danger);
   --destructive-foreground: var(--ws-on-danger);
-  --destructive-soft-foreground: var(--ws-danger);
-  --success: var(--ws-success);
+  --destructive-soft-foreground: var(--ws-danger-text);
+  --success: var(--ws-success-text);
   --success-foreground: var(--ws-on-success);
   --success-soft-foreground: var(--ws-success-soft-foreground);
   /* Warning solid uses ink for readable contrast on amber; soft surfaces use
      the dedicated dark-amber ink. */
-  --warning: var(--ws-attention);
+  --warning: var(--ws-warning);
   --warning-foreground: var(--ws-ink);
-  --warning-soft-foreground: var(--ws-attention-ink);
-  --info: var(--ws-human);
-  --info-foreground: var(--ws-on-human);
-  --info-soft-foreground: var(--ws-human);
+  --warning-soft-foreground: var(--ws-warning-text);
+  --info: var(--ws-info);
+  --info-foreground: var(--ws-on-info);
+  --info-soft-foreground: var(--ws-info-text);
   --border: var(--ws-border);
   --input: var(--ws-border);
-  --ring: var(--ws-primary);
-  --hover: var(--ws-ai-soft);
-  --scrim: rgba(34, 37, 43, 0.6);
+  --ring: var(--ws-focus-ring);
+  --hover: var(--ws-hover);
+  --scrim: rgba(41, 37, 34, 0.6);
 
   /* Shell tokens */
-  --sidebar: var(--ws-surface);
-  --sidebar-foreground: var(--ws-ink);
+  --sidebar: var(--ws-nav);
+  --sidebar-foreground: var(--ws-on-nav);
   --sidebar-primary: var(--ws-primary);
   --sidebar-primary-foreground: var(--ws-on-primary);
-  --sidebar-accent: var(--ws-ai-soft);
-  --sidebar-accent-foreground: var(--ws-primary);
-  --sidebar-border: var(--ws-border);
-  --sidebar-ring: var(--ws-primary);
+  --sidebar-accent: var(--ws-nav-selected);
+  --sidebar-accent-foreground: var(--ws-on-nav-selected);
+  --sidebar-border: var(--ws-nav-border);
+  --sidebar-ring: var(--ws-focus-ring);
   --sidebar-width: 15.5rem; /* 248px */
   --sidebar-width-icon: 4.75rem; /* 76px */
 
@@ -113,14 +183,79 @@
   --brand-terracotta-soft: var(--ws-brand-terracotta-soft);
   --brand-terracotta-soft-foreground: var(--ws-brand-terracotta-soft-foreground);
   --brand-terracotta-decorative: var(--ws-brand-terracotta-decorative);
+  --brand-terracotta-soft-border: var(--ws-brand-terracotta-soft-border);
 
   /* Additional semantic surface pairs for Wasistant-specific compositions. */
   --ai-soft: var(--ws-ai-soft);
-  --ai-soft-foreground: var(--ws-primary);
+  --ai-soft-foreground: var(--ws-ai-soft-foreground);
   --human-soft: var(--ws-human-soft);
-  --human-soft-foreground: var(--ws-human);
-  --warning-soft: var(--ws-attention-soft);
-  --warning-soft-foreground: var(--ws-attention-ink);
+  --human-soft-foreground: var(--ws-human-text);
+  --warning-soft: var(--ws-warning-soft);
+  --warning-soft-foreground: var(--ws-warning-text);
+
+  /* Frozen Warm Coral semantic aliases (declared top-level for parity gate) */
+  --canvas: var(--ws-canvas);
+  --on-canvas: var(--ws-ink);
+  --workspace: var(--ws-canvas);
+  --header: var(--ws-header);
+  --on-header: var(--ws-ink);
+  --surface: var(--ws-surface);
+  --on-surface: var(--ws-ink);
+  --inset: var(--ws-inset);
+  --selected: var(--ws-selected);
+  --on-selected: var(--ws-ink);
+  --brand-soft: var(--ws-primary-soft);
+  --brand-soft-border: var(--ws-primary-soft-border);
+  --border-subtle: var(--ws-border-subtle);
+  --border-strong: var(--ws-border-strong);
+  --rail-divider: var(--ws-rail-divider);
+  --secondary-text: var(--ws-secondary-text);
+  --nav: var(--ws-nav);
+  --nav-surface: var(--ws-nav);
+  --on-nav: var(--ws-on-nav);
+  --nav-muted: var(--ws-nav-muted);
+  --nav-selected: var(--ws-nav-selected);
+  --on-nav-selected: var(--ws-on-nav-selected);
+  --nav-border: var(--ws-nav-border);
+  --nav-charcoal: var(--ws-nav-charcoal);
+  --on-nav-charcoal: var(--ws-on-nav-charcoal);
+  --on-nav-charcoal-muted: var(--ws-on-nav-charcoal-muted);
+  --nav-charcoal-border: var(--ws-nav-charcoal-border);
+  --nav-charcoal-hover: var(--ws-nav-charcoal-hover);
+  --nav-charcoal-selected: var(--ws-nav-charcoal-selected);
+  --primary-pressed: var(--ws-primary-pressed);
+  --primary-dark: var(--ws-primary-pressed);
+  --on-primary: var(--ws-on-primary);
+  --focus-ring: var(--ws-focus-ring);
+  --link: var(--ws-link);
+  --on-destructive: var(--ws-on-danger);
+  --on-success: var(--ws-on-success);
+  --on-info: var(--ws-on-info);
+  --on-ai-soft: var(--ws-ink);
+  --on-warning-soft: var(--ws-warning-text);
+  --on-info-soft: var(--ws-info-text);
+  --on-indigo-soft: var(--ws-human-text);
+  --on-amber-soft: var(--ws-warning-text);
+  --success-solid: var(--ws-success);
+  --success-text: var(--ws-success-text);
+  --success-soft: var(--ws-success-soft);
+  --success-border: var(--ws-success-border);
+  --warning-text: var(--ws-warning-text);
+  --warning-border: var(--ws-warning-border);
+  --destructive-text: var(--ws-danger-text);
+  --destructive-soft: var(--ws-danger-soft);
+  --destructive-border: var(--ws-danger-border);
+  --danger: var(--ws-danger);
+  --error: var(--ws-danger);
+  --info-text: var(--ws-info-text);
+  --info-soft: var(--ws-info-soft);
+  --info-border: var(--ws-info-border);
+  --human: var(--ws-human);
+  --human-text: var(--ws-human-text);
+  --human-border: var(--ws-human-border);
+  --human-foreground: var(--ws-on-human);
+  --amber: var(--ws-warning);
+  --amber-soft: var(--ws-warning-soft);
 
   /* Layout and elevation primitives */
   --radius: 0.5rem;
@@ -128,9 +263,9 @@
   --ws-topbar-height: 64px;
   --ws-content-max: 1280px;
   --ws-page-padding: 24px;
-  --ws-shadow-sm: 0 1px 2px rgba(34, 37, 43, 0.04), 0 1px 3px rgba(34, 37, 43, 0.03);
-  --ws-shadow-md: 0 4px 12px rgba(34, 37, 43, 0.07), 0 2px 4px rgba(34, 37, 43, 0.04);
-  --ws-shadow-lg: 0 16px 32px rgba(34, 37, 43, 0.12), 0 4px 8px rgba(34, 37, 43, 0.06);
+  --ws-shadow-sm: 0 1px 2px rgba(41, 37, 34, 0.04), 0 1px 3px rgba(41, 37, 34, 0.03);
+  --ws-shadow-md: 0 4px 12px rgba(41, 37, 34, 0.07), 0 2px 4px rgba(41, 37, 34, 0.04);
+  --ws-shadow-lg: 0 16px 32px rgba(41, 37, 34, 0.12), 0 4px 8px rgba(41, 37, 34, 0.06);
 
   /* Shared motion tokens */
   --duration-fast: 100ms;
@@ -198,10 +333,75 @@
   --color-brand-terracotta-soft: var(--brand-terracotta-soft);
   --color-brand-terracotta-soft-foreground: var(--brand-terracotta-soft-foreground);
   --color-brand-terracotta-decorative: var(--brand-terracotta-decorative);
+  --color-brand-terracotta-soft-border: var(--brand-terracotta-soft-border);
+
+  /* Frozen Warm Coral semantic mappings */
+  --color-canvas: var(--canvas);
+  --color-on-canvas: var(--on-canvas);
+  --color-workspace: var(--workspace);
+  --color-header: var(--header);
+  --color-on-header: var(--on-header);
+  --color-surface: var(--surface);
+  --color-on-surface: var(--on-surface);
+  --color-inset: var(--inset);
+  --color-selected: var(--selected);
+  --color-on-selected: var(--on-selected);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-soft-border: var(--brand-soft-border);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+  --color-rail-divider: var(--rail-divider);
+  --color-secondary-text: var(--secondary-text);
+  --color-nav: var(--nav);
+  --color-nav-surface: var(--nav-surface);
+  --color-on-nav: var(--on-nav);
+  --color-nav-muted: var(--nav-muted);
+  --color-nav-selected: var(--nav-selected);
+  --color-on-nav-selected: var(--on-nav-selected);
+  --color-nav-border: var(--nav-border);
+  --color-nav-charcoal: var(--nav-charcoal);
+  --color-on-nav-charcoal: var(--on-nav-charcoal);
+  --color-on-nav-charcoal-muted: var(--on-nav-charcoal-muted);
+  --color-nav-charcoal-border: var(--nav-charcoal-border);
+  --color-nav-charcoal-hover: var(--nav-charcoal-hover);
+  --color-nav-charcoal-selected: var(--nav-charcoal-selected);
+  --color-primary-pressed: var(--primary-pressed);
+  --color-primary-dark: var(--primary-dark);
+  --color-on-primary: var(--on-primary);
+  --color-focus-ring: var(--focus-ring);
+  --color-link: var(--link);
+  --color-on-destructive: var(--on-destructive);
+  --color-on-success: var(--on-success);
+  --color-on-info: var(--on-info);
+  --color-on-ai-soft: var(--on-ai-soft);
+  --color-on-warning-soft: var(--on-warning-soft);
+  --color-on-info-soft: var(--on-info-soft);
+  --color-on-indigo-soft: var(--on-indigo-soft);
+  --color-on-amber-soft: var(--on-amber-soft);
+  --color-success-solid: var(--success-solid);
+  --color-success-text: var(--success-text);
+  --color-success-soft: var(--success-soft);
+  --color-success-border: var(--success-border);
+  --color-warning-text: var(--warning-text);
+  --color-warning-border: var(--warning-border);
+  --color-destructive-text: var(--destructive-text);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-border: var(--destructive-border);
+  --color-danger: var(--danger);
+  --color-error: var(--error);
+  --color-info-text: var(--info-text);
+  --color-info-soft: var(--info-soft);
+  --color-info-border: var(--info-border);
+  --color-human: var(--human);
+  --color-human-text: var(--human-text);
+  --color-human-border: var(--human-border);
+  --color-human-foreground: var(--human-foreground);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
 
   --font-sans: var(--ws-font-sans);
 
-  /* Compact Warm Hospitality Operations radius scale. */
+  /* Compact Warm Coral radius scale. */
   --radius-xs: 0.25rem;
   --radius-sm: 6px;
   --radius-md: 8px;
@@ -224,8 +424,33 @@
   --z-tooltip: 80;
 }
 
-/* Motion utilities used by ACME overlays and disclosure primitives. */
+/* Frozen Warm Coral typography scale + motion utilities. */
 @theme {
+  --text-display: 30px;
+  --text-display--line-height: 38px;
+  --text-display--font-weight: 600;
+  --text-heading-1: 24px;
+  --text-heading-1--line-height: 32px;
+  --text-heading-1--font-weight: 600;
+  --text-heading-2: 19px;
+  --text-heading-2--line-height: 26px;
+  --text-heading-2--font-weight: 600;
+  --text-heading-3: 15px;
+  --text-heading-3--line-height: 22px;
+  --text-heading-3--font-weight: 600;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-body--font-weight: 400;
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 18px;
+  --text-body-sm--font-weight: 400;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-caption--font-weight: 500;
+  --text-overline: 11px;
+  --text-overline--line-height: 14px;
+  --text-overline--font-weight: 600;
+
   --animate-fade-in: fade-in var(--duration-base) var(--ease-default);
   --animate-fade-out: fade-out var(--duration-base) var(--ease-default);
   --animate-scale-in: scale-in var(--duration-slow) var(--ease-out-expo);
@@ -271,13 +496,14 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background text-foreground antialiased;
   }
   :focus-visible {
-    @apply outline-[3px] outline-ring/50 outline-offset-2;
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 
   @media (prefers-reduced-motion: reduce) {

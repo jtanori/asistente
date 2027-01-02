@@ -99,7 +99,70 @@
     "animate-accordion-down",
     "animate-accordion-up",
     "animate-collapsible-down",
-    "animate-collapsible-up"
+    "animate-collapsible-up",
+    "canvas",
+    "on-canvas",
+    "workspace",
+    "header",
+    "on-header",
+    "surface",
+    "on-surface",
+    "inset",
+    "selected",
+    "on-selected",
+    "brand-soft",
+    "brand-soft-border",
+    "border-subtle",
+    "border-strong",
+    "rail-divider",
+    "secondary-text",
+    "nav",
+    "nav-surface",
+    "on-nav",
+    "nav-muted",
+    "nav-selected",
+    "on-nav-selected",
+    "nav-border",
+    "nav-charcoal",
+    "on-nav-charcoal",
+    "on-nav-charcoal-muted",
+    "nav-charcoal-border",
+    "nav-charcoal-hover",
+    "nav-charcoal-selected",
+    "primary-pressed",
+    "primary-dark",
+    "on-primary",
+    "focus-ring",
+    "link",
+    "on-destructive",
+    "on-success",
+    "on-info",
+    "on-ai-soft",
+    "on-warning-soft",
+    "on-info-soft",
+    "on-indigo-soft",
+    "on-amber-soft",
+    "success-solid",
+    "success-text",
+    "success-soft",
+    "success-border",
+    "warning-text",
+    "warning-border",
+    "destructive-text",
+    "destructive-soft",
+    "destructive-border",
+    "danger",
+    "error",
+    "info-text",
+    "info-soft",
+    "info-border",
+    "human",
+    "human-text",
+    "human-border",
+    "human-foreground",
+    "amber",
+    "amber-soft",
+    "brand-terracotta-soft-border"
   ],
   "requiredThemeMappings": {
     "--color-background": "--background",
@@ -153,7 +216,70 @@
     "--color-sidebar-accent": "--sidebar-accent",
     "--color-sidebar-accent-foreground": "--sidebar-accent-foreground",
     "--color-sidebar-border": "--sidebar-border",
-    "--color-sidebar-ring": "--sidebar-ring"
+    "--color-sidebar-ring": "--sidebar-ring",
+    "--color-canvas": "--canvas",
+    "--color-on-canvas": "--on-canvas",
+    "--color-workspace": "--workspace",
+    "--color-header": "--header",
+    "--color-on-header": "--on-header",
+    "--color-surface": "--surface",
+    "--color-on-surface": "--on-surface",
+    "--color-inset": "--inset",
+    "--color-selected": "--selected",
+    "--color-on-selected": "--on-selected",
+    "--color-brand-soft": "--brand-soft",
+    "--color-brand-soft-border": "--brand-soft-border",
+    "--color-border-subtle": "--border-subtle",
+    "--color-border-strong": "--border-strong",
+    "--color-rail-divider": "--rail-divider",
+    "--color-secondary-text": "--secondary-text",
+    "--color-nav": "--nav",
+    "--color-nav-surface": "--nav-surface",
+    "--color-on-nav": "--on-nav",
+    "--color-nav-muted": "--nav-muted",
+    "--color-nav-selected": "--nav-selected",
+    "--color-on-nav-selected": "--on-nav-selected",
+    "--color-nav-border": "--nav-border",
+    "--color-nav-charcoal": "--nav-charcoal",
+    "--color-on-nav-charcoal": "--on-nav-charcoal",
+    "--color-on-nav-charcoal-muted": "--on-nav-charcoal-muted",
+    "--color-nav-charcoal-border": "--nav-charcoal-border",
+    "--color-nav-charcoal-hover": "--nav-charcoal-hover",
+    "--color-nav-charcoal-selected": "--nav-charcoal-selected",
+    "--color-primary-pressed": "--primary-pressed",
+    "--color-primary-dark": "--primary-dark",
+    "--color-on-primary": "--on-primary",
+    "--color-focus-ring": "--focus-ring",
+    "--color-link": "--link",
+    "--color-on-destructive": "--on-destructive",
+    "--color-on-success": "--on-success",
+    "--color-on-info": "--on-info",
+    "--color-on-ai-soft": "--on-ai-soft",
+    "--color-on-warning-soft": "--on-warning-soft",
+    "--color-on-info-soft": "--on-info-soft",
+    "--color-on-indigo-soft": "--on-indigo-soft",
+    "--color-on-amber-soft": "--on-amber-soft",
+    "--color-success-solid": "--success-solid",
+    "--color-success-text": "--success-text",
+    "--color-success-soft": "--success-soft",
+    "--color-success-border": "--success-border",
+    "--color-warning-text": "--warning-text",
+    "--color-warning-border": "--warning-border",
+    "--color-destructive-text": "--destructive-text",
+    "--color-destructive-soft": "--destructive-soft",
+    "--color-destructive-border": "--destructive-border",
+    "--color-danger": "--danger",
+    "--color-error": "--error",
+    "--color-info-text": "--info-text",
+    "--color-info-soft": "--info-soft",
+    "--color-info-border": "--info-border",
+    "--color-human": "--human",
+    "--color-human-text": "--human-text",
+    "--color-human-border": "--human-border",
+    "--color-human-foreground": "--human-foreground",
+    "--color-amber": "--amber",
+    "--color-amber-soft": "--amber-soft",
+    "--color-brand-terracotta-soft-border": "--brand-terracotta-soft-border"
   },
   "requiredKeyframes": [
     "fade-in",
@@ -197,38 +323,381 @@
     "--color-brand-terracotta-decorative"
   ],
   "requiredContrastPairs": [
-    { "foreground": "--foreground", "background": "--background", "min": 15 },
-    { "foreground": "--muted-foreground", "background": "--background", "min": 4.5 },
-    { "foreground": "--brand-terracotta-foreground", "background": "--brand-terracotta", "min": 4.5 },
-    { "foreground": "--brand-terracotta-foreground", "background": "--brand-terracotta-hover", "min": 4.5 },
-    { "foreground": "--brand-terracotta-soft-foreground", "background": "--brand-terracotta-soft", "min": 4.5 },
-    { "foreground": "--brand-terracotta", "background": "--card", "min": 4.5 },
-    { "foreground": "--card-foreground", "background": "--card", "min": 4.5 },
-    { "foreground": "--popover-foreground", "background": "--popover", "min": 4.5 },
-    { "foreground": "--primary-foreground", "background": "--primary", "min": 4.5 },
-    { "foreground": "--primary-foreground", "background": "--primary-hover", "min": 4.5 },
-    { "foreground": "--secondary-foreground", "background": "--secondary", "min": 4.5 },
-    { "foreground": "--muted-foreground", "background": "--muted", "min": 4.5 },
-    { "foreground": "--accent-foreground", "background": "--accent", "min": 4.5 },
-    { "foreground": "--destructive-foreground", "background": "--destructive", "min": 4.5 },
-    { "foreground": "--success-foreground", "background": "--success", "min": 4.5 },
-    { "foreground": "--warning-foreground", "background": "--warning", "min": 4.5 },
-    { "foreground": "--info-foreground", "background": "--info", "min": 4.5 },
-    { "foreground": "--sidebar-foreground", "background": "--sidebar", "min": 4.5 },
-    { "foreground": "--sidebar-primary-foreground", "background": "--sidebar-primary", "min": 4.5 },
-    { "foreground": "--sidebar-accent-foreground", "background": "--sidebar-accent", "min": 4.5 },
-    { "foreground": "--primary-soft-foreground", "background": "--card", "min": 4.5 },
-    { "foreground": "--destructive-soft-foreground", "background": "--card", "min": 4.5 },
-    { "foreground": "--success-soft-foreground", "background": "--card", "min": 4.5 },
-    { "foreground": "--warning-soft-foreground", "background": "--card", "min": 4.5 },
-    { "foreground": "--info-soft-foreground", "background": "--card", "min": 4.5 },
-    { "foreground": "--ai-soft-foreground", "background": "--ai-soft", "min": 4.5 },
-    { "foreground": "--human-soft-foreground", "background": "--human-soft", "min": 4.5 },
-    { "foreground": "--warning-soft-foreground", "background": "--warning-soft", "min": 4.5 }
+    {
+      "foreground": "--foreground",
+      "background": "--background",
+      "min": 13.5
+    },
+    {
+      "foreground": "--muted-foreground",
+      "background": "--background",
+      "min": 4.5
+    },
+    {
+      "foreground": "--brand-terracotta-foreground",
+      "background": "--brand-terracotta",
+      "min": 4.5
+    },
+    {
+      "foreground": "--brand-terracotta-foreground",
+      "background": "--brand-terracotta-hover",
+      "min": 4.5
+    },
+    {
+      "foreground": "--brand-terracotta-soft-foreground",
+      "background": "--brand-terracotta-soft",
+      "min": 4.5
+    },
+    {
+      "foreground": "--brand-terracotta",
+      "background": "--card",
+      "min": 4.5
+    },
+    {
+      "foreground": "--card-foreground",
+      "background": "--card",
+      "min": 4.5
+    },
+    {
+      "foreground": "--popover-foreground",
+      "background": "--popover",
+      "min": 4.5
+    },
+    {
+      "foreground": "--primary-foreground",
+      "background": "--primary",
+      "min": 4.5
+    },
+    {
+      "foreground": "--primary-foreground",
+      "background": "--primary-hover",
+      "min": 4.5
+    },
+    {
+      "foreground": "--secondary-foreground",
+      "background": "--secondary",
+      "min": 4.5
+    },
+    {
+      "foreground": "--muted-foreground",
+      "background": "--muted",
+      "min": 4.5
+    },
+    {
+      "foreground": "--accent-foreground",
+      "background": "--accent",
+      "min": 4.5
+    },
+    {
+      "foreground": "--destructive-foreground",
+      "background": "--destructive",
+      "min": 4.5
+    },
+    {
+      "foreground": "--success-foreground",
+      "background": "--success",
+      "min": 4.5
+    },
+    {
+      "foreground": "--warning-foreground",
+      "background": "--warning",
+      "min": 4.5
+    },
+    {
+      "foreground": "--info-foreground",
+      "background": "--info",
+      "min": 4.5
+    },
+    {
+      "foreground": "--sidebar-foreground",
+      "background": "--sidebar",
+      "min": 4.5
+    },
+    {
+      "foreground": "--sidebar-primary-foreground",
+      "background": "--sidebar-primary",
+      "min": 4.5
+    },
+    {
+      "foreground": "--sidebar-accent-foreground",
+      "background": "--sidebar-accent",
+      "min": 4.5
+    },
+    {
+      "foreground": "--primary-soft-foreground",
+      "background": "--card",
+      "min": 4.5
+    },
+    {
+      "foreground": "--destructive-soft-foreground",
+      "background": "--card",
+      "min": 4.5
+    },
+    {
+      "foreground": "--success-soft-foreground",
+      "background": "--card",
+      "min": 4.5
+    },
+    {
+      "foreground": "--warning-soft-foreground",
+      "background": "--card",
+      "min": 4.5
+    },
+    {
+      "foreground": "--info-soft-foreground",
+      "background": "--card",
+      "min": 4.5
+    },
+    {
+      "foreground": "--ai-soft-foreground",
+      "background": "--ai-soft",
+      "min": 4.5
+    },
+    {
+      "foreground": "--human-soft-foreground",
+      "background": "--human-soft",
+      "min": 4.5
+    },
+    {
+      "foreground": "--warning-soft-foreground",
+      "background": "--warning-soft",
+      "min": 4.5
+    },
+    {
+      "foreground": "--on-canvas",
+      "background": "--canvas",
+      "min": 13.5
+    },
+    {
+      "foreground": "--on-surface",
+      "background": "--surface",
+      "min": 13.5
+    },
+    {
+      "foreground": "--on-header",
+      "background": "--header",
+      "min": 13.5
+    },
+    {
+      "foreground": "--on-nav",
+      "background": "--nav",
+      "min": 4.5
+    },
+    {
+      "foreground": "--nav-muted",
+      "background": "--nav",
+      "min": 4.5
+    },
+    {
+      "foreground": "--muted-foreground",
+      "background": "--canvas",
+      "min": 4.5
+    },
+    {
+      "foreground": "--muted-foreground",
+      "background": "--surface",
+      "min": 4.5
+    },
+    {
+      "foreground": "--muted-foreground",
+      "background": "--sidebar",
+      "min": 4.5
+    },
+    {
+      "foreground": "--muted-foreground",
+      "background": "--hover",
+      "min": 4.5
+    },
+    {
+      "foreground": "--muted-foreground",
+      "background": "--inset",
+      "min": 4.5
+    },
+    {
+      "foreground": "--secondary-text",
+      "background": "--canvas",
+      "min": 4.5
+    },
+    {
+      "foreground": "--secondary-text",
+      "background": "--surface",
+      "min": 4.5
+    },
+    {
+      "foreground": "--secondary-text",
+      "background": "--sidebar",
+      "min": 4.5
+    },
+    {
+      "foreground": "--secondary-text",
+      "background": "--inset",
+      "min": 4.5
+    },
+    {
+      "foreground": "--link",
+      "background": "--canvas",
+      "min": 4.5
+    },
+    {
+      "foreground": "--link",
+      "background": "--surface",
+      "min": 4.5
+    },
+    {
+      "foreground": "--link",
+      "background": "--inset",
+      "min": 4.5
+    },
+    {
+      "foreground": "--link",
+      "background": "--hover",
+      "min": 4.5
+    },
+    {
+      "foreground": "--link",
+      "background": "--sidebar",
+      "min": 4.5
+    },
+    {
+      "foreground": "--focus-ring",
+      "background": "--sidebar",
+      "min": 3
+    },
+    {
+      "foreground": "--focus-ring",
+      "background": "--hover",
+      "min": 3
+    },
+    {
+      "foreground": "--focus-ring",
+      "background": "--inset",
+      "min": 3
+    },
+    {
+      "foreground": "--focus-ring",
+      "background": "--canvas",
+      "min": 3
+    },
+    {
+      "foreground": "--focus-ring",
+      "background": "--surface",
+      "min": 3
+    },
+    {
+      "foreground": "--on-primary",
+      "background": "--primary",
+      "min": 4.5
+    },
+    {
+      "foreground": "--on-primary",
+      "background": "--primary-hover",
+      "min": 4.5
+    },
+    {
+      "foreground": "--primary-soft-foreground",
+      "background": "--brand-soft",
+      "min": 4.5
+    },
+    {
+      "foreground": "--on-ai-soft",
+      "background": "--ai-soft",
+      "min": 4.5
+    },
+    {
+      "foreground": "--on-destructive",
+      "background": "--destructive",
+      "min": 4.5
+    },
+    {
+      "foreground": "--on-success",
+      "background": "--success",
+      "min": 4.5
+    },
+    {
+      "foreground": "--human-foreground",
+      "background": "--human",
+      "min": 4.5
+    },
+    {
+      "foreground": "--success-text",
+      "background": "--success-soft",
+      "min": 4.5
+    },
+    {
+      "foreground": "--success-text",
+      "background": "--surface",
+      "min": 4.5
+    },
+    {
+      "foreground": "--warning-text",
+      "background": "--warning-soft",
+      "min": 4.5
+    },
+    {
+      "foreground": "--warning-text",
+      "background": "--surface",
+      "min": 4.5
+    },
+    {
+      "foreground": "--destructive-text",
+      "background": "--destructive-soft",
+      "min": 4.5
+    },
+    {
+      "foreground": "--destructive-text",
+      "background": "--surface",
+      "min": 4.5
+    },
+    {
+      "foreground": "--info-text",
+      "background": "--info-soft",
+      "min": 4.5
+    },
+    {
+      "foreground": "--info-text",
+      "background": "--surface",
+      "min": 4.5
+    },
+    {
+      "foreground": "--human-text",
+      "background": "--human-soft",
+      "min": 4.5
+    },
+    {
+      "foreground": "--human-text",
+      "background": "--surface",
+      "min": 4.5
+    },
+    {
+      "foreground": "--success-solid",
+      "background": "--surface",
+      "min": 3
+    },
+    {
+      "foreground": "--warning",
+      "background": "--surface",
+      "min": 3
+    },
+    {
+      "foreground": "--destructive",
+      "background": "--surface",
+      "min": 3
+    },
+    {
+      "foreground": "--info",
+      "background": "--surface",
+      "min": 3
+    },
+    {
+      "foreground": "--human",
+      "background": "--surface",
+      "min": 3
+    }
   ],
   "documentedExclusions": {
     "requiredForInstalledSet": "ACME 83b29a9 semantic colors/mappings plus Wasistant-specific ai/human/warning soft pairs and brand-only terracotta tokens used by composed surfaces (decorative terracotta is non-text); radii, z-index tiers, shadows, motion, fonts, animations, and sidebar tokens required by the shell wrapper.",
     "optional": "Chart tokens, landing gradients, and block-specific layout variable --tc-resources-width.",
-    "excluded": "Monospace font (Kbd omitted), the .dark theme contract, and upstream raw palette primitives (neutral/blue/red/amber/green/info/indigo/violet-*) replaced by Wasistant --ws-* primitives."
+    "excluded": "Monospace font (Kbd omitted), the .dark theme contract, and upstream raw palette primitives (neutral/blue/red/amber/green/info/indigo/violet-*) replaced by Wasistant --ws-* primitives.",
+    "frozenWarmCoral": "Frozen Warm Coral Hospitality additions (#312/#315/#316): semantic surface/nav/status/link/focus tokens, focus-ring 3:1 pairs, and the local background/foreground threshold 13.5 (frozen #292522 on #F7F5F2 is 13.96:1, still AAA) replacing the previous local 15:1 target; upstream ACME 83b29a9 contract remains pinned and official checker pass must not be claimed unless rerun."
   }
 }

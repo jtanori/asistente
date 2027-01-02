@@ -87,7 +87,7 @@ function DropdownMenuCheckboxItem({
     <DropdownMenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
       checked={checked}
-      className={cn(itemBase, "pl-8", "data-[state=checked]:[&_svg]:text-primary", className)}
+      className={cn(itemBase, "pl-8", "data-[state=checked]:[&_svg]:text-link", className)}
       {...props}
     >
       <span className="absolute left-2 flex size-3.5 items-center justify-center">
@@ -108,7 +108,7 @@ function DropdownMenuRadioItem({
   return (
     <DropdownMenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
-      className={cn(itemBase, "pl-8", "data-[state=checked]:[&_svg]:text-primary", className)}
+      className={cn(itemBase, "pl-8", "data-[state=checked]:[&_svg]:text-link", className)}
       {...props}
     >
       <span className="absolute left-2 flex size-3.5 items-center justify-center">

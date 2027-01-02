@@ -59,7 +59,7 @@ export function IndustryBenefits({
                       : "flex flex-col gap-3"
                 }
               >
-                <Icon className="size-8 text-primary" aria-hidden="true" />
+                <Icon className="size-8 text-link" aria-hidden="true" />
                 <h3 className="text-xl font-bold leading-snug text-foreground">
                   {item.title}
                 </h3>

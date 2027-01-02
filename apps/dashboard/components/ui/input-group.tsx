@@ -33,7 +33,7 @@ const InputGroup = React.forwardRef<HTMLDivElement, React.ComponentProps<"div">>
           data-invalid={invalid || undefined}
           className={cn(
             "flex h-9 w-full min-w-0 items-center rounded-md border border-input bg-transparent shadow-sm transition-colors",
-            "focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50",
+            "focus-within:border-ring focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background",
             "has-[input:disabled]:cursor-not-allowed has-[input:disabled]:bg-muted has-[input:disabled]:text-muted-foreground",
             "has-[input[aria-invalid=true]]:border-destructive has-[input[aria-invalid=true]]:ring-destructive/20 dark:has-[input[aria-invalid=true]]:ring-destructive/40",
             "data-[invalid=true]:border-destructive data-[invalid=true]:ring-destructive/20 dark:data-[invalid=true]:ring-destructive/40",

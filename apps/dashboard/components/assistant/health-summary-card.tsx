@@ -102,7 +102,7 @@ export function HealthSummaryCard() {
               <dd>
                 <Link
                   href="/inbox?owner=handoff_requested"
-                  className="text-primary underline underline-offset-2"
+                  className="text-link underline underline-offset-2"
                 >
                   {t("health.card.waiting", {
                     count: formatNumber(health.pending.handoffs, locale),
@@ -115,7 +115,7 @@ export function HealthSummaryCard() {
               <dd>
                 <Link
                   href="/inbox?owner=human_owned"
-                  className="text-primary underline underline-offset-2"
+                  className="text-link underline underline-offset-2"
                 >
                   {t("health.card.attendedByPerson", {
                     count: formatNumber(health.pending.humanOwned, locale),

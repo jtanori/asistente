@@ -48,7 +48,7 @@ async function routeTokens(page: import("@playwright/test").Page) {
 test("auth root layout loads ACME theme without legacy globals", async ({ page }) => {
   await page.goto("/login");
   const tokens = await routeTokens(page);
-  expect(tokens.acmeCanvas).toBe("#f7f8f4");
+  expect(tokens.acmeCanvas).toBe("#f7f5f2");
   expect(tokens.legacyAccent).toBe("");
   expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
 });
@@ -82,7 +82,7 @@ test("onboarding root layout loads ACME theme without legacy globals", async ({
   await page.goto("/onboarding?step=1");
   await expect(page.getByRole("heading", { name: "Puesta en marcha" })).toBeVisible();
   const tokens = await routeTokens(page);
-  expect(tokens.acmeCanvas).toBe("#f7f8f4");
+  expect(tokens.acmeCanvas).toBe("#f7f5f2");
   expect(tokens.legacyAccent).toBe("");
   expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
 });
@@ -90,21 +90,21 @@ test("onboarding root layout loads ACME theme without legacy globals", async ({
 test("legal routes load ACME theme without legacy globals", async ({ page }) => {
   await page.goto("/privacy-policy");
   const tokens = await routeTokens(page);
-  expect(tokens.acmeCanvas).toBe("#f7f8f4");
+  expect(tokens.acmeCanvas).toBe("#f7f5f2");
   expect(tokens.legacyAccent).toBe("");
   expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
   const linkColor = await page
     .locator('[data-slot="public-pages"] nav a')
     .first()
     .evaluate((element) => getComputedStyle(element).color);
-  expect(linkColor).toBe("rgb(98, 102, 111)");
+  expect(linkColor).toBe("rgb(107, 97, 88)");
 });
 
 test("open-source route loads ACME theme without legacy globals", async ({ page }) => {
   await page.goto("/open-source");
   await expect(page.locator("h1")).toHaveText("Código abierto");
   const tokens = await routeTokens(page);
-  expect(tokens.acmeCanvas).toBe("#f7f8f4");
+  expect(tokens.acmeCanvas).toBe("#f7f5f2");
   expect(tokens.legacyAccent).toBe("");
   expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
 });
@@ -113,7 +113,7 @@ test("public landing route loads ACME theme without legacy globals", async ({ pa
   await page.goto("/");
   await expect(page.locator('[data-slot="marketing-landing"]')).toBeVisible();
   const tokens = await routeTokens(page);
-  expect(tokens.acmeCanvas).toBe("#f7f8f4");
+  expect(tokens.acmeCanvas).toBe("#f7f5f2");
   expect(tokens.legacyAccent).toBe("");
   expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
 });
@@ -146,7 +146,7 @@ test("home root route loads ACME theme without legacy globals", async ({ page })
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
   const tokens = await routeTokens(page);
-  expect(tokens.acmeCanvas).toBe("#f7f8f4");
+  expect(tokens.acmeCanvas).toBe("#f7f5f2");
   expect(tokens.legacyAccent).toBe("");
   expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
 });
@@ -181,7 +181,7 @@ test("inbox route loads ACME theme without legacy globals", async ({ page }) => 
   await page.goto("/inbox");
   await expect(page.getByRole("heading", { name: "Bandeja" })).toBeVisible();
   const tokens = await routeTokens(page);
-  expect(tokens.acmeCanvas).toBe("#f7f8f4");
+  expect(tokens.acmeCanvas).toBe("#f7f5f2");
   expect(tokens.legacyAccent).toBe("");
   expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
 });
@@ -214,7 +214,7 @@ test("settings route loads ACME theme without legacy globals", async ({ page }) 
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
   const tokens = await routeTokens(page);
-  expect(tokens.acmeCanvas).toBe("#f7f8f4");
+  expect(tokens.acmeCanvas).toBe("#f7f5f2");
   expect(tokens.legacyAccent).toBe("");
   expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
   await expect(
@@ -251,7 +251,7 @@ test("knowledge route loads ACME theme without legacy globals", async ({ page })
   await page.goto("/knowledge");
   await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
   const tokens = await routeTokens(page);
-  expect(tokens.acmeCanvas).toBe("#f7f8f4");
+  expect(tokens.acmeCanvas).toBe("#f7f5f2");
   expect(tokens.legacyAccent).toBe("");
   expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
 });
@@ -289,7 +289,7 @@ test("settings legal route loads ACME theme without legacy globals", async ({
   await page.goto("/settings/legal");
   await expect(page.getByRole("heading", { name: "Contenido legal" })).toBeVisible();
   const tokens = await routeTokens(page);
-  expect(tokens.acmeCanvas).toBe("#f7f8f4");
+  expect(tokens.acmeCanvas).toBe("#f7f5f2");
   expect(tokens.legacyAccent).toBe("");
   expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
   const shellNav = page.getByRole("navigation", { name: "Navegación de ajustes" });
@@ -329,7 +329,7 @@ test("leads route loads ACME theme without legacy globals", async ({ page }) => 
   await page.goto("/leads");
   await expect(page.getByRole("heading", { name: "Clientes" })).toBeVisible();
   const tokens = await routeTokens(page);
-  expect(tokens.acmeCanvas).toBe("#f7f8f4");
+  expect(tokens.acmeCanvas).toBe("#f7f5f2");
   expect(tokens.legacyAccent).toBe("");
   expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
 });

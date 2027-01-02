@@ -294,13 +294,13 @@ function WhatsAppSection() {
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <a
           href="#estado"
-          className="font-medium text-primary underline underline-offset-2"
+          className="font-medium text-link underline underline-offset-2"
         >
           {t("settings.whatsapp.openStatus")}
         </a>
         <Link
           href="/help#settings-integrations"
-          className="font-medium text-primary underline underline-offset-2"
+          className="font-medium text-link underline underline-offset-2"
         >
           {t("help.more")}
         </Link>
@@ -407,7 +407,7 @@ function AccountSection() {
           <li>
             <Link
               href="/privacy-policy"
-              className="text-primary underline underline-offset-2"
+              className="text-link underline underline-offset-2"
             >
               {t("link.privacy")}
             </Link>
@@ -415,7 +415,7 @@ function AccountSection() {
           <li>
             <Link
               href="/terms"
-              className="text-primary underline underline-offset-2"
+              className="text-link underline underline-offset-2"
             >
               {t("link.terms")}
             </Link>
@@ -423,7 +423,7 @@ function AccountSection() {
           <li>
             <Link
               href="/data-rights"
-              className="text-primary underline underline-offset-2"
+              className="text-link underline underline-offset-2"
             >
               {t("link.dataRights")}
             </Link>
@@ -432,7 +432,7 @@ function AccountSection() {
             <li>
               <Link
                 href="/settings/legal"
-                className="text-primary underline underline-offset-2"
+                className="text-link underline underline-offset-2"
               >
                 {t("header.menu.legal")}
               </Link>
@@ -944,7 +944,7 @@ export function SettingsScreen() {
           <p>
             <Link
               href="/help#settings-integrations"
-              className="text-sm font-medium text-primary underline underline-offset-2"
+              className="text-sm font-medium text-link underline underline-offset-2"
             >
               {t("settings.integrations.helpLink")}
             </Link>

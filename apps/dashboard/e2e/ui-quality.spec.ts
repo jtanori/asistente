@@ -464,7 +464,7 @@ test("keyboard navigation exposes skip link, account menu and mobile context dia
   await expect(contextButton).toBeFocused();
 });
 
-test("ACME theme tokens meet AA contrast for key text and status pairs", async ({
+test("ACME theme tokens meet Warm Coral contrast for key text, status and focus pairs", async ({
   page,
 }) => {
   await mockApi(page, initialState());
@@ -475,27 +475,40 @@ test("ACME theme tokens meet AA contrast for key text and status pairs", async (
     const names = [
       "--ws-ink",
       "--ws-canvas",
-      "--ws-muted",
       "--ws-surface",
-      "--ws-danger",
-      "--ws-attention-ink",
-      "--ws-success",
+      "--ws-muted",
+      "--ws-secondary-text",
+      "--ws-success-text",
+      "--ws-warning-text",
+      "--ws-danger-text",
+      "--ws-info-text",
+      "--ws-human-text",
+      "--ws-link",
+      "--ws-focus-ring",
     ];
     return Object.fromEntries(
       names.map((name) => [name, style.getPropertyValue(name).trim()]),
     ) as Record<string, string>;
   });
 
-  const pairs: Array<[string, string]> = [
-    ["--ws-ink", "--ws-canvas"],
-    ["--ws-muted", "--ws-canvas"],
-    ["--ws-muted", "--ws-surface"],
-    ["--ws-danger", "--ws-surface"],
-    ["--ws-attention-ink", "--ws-surface"],
-    ["--ws-success", "--ws-surface"],
+  const pairs: Array<[string, string, number]> = [
+    ["--ws-ink", "--ws-canvas", 13.5],
+    ["--ws-muted", "--ws-canvas", 4.5],
+    ["--ws-muted", "--ws-surface", 4.5],
+    ["--ws-secondary-text", "--ws-canvas", 4.5],
+    ["--ws-secondary-text", "--ws-surface", 4.5],
+    ["--ws-success-text", "--ws-surface", 4.5],
+    ["--ws-warning-text", "--ws-surface", 4.5],
+    ["--ws-danger-text", "--ws-surface", 4.5],
+    ["--ws-info-text", "--ws-surface", 4.5],
+    ["--ws-human-text", "--ws-surface", 4.5],
+    ["--ws-link", "--ws-canvas", 4.5],
+    ["--ws-link", "--ws-surface", 4.5],
+    ["--ws-focus-ring", "--ws-canvas", 3],
+    ["--ws-focus-ring", "--ws-surface", 3],
   ];
 
-  for (const [foreground, background] of pairs) {
+  for (const [foreground, background, min] of pairs) {
     const fg = tokens[foreground] ?? "";
     const bg = tokens[background] ?? "";
     expect(fg, `${foreground} token is defined`).toBeTruthy();
@@ -504,8 +517,37 @@ test("ACME theme tokens meet AA contrast for key text and status pairs", async (
     expect(
       ratio,
       `${foreground} on ${background} measured ${ratio.toFixed(2)}:1`,
-    ).toBeGreaterThanOrEqual(4.5);
+    ).toBeGreaterThanOrEqual(min);
   }
+});
+
+test("production focus rings use 2px outline/ring geometry with full-opacity Warm Coral ring", async ({
+  page,
+}) => {
+  await page.context().clearCookies();
+  await page.goto("/login");
+  const input = page.locator("input").first();
+  await input.focus();
+  const styles = await input.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      outlineColor: style.outlineColor,
+      outlineOffset: style.outlineOffset,
+      outlineStyle: style.outlineStyle,
+      outlineWidth: style.outlineWidth,
+      boxShadow: style.boxShadow,
+    };
+  });
+  const usesOutline =
+    styles.outlineStyle === "solid" &&
+    styles.outlineWidth === "2px" &&
+    styles.outlineOffset === "2px" &&
+    styles.outlineColor === "rgb(177, 62, 34)";
+  const usesRing =
+    styles.boxShadow.includes("rgb(177, 62, 34)") &&
+    !styles.boxShadow.includes("rgba(177, 62, 34") &&
+    styles.boxShadow.includes("2px");
+  expect(usesOutline || usesRing, JSON.stringify(styles)).toBe(true);
 });
 
 test("critical routes do not overflow and keep actions usable at 360 and 390 px", async ({

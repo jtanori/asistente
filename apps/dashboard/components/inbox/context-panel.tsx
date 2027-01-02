@@ -132,7 +132,7 @@ export function ContextPanel({
           <h3 className="text-sm font-semibold">{t("context.client")}</h3>
           <Link
             href="/leads"
-            className="text-xs font-medium text-primary underline underline-offset-2"
+            className="text-xs font-medium text-link underline underline-offset-2"
           >
             {t("context.viewClients")}
           </Link>
