@@ -68,12 +68,28 @@ has no push or pull-request trigger. It uses the pinned official
 | Variable | Meaning |
 | --- | --- |
 | `STITCH_API_KEY` | Required; supplied by the GitHub Actions secret when the user chooses to run step 2. |
-| `STITCH_PROJECT_ID` / `STITCH_PROJECT_ID_INPUT` | Optional existing project ID. A `projects/` prefix is accepted. The workflow input (or repository variable `STITCH_PROJECT_ID`) is passed through `STITCH_PROJECT_ID_INPUT`; an explicit environment variable is also honored. |
-| `STITCH_PROMPTS` | Comma-separated numbers or ranges; default `0-20`. Use `18,19,20` for a focused settings/auth run. |
-| `STITCH_DEVICE_TYPE` | Blank plans desktop-only (1440 px) for the current phase; or explicitly `DESKTOP`, `MOBILE`, `TABLET`, `AGNOSTIC` for an intentional later pass. |
+| `STITCH_MODE` | `generate` (default), `inspect` (read-only list/download of existing project screens), or `edit` (targeted V2 Canvas edit using `STITCH_EDIT_NODE_IDS` + `STITCH_EDIT_PROMPT`). |
+| `STITCH_PROMPT_SET` | `legacy` (default: `DESIGN.md` + `STITCH-PROMPTS.md`, prompts 0–21, landing archive) or `warm-coral-final` (`docs/design/stitch-warm-coral-final/PROMPTS.md`, prompts 1–61; frozen Warm Coral batch: prompts 1–12 foundations/shell/top screens, 13–61 secondary views, states/dialogs and guide articles; default selection stays 1–12). |
+| `STITCH_PROJECT_MODE` | `auto` (default), `existing` (requires project ID), or `new-canvas` (`warm-coral-final` only; creates a new Canvas project, seeds its `DESIGN.md` + `tailwind.config.js`, records the new ID, and never touches the landing project). |
+| `STITCH_PROJECT_ID` / `STITCH_PROJECT_ID_INPUT` | Optional existing project ID for legacy; required for `inspect`, `edit`, and `warm-coral-final` `project_mode=existing`. A `projects/` prefix is accepted. The workflow passes `inputs.project_id` as `STITCH_PROJECT_ID_INPUT` and repository variable `STITCH_PROJECT_ID` separately; an explicit environment variable is also honored. |
+| `STITCH_PROMPTS` | Comma-separated numbers or ranges. Blank uses the set default: legacy `0-20`, `warm-coral-final` `1-12` (out of prompts 1–61). Use `13-33` for a focused secondary run. |
+| `STITCH_EDIT_NODE_IDS` / `STITCH_EDIT_PROMPT` | Required for `mode=edit`: comma-separated Canvas node IDs (short `node_*` or full `projects/.../canvasNodes/...`) and the targeted edit instruction. |
+| `STITCH_DEVICE_TYPE` | Blank plans desktop-only (1440 px) for the current phase; or explicitly `DESKTOP`, `MOBILE`, `TABLET`, `AGNOSTIC` for an intentional later pass. `warm-coral-final` rejects non-`DESKTOP` devices. |
 | `STITCH_MODEL_ID` | Optional `GEMINI_3_PRO`, `GEMINI_3_FLASH`, `GEMINI_3_1_PRO`, `GEMINI_3_8_FLASH`, or `GEMINI_3_5_FLASH_LITE`. |
 
-The default `0-20` selection is intended to build a new project sequentially.
+The default `0-20` legacy selection is intended to build a new project sequentially.
+`inspect` requires an existing project ID and writes `manifest.json` plus
+downloaded screens under `artifacts/stitch/inspect/` without any paid
+generation. Legacy projects use V1 `generate_screen_from_text`; the frozen
+Warm Coral project is Stitch Canvas (`DESIGN_V2`) and uses V2 `/mcp/v2`
+(`conversation_send_message`, `canvas_list`, `file_get`) for generation and
+edits, downloads the HTML, and renders a 1440 px screenshot with the frozen
+token config. For `warm-coral-final`, `project_mode=new-canvas` first creates
+the new Canvas project, seeds `DESIGN.md` + `tailwind.config.js` with
+`file_save` + `canvas_add`, verifies the design-system node, and records the
+new project ID before generation; continue an existing project with
+`project_mode=existing` and its ID. See
+`docs/design/stitch-warm-coral-final/README.md` for the final frozen batch.
 When continuing an existing project, use a focused selection such as `18,19,20`
 to avoid regenerating earlier screens. If no project ID is supplied, the runner
 creates a project and writes its ID to `artifacts/stitch/manifest.json` **before**

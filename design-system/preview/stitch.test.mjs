@@ -5,12 +5,21 @@ import os from "node:os";
 import path from "node:path";
 import {
   DEFAULT_STITCH_DEVICE,
+  contentFromFileGet,
   defaultPlan,
   downloadStitchAsset,
+  extractCreatedProjectId,
+  generateScreenV2,
+  loadPromptSources,
+  loadTailwindConfig,
+  nodeIdFromCanvasNode,
   normalizeFileRef,
   parseDownloadFileResult,
+  parsePromptSelection,
   redactSensitiveText,
+  resolveRunConfig,
   resolveScreenAssets,
+  resolveV2BaseUrl,
   writeJsonAtomic,
 } from "./stitch.mjs";
 
@@ -92,8 +101,6 @@ test("resolveScreenAssets falls back to get_screen when refs are missing", async
   assert.equal(calls.length, 1);
   assert.equal(calls[0].name, "get_screen");
   assert.deepEqual(calls[0].args, {
-    projectId: "p",
-    screenId: "screen-1",
     name: "projects/p/screens/screen-1",
   });
   assert.equal(refs.screenshotRef.name, "projects/p/files/shot");
@@ -277,4 +284,241 @@ test("defaultPlan honors an explicit future device override", () => {
     { prompt: 1, device: "MOBILE" },
     { prompt: 11, device: "MOBILE" },
   ]);
+});
+
+test("legacy config keeps project creation and prompt 0-20 defaults", () => {
+  const config = resolveRunConfig({});
+  assert.equal(config.mode, "generate");
+  assert.equal(config.promptSet.id, "legacy");
+  assert.equal(config.suppliedProjectId, "");
+  assert.equal(config.projectIdSource, "create-project");
+  assert.deepEqual(config.promptNumbers, Array.from({ length: 21 }, (_, index) => index));
+  assert.throws(
+    () => resolveRunConfig({ STITCH_MODE: "generate", STITCH_PROJECT_MODE: "existing" }),
+    /STITCH_PROJECT_MODE=existing requires a Stitch project ID/
+  );
+});
+
+test("retired exploration prompt sets are rejected", () => {
+  for (const id of [
+    "dashboard-redesign",
+    "dashboard-redesign-v2",
+    "visual-direction",
+    "warm-coral-merged",
+  ]) {
+    assert.throws(
+      () => resolveRunConfig({ STITCH_MODE: "generate", STITCH_PROMPT_SET: id }),
+      /invalid STITCH_PROMPT_SET/
+    );
+  }
+});
+
+test("warm-coral-final requires explicit new-canvas or existing project mode and only DESKTOP", () => {
+  assert.throws(
+    () => resolveRunConfig({ STITCH_MODE: "generate", STITCH_PROMPT_SET: "warm-coral-final" }),
+    /requires STITCH_PROJECT_MODE=new-canvas/
+  );
+  assert.throws(
+    () =>
+      resolveRunConfig({
+        STITCH_MODE: "generate",
+        STITCH_PROMPT_SET: "warm-coral-final",
+        STITCH_PROJECT_MODE: "new-canvas",
+        STITCH_PROJECT_ID_INPUT: "explicit-id",
+      }),
+    /does not accept an explicit project_id/
+  );
+  assert.throws(
+    () =>
+      resolveRunConfig({
+        STITCH_MODE: "generate",
+        STITCH_PROMPT_SET: "warm-coral-final",
+        STITCH_PROJECT_MODE: "existing",
+      }),
+    /requires a Stitch project ID/
+  );
+  assert.throws(
+    () =>
+      resolveRunConfig({
+        STITCH_MODE: "generate",
+        STITCH_PROMPT_SET: "warm-coral-final",
+        STITCH_PROJECT_MODE: "existing",
+        STITCH_PROJECT_ID_INPUT: "projects/existing-id",
+        STITCH_DEVICE_TYPE: "MOBILE",
+      }),
+    /only supports DESKTOP/
+  );
+  const existing = resolveRunConfig({
+    STITCH_MODE: "generate",
+    STITCH_PROMPT_SET: "warm-coral-final",
+    STITCH_PROJECT_MODE: "existing",
+    STITCH_PROJECT_ID_INPUT: "projects/existing-id",
+  });
+  assert.equal(existing.createCanvasProject, false);
+  assert.equal(existing.suppliedProjectId, "existing-id");
+  assert.equal(existing.projectIdSource, "workflow-input");
+  assert.deepEqual(existing.promptNumbers, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.equal(existing.requestedDevice, "DESKTOP");
+});
+
+test("inspect mode requires an existing project and plans no generation", () => {
+  assert.throws(
+    () => resolveRunConfig({ STITCH_MODE: "inspect" }),
+    /requires an existing Stitch project ID/
+  );
+  const config = resolveRunConfig({
+    STITCH_MODE: "inspect",
+    STITCH_PROJECT_ID_INPUT: "existing-id",
+  });
+  assert.equal(config.mode, "inspect");
+  assert.deepEqual(config.promptNumbers, []);
+});
+
+test("prompt selection enforces prompt-set bounds", () => {
+  assert.deepEqual(parsePromptSelection("1,3-4", { promptSet: { minPrompt: 1, maxPrompt: 8 } }), [1, 3, 4]);
+  assert.throws(
+    () => parsePromptSelection("0", { promptSet: { minPrompt: 1, maxPrompt: 8 } }),
+    /prompt numbers must be between 1 and 8/
+  );
+  assert.throws(
+    () => parsePromptSelection("9", { promptSet: { minPrompt: 1, maxPrompt: 8 } }),
+    /prompt numbers must be between 1 and 8/
+  );
+});
+
+test("Canvas V2 helpers derive endpoint, node IDs, and file content", () => {
+  assert.equal(resolveV2BaseUrl("https://stitch.googleapis.com/mcp"), "https://stitch.googleapis.com/mcp/v2");
+  assert.equal(resolveV2BaseUrl("https://stitch.googleapis.com/mcp/v1"), "https://stitch.googleapis.com/mcp/v2");
+  assert.equal(resolveV2BaseUrl("https://stitch.googleapis.com/mcp/v2"), "https://stitch.googleapis.com/mcp/v2");
+  assert.equal(
+    nodeIdFromCanvasNode({ name: "projects/1/canvasNodes/node_123" }),
+    "node_123"
+  );
+  assert.deepEqual(
+    contentFromFileGet(
+      { fileEntries: [{ path: "screens/home.html", content: "<!doctype html>", mimeType: "text/html" }] },
+      "screens/home.html"
+    ),
+    { content: "<!doctype html>", mimeType: "text/html", path: "screens/home.html" }
+  );
+  assert.equal(contentFromFileGet({ fileEntries: [] }, "screens/home.html"), null);
+  assert.equal(extractCreatedProjectId({ name: "projects/12345" }), "12345");
+  assert.equal(extractCreatedProjectId({ projectId: "67890" }), "67890");
+  assert.equal(extractCreatedProjectId({ project: { id: "abc" } }), "abc");
+  assert.equal(extractCreatedProjectId(null), null);
+});
+
+test("warm-coral-final new-canvas ignores a repository project variable", () => {
+  const created = resolveRunConfig({
+    STITCH_MODE: "generate",
+    STITCH_PROMPT_SET: "warm-coral-final",
+    STITCH_PROJECT_MODE: "new-canvas",
+    STITCH_PROJECT_ID: "should-be-ignored-for-new-canvas",
+  });
+  assert.equal(created.createCanvasProject, true);
+  assert.equal(created.suppliedProjectId, "");
+  assert.equal(created.projectIdSource, "create-canvas-v2");
+  assert.deepEqual(created.promptNumbers, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.throws(
+    () =>
+      resolveRunConfig({
+        STITCH_MODE: "generate",
+        STITCH_PROMPT_SET: "warm-coral-final",
+        STITCH_PROJECT_MODE: "new-canvas",
+        STITCH_DEVICE_TYPE: "MOBILE",
+      }),
+    /only supports DESKTOP/
+  );
+});
+
+test("generateScreenV2 reports the screen ID before file_get can fail", async () => {
+  let listCalls = 0;
+  const calls = [];
+  const v2Client = {
+    callTool: async (name) => {
+      calls.push(name);
+      if (name === "canvas_list") {
+        listCalls += 1;
+        return {
+          nodes: listCalls === 1
+            ? []
+            : [{
+                name: "projects/p/canvasNodes/node_new",
+                sourceType: "SCREEN",
+                sourceUri: "screens/new/New.html",
+              }],
+        };
+      }
+      if (name === "conversation_send_message") return { conversationId: "conv-1" };
+      if (name === "file_get") throw new Error("file_get unavailable");
+      throw new Error(`unexpected tool ${name}`);
+    },
+  };
+  let found = null;
+  await assert.rejects(
+    () =>
+      generateScreenV2({
+        v2Client,
+        projectId: "p",
+        prompt: "Design the screen",
+        apiKey: "test-key",
+        onScreenFound: async (screen) => {
+          found = screen;
+        },
+      }),
+    /file_get unavailable/
+  );
+  assert.equal(found.screenId, "node_new");
+  assert.equal(found.node.sourceUri, "screens/new/New.html");
+  assert.deepEqual(calls, ["canvas_list", "conversation_send_message", "canvas_list", "file_get"]);
+});
+
+test("edit mode requires project ID, node IDs, and edit prompt", () => {
+  assert.throws(
+    () =>
+      resolveRunConfig({
+        STITCH_MODE: "edit",
+        STITCH_PROMPT_SET: "warm-coral-final",
+        STITCH_PROJECT_MODE: "existing",
+        STITCH_PROJECT_ID_INPUT: "frozen-project",
+      }),
+    /STITCH_EDIT_NODE_IDS/
+  );
+  const config = resolveRunConfig({
+    STITCH_MODE: "edit",
+    STITCH_PROMPT_SET: "warm-coral-final",
+    STITCH_PROJECT_MODE: "existing",
+    STITCH_PROJECT_ID_INPUT: "frozen-project",
+    STITCH_EDIT_NODE_IDS: "node_123, projects/1/canvasNodes/node_456",
+    STITCH_EDIT_PROMPT: "Remove the redundant link",
+  });
+  assert.deepEqual(config.editNodeIds, ["node_123", "projects/1/canvasNodes/node_456"]);
+  assert.equal(config.editPrompt, "Remove the redundant link");
+});
+
+test("warm-coral-final config and prompt sources load the frozen 61-prompt batch", async () => {
+  const config = resolveRunConfig({
+    STITCH_MODE: "generate",
+    STITCH_PROMPT_SET: "warm-coral-final",
+    STITCH_PROJECT_MODE: "new-canvas",
+    STITCH_PROJECT_ID: "ignored-repository-variable",
+  });
+  assert.equal(config.createCanvasProject, true);
+  assert.equal(config.promptSet.projectTitle, "Wasistant — Warm Coral Hospitality (Frozen) — 2027-01-01");
+  assert.deepEqual(config.promptNumbers, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  const sources = await loadPromptSources("warm-coral-final");
+  assert.deepEqual(
+    [...sources.keys()].sort((a, b) => a - b),
+    Array.from({ length: 61 }, (_, index) => index + 1)
+  );
+  const rawHexColor = /#[0-9a-fA-F]{6}\b/;
+  assert.equal(rawHexColor.test("Use `#C84B2C` on the primary CTA"), true);
+  for (const [number, source] of sources) {
+    assert.match(source.text, new RegExp(`^## PROMPT ${number}\\s+—`));
+    assert.equal(source.source, "docs/design/stitch-warm-coral-final/PROMPTS.md");
+    assert.equal(rawHexColor.test(source.text), false);
+  }
+  const tailwind = await loadTailwindConfig({ promptSet: config.promptSet });
+  assert.match(tailwind, /#C84B2C/);
+  assert.match(tailwind, /nav-charcoal/);
 });
