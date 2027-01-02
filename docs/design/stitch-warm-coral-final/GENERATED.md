@@ -1,6 +1,6 @@
 # Generated Stitch Warm Coral Hospitality (Frozen) — full desktop batch
 
-> Design deliverable for #312. **Status: frozen design system + full desktop coverage generated (61 screens/states); awaiting explicit maintainer approval before implementation.** Mobile/responsive pass is tracked separately in #313. No app/theme/component code changed.
+> Design deliverable for #312. **Status: frozen design system + full desktop coverage generated (61 screens/states); maintainer approved moving forward.** Mobile/responsive pass is tracked separately in #313. No app/theme/component code changed.
 
 - **Stitch project:** Wasistant — Warm Coral Hospitality (Frozen) — 2027-01-01 (`1949728591115749002`) — landing, v2, direction and merged projects remain untouched.
 - **Project link:** https://stitch.withgoogle.com/projects/1949728591115749002
@@ -106,6 +106,6 @@
 
 ## Next gate
 
-1. Maintainer review/approval of complete desktop batch (prompts 1–61).
+1. ~~Maintainer review/approval of complete desktop batch (prompts 1–61).~~ Approved to move forward.
 2. Mobile/responsive translation pass in #313 (feasibility/same-project decision first).
-3. After approval: implement ACME-compatible tokens/theme + components, then screen redesigns.
+3. After merge: implement ACME-compatible tokens/theme + components, then screen redesigns.

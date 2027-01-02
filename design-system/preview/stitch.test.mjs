@@ -5,7 +5,6 @@ import os from "node:os";
 import path from "node:path";
 import {
   DEFAULT_STITCH_DEVICE,
-  VISUAL_DIRECTIONS,
   contentFromFileGet,
   defaultPlan,
   downloadStitchAsset,
@@ -295,31 +294,66 @@ test("legacy config keeps project creation and prompt 0-20 defaults", () => {
   assert.deepEqual(config.promptNumbers, Array.from({ length: 21 }, (_, index) => index));
 });
 
-test("dashboard-redesign requires an existing project and only DESKTOP", () => {
+test("retired exploration prompt sets are rejected", () => {
+  for (const id of [
+    "dashboard-redesign",
+    "dashboard-redesign-v2",
+    "visual-direction",
+    "warm-coral-merged",
+  ]) {
+    assert.throws(
+      () => resolveRunConfig({ STITCH_MODE: "generate", STITCH_PROMPT_SET: id }),
+      /invalid STITCH_PROMPT_SET/
+    );
+  }
+});
+
+test("warm-coral-final requires explicit new-canvas or existing project mode and only DESKTOP", () => {
   assert.throws(
-    () => resolveRunConfig({ STITCH_MODE: "generate", STITCH_PROMPT_SET: "dashboard-redesign" }),
-    /requires an existing Stitch project ID/
+    () => resolveRunConfig({ STITCH_MODE: "generate", STITCH_PROMPT_SET: "warm-coral-final" }),
+    /requires STITCH_PROJECT_MODE=new-canvas/
   );
   assert.throws(
     () =>
       resolveRunConfig({
         STITCH_MODE: "generate",
-        STITCH_PROMPT_SET: "dashboard-redesign",
+        STITCH_PROMPT_SET: "warm-coral-final",
+        STITCH_PROJECT_MODE: "new-canvas",
+        STITCH_PROJECT_ID_INPUT: "explicit-id",
+      }),
+    /does not accept an explicit project_id/
+  );
+  assert.throws(
+    () =>
+      resolveRunConfig({
+        STITCH_MODE: "generate",
+        STITCH_PROMPT_SET: "warm-coral-final",
+        STITCH_PROJECT_MODE: "existing",
+      }),
+    /requires a Stitch project ID/
+  );
+  assert.throws(
+    () =>
+      resolveRunConfig({
+        STITCH_MODE: "generate",
+        STITCH_PROMPT_SET: "warm-coral-final",
+        STITCH_PROJECT_MODE: "existing",
         STITCH_PROJECT_ID_INPUT: "projects/existing-id",
         STITCH_DEVICE_TYPE: "MOBILE",
       }),
     /only supports DESKTOP/
   );
-  const config = resolveRunConfig({
+  const existing = resolveRunConfig({
     STITCH_MODE: "generate",
-    STITCH_PROMPT_SET: "dashboard-redesign",
+    STITCH_PROMPT_SET: "warm-coral-final",
+    STITCH_PROJECT_MODE: "existing",
     STITCH_PROJECT_ID_INPUT: "projects/existing-id",
   });
-  assert.equal(config.promptSet.id, "dashboard-redesign");
-  assert.equal(config.suppliedProjectId, "existing-id");
-  assert.equal(config.projectIdSource, "workflow-input");
-  assert.deepEqual(config.promptNumbers, [1, 2, 3, 4, 5, 6, 7, 8]);
-  assert.equal(config.requestedDevice, "DESKTOP");
+  assert.equal(existing.createCanvasProject, false);
+  assert.equal(existing.suppliedProjectId, "existing-id");
+  assert.equal(existing.projectIdSource, "workflow-input");
+  assert.deepEqual(existing.promptNumbers, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.equal(existing.requestedDevice, "DESKTOP");
 });
 
 test("inspect mode requires an existing project and plans no generation", () => {
@@ -347,17 +381,6 @@ test("prompt selection enforces prompt-set bounds", () => {
   );
 });
 
-test("dashboard-redesign prompt sources load prompts 1-8 without a master prompt", async () => {
-  const sources = await loadPromptSources("dashboard-redesign");
-  assert.deepEqual([...sources.keys()].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8]);
-  assert.equal(sources.has(0), false);
-  for (const [number, source] of sources) {
-    assert.match(source.text, new RegExp(`^## PROMPT ${number}\\s+—`));
-    assert.equal(source.source, "docs/design/stitch-dashboard-redesign/PROMPTS.md");
-    assert.match(source.sha256, /^[a-f0-9]{64}$/);
-  }
-});
-
 test("Canvas V2 helpers derive endpoint, node IDs, and file content", () => {
   assert.equal(resolveV2BaseUrl("https://stitch.googleapis.com/mcp"), "https://stitch.googleapis.com/mcp/v2");
   assert.equal(resolveV2BaseUrl("https://stitch.googleapis.com/mcp/v1"), "https://stitch.googleapis.com/mcp/v2");
@@ -380,52 +403,22 @@ test("Canvas V2 helpers derive endpoint, node IDs, and file content", () => {
   assert.equal(extractCreatedProjectId(null), null);
 });
 
-test("dashboard-redesign-v2 requires explicit new-canvas or existing project mode", () => {
-  assert.throws(
-    () => resolveRunConfig({ STITCH_MODE: "generate", STITCH_PROMPT_SET: "dashboard-redesign-v2" }),
-    /requires STITCH_PROJECT_MODE=new-canvas/
-  );
+test("warm-coral-final new-canvas ignores a repository project variable", () => {
   const created = resolveRunConfig({
     STITCH_MODE: "generate",
-    STITCH_PROMPT_SET: "dashboard-redesign-v2",
+    STITCH_PROMPT_SET: "warm-coral-final",
     STITCH_PROJECT_MODE: "new-canvas",
     STITCH_PROJECT_ID: "should-be-ignored-for-new-canvas",
   });
   assert.equal(created.createCanvasProject, true);
   assert.equal(created.suppliedProjectId, "");
+  assert.equal(created.projectIdSource, "create-canvas-v2");
   assert.deepEqual(created.promptNumbers, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
   assert.throws(
     () =>
       resolveRunConfig({
         STITCH_MODE: "generate",
-        STITCH_PROMPT_SET: "dashboard-redesign-v2",
-        STITCH_PROJECT_MODE: "new-canvas",
-        STITCH_PROJECT_ID_INPUT: "explicit-id",
-      }),
-    /does not accept an explicit project_id/
-  );
-  assert.throws(
-    () =>
-      resolveRunConfig({
-        STITCH_MODE: "generate",
-        STITCH_PROMPT_SET: "dashboard-redesign-v2",
-        STITCH_PROJECT_MODE: "existing",
-      }),
-    /requires a Stitch project ID/
-  );
-  const existing = resolveRunConfig({
-    STITCH_MODE: "generate",
-    STITCH_PROMPT_SET: "dashboard-redesign-v2",
-    STITCH_PROJECT_MODE: "existing",
-    STITCH_PROJECT_ID_INPUT: "v2-project",
-  });
-  assert.equal(existing.createCanvasProject, false);
-  assert.equal(existing.suppliedProjectId, "v2-project");
-  assert.throws(
-    () =>
-      resolveRunConfig({
-        STITCH_MODE: "generate",
-        STITCH_PROMPT_SET: "dashboard-redesign-v2",
+        STITCH_PROMPT_SET: "warm-coral-final",
         STITCH_PROJECT_MODE: "new-canvas",
         STITCH_DEVICE_TYPE: "MOBILE",
       }),
@@ -438,17 +431,17 @@ test("edit mode requires project ID, node IDs, and edit prompt", () => {
     () =>
       resolveRunConfig({
         STITCH_MODE: "edit",
-        STITCH_PROMPT_SET: "dashboard-redesign-v2",
+        STITCH_PROMPT_SET: "warm-coral-final",
         STITCH_PROJECT_MODE: "existing",
-        STITCH_PROJECT_ID_INPUT: "v2-project",
+        STITCH_PROJECT_ID_INPUT: "frozen-project",
       }),
     /STITCH_EDIT_NODE_IDS/
   );
   const config = resolveRunConfig({
     STITCH_MODE: "edit",
-    STITCH_PROMPT_SET: "dashboard-redesign-v2",
+    STITCH_PROMPT_SET: "warm-coral-final",
     STITCH_PROJECT_MODE: "existing",
-    STITCH_PROJECT_ID_INPUT: "v2-project",
+    STITCH_PROJECT_ID_INPUT: "frozen-project",
     STITCH_EDIT_NODE_IDS: "node_123, projects/1/canvasNodes/node_456",
     STITCH_EDIT_PROMPT: "Remove the redundant link",
   });
@@ -456,102 +449,7 @@ test("edit mode requires project ID, node IDs, and edit prompt", () => {
   assert.equal(config.editPrompt, "Remove the redundant link");
 });
 
-test("dashboard-redesign-v2 prompt sources load prompts 1-12", async () => {
-  const sources = await loadPromptSources("dashboard-redesign-v2");
-  assert.deepEqual([...sources.keys()].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-  for (const [number, source] of sources) {
-    assert.match(source.text, new RegExp(`^## PROMPT ${number}\\s+—`));
-    assert.equal(source.source, "docs/design/stitch-dashboard-redesign-v2/PROMPTS.md");
-    assert.match(source.sha256, /^[a-f0-9]{64}$/);
-    assert.equal(/\b#[0-9a-fA-F]{6}\b/.test(source.text), false);
-  }
-});
-
-test("visual-direction config requires a valid direction and new-canvas/existing mode", () => {
-  assert.throws(
-    () => resolveRunConfig({ STITCH_MODE: "generate", STITCH_PROMPT_SET: "visual-direction", STITCH_PROJECT_MODE: "new-canvas" }),
-    /requires STITCH_DIRECTION=01, 02, or 03/
-  );
-  assert.throws(
-    () =>
-      resolveRunConfig({
-        STITCH_MODE: "generate",
-        STITCH_PROMPT_SET: "visual-direction",
-        STITCH_DIRECTION: "99",
-        STITCH_PROJECT_MODE: "new-canvas",
-      }),
-    /requires STITCH_DIRECTION=01, 02, or 03/
-  );
-  const config = resolveRunConfig({
-    STITCH_MODE: "generate",
-    STITCH_PROMPT_SET: "visual-direction",
-    STITCH_DIRECTION: "01",
-    STITCH_PROJECT_MODE: "new-canvas",
-    STITCH_PROJECT_ID: "ignored-repository-variable",
-  });
-  assert.equal(config.createCanvasProject, true);
-  assert.equal(config.direction, "01");
-  assert.equal(config.directionConfig.projectTitle, "Wasistant Direction 01 — Warm Coral — 2027-01-01");
-  assert.deepEqual(config.promptNumbers, [1, 2]);
-  assert.throws(
-    () =>
-      resolveRunConfig({
-        STITCH_MODE: "generate",
-        STITCH_PROMPT_SET: "visual-direction",
-        STITCH_DIRECTION: "02",
-        STITCH_PROJECT_MODE: "new-canvas",
-        STITCH_PROJECT_ID_INPUT: "explicit",
-      }),
-    /does not accept an explicit project_id/
-  );
-});
-
-test("visual-direction prompt sources load prompts 1-2 without raw hex values", async () => {
-  const sources = await loadPromptSources("visual-direction");
-  assert.deepEqual([...sources.keys()].sort((a, b) => a - b), [1, 2]);
-  for (const [number, source] of sources) {
-    assert.match(source.text, new RegExp(`^## PROMPT ${number}\\s+—`));
-    assert.equal(source.source, "docs/design/stitch-visual-direction/PROMPTS.md");
-    assert.equal(/\b#[0-9a-fA-F]{6}\b/.test(source.text), false);
-  }
-});
-
-test("each visual direction loads its own Tailwind token config", async () => {
-  assert.deepEqual(Object.keys(VISUAL_DIRECTIONS).sort(), ["01", "02", "03"]);
-  const config01 = await loadTailwindConfig({ directionConfig: VISUAL_DIRECTIONS["01"] });
-  assert.match(config01, /#F06443/);
-  assert.match(config01, /brand-coral/);
-  assert.match(config01, /display: \["30px"/);
-  const config02 = await loadTailwindConfig({ directionConfig: VISUAL_DIRECTIONS["02"] });
-  assert.match(config02, /#F2E8DA/);
-  const config03 = await loadTailwindConfig({ directionConfig: VISUAL_DIRECTIONS["03"] });
-  assert.match(config03, /nav: "#292522"/);
-});
-
-test("warm-coral-merged config and prompt sources load prompts 1-3", async () => {
-  const config = resolveRunConfig({
-    STITCH_MODE: "generate",
-    STITCH_PROMPT_SET: "warm-coral-merged",
-    STITCH_PROJECT_MODE: "new-canvas",
-    STITCH_PROJECT_ID: "ignored-repository-variable",
-  });
-  assert.equal(config.createCanvasProject, true);
-  assert.equal(config.promptSet.projectTitle, "Wasistant — Merged Warm Coral Candidate — 2027-01-01");
-  assert.deepEqual(config.promptNumbers, [1, 2, 3]);
-  const sources = await loadPromptSources("warm-coral-merged");
-  assert.deepEqual([...sources.keys()].sort((a, b) => a - b), [1, 2, 3]);
-  for (const [number, source] of sources) {
-    assert.match(source.text, new RegExp(`^## PROMPT ${number}\\s+—`));
-    assert.equal(source.source, "docs/design/stitch-warm-coral-merged/PROMPTS.md");
-    assert.equal(/\b#[0-9a-fA-F]{6}\b/.test(source.text), false);
-  }
-  const tailwind = await loadTailwindConfig({ promptSet: config.promptSet });
-  assert.match(tailwind, /#C84B2C/);
-  assert.match(tailwind, /#E9DED3/);
-  assert.match(tailwind, /#6B6158/);
-});
-
-test("warm-coral-final config and prompt sources load the frozen 12-screen batch", async () => {
+test("warm-coral-final config and prompt sources load the frozen 61-prompt batch", async () => {
   const config = resolveRunConfig({
     STITCH_MODE: "generate",
     STITCH_PROMPT_SET: "warm-coral-final",

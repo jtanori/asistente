@@ -33,52 +33,6 @@ const PROMPT_SETS = {
     requireExistingProject: false,
     allowedDevices: ["DESKTOP", "MOBILE", "TABLET", "AGNOSTIC"],
   },
-  "dashboard-redesign": {
-    id: "dashboard-redesign",
-    masterPath: null,
-    promptsPath: "docs/design/stitch-dashboard-redesign/PROMPTS.md",
-    defaultPromptSelection: "1-8",
-    minPrompt: 1,
-    maxPrompt: 8,
-    requireExistingProject: true,
-    allowedDevices: ["DESKTOP"],
-  },
-  "dashboard-redesign-v2": {
-    id: "dashboard-redesign-v2",
-    masterPath: null,
-    designMdPath: "docs/design/stitch-dashboard-redesign-v2/DESIGN.md",
-    promptsPath: "docs/design/stitch-dashboard-redesign-v2/PROMPTS.md",
-    defaultPromptSelection: "1-12",
-    minPrompt: 1,
-    maxPrompt: 12,
-    requireExistingProject: false,
-    allowedDevices: ["DESKTOP"],
-    projectTitle: "Wasistant Dashboard Redesign v2 — 2027-01-01",
-  },
-  "visual-direction": {
-    id: "visual-direction",
-    masterPath: null,
-    promptsPath: "docs/design/stitch-visual-direction/PROMPTS.md",
-    defaultPromptSelection: "1-2",
-    minPrompt: 1,
-    maxPrompt: 2,
-    requireExistingProject: false,
-    allowedDevices: ["DESKTOP"],
-    requiresDirection: true,
-  },
-  "warm-coral-merged": {
-    id: "warm-coral-merged",
-    masterPath: null,
-    designMdPath: "docs/design/stitch-warm-coral-merged/DESIGN.md",
-    tailwindConfigPath: "docs/design/stitch-warm-coral-merged/tailwind.config.js",
-    promptsPath: "docs/design/stitch-warm-coral-merged/PROMPTS.md",
-    defaultPromptSelection: "1-3",
-    minPrompt: 1,
-    maxPrompt: 3,
-    requireExistingProject: false,
-    allowedDevices: ["DESKTOP"],
-    projectTitle: "Wasistant — Merged Warm Coral Candidate — 2027-01-01",
-  },
   "warm-coral-final": {
     id: "warm-coral-final",
     masterPath: null,
@@ -91,33 +45,6 @@ const PROMPT_SETS = {
     requireExistingProject: false,
     allowedDevices: ["DESKTOP"],
     projectTitle: "Wasistant — Warm Coral Hospitality (Frozen) — 2027-01-01",
-  },
-};
-
-export const VISUAL_DIRECTIONS = {
-  "01": {
-    id: "01",
-    slug: "warm-coral",
-    name: "Warm Coral",
-    projectTitle: "Wasistant Direction 01 — Warm Coral — 2027-01-01",
-    designMdPath: "docs/design/stitch-visual-direction/DESIGN-01-warm-coral.md",
-    tailwindConfigPath: "docs/design/stitch-visual-direction/tailwind-01-warm-coral.js",
-  },
-  "02": {
-    id: "02",
-    slug: "terracotta-hospitality",
-    name: "Terracotta Hospitality",
-    projectTitle: "Wasistant Direction 02 — Terracotta Hospitality — 2027-01-01",
-    designMdPath: "docs/design/stitch-visual-direction/DESIGN-02-terracotta-hospitality.md",
-    tailwindConfigPath: "docs/design/stitch-visual-direction/tailwind-02-terracotta-hospitality.js",
-  },
-  "03": {
-    id: "03",
-    slug: "charcoal-coral",
-    name: "Charcoal & Coral",
-    projectTitle: "Wasistant Direction 03 — Charcoal & Coral — 2027-01-01",
-    designMdPath: "docs/design/stitch-visual-direction/DESIGN-03-charcoal-coral.md",
-    tailwindConfigPath: "docs/design/stitch-visual-direction/tailwind-03-charcoal-coral.js",
   },
 };
 
@@ -177,22 +104,9 @@ export function resolveRunConfig(env = process.env) {
       ? "STITCH_PROJECT_ID"
       : "create-project";
 
-  let direction = null;
-  let directionConfig = null;
-  if (promptSet.requiresDirection) {
-    direction = (env.STITCH_DIRECTION || "").trim();
-    directionConfig = VISUAL_DIRECTIONS[direction];
-    if (!directionConfig) {
-      fail(`STITCH_PROMPT_SET=${promptSet.id} requires STITCH_DIRECTION=01, 02, or 03`);
-    }
-  }
-
   let projectMode = projectModeInput;
   let createCanvasProject = false;
-  const isCanvasV2Set = promptSet.id === "dashboard-redesign-v2"
-    || promptSet.id === "visual-direction"
-    || promptSet.id === "warm-coral-merged"
-    || promptSet.id === "warm-coral-final";
+  const isCanvasV2Set = promptSet.id === "warm-coral-final";
   if (isCanvasV2Set) {
     if (mode !== "generate" && projectModeInput === "new-canvas") {
       fail(`STITCH_PROMPT_SET=${promptSet.id} only supports project_mode=new-canvas in generate mode`);
@@ -219,9 +133,7 @@ export function resolveRunConfig(env = process.env) {
     }
   } else {
     if (projectModeInput === "new-canvas") {
-      fail(
-        "STITCH_PROJECT_MODE=new-canvas is only supported for STITCH_PROMPT_SET=dashboard-redesign-v2, visual-direction, warm-coral-merged, or warm-coral-final"
-      );
+      fail("STITCH_PROJECT_MODE=new-canvas is only supported for STITCH_PROMPT_SET=warm-coral-final");
     }
     projectMode = "existing";
   }
@@ -268,8 +180,6 @@ export function resolveRunConfig(env = process.env) {
   return {
     mode,
     promptSet,
-    direction,
-    directionConfig,
     projectMode,
     createCanvasProject,
     suppliedProjectId,
@@ -728,10 +638,10 @@ export function extractCreatedProjectId(response) {
   return null;
 }
 
-async function bootstrapCanvasV2Project({ v2Client, promptSet, directionConfig, artifact }) {
-  const projectTitle = directionConfig?.projectTitle ?? promptSet.projectTitle;
-  const designMdPath = directionConfig?.designMdPath ?? promptSet.designMdPath;
-  const tailwindConfigPath = directionConfig?.tailwindConfigPath ?? promptSet.tailwindConfigPath;
+async function bootstrapCanvasV2Project({ v2Client, promptSet, artifact }) {
+  const projectTitle = promptSet.projectTitle;
+  const designMdPath = promptSet.designMdPath;
+  const tailwindConfigPath = promptSet.tailwindConfigPath;
   if (!projectTitle || !designMdPath) {
     fail(`STITCH_PROMPT_SET=${promptSet.id} is missing bootstrap configuration`);
   }
@@ -777,9 +687,7 @@ async function bootstrapCanvasV2Project({ v2Client, promptSet, directionConfig, 
     projectId,
     sourceUri: "DESIGN.md",
     sourceType: "DESIGN_SYSTEM",
-    title: directionConfig
-      ? `Wasistant — ${directionConfig.name} Direction`
-      : "Wasistant — Design System v2",
+    title: "Wasistant — Warm Coral Hospitality (Frozen)",
   });
   artifact.designMd = {
     path: designMdPath,
@@ -801,8 +709,8 @@ async function bootstrapCanvasV2Project({ v2Client, promptSet, directionConfig, 
   return projectId;
 }
 
-export async function loadTailwindConfig({ promptSet, directionConfig } = {}) {
-  const configPath = directionConfig?.tailwindConfigPath ?? promptSet?.tailwindConfigPath;
+export async function loadTailwindConfig({ promptSet } = {}) {
+  const configPath = promptSet?.tailwindConfigPath;
   if (!configPath) return FALLBACK_TAILWIND_CONFIG;
   return (await readFile(path.join(repositoryRoot, configPath), "utf8")).trim();
 }
@@ -1029,18 +937,6 @@ async function generateScreenV2({ v2Client, projectId, prompt, apiKey }) {
     summary: summarizeV2Response(response, apiKey),
     sendError: sendError ? redactSensitiveText(sendError.message, apiKey) : null,
   };
-}
-
-async function findProjectDesignSystem(client, projectId) {
-  try {
-    const response = await client.callTool("list_design_systems", { projectId });
-    const first = (response?.designSystems ?? []).find((item) => item?.name || item?.assetId);
-    if (!first) return null;
-    const id = first.name || first.assetId;
-    return id.startsWith("assets/") ? id : `assets/${id}`;
-  } catch {
-    return null;
-  }
 }
 
 async function generateScreen({ client, project, projectId, prompt, deviceType, modelId, designSystem }) {
@@ -1291,10 +1187,8 @@ async function runEdit({ apiKey, config }) {
     editNodeIds,
     editPrompt,
     promptSet,
-    direction,
-    directionConfig,
   } = config;
-  const tailwindConfig = await loadTailwindConfig({ promptSet, directionConfig });
+  const tailwindConfig = await loadTailwindConfig({ promptSet });
   const nodeIds = editNodeIds.map(normalizeCanvasNodeId);
   await rm(path.join(outputRoot, "edit"), { recursive: true, force: true });
   const artifact = {
@@ -1305,7 +1199,6 @@ async function runEdit({ apiKey, config }) {
     projectIdSource,
     projectCreated: false,
     promptSet: promptSet.id,
-    direction: direction ?? null,
     nodeIds,
     editPromptSha256: createHash("sha256").update(editPrompt).digest("hex"),
     note: "Targeted Stitch Canvas V2 edit. Download URLs and API keys are not stored in this manifest.",
@@ -1449,8 +1342,6 @@ async function main() {
   const {
     mode,
     promptSet,
-    direction,
-    directionConfig,
     projectMode,
     createCanvasProject,
     suppliedProjectId,
@@ -1493,9 +1384,6 @@ async function main() {
     projectCreated: !suppliedProjectId,
     projectMode,
     promptSet: promptSet.id,
-    direction: direction ?? null,
-    directionName: directionConfig?.name ?? null,
-    directionSlug: directionConfig?.slug ?? null,
     promptSelection: promptNumbers,
     deviceMode: useManifestDevices ? "manifest-primary-screens" : "explicit",
     requestedDevice: useManifestDevices ? "MANIFEST" : requestedDevice,
@@ -1524,12 +1412,11 @@ async function main() {
       projectIdForGeneration = await bootstrapCanvasV2Project({
         v2Client,
         promptSet,
-        directionConfig,
         artifact,
       });
       useCanvasV2 = true;
       projectType = "DESIGN_V2";
-      artifact.projectTitle = directionConfig?.projectTitle ?? promptSet.projectTitle;
+      artifact.projectTitle = promptSet.projectTitle;
     } else {
       client = new StitchToolClient({ apiKey });
       const sdk = new Stitch(client);
@@ -1550,24 +1437,14 @@ async function main() {
         });
         projectType = rawProject?.projectType ?? null;
         artifact.projectTitle = rawProject?.title ?? null;
-        const expectedTitle = directionConfig?.projectTitle ?? promptSet.projectTitle;
-        const requiresTitle = promptSet.id === "dashboard-redesign-v2"
-          || promptSet.id === "visual-direction"
-          || promptSet.id === "warm-coral-merged"
-          || promptSet.id === "warm-coral-final";
-        if (requiresTitle && rawProject?.title !== expectedTitle) {
+        if (promptSet.id === "warm-coral-final" && rawProject?.title !== promptSet.projectTitle) {
           fail(
             `STITCH_PROMPT_SET=${promptSet.id} cannot target project ` +
               `"${rawProject?.title ?? "unknown"}"; use project_mode=new-canvas or the recorded project`
           );
         }
       } catch (error) {
-        if (promptSet.id === "dashboard-redesign-v2"
-          || promptSet.id === "visual-direction"
-          || promptSet.id === "warm-coral-merged"
-          || promptSet.id === "warm-coral-final") {
-          throw error;
-        }
+        if (promptSet.id === "warm-coral-final") throw error;
         // Fall back to V1 when project metadata is unavailable.
       }
       useCanvasV2 = projectType === "DESIGN_V2";
@@ -1575,14 +1452,12 @@ async function main() {
         v2Client = new StitchToolClient({ apiKey, baseUrl: resolveV2BaseUrl() });
         artifact.v2BaseUrl = resolveV2BaseUrl();
       }
-      designSystemId = !useCanvasV2 && promptSet.id === "dashboard-redesign"
-        ? await findProjectDesignSystem(client, projectIdForGeneration)
-        : null;
+      designSystemId = null;
     }
     artifact.projectType = projectType;
     artifact.generationProtocol = useCanvasV2 ? "v2-canvas" : "v1";
     artifact.designSystemId = designSystemId;
-    const tailwindConfig = await loadTailwindConfig({ promptSet, directionConfig });
+    const tailwindConfig = await loadTailwindConfig({ promptSet });
     await writeArtifact(artifact);
 
     for (const item of plan) {

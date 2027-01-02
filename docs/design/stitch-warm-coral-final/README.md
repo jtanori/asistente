@@ -2,8 +2,8 @@
 
 > Design freeze for #312. Warm Sand is the default Casa Pelícano system; Soft
 > Charcoal is retained only as a documented future optional High-Contrast / Ops
-> Mode toggle. Still design phase — no production next.js/ACME implementation
-> until explicit approval of this batch.
+> Mode toggle. Maintainer approved moving forward after the full desktop batch
+> was generated; implementation is tracked separately from this design-only PR.
 
 ## Frozen decisions
 
@@ -58,4 +58,6 @@
 - Workflow prompt set: `warm-coral-final`, `project_mode=new-canvas`,
   `device_type=DESKTOP`, `prompts=1-12`.
 - Existing landing, v2, direction exploration and merged candidate projects
-  remain untouched.
+  remain untouched in Stitch as history; only this final frozen design folder is
+  kept in the repository. Early iteration folders were removed from the branch
+  in git history to avoid confusion about the canonical system.
