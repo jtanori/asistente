@@ -249,7 +249,7 @@ test("knowledge route loads ACME theme without legacy globals", async ({ page })
   });
 
   await page.goto("/knowledge");
-  await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Preguntas" })).toBeVisible();
   const tokens = await routeTokens(page);
   expect(tokens.acmeCanvas).toBe("#f7f5f2");
   expect(tokens.legacyAccent).toBe("");

@@ -220,8 +220,12 @@ test("contextual help tips support keyboard, focus, Escape and real links", asyn
   ).toHaveAttribute("href", "/help#handoff");
 
   await page.goto("/knowledge");
-  await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
-  await page.getByRole("tab", { name: "Información y políticas" }).click();
+  await expect(page.getByRole("heading", { name: "Preguntas" })).toBeVisible();
+  const knowledgeNav = page.getByRole("navigation", { name: "Secciones" });
+  await knowledgeNav.getByRole("link", { name: "Información y políticas" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Información y políticas" }),
+  ).toBeVisible();
   const infoTrigger = page.getByRole("button", {
     name: "Ayuda sobre información y políticas",
   });
@@ -233,7 +237,8 @@ test("contextual help tips support keyboard, focus, Escape and real links", asyn
   ).toHaveAttribute("href", "/help#knowledge-information");
   await page.keyboard.press("Escape");
 
-  await page.getByRole("tab", { name: "Preguntas" }).click();
+  await knowledgeNav.getByRole("link", { name: "Preguntas" }).click();
+  await expect(page.getByRole("heading", { name: "Preguntas" })).toBeVisible();
   const faqTrigger = page.getByRole("button", {
     name: "Ayuda sobre preguntas frecuentes",
   });
@@ -247,7 +252,8 @@ test("contextual help tips support keyboard, focus, Escape and real links", asyn
   ).toHaveAttribute("href", "/help#knowledge-faq");
   await page.keyboard.press("Escape");
 
-  await page.getByRole("tab", { name: "Por enseñar" }).click();
+  await knowledgeNav.getByRole("link", { name: "Por enseñar" }).click();
+  await expect(page.getByRole("heading", { name: "Por enseñar" })).toBeVisible();
   const gapsTrigger = page.getByRole("button", {
     name: "Ayuda sobre preguntas sin respuesta",
   });

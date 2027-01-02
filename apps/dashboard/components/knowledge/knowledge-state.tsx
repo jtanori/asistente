@@ -60,7 +60,7 @@ export function KnowledgeErrorState({
 
 export function KnowledgeEmpty({ description }: { description: string }) {
   return (
-    <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+    <div className="rounded-lg border border-dashed border-border-subtle bg-inset p-5 text-center text-sm text-muted-foreground">
       {description}
     </div>
   );

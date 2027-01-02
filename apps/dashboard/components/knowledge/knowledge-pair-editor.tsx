@@ -4,13 +4,14 @@ import { useCallback, useMemo, useState } from "react";
 import { ApiError, api, issuesFromBody, messageFromBody } from "@/lib/api";
 import { useI18n } from "@/components/i18n-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { OperationalStatusBadge } from "@/components/ui/status";
 import { useSessionGuard } from "@/components/session-guard-provider";
 import { useUnsavedChanges, useUnsavedChangesGuard } from "@/components/unsaved-changes-provider";
+import { cn } from "@/lib/utils";
 import type { MessageKey, Translator } from "@/lib/i18n";
 import type { ApiIssue, KnowledgeItem } from "@/lib/types";
 
@@ -221,10 +222,9 @@ export function KnowledgePairEditor({
     <section className="grid min-w-0 gap-4" aria-label={t("knowledge.pair.title")}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid gap-1">
-          <h2 className="text-base font-semibold">{t("knowledge.pair.title")}</h2>
-          <p className="text-xs text-muted-foreground">
-            {t("knowledge.pair.description")}
-          </p>
+          <span className="text-sm font-semibold text-foreground">
+            {t("knowledge.pair.title")}
+          </span>
         </div>
         <Button
           type="button"
@@ -260,6 +260,8 @@ export function KnowledgePairEditor({
         </Alert>
       ) : null}
 
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[24rem_minmax(0,1fr)] lg:items-start">
+        <div className="grid min-w-0 gap-3 rounded-lg border border-border bg-inset p-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">
           {items === null
@@ -308,47 +310,43 @@ export function KnowledgePairEditor({
       ) : null}
 
       <ul
-        className="grid gap-2"
+        className="grid gap-0 divide-y divide-border-subtle"
         aria-label={t("knowledge.pair.listAria")}
       >
-        {visiblePairs.map((pair) => (
+        {visiblePairs.map((pair) => {
+          const pairStatusTone = (status: string | undefined) =>
+            !status || status === "draft"
+              ? "warning"
+              : status === "archived"
+                ? "neutral"
+                : "success";
+          const selected = draft.pairId === pair.pairId;
+          return (
           <li
             key={pair.pairId}
-            className="grid gap-2 rounded-xl border border-border bg-background/60 p-3"
+            data-selected={selected ? "true" : undefined}
+            className={cn(
+              "grid gap-2 border-l-[3px] px-2 py-2.5",
+              selected
+                ? "border-l-primary bg-brand-soft"
+                : "border-l-transparent hover:bg-hover",
+            )}
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <strong className="break-words text-sm">
                 {pair.es?.question ?? pair.en?.question ?? pair.category}
               </strong>
               <span className="flex flex-wrap items-center gap-1.5">
-                <Badge
-                  variant={
-                    pair.es?.status === "published"
-                      ? "successSoft"
-                      : pair.es?.status === "archived"
-                        ? "secondarySoft"
-                        : "warningSoft"
-                  }
-                  className="rounded-md"
-                >
+                <OperationalStatusBadge tone={pairStatusTone(pair.es?.status)}>
                   ES · {statusOf(pair.es, t)}
-                </Badge>
-                <Badge
-                  variant={
-                    pair.en?.status === "published"
-                      ? "successSoft"
-                      : pair.en?.status === "archived"
-                        ? "secondarySoft"
-                        : "warningSoft"
-                  }
-                  className="rounded-md"
-                >
+                </OperationalStatusBadge>
+                <OperationalStatusBadge tone={pairStatusTone(pair.en?.status)}>
                   EN · {statusOf(pair.en, t)}
-                </Badge>
+                </OperationalStatusBadge>
               </span>
             </div>
             {!pair.es || !pair.en ? (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-warning-soft-foreground">
                 {t("knowledge.pair.missingTranslation")}
               </p>
             ) : null}
@@ -363,13 +361,20 @@ export function KnowledgePairEditor({
               {t("knowledge.pair.edit")}
             </Button>
           </li>
-        ))}
+          );
+        })}
       </ul>
 
+        </div>
       <form
-        className="grid min-w-0 gap-4 rounded-xl border border-border bg-background/60 p-4"
+        className="grid min-w-0 gap-4 rounded-lg border border-border bg-card p-4"
         onSubmit={(event) => event.preventDefault()}
       >
+        <h3 className="text-base font-semibold">
+          {draft.pairId
+            ? t("knowledge.pair.editorTitle")
+            : t("knowledge.pair.newTitle")}
+        </h3>
         <div className="grid gap-1.5">
           <Label htmlFor="pair-category">{t("knowledge.pair.category")}</Label>
           <Input
@@ -467,6 +472,7 @@ export function KnowledgePairEditor({
           ) : null}
         </div>
       </form>
+      </div>
     </section>
   );
 }

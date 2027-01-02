@@ -1332,5 +1332,8 @@
   "clients.reservation.panelTitle": "Reserva",
   "clients.captured.title": "Datos capturados",
   "clients.conversation.title": "Conversación",
-  "clients.conversation.lastMessage": "Último mensaje"
+  "clients.conversation.lastMessage": "Último mensaje",
+  "knowledge.pair.editorTitle": "Editar par ES/EN",
+  "knowledge.pair.newTitle": "Nuevo par ES/EN",
+  "knowledge.gaps.info": "Las preguntas se agrupan por idioma. Si descartas una, puede volver a aparecer cuando un cliente haga una pregunta similar."
 }

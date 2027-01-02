@@ -365,9 +365,10 @@ test("sidebar knowledge submenu guards unsaved form changes before navigating", 
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Descartar y salir" }).click();
   await expect(page).toHaveURL(`${BASE_URL}/knowledge?view=gaps`);
-  await expect(page.getByRole("tab", { name: "Por enseñar" })).toHaveAttribute(
-    "aria-selected",
-    "true",
+  await expect(page.getByRole("heading", { name: "Por enseñar" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Por enseñar" })).toHaveAttribute(
+    "aria-current",
+    "page",
   );
 });
 

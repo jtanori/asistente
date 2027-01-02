@@ -289,11 +289,16 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
   await expect(page.getByLabel("Tone")).toBeVisible();
   await page.goto("/knowledge");
   await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
-  await expect(page.getByRole("heading", { name: "Knowledge" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Questions" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Questions" })).toBeVisible();
+  await expect(page.getByRole("tablist")).toHaveCount(0);
+  const knowledgeNav = page.getByRole("navigation", { name: "Sections" });
+  await expect(knowledgeNav.getByRole("link", { name: "Questions" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   await expect(
-    page.getByRole("tab", { name: /Information and policies/ }),
-  ).toBeEnabled();
+    knowledgeNav.getByRole("link", { name: "Information and policies" }),
+  ).toBeVisible();
   await expect(page.getByLabel("Category")).toBeVisible();
   await expect(page.getByLabel("Question", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Approved answer")).toBeVisible();
