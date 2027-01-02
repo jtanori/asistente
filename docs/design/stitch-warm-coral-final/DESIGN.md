@@ -18,7 +18,7 @@ second design review:
 - **One unified brand ramp:** warm coral/terracotta `#C84B2C` is the single
   brand/action hue; no separate brick-red CTA vs bright-coral active state.
   Hover/pressed are `#B13E22` / `#96331B`; soft fill `#FDECE7`; soft border
-  `#F6C7BA`; focus ring `#E06344`.
+  `#F6C7BA`; focus ring `#B13E22`.
 - **Frozen default rail:** **Warm Sand `#E9DED3`** is the default Casa Pelícano rail.
   **Soft Charcoal `#292522`** is documented only as a future optional
   High-Contrast / Ops Mode toggle, not the default. Three surfaces remain: Warm
@@ -82,7 +82,7 @@ second design review:
 | Brand pressed | `#96331B` | Pressed/active state |
 | Brand soft fill | `#FDECE7` | Selected nav/submenu item, selected conversation row, subtle brand tint |
 | Brand soft border | `#F6C7BA` | Subtle outline on selected containers/rows |
-| Focus ring | `#E06344` | 2 px focus outline with 2 px offset; passes 3:1 graphical contrast on light surfaces |
+| Focus ring | `#B13E22` | 2 px focus outline with 2 px offset; passes 3:1 graphical contrast on all supported light surfaces (minimum 4.43:1 on Warm Sand) |
 | On-brand text | `#FFFFFF` | Text/icons on Brand Solid |
 | On-soft brand text | `#292522` (or `#96331B` when brand text is required) | Never use `#C84B2C` as normal text on `#FDECE7` (4.07:1 fails AA) |
 
@@ -171,7 +171,7 @@ Use **Warm Sand `#E9DED3`** as the default rail for every screen. Soft Charcoal 
 
 - Establish a clear three-region frame: left sidebar toggle + separator + prominent current page title (18–20 px/600, Primary Text `#292522`; optional brief freshness/crumb text in Secondary/Muted where useful); right operational health indicator and account control separated into distinct visual groups.
 - Health indicator: explicit semantic pill `Asistente activo` (Success `#1F8A5B` dot / success text on soft fill), or `Requiere atención` (Warning), `Sin conexión` (Danger), `No se pudo verificar` (neutral); never the ambiguous `Activo` alone.
-- Account control: clearly defined white control with Hairline/Strong border, hover `#EFE9E2`, initials avatar, `Carlos Mendoza`, chevron; visible focus ring `#E06344`.
+- Account control: clearly defined white control with Hairline/Strong border, hover `#EFE9E2`, initials avatar, `Carlos Mendoza`, chevron; visible focus ring `#B13E22`.
 - No global search, notification bell, dropdown language switcher, shortcut hints, or fake publish drawer.
 
 ### Three-surface rule and density

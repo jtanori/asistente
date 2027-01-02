@@ -40,7 +40,7 @@ globalThis.tailwind.config = {
         "primary-hover": "#B13E22",
         "primary-pressed": "#96331B",
         "primary-dark": "#96331B",
-        "focus-ring": "#E06344",
+        "focus-ring": "#B13E22",
         "ai-soft": "#FDECE7",
         "on-ai-soft": "#292522",
         success: "#1F8A5B",

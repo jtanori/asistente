@@ -9,8 +9,8 @@
 
 - **Rail:** Warm Sand `#E9DED3` default; Soft Charcoal `#292522` future optional
   mode only, not default.
-- **Unified brand ramp:** `#C84B2C` action/active, `#B13E22` hover, `#96331B`
-  pressed, `#FDECE7` soft fill, `#F6C7BA` soft border, `#E06344` focus ring.
+- **Unified brand ramp:** `#C84B2C` action/active, `#B13E22` hover/focus ring,
+  `#96331B` pressed, `#FDECE7` soft fill, `#F6C7BA` soft border.
 - **Three surfaces:** Warm Sand rail, warm paper canvas `#F7F5F2`, crisp white
   elevated surfaces with hairline borders, subtle inset `#F2EDE7`, hover
   `#EFE9E2`.

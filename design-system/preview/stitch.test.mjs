@@ -522,3 +522,44 @@ test("warm-coral-final config and prompt sources load the frozen 61-prompt batch
   assert.match(tailwind, /#C84B2C/);
   assert.match(tailwind, /nav-charcoal/);
 });
+
+function contrastRatio(foreground, background) {
+  const luminance = (hex) => {
+    const channels = hex.match(/[0-9a-f]{2}/gi).map((value) => {
+      const channel = parseInt(value, 16) / 255;
+      return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  };
+  const a = luminance(foreground);
+  const b = luminance(background);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+test("frozen Warm Coral focus ring passes 3:1 on every supported light surface", async () => {
+  const config = resolveRunConfig({
+    STITCH_MODE: "generate",
+    STITCH_PROMPT_SET: "warm-coral-final",
+    STITCH_PROJECT_MODE: "new-canvas",
+  });
+  const tailwind = await loadTailwindConfig({ promptSet: config.promptSet });
+  assert.match(tailwind, /"focus-ring":\s*"#B13E22"/);
+  const design = readFileSync("docs/design/stitch-warm-coral-final/DESIGN.md", "utf8");
+  assert.match(design, /\| Focus ring \| `#B13E22` \| 2 px focus outline with 2 px offset;/);
+  assert.equal(design.includes("#E06344"), false);
+
+  const surfaces = ["#E9DED3", "#EFE9E2", "#F2EDE7", "#F7F5F2", "#FFFFFF"];
+  for (const surface of surfaces) {
+    assert.ok(
+      contrastRatio("#B13E22", surface) >= 3,
+      `focus ring must pass 3:1 on ${surface}`
+    );
+  }
+  const replaced = ["#E06344"];
+  for (const candidate of replaced) {
+    assert.ok(
+      surfaces.some((surface) => contrastRatio(candidate, surface) < 3),
+      `${candidate} must fail at least one supported surface (negative control)`
+    );
+  }
+});

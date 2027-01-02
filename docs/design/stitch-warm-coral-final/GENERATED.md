@@ -13,7 +13,8 @@
   - `53234874488`: prompts 34–42 — Bandeja/Clientes/Catálogo/Inicio state boards + Ayuda search results.
   - `53236043430`: prompts 43–61 — Ayuda no-results + all 18 remaining published guide articles.
 - **Frozen default:** Warm Sand rail; Soft Charcoal retained only as future opt-in High-Contrast / Ops Mode.
-- **Mobile pass:** separate follow-up issue #313.
+- **Post-freeze focus-ring correction (#315):** focus ring changed from `#E06344` (failed 3:1 on Warm Sand/Hover/Inset) to `#B13E22` (passes all supported surfaces, minimum 4.43:1 on Warm Sand), keeping the 2 px outline / 2 px offset. Screenshots for prompts 1, 2, 15, 16, 18, 26, 32 and 40 were re-rendered from the existing Stitch HTML with the updated `tailwind.config.js`; Stitch node IDs and prompt hashes are unchanged.
+- **Mobile pass:** separate follow-up issue #313. The historical Stitch Canvas seed still carries the pre-#315 `DESIGN.md`; #313 must use the updated repository `DESIGN.md` + `tailwind.config.js` (focus ring `#B13E22`) rather than relying on the old seed.
 
 ## 1. Main batch (prompts 1–12)
 
