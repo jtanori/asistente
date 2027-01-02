@@ -210,7 +210,7 @@ test("defaults to Spanish, switches to English, persists and keeps unsaved forms
   await page.goto("/settings");
 
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
-  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sistema" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Cuenta", exact: true })).toBeVisible();
   await page.getByLabel("Nombre del negocio").fill("Casa Bilingüe");
 
@@ -219,16 +219,16 @@ test("defaults to Spanish, switches to English, persists and keeps unsaved forms
   await languageGroup.getByRole("button", { name: "English" }).click();
 
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "System" })).toBeVisible();
   await expect(page.getByLabel("Business name")).toHaveValue("Casa Bilingüe");
   await expect(page.getByRole("button", { name: "Account", exact: true })).toBeVisible();
 
   await page
-    .getByRole("navigation", { name: "Sections" })
+    .getByRole("navigation", { name: "Sections", exact: true })
     .getByRole("button", { name: "Assistant" })
     .click();
   await page
-    .getByRole("navigation", { name: "Sections" })
+    .getByRole("navigation", { name: "Sections", exact: true })
     .getByRole("link", { name: "Personality" })
     .click();
   const dialog = page.getByRole("dialog", { name: "Unsaved changes" });
@@ -239,13 +239,13 @@ test("defaults to Spanish, switches to English, persists and keeps unsaved forms
 
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "System" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Account", exact: true })).toBeVisible();
 
   const englishLanguageGroup = page.getByRole("group", { name: "Language", exact: true });
   await englishLanguageGroup.getByRole("button", { name: "Español" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
-  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sistema" })).toBeVisible();
 });
 
 test("English UI covers inbox, assistant, onboarding, legal editor and public pages", async ({
@@ -273,11 +273,11 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
   await expect(page.getByRole("heading", { name: "Leads" })).toBeVisible();
 
   await page
-    .getByRole("navigation", { name: "Sections" })
+    .getByRole("navigation", { name: "Sections", exact: true })
     .getByRole("button", { name: "Assistant" })
     .click();
   await page
-    .getByRole("navigation", { name: "Sections" })
+    .getByRole("navigation", { name: "Sections", exact: true })
     .getByRole("link", { name: "Personality" })
     .click();
   await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=personalidad`);
@@ -285,7 +285,7 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
   await expect(page.getByRole("tablist")).toHaveCount(0);
   await expect(
     page
-      .getByRole("navigation", { name: "Sections" })
+      .getByRole("navigation", { name: "Sections", exact: true })
       .getByRole("link", { name: "Personality" }),
   ).toHaveAttribute("aria-current", "page");
   await expect(page.getByLabel("Tone")).toBeVisible();
@@ -293,7 +293,7 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
   await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
   await expect(page.getByRole("heading", { name: "Questions" })).toBeVisible();
   await expect(page.getByRole("tablist")).toHaveCount(0);
-  const knowledgeNav = page.getByRole("navigation", { name: "Sections" });
+  const knowledgeNav = page.getByRole("navigation", { name: "Sections", exact: true });
   await expect(knowledgeNav.getByRole("link", { name: "Questions" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -307,17 +307,17 @@ test("English UI covers inbox, assistant, onboarding, legal editor and public pa
   await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByRole("menuitem", { name: "Settings" }).click();
   await expect(page).toHaveURL(`${BASE_URL}/settings#cuenta`);
-  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "System" })).toBeVisible();
   await expect(page.getByLabel("Business name")).toHaveValue("Casa Prueba");
   await page.getByLabel("Business name").fill("Casa Prueba EN");
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByRole("status")).toContainText("Draft saved");
   await page
-    .getByRole("navigation", { name: "Sections" })
+    .getByRole("navigation", { name: "Sections", exact: true })
     .getByRole("button", { name: "Assistant" })
     .click();
   await page
-    .getByRole("navigation", { name: "Sections" })
+    .getByRole("navigation", { name: "Sections", exact: true })
     .getByRole("link", { name: "Personality" })
     .click();
   await expect(page).toHaveURL(`${BASE_URL}/assistant?tab=personalidad`);

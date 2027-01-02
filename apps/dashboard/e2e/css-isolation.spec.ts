@@ -212,13 +212,13 @@ test("settings route loads ACME theme without legacy globals", async ({ page }) 
   });
 
   await page.goto("/settings");
-  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sistema" })).toBeVisible();
   const tokens = await routeTokens(page);
   expect(tokens.acmeCanvas).toBe("#f7f5f2");
   expect(tokens.legacyAccent).toBe("");
   expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
   await expect(
-    page.getByRole("navigation", { name: "Navegación de ajustes" }),
+    page.getByRole("navigation", { name: "Secciones", exact: true }),
   ).toBeVisible();
 });
 
@@ -292,8 +292,8 @@ test("settings legal route loads ACME theme without legacy globals", async ({
   expect(tokens.acmeCanvas).toBe("#f7f5f2");
   expect(tokens.legacyAccent).toBe("");
   expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
-  const shellNav = page.getByRole("navigation", { name: "Navegación de ajustes" });
-  await expect(shellNav.getByRole("link", { name: "Contenido legal" })).toHaveAttribute(
+  const shellNav = page.getByRole("navigation", { name: "Secciones", exact: true });
+  await expect(shellNav.getByRole("link", { name: "Legal", exact: true })).toHaveAttribute(
     "aria-current",
     "page",
   );

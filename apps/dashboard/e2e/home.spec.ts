@@ -190,7 +190,7 @@ test("home renders real summary, health, onboarding resume and canonical links",
   await expect(
     page.locator('[data-slot="sidebar"]').getByText("Casa Prueba"),
   ).toBeVisible();
-  const nav = page.getByRole("navigation", { name: "Secciones" });
+  const nav = page.getByRole("navigation", { name: "Secciones", exact: true });
   await expect(nav.getByRole("link", { name: "Inicio" })).toHaveAttribute(
     "aria-current",
     "page",

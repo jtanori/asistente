@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PageLayout } from "@/components/acme/page";
 import { LegalBody } from "@/components/legal-body";
 import { SettingsLayout, type SettingsLayoutSection } from "./settings-layout";
-import { SettingsTabsNav } from "./settings-tabs-nav";
 import { useI18n } from "@/components/i18n-provider";
 import { useSessionGuard } from "@/components/session-guard-provider";
 import { useUnsavedChangesGuard } from "@/components/unsaved-changes-provider";
@@ -305,14 +304,11 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
     () => save(),
   );
 
-  const settingsSubNav = <SettingsTabsNav />;
-
   if (loading) {
     return (
       <PageLayout
         title={t("legal.editor.title")}
         description={t("legal.editor.pageDescription")}
-        subNav={settingsSubNav}
       >
         <p role="status" className="text-sm text-muted-foreground">
           {t("legal.editor.loading")}
@@ -326,7 +322,6 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
       <PageLayout
         title={t("legal.editor.title")}
         description={t("legal.editor.pageDescription")}
-        subNav={settingsSubNav}
       >
         <Alert variant="destructive">
           <AlertDescription>{t("legal.editor.forbidden")}</AlertDescription>
@@ -340,7 +335,6 @@ export function LegalEditor({ seedContent }: { seedContent: LegalContent }) {
       <PageLayout
         title={t("legal.editor.title")}
         description={t("legal.editor.pageDescription")}
-        subNav={settingsSubNav}
       >
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>

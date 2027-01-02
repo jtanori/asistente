@@ -247,7 +247,7 @@ test("knowledge gap prefill cannot be saved under another tenant after session s
 
   await expect(page.getByRole("heading", { name: "Preguntas" })).toBeVisible();
   await page
-    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("navigation", { name: "Secciones", exact: true })
     .getByRole("link", { name: "Por enseñar" })
     .click();
   await expect(page.getByRole("heading", { name: "Por enseñar" })).toBeVisible();

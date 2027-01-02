@@ -81,7 +81,7 @@ test("public landing renders at / without a session", async ({ page }) => {
   );
   await expect(page.locator("form, input, textarea, select")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Cuenta" })).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Secciones" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Secciones", exact: true })).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("Casa Pelícano");
 
   const footer = page.getByRole("navigation", { name: "Pie de página" });

@@ -113,7 +113,7 @@ test("desktop shell exposes sidebar navigation, health, catalog and compact acco
   ).toBe("rgb(255, 255, 255)");
   await expect(sidebar.getByText("Casa Prueba")).toBeVisible();
 
-  const nav = page.getByRole("navigation", { name: "Secciones" });
+  const nav = page.getByRole("navigation", { name: "Secciones", exact: true });
   const activeHome = nav.getByRole("link", { name: "Inicio" });
   await expect(activeHome).toHaveAttribute("aria-current", "page");
   const indicator = await activeHome.evaluate((element) => {
@@ -192,7 +192,7 @@ test("desktop sidebar collapsed state persists across links, route groups and re
   const wrapper = page.locator('[data-slot="sidebar-wrapper"]');
   const sidebar = page.locator('[data-slot="sidebar"]');
   const toggle = page.getByRole("button", { name: "Alternar navegación" });
-  const nav = page.getByRole("navigation", { name: "Secciones" });
+  const nav = page.getByRole("navigation", { name: "Secciones", exact: true });
   await expect(wrapper).toHaveAttribute("data-state", "expanded");
 
   await toggle.click();
@@ -334,10 +334,10 @@ test("sidebar settings submenu hides Legal for non-platform roles", async ({ pag
   await mockApi(page);
   await page.goto("/");
 
-  const nav = page.getByRole("navigation", { name: "Secciones" });
+  const nav = page.getByRole("navigation", { name: "Secciones", exact: true });
   await nav.getByRole("button", { name: "Ajustes" }).click();
   await expect(nav.getByRole("link", { name: "Sistema" })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Legal" })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Legal", exact: true })).toHaveCount(0);
 });
 
 test("sidebar knowledge submenu guards unsaved form changes before navigating", async ({
@@ -349,7 +349,7 @@ test("sidebar knowledge submenu guards unsaved form changes before navigating", 
   await expect(page.getByLabel("Pregunta", { exact: true })).toBeVisible();
   await page.getByLabel("Pregunta", { exact: true }).fill("Borrador sin guardar");
 
-  const nav = page.getByRole("navigation", { name: "Secciones" });
+  const nav = page.getByRole("navigation", { name: "Secciones", exact: true });
   await nav.getByRole("link", { name: "Por enseñar" }).click();
   let dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
   await expect(dialog).toBeVisible();
@@ -384,7 +384,7 @@ test("collapsed sidebar submenu opens a keyboard-accessible flyout", async ({
     "data-state",
     "collapsed",
   );
-  const nav = page.getByRole("navigation", { name: "Secciones" });
+  const nav = page.getByRole("navigation", { name: "Secciones", exact: true });
   const assistantParent = nav.getByRole("button", { name: "Asistente" });
   await assistantParent.click();
   const flyout = page.getByRole("dialog", { name: "Asistente" });
