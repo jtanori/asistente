@@ -1285,5 +1285,20 @@
   "changePassword.currentPlaceholder": "Tu contraseña actual",
   "changePassword.newPlaceholder": "Mínimo 10 caracteres",
   "changePassword.confirmPlaceholder": "Repite la contraseña nueva",
-  "changePassword.error.minLength": "La contraseña nueva debe tener al menos 10 caracteres."
+  "changePassword.error.minLength": "La contraseña nueva debe tener al menos 10 caracteres.",
+  "home.attention.title": "Requiere tu atención",
+  "home.attention.count": "{count} acciones pendientes",
+  "home.attention.handoffBadge": "Espera atención",
+  "home.attention.reservationBadge": "Solicitud recibida, no confirmada",
+  "home.attention.openInbox": "Abrir Bandeja",
+  "home.attention.reviewRequest": "Revisar solicitud",
+  "home.attention.openKnowledge": "Abrir Conocimiento",
+  "home.health.title": "Estado del asistente",
+  "home.health.whatsapp": "Canal de WhatsApp",
+  "home.health.lastSuccess": "Última respuesta correcta",
+  "home.health.lastFailure": "Errores recientes",
+  "home.health.noFailures": "Sin fallos recientes",
+  "home.health.version": "Versión publicada",
+  "home.health.noVersion": "Sin versión publicada",
+  "home.freshness.at": "Actualizado: {time}"
 }

@@ -47,6 +47,7 @@ function normalizeSummary(data: Summary): Summary {
 function HomeNextStepsCard({ summary }: { summary: Summary }) {
   const { t } = useI18n();
   const steps = deriveHomeNextSteps(summary);
+  const queueTone = steps.length > 0 ? "warning" : "success";
   return (
     <Card
       data-slot="home-next-steps"
@@ -55,70 +56,99 @@ function HomeNextStepsCard({ summary }: { summary: Summary }) {
       <CardHeader>
         <div className="flex flex-wrap items-center gap-2">
           <CardTitle role="heading" aria-level={2} className="text-base">
-            {t("home.nextSteps.title")}
+            {steps.length > 0
+              ? t("home.attention.title")
+              : t("home.nextSteps.emptyTitle")}
           </CardTitle>
-          <OperationalStatusBadge tone={steps.length > 0 ? "warning" : "success"}>
+          <OperationalStatusBadge tone={queueTone}>
             {steps.length}
           </OperationalStatusBadge>
         </div>
-        <CardDescription>{t("home.nextSteps.description")}</CardDescription>
+        <CardDescription>
+          {steps.length > 0
+            ? t("home.attention.count", { count: String(steps.length) })
+            : t("home.nextSteps.emptyDescription")}
+        </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
         {steps.length > 0 ? (
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid gap-2">
             {steps.map((step) => {
-              const stripe =
-                step.id === "handoffs" || step.id === "pendingReservations"
-                  ? "border-l-warning"
-                  : step.id === "failedMessages"
-                    ? "border-l-destructive"
-                    : "border-l-info";
+              const isHandoff = step.id === "handoffs";
+              const isReservation = step.id === "pendingReservations";
+              const isKnowledge = step.id === "knowledge";
+              const stripe = isHandoff || isReservation
+                ? "border-l-warning"
+                : step.id === "failedMessages"
+                  ? "border-l-destructive"
+                  : "border-l-info";
+              const badge = isHandoff
+                ? t("home.attention.handoffBadge")
+                : isReservation
+                  ? t("home.attention.reservationBadge")
+                  : null;
+              const badgeTone = isHandoff || isReservation ? "warning" : "info";
+              const cta = isHandoff
+                ? t("home.attention.openInbox")
+                : isReservation
+                  ? t("home.attention.reviewRequest")
+                  : isKnowledge
+                    ? t("home.attention.openKnowledge")
+                    : null;
               return (
                 <li key={step.id}>
                   <Link
                     href={step.href}
                     data-step-id={step.id}
-                    className={`block rounded-lg border border-border border-l-[3px] bg-card p-3 outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${stripe}`}
+                    className={`grid gap-2 rounded-lg border border-border border-l-[3px] bg-card p-3 outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${stripe}`}
                   >
                     <span className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-sm font-medium text-foreground">
                         {t(step.titleKey)}
                       </span>
-                      <span className="text-xs font-semibold tabular-nums text-muted-foreground">
-                        {step.count}
+                      <span className="flex flex-wrap items-center gap-2">
+                        {badge ? (
+                          <OperationalStatusBadge tone={badgeTone}>{badge}</OperationalStatusBadge>
+                        ) : null}
+                        <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+                          {step.count}
+                        </span>
                       </span>
                     </span>
-                    <span className="mt-1 block text-xs text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       {homeNextStepDescription(step, t, summary)}
                     </span>
+                    {cta ? (
+                      <span
+                        className={buttonVariants({
+                          variant: isHandoff ? "default" : "outline",
+                          size: "sm",
+                          className: "w-fit",
+                        })}
+                      >
+                        {cta}
+                      </span>
+                    ) : null}
                   </Link>
                 </li>
               );
             })}
           </ul>
         ) : (
-          <div className="grid gap-2">
-            <p className="text-sm font-medium text-foreground">
-              {t("home.nextSteps.emptyTitle")}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {t("home.nextSteps.emptyDescription")}
-            </p>
-            <div className="flex flex-wrap gap-2 pt-1">
-              {[
-                { href: "/catalog", label: t("home.nextSteps.openCatalog") },
-                { href: "/knowledge", label: t("home.nextSteps.openKnowledge") },
-                { href: "/assistant", label: t("home.nextSteps.openAssistant") },
-              ].map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={buttonVariants({ variant: "outline", size: "sm" })}
-                >
-                  {item.label}
-                </Link>
-              ))}
-            </div>
+          <div className="flex flex-wrap gap-2">
+            {[
+              { href: "/catalog", label: t("home.nextSteps.openCatalog") },
+              { href: "/knowledge", label: t("home.nextSteps.openKnowledge") },
+              { href: "/assistant", label: t("home.nextSteps.openAssistant") },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                {item.label}
+              </Link>
+            ))}
           </div>
         )}
       </CardContent>
@@ -135,6 +165,7 @@ export function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [lastLoadedAt, setLastLoadedAt] = useState<string | null>(null);
   const summarySeq = useRef(0);
 
   const loadSummary = useCallback(() => {
@@ -143,6 +174,7 @@ export function HomeScreen() {
       .then((data) => {
         if (seq !== summarySeq.current) return;
         setSummary(normalizeSummary(data));
+        setLastLoadedAt(new Date().toISOString());
         setError(null);
       })
       .catch((cause: unknown) => {
@@ -162,6 +194,7 @@ export function HomeScreen() {
   useEffect(() => {
     loadSummary();
   }, [loadSummary]);
+
 
   function refreshSummary() {
     setLoading(true);
@@ -183,9 +216,20 @@ export function HomeScreen() {
       contentClassName="gap-6"
       title={t("home.title")}
       description={
-        user
-          ? `${t("home.greeting", { name: user.fullName })} · ${t("home.description")}`
-          : t("home.description")
+        <span className="grid gap-0.5">
+          <span>
+            {user
+              ? `${t("home.greeting", { name: user.fullName })} · ${t("home.description")}`
+              : t("home.description")}
+          </span>
+          {lastLoadedAt ? (
+            <span data-slot="home-freshness" className="text-xs text-muted-foreground">
+              {t("home.freshness.at", {
+                time: formatDateTime(lastLoadedAt, tenantTimezone, locale),
+              })}
+            </span>
+          ) : null}
+        </span>
       }
       actions={
         <>

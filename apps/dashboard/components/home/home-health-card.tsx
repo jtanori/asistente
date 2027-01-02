@@ -14,9 +14,11 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/acme/skeleton";
+import { useEffect, useState } from "react";
+import { api } from "@/lib/api";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import type { MessageKey, Translator } from "@/lib/i18n";
-import type { DashboardHealth, HealthReason, HealthStatus } from "@/lib/types";
+import type { DashboardHealth, HealthReason, HealthStatus, SettingsResponse } from "@/lib/types";
 
 export const HEALTH_STATUS_KEYS: Record<HealthStatus, MessageKey> = {
   operational: "health.card.status.operational",
@@ -60,13 +62,27 @@ export function HomeHealthCard() {
   const { locale, t } = useI18n();
   const { health, loading, error, refresh } = useShellHealth();
   const tenantTimezone = useTenantTimezone();
+  const [publishedVersion, setPublishedVersion] = useState<number | null>(null);
+  useEffect(() => {
+    let active = true;
+    api<SettingsResponse>("settings")
+      .then((data) => {
+        if (active) setPublishedVersion(data.publishedVersion ?? null);
+      })
+      .catch(() => {
+        if (active) setPublishedVersion(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <Card id="salud" data-slot="home-health-card" className="scroll-mt-6">
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
         <div className="grid gap-1">
           <CardTitle role="heading" aria-level={2} className="text-base">
-            {t("health.card.title")}
+            {t("home.health.title")}
           </CardTitle>
           {health ? (
             <CardDescription>
@@ -116,23 +132,37 @@ export function HomeHealthCard() {
           )
         ) : (
           <>
-            <dl className="grid gap-3 text-sm sm:grid-cols-2">
-              <div>
-                <dt className="text-muted-foreground">WhatsApp</dt>
+            <dl className="grid gap-3 text-sm">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <dt className="text-muted-foreground">{t("home.health.whatsapp")}</dt>
                 <dd className="font-medium">{whatsappLabel(health, t)}</dd>
               </div>
-              <div>
-                <dt className="text-muted-foreground">LLM</dt>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <dt className="text-muted-foreground">{t("home.health.lastSuccess")}</dt>
                 <dd className="font-medium">
-                  {health.llm.mode === "live"
-                    ? t("health.card.llm.live")
-                    : t("health.card.llm.offline")}
+                  {health.lastSuccessAt
+                    ? formatDateTime(health.lastSuccessAt, tenantTimezone, locale)
+                    : t("health.card.noRecentMessages")}
                 </dd>
               </div>
-              <div>
-                <dt className="text-muted-foreground">
-                  {t("health.card.pendingHandoffs")}
-                </dt>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <dt className="text-muted-foreground">{t("home.health.lastFailure")}</dt>
+                <dd className="font-medium">
+                  {health.lastFailureAt
+                    ? formatDateTime(health.lastFailureAt, tenantTimezone, locale)
+                    : t("home.health.noFailures")}
+                </dd>
+              </div>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <dt className="text-muted-foreground">{t("home.health.version")}</dt>
+                <dd className="font-medium">
+                  {publishedVersion
+                    ? `v${formatNumber(publishedVersion, locale)}`
+                    : t("home.health.noVersion")}
+                </dd>
+              </div>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <dt className="text-muted-foreground">{t("health.card.pendingHandoffs")}</dt>
                 <dd className="font-medium">
                   <Link
                     href="/inbox?owner=handoff_requested"
@@ -144,10 +174,8 @@ export function HomeHealthCard() {
                   </Link>
                 </dd>
               </div>
-              <div>
-                <dt className="text-muted-foreground">
-                  {t("health.card.humanConversations")}
-                </dt>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <dt className="text-muted-foreground">{t("health.card.humanConversations")}</dt>
                 <dd className="font-medium">
                   <Link
                     href="/inbox?owner=human_owned"
@@ -157,26 +185,6 @@ export function HomeHealthCard() {
                       count: formatNumber(health.pending.humanOwned, locale),
                     })}
                   </Link>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">
-                  {t("health.card.lastSuccess")}
-                </dt>
-                <dd className="font-medium">
-                  {health.lastSuccessAt
-                    ? formatDateTime(health.lastSuccessAt, tenantTimezone, locale)
-                    : t("health.card.noRecentMessages")}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">
-                  {t("health.card.lastFailure")}
-                </dt>
-                <dd className="font-medium">
-                  {health.lastFailureAt
-                    ? formatDateTime(health.lastFailureAt, tenantTimezone, locale)
-                    : t("health.card.alertDetail.noFailures")}
                 </dd>
               </div>
             </dl>
