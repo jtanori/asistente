@@ -1,16 +1,22 @@
 "use client";
 
+import { useState } from "react";
 import { GuardedLink as Link } from "@/components/guarded-link";
 import { useAppShell } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
 import { PageCard, PageLayout } from "@/components/acme/page";
-import { HELP_SECTIONS } from "@/lib/help-sections";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { filterHelpSections, HELP_SECTIONS } from "@/lib/help-sections";
 
 export function HelpScreen() {
   const { t } = useI18n();
   const { user } = useAppShell();
+  const [query, setQuery] = useState("");
   const canSeeLegal =
     user?.platformRole === "admin" || user?.platformRole === "legal";
+  const searching = query.trim().length > 0;
+  const visibleSections = filterHelpSections(HELP_SECTIONS, query, t);
 
   return (
     <PageLayout
@@ -18,13 +24,41 @@ export function HelpScreen() {
       description={t("help.description")}
       contentClassName="gap-4"
     >
+      <div className="grid gap-2 rounded-lg border border-border bg-inset p-3">
+        <label htmlFor="help-search" className="text-sm font-medium text-foreground">
+          {t("help.search.label")}
+        </label>
+        <Input
+          id="help-search"
+          type="search"
+          value={query}
+          placeholder={t("help.search.placeholder")}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        {searching ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-secondary-text" aria-live="polite">
+              {t("help.search.count", { count: visibleSections.length })}
+            </p>
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className="h-auto p-0 text-xs"
+              onClick={() => setQuery("")}
+            >
+              {t("help.search.clear")}
+            </Button>
+          </div>
+        ) : null}
+      </div>
       <div className="grid items-start gap-5 lg:grid-cols-[13rem_minmax(0,1fr)]">
         <nav
           aria-label={t("help.nav.aria")}
           data-slot="help-nav"
           className="flex gap-1 overflow-x-auto lg:sticky lg:top-4 lg:flex-col lg:overflow-visible"
         >
-          {HELP_SECTIONS.map((section) => (
+          {visibleSections.map((section) => (
             <a
               key={section.id}
               href={`#${section.id}`}
@@ -35,7 +69,39 @@ export function HelpScreen() {
           ))}
         </nav>
         <div className="grid min-w-0 gap-4">
-          {HELP_SECTIONS.map((section) => (
+          {searching && visibleSections.length === 0 ? (
+            <PageCard>
+              <div className="grid gap-3">
+                <h2 className="text-base font-semibold">
+                  {t("help.search.resultsTitle")}
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  {t("help.search.none", { query: query.trim() })}
+                </p>
+                <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                  <span>{t("help.search.try")}</span>
+                  {(
+                    [
+                      "help.search.suggestion.whatsapp",
+                      "help.search.suggestion.status",
+                      "help.search.suggestion.integrations",
+                    ] as const
+                  ).map((key) => (
+                    <Button
+                      key={key}
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setQuery(t(key))}
+                    >
+                      {t(key)}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            </PageCard>
+          ) : null}
+          {visibleSections.map((section) => (
             <PageCard
               key={section.id}
               id={section.id}

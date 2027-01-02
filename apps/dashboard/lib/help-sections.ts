@@ -1,4 +1,4 @@
-import type { MessageKey } from "@/lib/i18n";
+import type { MessageKey, Translator } from "@/lib/i18n";
 
 export interface HelpSection {
   id: string;
@@ -163,3 +163,34 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
     href: "/settings#cuenta",
   },
 ];
+
+
+function normalizeHelpText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function filterHelpSections(
+  sections: readonly HelpSection[],
+  query: string,
+  t: Translator,
+): HelpSection[] {
+  const normalized = normalizeHelpText(query);
+  if (!normalized) return [...sections];
+  const tokens = normalized.split(" ");
+  return sections.filter((section) => {
+    const haystack = normalizeHelpText(
+      [
+        t(section.titleKey),
+        t(section.bodyKey),
+        t(section.nextKey),
+        t(section.linkKey),
+      ].join(" "),
+    );
+    return tokens.every((token) => haystack.includes(token));
+  });
+}
