@@ -24,7 +24,7 @@ export function TrustSection({
             {trust.points.map((point) => (
               <li key={point} className="flex items-start gap-3">
                 <CheckCircle2
-                  className="mt-0.5 size-5 shrink-0 text-primary"
+                  className="mt-0.5 size-5 shrink-0 text-link"
                   aria-hidden="true"
                 />
                 <span>{point}</span>
@@ -50,7 +50,7 @@ export function TrustSection({
                   className={
                     rule.tone === "accent"
                       ? "mt-1 text-xs text-brand-terracotta-soft-foreground"
-                      : "mt-1 text-xs text-primary"
+                      : "mt-1 text-xs text-link"
                   }
                 >
                   {rule.detail}

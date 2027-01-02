@@ -25,6 +25,6 @@
 }
 
 .auth-shell :focus-visible {
-  outline: 3px solid var(--ring);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }

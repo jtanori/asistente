@@ -499,7 +499,7 @@ export function AssistantConfig({
                       {!config.modules.humanHandoff ? (
                         <Link
                           href="/assistant?tab=personalidad"
-                          className="font-medium text-primary underline underline-offset-2"
+                          className="font-medium text-link underline underline-offset-2"
                         >
                           {t("settings.handoff.actionEnableModule")}
                         </Link>
@@ -525,7 +525,7 @@ export function AssistantConfig({
                       {!config.handoff.notifyWebhookUrl ? (
                         <Link
                           href="/settings#integraciones"
-                          className="font-medium text-primary underline underline-offset-2"
+                          className="font-medium text-link underline underline-offset-2"
                         >
                           {t("settings.handoff.actionSetWebhook")}
                         </Link>
@@ -544,7 +544,7 @@ export function AssistantConfig({
                     {" "}
                     <Link
                       href="/settings#integraciones"
-                      className="font-medium text-primary underline underline-offset-2"
+                      className="font-medium text-link underline underline-offset-2"
                     >
                       {t("settings.nav.integrations")}
                     </Link>
@@ -655,7 +655,7 @@ export function AssistantConfig({
                         <dd>
                           <Link
                             href="/inbox?owner=handoff_requested"
-                            className="font-medium text-primary underline underline-offset-2"
+                            className="font-medium text-link underline underline-offset-2"
                           >
                             {t("health.card.waiting", {
                               count: formatNumber(
@@ -673,7 +673,7 @@ export function AssistantConfig({
                         <dd>
                           <Link
                             href="/inbox?owner=human_owned"
-                            className="font-medium text-primary underline underline-offset-2"
+                            className="font-medium text-link underline underline-offset-2"
                           >
                             {t("health.card.attendedByPerson", {
                               count: formatNumber(
@@ -790,7 +790,7 @@ export function AssistantConfig({
             <p>{t("settings.handoff.webhookMissing")}</p>
             <Link
               href="/settings#integraciones"
-              className="font-medium text-primary underline underline-offset-2"
+              className="font-medium text-link underline underline-offset-2"
             >
               {t("preview.goToSettings")}
             </Link>

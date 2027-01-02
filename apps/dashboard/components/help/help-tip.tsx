@@ -78,7 +78,7 @@ export function HelpTip({
           {moreHref ? (
             <Link
               href={moreHref}
-              className="w-fit font-medium text-primary underline underline-offset-2"
+              className="w-fit font-medium text-link underline underline-offset-2"
             >
               {t("help.more")}
             </Link>

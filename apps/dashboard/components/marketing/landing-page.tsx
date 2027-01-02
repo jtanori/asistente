@@ -94,12 +94,12 @@ const activeRules = [
   {
     title: "Alergias y temas médicos",
     detail: "Traspaso obligatorio a persona",
-    tone: "text-primary",
+    tone: "text-link",
   },
   {
     title: "Cambios o cancelaciones",
     detail: "Escala al equipo del negocio",
-    tone: "text-primary",
+    tone: "text-link",
   },
   {
     title: "Reservaciones",
@@ -319,7 +319,7 @@ export function MarketingLandingPage({
                     </div>
                     <div>
                       <p className="text-base font-semibold text-foreground">Wasistant</p>
-                      <p className="text-xs font-medium text-primary">
+                      <p className="text-xs font-medium text-link">
                         Asistente de Restaurante · En línea
                       </p>
                     </div>
@@ -386,7 +386,7 @@ export function MarketingLandingPage({
                       index === 2 && "md:pl-6",
                     )}
                   >
-                    <Icon className="size-8 text-primary" aria-hidden="true" />
+                    <Icon className="size-8 text-link" aria-hidden="true" />
                     <h3 className="text-xl font-bold leading-snug text-foreground">
                       {benefit.title}
                     </h3>
@@ -404,7 +404,7 @@ export function MarketingLandingPage({
           <section className={cn("border-t border-border bg-card py-20 sm:py-24", sectionPad)}>
             <div className={sectionContainer}>
               <div className="mb-12 max-w-3xl">
-                <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-primary">
+                <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-link">
                   Capacidades reales
                 </p>
                 <h2 className="text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl lg:text-5xl">
@@ -414,7 +414,7 @@ export function MarketingLandingPage({
 
               <div className="grid items-center gap-10 lg:grid-cols-12">
                 <div className="flex flex-col gap-4 lg:col-span-5">
-                  <span className="text-sm font-semibold text-primary">01. Conoce tu negocio</span>
+                  <span className="text-sm font-semibold text-link">01. Conoce tu negocio</span>
                   <h3 className="text-2xl font-bold text-foreground sm:text-3xl">
                     Tu información oficial, conectada a cada respuesta
                   </h3>
@@ -444,26 +444,26 @@ export function MarketingLandingPage({
                           </p>
                         </div>
                       </div>
-                      <Badge variant="secondary" className="bg-accent text-primary">
+                      <Badge variant="secondary" className="bg-accent text-link">
                         Publicado
                       </Badge>
                     </div>
 
                     <div className="grid gap-4 sm:grid-cols-3">
                       <div className="rounded-xl border border-border bg-background p-4">
-                        <p className="mb-1.5 text-xs font-semibold text-primary">Carta de cena</p>
+                        <p className="mb-1.5 text-xs font-semibold text-link">Carta de cena</p>
                         <p className="text-sm font-medium text-foreground">
                           Risotto, pasta primavera y ensalada mediterránea
                         </p>
                       </div>
                       <div className="rounded-xl border border-border bg-background p-4">
-                        <p className="mb-1.5 text-xs font-semibold text-primary">Horarios</p>
+                        <p className="mb-1.5 text-xs font-semibold text-link">Horarios</p>
                         <p className="text-sm font-medium text-foreground">
                           Mar a Dom · 13:00 a 23:00 h
                         </p>
                       </div>
                       <div className="rounded-xl border border-border bg-background p-4">
-                        <p className="mb-1.5 text-xs font-semibold text-primary">Grupos y alergias</p>
+                        <p className="mb-1.5 text-xs font-semibold text-link">Grupos y alergias</p>
                         <p className="text-sm font-medium text-foreground">
                           Mesas +8 o alergias escalan a anfitrión
                         </p>
@@ -472,14 +472,14 @@ export function MarketingLandingPage({
 
                     <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-primary/20 bg-accent/55 p-4">
                       <div>
-                        <p className="mb-1 text-xs font-semibold text-primary">
+                        <p className="mb-1 text-xs font-semibold text-link">
                           Respuesta verificada en el simulador
                         </p>
                         <p className="text-sm text-foreground">
                           “Abrimos de martes a domingo hasta las 11:00 p.m. y contamos con valet parking sin costo.”
                         </p>
                       </div>
-                      <Badge variant="outline" className="shrink-0 bg-card text-primary">
+                      <Badge variant="outline" className="shrink-0 bg-card text-link">
                         Resuelta por Wasistant
                       </Badge>
                     </div>
@@ -492,7 +492,7 @@ export function MarketingLandingPage({
           <section className={cn("border-t border-border bg-muted py-20 sm:py-24", sectionPad)}>
             <div className={cn("grid items-center gap-10 lg:grid-cols-12", sectionContainer)}>
               <div className="flex flex-col gap-4 lg:col-span-5">
-                <span className="text-sm font-semibold text-primary">02. Entiende a tus clientes</span>
+                <span className="text-sm font-semibold text-link">02. Entiende a tus clientes</span>
                 <h3 className="text-2xl font-bold text-foreground sm:text-3xl">
                   Español e inglés con contexto en la misma conversación
                 </h3>
@@ -519,7 +519,7 @@ export function MarketingLandingPage({
                       </p>
                     </div>
                   </div>
-                  <Badge variant="secondary" className="bg-accent text-primary">
+                  <Badge variant="secondary" className="bg-accent text-link">
                     ES ↔ EN activo
                   </Badge>
                 </div>
@@ -534,7 +534,7 @@ export function MarketingLandingPage({
                     </p>
                   </div>
                   <div className="max-w-md self-end rounded-xl bg-accent px-4 py-3">
-                    <p className="mb-1 text-xs font-semibold text-primary">
+                    <p className="mb-1 text-xs font-semibold text-link">
                       Wasistant · Español
                     </p>
                     <p className="text-sm text-foreground">
@@ -550,7 +550,7 @@ export function MarketingLandingPage({
                     </p>
                   </div>
                   <div className="max-w-md self-end rounded-xl bg-accent px-4 py-3">
-                    <p className="mb-1 text-xs font-semibold text-primary">
+                    <p className="mb-1 text-xs font-semibold text-link">
                       Wasistant · English
                     </p>
                     <p className="text-sm text-foreground">
@@ -574,7 +574,7 @@ export function MarketingLandingPage({
           <section className={cn("border-y border-border bg-accent/40 py-20 sm:py-24", sectionPad)}>
             <div className={cn("grid items-center gap-10 lg:grid-cols-12", sectionContainer)}>
               <div className="flex flex-col gap-4 lg:col-span-5">
-                <span className="text-sm font-semibold text-primary">03. Involucra a tu equipo</span>
+                <span className="text-sm font-semibold text-link">03. Involucra a tu equipo</span>
                 <h3 className="text-2xl font-bold text-foreground sm:text-3xl">
                   Bandeja del negocio y traspaso humano en un clic
                 </h3>
@@ -620,7 +620,7 @@ export function MarketingLandingPage({
                     <span>Traspaso humano activado · El asistente pausó sus respuestas automáticas</span>
                   </div>
                   <div className="rounded-xl border border-primary/20 bg-accent/60 p-4">
-                    <p className="mb-1 text-xs font-semibold text-primary">
+                    <p className="mb-1 text-xs font-semibold text-link">
                       Respuesta manual de Andrea (Anfitriona)
                     </p>
                     <p className="text-sm text-foreground">
@@ -633,7 +633,7 @@ export function MarketingLandingPage({
                   <span className="text-xs text-muted-foreground">
                     Historial completo guardado en la conversación
                   </span>
-                  <span className="rounded-lg border border-border bg-background px-4 py-2 text-xs font-semibold text-primary">
+                  <span className="rounded-lg border border-border bg-background px-4 py-2 text-xs font-semibold text-link">
                     Devolver al asistente
                   </span>
                 </div>
@@ -690,7 +690,7 @@ export function MarketingLandingPage({
                       <Badge variant="outline" className="bg-background">Alergias escaladas</Badge>
                       <Badge variant="outline" className="bg-background">Solicitudes de mesa</Badge>
                     </div>
-                    <span className="inline-flex items-center gap-2 text-sm font-semibold text-primary transition-transform group-hover:translate-x-1 motion-reduce:transform-none">
+                    <span className="inline-flex items-center gap-2 text-sm font-semibold text-link transition-transform group-hover:translate-x-1 motion-reduce:transform-none">
                       <span>Descubre Wasistant para restaurantes</span>
                       <ArrowRight className="size-4" aria-hidden="true" />
                     </span>
@@ -718,7 +718,7 @@ export function MarketingLandingPage({
                     </div>
                     <div className="flex flex-col gap-3 p-6 sm:p-8">
                       <div className="flex items-center gap-2.5">
-                        <Icon className="size-5 text-primary" aria-hidden="true" />
+                        <Icon className="size-5 text-link" aria-hidden="true" />
                         <h3 className="text-2xl font-bold text-foreground sm:text-3xl">
                           {industry.title}
                         </h3>
@@ -740,7 +740,7 @@ export function MarketingLandingPage({
         >
           <div className={sectionContainer}>
             <div className="mb-12 max-w-2xl">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-primary">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-link">
                 Implementación acompañada
               </p>
               <h2 className="text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl lg:text-5xl">
@@ -754,7 +754,7 @@ export function MarketingLandingPage({
                   key={step.number}
                   className="flex flex-col gap-4 rounded-xl border border-border bg-card p-6 sm:p-8"
                 >
-                  <span className="text-3xl font-bold text-primary">{step.number}</span>
+                  <span className="text-3xl font-bold text-link">{step.number}</span>
                   <h3 className="text-xl font-bold text-foreground sm:text-2xl">{step.title}</h3>
                   <p className="text-base leading-relaxed text-muted-foreground">{step.body}</p>
                 </article>
@@ -783,7 +783,7 @@ export function MarketingLandingPage({
                   "Los cambios de configuración siguen un proceso de revisión y publicación.",
                 ].map((item) => (
                   <li key={item} className="flex items-start gap-3">
-                    <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+                    <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-link" aria-hidden="true" />
                     <span>{item}</span>
                   </li>
                 ))}
@@ -823,7 +823,7 @@ export function MarketingLandingPage({
         >
           <div className={cn("grid items-center gap-10 lg:grid-cols-12", sectionContainer)}>
             <div className="flex flex-col gap-5 lg:col-span-6">
-              <Badge variant="secondary" className="w-fit bg-accent text-primary">
+              <Badge variant="secondary" className="w-fit bg-accent text-link">
                 Cuenta de demostración
               </Badge>
               <h2 className="text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl lg:text-5xl">
@@ -885,7 +885,7 @@ export function MarketingLandingPage({
         <section className={cn("py-20 sm:py-24", sectionPad)}>
           <div className="mx-auto w-full max-w-5xl">
             <div className="mb-12 text-center">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-primary">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-link">
                 Modelo comercial
               </p>
               <h2 className="mb-4 text-3xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
@@ -903,7 +903,7 @@ export function MarketingLandingPage({
                     <span className="text-sm font-semibold text-foreground">
                       Implementación inicial
                     </span>
-                    <Badge variant="secondary" className="bg-accent text-primary">
+                    <Badge variant="secondary" className="bg-accent text-link">
                       Pago único
                     </Badge>
                   </div>
@@ -920,7 +920,7 @@ export function MarketingLandingPage({
                     <span className="text-sm font-semibold text-foreground">
                       Servicio Wasistant
                     </span>
-                    <Badge variant="secondary" className="bg-accent text-primary">
+                    <Badge variant="secondary" className="bg-accent text-link">
                       Suscripción mensual
                     </Badge>
                   </div>
@@ -954,7 +954,7 @@ export function MarketingLandingPage({
         >
           <div className={cn("grid gap-10 lg:grid-cols-12", sectionContainer)}>
             <div className="flex flex-col gap-4 lg:col-span-4">
-              <p className="text-xs font-semibold uppercase tracking-widest text-primary">
+              <p className="text-xs font-semibold uppercase tracking-widest text-link">
                 Dudas comunes
               </p>
               <h2 className="text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl lg:text-5xl">
@@ -971,7 +971,7 @@ export function MarketingLandingPage({
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-base font-medium text-foreground sm:text-lg [&::-webkit-details-marker]:hidden">
                     <span>{faq.question}</span>
                     <ChevronDown
-                      className="size-5 shrink-0 text-primary transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                      className="size-5 shrink-0 text-link transition-transform group-open:rotate-180 motion-reduce:transition-none"
                       aria-hidden="true"
                     />
                   </summary>

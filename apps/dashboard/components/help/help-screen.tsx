@@ -57,7 +57,7 @@ export function HelpScreen() {
                 </p>
                 <Link
                   href={section.href}
-                  className="w-fit text-sm font-medium text-primary underline underline-offset-2"
+                  className="w-fit text-sm font-medium text-link underline underline-offset-2"
                 >
                   {t(section.linkKey)}
                 </Link>
@@ -65,26 +65,26 @@ export function HelpScreen() {
                   <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
                     <Link
                       href="/privacy-policy"
-                      className="text-primary underline underline-offset-2"
+                      className="text-link underline underline-offset-2"
                     >
                       {t("link.privacy")}
                     </Link>
                     <Link
                       href="/terms"
-                      className="text-primary underline underline-offset-2"
+                      className="text-link underline underline-offset-2"
                     >
                       {t("link.terms")}
                     </Link>
                     <Link
                       href="/data-rights"
-                      className="text-primary underline underline-offset-2"
+                      className="text-link underline underline-offset-2"
                     >
                       {t("link.dataRights")}
                     </Link>
                     {canSeeLegal ? (
                       <Link
                         href="/settings/legal"
-                        className="text-primary underline underline-offset-2"
+                        className="text-link underline underline-offset-2"
                       >
                         {t("header.menu.legal")}
                       </Link>

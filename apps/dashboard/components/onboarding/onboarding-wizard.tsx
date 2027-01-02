@@ -702,7 +702,7 @@ function KnowledgeStep({
             {t("onboarding.knowledge.draftWarning")}
             <Link
               href="/knowledge"
-              className="font-medium text-primary underline underline-offset-2"
+              className="font-medium text-link underline underline-offset-2"
             >
               {t("knowledge.title")}
             </Link>
@@ -1095,7 +1095,7 @@ function BehaviorStep({
           {t("onboarding.behavior.handoffWebhookNote")}{" "}
           <Link
             href="/settings#integraciones"
-            className="font-medium text-primary underline underline-offset-2"
+            className="font-medium text-link underline underline-offset-2"
           >
             {t("preview.goToSettings")}
           </Link>
@@ -2055,7 +2055,7 @@ export function OnboardingWizard({
                         <p>{t("onboarding.behavior.handoffWebhookNeeded")}</p>
                         <Link
                           href="/settings#integraciones"
-                          className="font-medium text-primary underline underline-offset-2"
+                          className="font-medium text-link underline underline-offset-2"
                         >
                           {t("preview.goToSettings")}
                         </Link>

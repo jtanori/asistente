@@ -28,7 +28,7 @@ export function ConversationDemo({
         <div className="flex flex-col gap-5 lg:col-span-6">
           <Badge
             variant="secondary"
-            className="w-fit rounded-md bg-accent text-primary"
+            className="w-fit rounded-md bg-accent text-link"
           >
             {content.badge}
           </Badge>

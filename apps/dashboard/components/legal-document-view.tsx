@@ -89,7 +89,7 @@ function ArcoContactSection({
             <dd className="break-words">
               <a
                 href={`mailto:${arcoEmail.trim()}`}
-                className="font-medium text-primary underline underline-offset-2 hover:text-primary-hover"
+                className="font-medium text-link underline underline-offset-2 hover:text-primary-hover"
               >
                 {arcoEmail.trim()}
               </a>
@@ -112,7 +112,7 @@ function ArcoContactSection({
             <dd className="break-words">
               <a
                 href={phoneHref}
-                className="font-medium text-primary underline underline-offset-2 hover:text-primary-hover"
+                className="font-medium text-link underline underline-offset-2 hover:text-primary-hover"
               >
                 {phone}
               </a>
@@ -129,7 +129,7 @@ function ArcoContactSection({
               {dpoEmail?.trim() ? (
                 <a
                   href={`mailto:${dpoEmail.trim()}`}
-                  className="font-medium text-primary underline underline-offset-2 hover:text-primary-hover"
+                  className="font-medium text-link underline underline-offset-2 hover:text-primary-hover"
                 >
                   {dpoEmail.trim()}
                 </a>
@@ -137,7 +137,7 @@ function ArcoContactSection({
               {dpoPhone?.trim() ? (
                 <a
                   href={`tel:${dpoPhone.trim().replace(/[^\d+]/g, "")}`}
-                  className="font-medium text-primary underline underline-offset-2 hover:text-primary-hover"
+                  className="font-medium text-link underline underline-offset-2 hover:text-primary-hover"
                 >
                   {dpoPhone.trim()}
                 </a>

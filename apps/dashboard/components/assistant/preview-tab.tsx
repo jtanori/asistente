@@ -373,7 +373,7 @@ export function PreviewTab({
   const assistantEditLink = assistantHref ? (
     <Link
       href={assistantHref}
-      className={variant === "acme" ? "text-xs font-medium text-primary underline underline-offset-2" : "btn-link"}
+      className={variant === "acme" ? "text-xs font-medium text-link underline underline-offset-2" : "btn-link"}
     >
       {t("preview.config.editInAssistant")}
     </Link>

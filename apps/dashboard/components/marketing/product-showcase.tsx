@@ -13,7 +13,7 @@ export function ProductShowcase({
       >
         <div className="mx-auto w-full max-w-7xl px-4 sm:px-8">
           <div className="mb-12 max-w-3xl">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-primary">
+            <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-link">
               {showcase.eyebrow}
             </p>
             <h2 className="text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl lg:text-5xl">
@@ -28,7 +28,7 @@ export function ProductShowcase({
                 className="grid items-center gap-10 border-t border-border pt-10 first:border-t-0 first:pt-0 lg:grid-cols-12"
               >
                 <div className="flex flex-col gap-4 lg:col-span-5">
-                  <span className="text-sm font-semibold text-primary">
+                  <span className="text-sm font-semibold text-link">
                     {band.index}. {band.label}
                   </span>
                   <h3 className="text-2xl font-bold text-foreground sm:text-3xl">
@@ -59,7 +59,7 @@ export function ProductShowcase({
                           key={item.label}
                           className="rounded-xl border border-border bg-background p-4"
                         >
-                          <p className="mb-1.5 text-xs font-semibold text-primary">
+                          <p className="mb-1.5 text-xs font-semibold text-link">
                             {item.label}
                           </p>
                           <p className="text-sm font-medium text-foreground">

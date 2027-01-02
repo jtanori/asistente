@@ -20,7 +20,7 @@ export function IndustryFAQ({
     >
       <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 sm:px-8 lg:grid-cols-12">
         <div className="flex flex-col gap-4 lg:col-span-4">
-          <p className="text-xs font-semibold uppercase tracking-widest text-primary">
+          <p className="text-xs font-semibold uppercase tracking-widest text-link">
             {eyebrow}
           </p>
           <h2 className="text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl lg:text-5xl">
@@ -41,7 +41,7 @@ export function IndustryFAQ({
               <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-base font-medium text-foreground sm:text-lg [&::-webkit-details-marker]:hidden">
                 <span>{faq.question}</span>
                 <ChevronDown
-                  className="size-5 shrink-0 text-primary transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                  className="size-5 shrink-0 text-link transition-transform group-open:rotate-180 motion-reduce:transition-none"
                   aria-hidden="true"
                 />
               </summary>

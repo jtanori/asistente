@@ -433,7 +433,7 @@ export function WasistantShell({
                       className={cn(
                         "flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 px-1 py-2 text-[11px] leading-none transition-colors motion-reduce:transition-none",
                         active
-                          ? "font-medium text-primary"
+                          ? "font-medium text-link"
                           : "text-muted-foreground hover:text-foreground",
                       )}
                     >

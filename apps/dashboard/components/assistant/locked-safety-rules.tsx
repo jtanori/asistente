@@ -27,7 +27,7 @@ export function LockedSafetyRules() {
         </p>
         <Link
           href="/help#assistant-safety"
-          className="w-fit text-xs font-medium text-primary underline underline-offset-2"
+          className="w-fit text-xs font-medium text-link underline underline-offset-2"
         >
           {t("help.more")}
         </Link>

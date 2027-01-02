@@ -100,8 +100,9 @@ collection of finished Wasistant pages.
 
 The recommended adoption model is:
 
-1. Keep the Wasistant Warm Hospitality Operations theme (evolved from Warm
-   Operational SaaS) and restaurant-first product model in a consumer theme.
+1. Keep the frozen Warm Coral Hospitality consumer theme (`#312`/`#315`/`#316`,
+   `docs/design/stitch-warm-coral-final/DESIGN.md`) and restaurant-first product
+   model in `packages/ui/src/theme.css`.
 2. Reuse ACME primitives for controls, surfaces, forms, navigation, overlays,
    and data states.
 3. Use selected blocks as structural references:
@@ -171,14 +172,27 @@ Other sources of truth are explicitly demoted:
 
 ## 2. Sources and reconciliation
 
+> **Current theme note (Warm Coral, #312/#315/#316):** The canonical production
+> theme in `packages/ui/src/theme.css` now implements frozen Warm Coral
+> Hospitality: Warm Sand rail `#E9DED3`, canvas `#F7F5F2`, ink `#292522`,
+> primary `#C84B2C`/hover `#B13E22`/pressed `#96331B`, focus ring `#B13E22`
+> (2 px/2 px), independent statuses, Plus Jakarta Sans and compact radii.
+> The parity manifest enforces 150 required tokens, 115 mappings and 74
+> contrast pairs. The frozen ink/canvas pair is 13.96:1; the local
+> background/foreground threshold is therefore 13.5:1 (still above WCAG AAA
+> 7:1) rather than the historical 15:1 target. Upstream `check-theme.mjs` is
+> not vendored/rerun for this palette; historical 15.14:1 teal-palette
+> references later in this document describe the pre-#316 state.
+
+
 | Source | How this plan uses it |
 | --- | --- |
-| `STITCH-PROMPTS.md` and `DESIGN.md` | Exploration reference for the restaurant-first **Warm Hospitality Operations** visual sequence (evolved from Warm Operational SaaS), teal/warm palette, shared shell, ten logical route groups, and the desktop-only Prompt 19/20 centered ACME auth pages. Not production authority. |
+| `STITCH-PROMPTS.md` and `DESIGN.md` | Historical exploration reference only; the frozen production design authority is `docs/design/stitch-warm-coral-final/DESIGN.md` + `tailwind.config.js` (Warm Coral Hospitality, 61 desktop screens/states). `design-system/` preview fixtures remain exploration. |
 | Six files in `/tmp/arena-coding-uploads` | Detailed restaurant pack, Home, onboarding, navigation, and settings requirements. Early tour-company examples are treated as legacy mock content, not the V1 restaurant content. |
 | `design-system/` | Design specification and exploration harness only: tokens spec, recipes, and static fixtures. Not an installed package, not a verified theme, and not acceptance proof. |
 | `apps/dashboard` | Implementation baseline to preserve where real: session/auth, inbox, knowledge, settings draft/publish, health, preview client, onboarding, and legal pages. Legacy `globals.css` styling was removed in #278; all routes now use the ACME theme. |
 | Older design-review documents | They contain conflicting Warm Precision/crimson and two-section proposals. Those alternatives are recorded as open decisions, not silently merged into this restaurant-first plan. |
-| ACME-UI `83b29a9` / Railway registry | Pinned `origin/main` reference (`contractsVersion` 3.0.0; 61 registry items) and stable deployed endpoint `https://acme-ui-docs-production.up.railway.app`. The theme contract is unchanged from `8448a17`; our parity gate scans installed dashboard components and passes, and official theme checker passes with ink `#1E2126` on `#F7F8F4` (15.14:1). |
+| ACME-UI `83b29a9` / Railway registry | Pinned `origin/main` reference (`contractsVersion` 3.0.0; 61 registry items) and stable deployed endpoint `https://acme-ui-docs-production.up.railway.app`. The upstream contract pin is unchanged; our parity gate scans installed dashboard components and passes with the frozen Warm Coral theme (150 tokens, 115 mappings, 74 contrast pairs). The previous 15.14:1 official-checker claim is historical and not claimed for the frozen palette (see theme deviation note below). |
 | `jtanori/rust-admin` `c364e43` | Tooling recipe for npm-hosted Rust/browser provisioning in restricted sandboxes; browser recipe inspected and its npm Chromium approach was verified separately. |
 
 The earlier two-screen ACME demo smoke check covered only Login and Ajustes at
@@ -552,13 +566,14 @@ at `packages/ui/src/theme.css` (`@ab/ui`) and already adds the previously
 missing scrim/soft-foreground tokens and mappings. ACME base token files are
 unchanged, and our parity gate passes against the latest component set.
 Upstream publishes `theme-contract.json` + `check-theme.mjs` (contract unchanged through `83b29a9`);
-our theme covers all 116 required tokens/mappings. The approved Warm
-Hospitality ink was darkened from `#22252B` to `#1E2126`, giving
-`--background`/`--foreground` 15.14:1 with `#F7F8F4`; official
-`check-theme.mjs --light-only` passes and our parity manifest enforces 15:1.
-The historical manual subset that
-omitted `--scrim`/`--color-scrim` and soft-foreground pairs is recorded only as
-the reason the gate exists.
+the frozen Warm Coral theme in `packages/ui/src/theme.css` extends the pinned
+contract with Wasistant surface/nav/status/link/focus tokens and the parity gate
+enforces 150 required tokens, 115 mappings and 74 contrast pairs. The approved
+frozen ink `#292522` on canvas `#F7F5F2` is 13.96:1 (still > AAA 7:1); the local
+background/foreground pair minimum is 13.5:1. Upstream `check-theme.mjs` is not
+vendored/rerun here, so no official-checker pass is claimed for this palette.
+The historical manual subset that omitted `--scrim`/`--color-scrim` and
+soft-foreground pairs is recorded only as the reason the gate exists.
 
 Before relying on any installed ACME component, the canonical theme in
 `packages/ui/src/theme.css` must pass a parity gate:
@@ -719,11 +734,14 @@ These are future phases, not work authorized by this document.
    Login direction, reservation badge rule, onboarding model, integration
    capabilities, and the upstream request list.
 2. **Pin and define one theme:** maintain `@ab/ui` at
-   `packages/ui/src/theme.css`, cover the upstream `theme-contract.json`
-   required token/mapping surface, keep the automated token-parity check, and
-   keep the 15:1 background/foreground threshold passing (inked `#1E2126` on
-   `#F7F8F4`). Document required/optional exclusions and the light-only `.dark`
-   contract.
+   `packages/ui/src/theme.css` with the frozen Warm Coral Hospitality tokens
+   (#312/#315/#316), cover the upstream `theme-contract.json` required
+   token/mapping surface plus frozen Wasistant additions, keep the automated
+   token-parity check, and keep the documented local 13.5:1
+   background/foreground threshold passing (frozen `#292522` on `#F7F5F2` =
+   13.96:1; historical 15:1 target superseded by the approved palette).
+   Document required/optional exclusions, compatibility remaps and the
+   light-only `.dark` contract.
 3. **Real-component vertical slice gate:** in an isolated fixture app or
    disposable branch, install pinned ACME registry items from the pinned local
    `83b29a9` registry build (or from the Railway endpoint
@@ -824,9 +842,9 @@ No all-screen CI render has been run in this round.
 
 | Decision | Recommended starting point | Status |
 | --- | --- | --- |
-| Brand/style | Warm Hospitality Operations (evolved from Warm Operational SaaS): warm `#F7F8F4` canvas, teal primary/AI, brand-only terracotta, compact radii; explicitly reconcile the older crimson/two-section documents. | Direction recorded (#142) |
+| Brand/style | Frozen Warm Coral Hospitality (#312/#315/#316): Warm Sand rail `#E9DED3`, canvas `#F7F5F2`, unified coral ramp `#C84B2C`/`#B13E22`/`#96331B`, independent statuses, focus `#B13E22`, compact radii; historical teal two-section/crimson proposals retired. | Frozen/implemented in #316 |
 | Authoritative chain and terminology | Pinned ACME + `packages/ui/src/theme.css` + wrappers are production authority; `design-system/` and previews are exploration. | Recorded; implementation via #139/#140 |
-| Token parity | Canonical `@ab/ui` theme + parity gate implemented; covers all 116 upstream required tokens at `83b29a9`; ink `#1E2126` gives background/foreground 15.14:1 and official checker passes; gate scans installed dashboard components. Never call `design-system/tokens.css` synced. | Implemented (#275) |
+| Token parity | Canonical `@ab/ui` theme + parity gate implemented; extends pinned ACME `83b29a9` with frozen Warm Coral tokens (150 required tokens, 115 mappings, 74 pairs); shared ink `#292522` on canvas `#F7F5F2` = 13.96:1 with documented local min 13.5 and no official-checker pass claim unless rerun; gate scans installed dashboard components and rejects bare `text-muted`/`text-secondary`. Never call `design-system/tokens.css` synced. | Implemented #275; frozen palette #316 |
 | Real-component spike | Isolated fixture/branch with pinned ACME items from Railway endpoint and canonical theme; record go/no-go and friction. | **GO** recorded in `docs/design/acme-ui-spike-report.md` (#140) against deployed upstream `14931b0` (historical; theme contract unchanged through `83b29a9`); 66/66 browser checks, parity/build pass; follow-up friction recorded |
 | Routes/default landing | Choose `/app/*` plus legacy redirects or retained URLs; choose Inicio versus Bandeja as the normal post-login destination. | Open |
 | Login composition | Prompt 19 and `/login` now use the centered ACME-UI auth composition (issue #153); the old split-teal proposal is retired. | Centered auth implemented |

@@ -82,7 +82,7 @@ export function OnboardingNotice({
 }) {
   return (
     <Alert variant={ALERT_VARIANTS[tone]}>
-      <AlertDescription className="text-sm text-foreground [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_p]:leading-relaxed">
+      <AlertDescription className="text-sm text-foreground [&_a]:font-medium [&_a]:text-link [&_a]:underline [&_a]:underline-offset-2 [&_p]:leading-relaxed">
         {children}
       </AlertDescription>
     </Alert>

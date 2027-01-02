@@ -17,7 +17,7 @@ export function HowItWorks({
     >
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-8">
         <div className="mb-12 max-w-2xl">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-primary">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-link">
             {eyebrow}
           </p>
           <h2 className="text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl lg:text-5xl">
@@ -31,7 +31,7 @@ export function HowItWorks({
               key={step.number}
               className="flex flex-col gap-4 rounded-xl border border-border bg-card p-6 sm:p-8"
             >
-              <span className="text-3xl font-bold text-primary">
+              <span className="text-3xl font-bold text-link">
                 {step.number}
               </span>
               <h3 className="text-xl font-bold text-foreground sm:text-2xl">

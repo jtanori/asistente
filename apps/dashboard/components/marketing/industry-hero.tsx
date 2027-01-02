@@ -23,7 +23,7 @@ function HeroMessagePreview({ preview }: { preview: HeroPreviewContent }) {
             <p className="text-base font-semibold text-foreground">
               {preview.accountName}
             </p>
-            <p className="text-xs font-medium text-primary">{preview.roleLabel}</p>
+            <p className="text-xs font-medium text-link">{preview.roleLabel}</p>
           </div>
         </div>
         <Badge variant="secondary" className="rounded-md bg-accent text-foreground">

@@ -344,7 +344,7 @@ export function InquiryForm({ content }: { content: ContactPageContent }) {
             {content.consent.label}{" "}
             <Link
               href={content.consent.privacyHref}
-              className="font-medium text-primary underline underline-offset-2 hover:text-primary-hover"
+              className="font-medium text-link underline underline-offset-2 hover:text-primary-hover"
               onClick={(event) => event.stopPropagation()}
             >
               {content.consent.privacyLinkLabel}
