@@ -1316,5 +1316,21 @@
   "context.title.intent": "Intención actual",
   "context.leadCreated": "Capturado",
   "context.reviewRequest": "Revisar solicitud en Clientes",
-  "thread.banner.handoff": "Esta conversación espera atención humana. Toma la conversación para responder; el asistente no responderá mientras tanto."
+  "thread.banner.handoff": "Esta conversación espera atención humana. Toma la conversación para responder; el asistente no responderá mientras tanto.",
+  "clients.completeBadge": "Completa",
+  "clients.incompleteLabel": "Incompleta",
+  "clients.request.toConfirm": "Por confirmar",
+  "clients.request.followingUp": "En seguimiento",
+  "clients.request.confirmed": "Confirmada",
+  "clients.request.closed": "Cerrada",
+  "clients.request.general": "Consulta general",
+  "clients.request.received": "Solicitud recibida, no confirmada",
+  "clients.request.confirmedLong": "Solicitud confirmada",
+  "clients.request.lostLong": "Solicitud cerrada",
+  "clients.attentionBadge": "Requiere atención",
+  "clients.detail.requestStatus": "Estado de la solicitud",
+  "clients.reservation.panelTitle": "Reserva",
+  "clients.captured.title": "Datos capturados",
+  "clients.conversation.title": "Conversación",
+  "clients.conversation.lastMessage": "Último mensaje"
 }

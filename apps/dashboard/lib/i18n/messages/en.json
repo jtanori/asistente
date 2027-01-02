@@ -1316,5 +1316,21 @@
   "context.title.intent": "Current intent",
   "context.leadCreated": "Captured",
   "context.reviewRequest": "Review request in Clients",
-  "thread.banner.handoff": "This conversation is waiting for a person. Take over the conversation to reply; the assistant will not reply in the meantime."
+  "thread.banner.handoff": "This conversation is waiting for a person. Take over the conversation to reply; the assistant will not reply in the meantime.",
+  "clients.completeBadge": "Complete",
+  "clients.incompleteLabel": "Incomplete",
+  "clients.request.toConfirm": "To confirm",
+  "clients.request.followingUp": "Following up",
+  "clients.request.confirmed": "Confirmed",
+  "clients.request.closed": "Closed",
+  "clients.request.general": "General inquiry",
+  "clients.request.received": "Request received, not confirmed",
+  "clients.request.confirmedLong": "Request confirmed",
+  "clients.request.lostLong": "Request closed",
+  "clients.attentionBadge": "Needs attention",
+  "clients.detail.requestStatus": "Request status",
+  "clients.reservation.panelTitle": "Reservation",
+  "clients.captured.title": "Captured details",
+  "clients.conversation.title": "Conversation",
+  "clients.conversation.lastMessage": "Last message"
 }
