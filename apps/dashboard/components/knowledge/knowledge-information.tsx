@@ -72,9 +72,9 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
       <div className="grid gap-1">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="grid gap-1">
-            <h2 className="text-base font-semibold">
+            <span className="text-sm font-semibold text-foreground">
               {t("knowledge.information.title")}
-            </h2>
+            </span>
             <p className="text-xs text-muted-foreground">
               {settings?.draftVersion
                 ? t("preview.config.draftVersion", {
@@ -126,7 +126,7 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
           </AlertDescription>
         </Alert>
       ) : null}
-      <fieldset className="grid min-w-0 gap-4 rounded-xl border border-border bg-background/60 p-4">
+      <fieldset className="grid min-w-0 gap-4 rounded-lg border border-border bg-card p-4">
         <legend className="px-1 text-sm font-semibold text-foreground">
           {t("knowledge.information.hours")}
         </legend>
@@ -139,7 +139,7 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
           return (
             <div
               key={`${block.key}:${index}`}
-              className="grid gap-3 rounded-lg border border-border bg-card p-3"
+              className="grid gap-3 rounded-md border border-border-subtle bg-inset p-3"
             >
               <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
                 <Checkbox
@@ -296,7 +296,7 @@ export function KnowledgeInformation({ locale }: { locale: ConfigLocale }) {
         </div>
       </fieldset>
 
-      <fieldset className="grid min-w-0 gap-4 rounded-xl border border-border bg-background/60 p-4">
+      <fieldset className="grid min-w-0 gap-4 rounded-lg border border-border bg-card p-4">
         <legend className="px-1 text-sm font-semibold text-foreground">
           {t("knowledge.information.policies")}
         </legend>

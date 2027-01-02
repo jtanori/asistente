@@ -600,36 +600,26 @@ test("home times follow the tenant timezone with a safe fallback", async ({ page
   await expect(lastEvent).toContainText(/5:00/);
 });
 
-test("knowledge route exposes active FAQ/gaps views and disabled upcoming sections", async ({
+test("knowledge route exposes sidebar-driven views and active headings", async ({
   page,
 }) => {
   const state = initialState();
   await mockApi(page, state);
   await page.goto("/knowledge");
 
-  await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
-  const tabs = page.getByRole("tablist", { name: "Secciones de Conocimiento" });
-  await expect(tabs.getByRole("tab", { name: "Preguntas" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await expect(tabs.getByRole("tab", { name: "Por enseñar" })).toHaveAttribute(
-    "aria-selected",
-    "false",
-  );
-  const infoTab = tabs.getByRole("tab", { name: /Información y políticas/ });
-  await expect(infoTab).toBeEnabled();
-  await expect(tabs.getByRole("tab", { name: "Traducciones ES/EN" })).toHaveAttribute(
-    "aria-selected",
-    "false",
+  const nav = page.getByRole("navigation", { name: "Secciones" });
+  await expect(page.getByRole("heading", { name: "Preguntas" })).toBeVisible();
+  await expect(page.getByRole("tablist")).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Preguntas" })).toHaveAttribute(
+    "aria-current",
+    "page",
   );
 
-  await tabs.getByRole("tab", { name: "Traducciones ES/EN" }).click();
-  await expect(tabs.getByRole("tab", { name: "Traducciones ES/EN" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await expect(page.getByRole("heading", { name: "Traducciones ES/EN" })).toBeVisible();
+  await nav.getByRole("link", { name: "Traducciones ES/EN" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge?view=translations`);
+  await expect(
+    page.getByRole("heading", { name: "Traducciones ES/EN" }),
+  ).toBeVisible();
   await expect(page.getByText("2 pares · 2 con traducción faltante")).toBeVisible();
   await expect(page.getByText("Falta una traducción").first()).toBeVisible();
   const pairFilter = page.getByRole("group", { name: "Filtrar traducciones" });
@@ -644,16 +634,16 @@ test("knowledge route exposes active FAQ/gaps views and disabled upcoming sectio
   );
   await expect(page.locator('a[href^="/asistente"]')).toHaveCount(0);
 
-  await tabs.getByRole("tab", { name: "Por enseñar" }).click();
-  await expect(tabs.getByRole("tab", { name: "Por enseñar" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await expect(page.getByRole("tabpanel")).toContainText("Preguntas sin respuesta");
-  await expect(page.getByLabel("Periodo")).toHaveText("Últimos 30 días");
+  await nav.getByRole("link", { name: "Por enseñar" }).click();
   await expect(page).toHaveURL(`${BASE_URL}/knowledge?view=gaps`);
+  await expect(page.getByRole("heading", { name: "Por enseñar" })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Por enseñar" }),
+  ).toContainText("Preguntas sin respuesta");
+  await expect(page.getByLabel("Periodo")).toHaveText("Últimos 30 días");
 
-  await tabs.getByRole("tab", { name: "Preguntas" }).click();
+  await nav.getByRole("link", { name: "Preguntas" }).click();
+  await expect(page.getByRole("heading", { name: "Preguntas" })).toBeVisible();
   await expect(page.getByLabel("Pregunta", { exact: true })).toBeVisible();
 });
 
@@ -672,8 +662,7 @@ test("knowledge information shows localized schedule labels, hints and saves pol
     },
   };
   await mockApi(page, state);
-  await page.goto("/knowledge");
-  await page.getByRole("tab", { name: /Información y políticas/ }).click();
+  await page.goto("/knowledge?view=information");
 
   await expect(
     page.getByRole("heading", { name: "Información y políticas" }),
@@ -725,22 +714,22 @@ test("knowledge list filters/search and restores archived questions as drafts", 
   await expect(page.getByLabel("Tema")).toHaveText("Todas las categorías");
 
   await page.getByLabel("Buscar", { exact: true }).fill("parking");
-  await expect(page.getByRole("row", { name: /Is parking included\?/ })).toBeVisible();
-  await expect(page.getByRole("row", { name: /¿A qué hora es el check-in\?/ })).toHaveCount(0);
+  await expect(page.getByRole("listitem", { name: /Is parking included\?/ })).toBeVisible();
+  await expect(page.getByRole("listitem", { name: /¿A qué hora es el check-in\?/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Limpiar filtros" }).click();
-  await expect(page.getByRole("row", { name: /¿A qué hora es el check-in\?/ })).toBeVisible();
+  await expect(page.getByRole("listitem", { name: /¿A qué hora es el check-in\?/ })).toBeVisible();
 
   await selectRadixOption(page, "Estado", "Publicadas");
-  await expect(page.getByRole("row", { name: /¿A qué hora es el check-in\?/ })).toBeVisible();
-  await expect(page.getByRole("row", { name: /Is parking included\?/ })).toHaveCount(0);
+  await expect(page.getByRole("listitem", { name: /¿A qué hora es el check-in\?/ })).toBeVisible();
+  await expect(page.getByRole("listitem", { name: /Is parking included\?/ })).toHaveCount(0);
   await selectRadixOption(page, "Estado", "Borradores");
-  await expect(page.getByRole("row", { name: /Is parking included\?/ })).toBeVisible();
-  await expect(page.getByRole("row", { name: /¿A qué hora es el check-in\?/ })).toHaveCount(0);
+  await expect(page.getByRole("listitem", { name: /Is parking included\?/ })).toBeVisible();
+  await expect(page.getByRole("listitem", { name: /¿A qué hora es el check-in\?/ })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Limpiar filtros" }).click();
   await selectRadixOption(page, "Estado", "Archivadas");
   await expect(page.getByText("Mostrando 1 pregunta(s)")).toBeVisible();
-  const archivedRow = page.getByRole("row", { name: /¿Rentan sillas de ruedas\?/ });
+  const archivedRow = page.getByRole("listitem", { name: /¿Rentan sillas de ruedas\?/ });
   await expect(archivedRow).toBeVisible();
   await expect(archivedRow.getByText("Archivada")).toBeVisible();
   await archivedRow.getByRole("button", { name: "Restaurar" }).click();
@@ -755,8 +744,8 @@ test("knowledge list filters/search and restores archived questions as drafts", 
   await expect(page.getByText("No hay preguntas archivadas.")).toBeVisible();
 
   await page.getByRole("button", { name: "Limpiar filtros" }).click();
-  await expect(page.getByRole("row", { name: /¿Rentan sillas de ruedas\?/ })).toBeVisible();
-  await expect(page.getByRole("row", { name: /¿Rentan sillas de ruedas\?/ }).getByText("Borrador")).toBeVisible();
+  await expect(page.getByRole("listitem", { name: /¿Rentan sillas de ruedas\?/ })).toBeVisible();
+  await expect(page.getByRole("listitem", { name: /¿Rentan sillas de ruedas\?/ }).getByText("Borrador")).toBeVisible();
 });
 
 test("knowledge route manages FAQ CRUD, publishes drafts and prefills from gaps", async ({
@@ -766,10 +755,10 @@ test("knowledge route manages FAQ CRUD, publishes drafts and prefills from gaps"
   await mockApi(page, state);
   await page.goto("/knowledge");
 
-  await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Preguntas" })).toBeVisible();
   await expect(page.getByText("El asistente solo responde con preguntas publicadas.")).toBeVisible();
 
-  const draftRow = page.getByRole("row", { name: /Is parking included\?/ });
+  const draftRow = page.getByRole("listitem", { name: /Is parking included\?/ });
   await expect(draftRow.getByText("Borrador")).toBeVisible();
 
   // Publishing the row currently open in the editor is blocked so edits cannot
@@ -784,17 +773,17 @@ test("knowledge route manages FAQ CRUD, publishes drafts and prefills from gaps"
   await expect(
     page.getByRole("alert").filter({ hasText: "knowledge item changed; reload and review again" }),
   ).toBeVisible();
-  await expect(page.getByRole("row", { name: /Is parking included\?/ }).getByText("Borrador")).toBeVisible();
+  await expect(page.getByRole("listitem", { name: /Is parking included\?/ }).getByText("Borrador")).toBeVisible();
   state.publishDelayMs = 200;
-  await page.getByRole("row", { name: /Is parking included\?/ }).getByRole("button", { name: "Publicar" }).click();
+  await page.getByRole("listitem", { name: /Is parking included\?/ }).getByRole("button", { name: "Publicar" }).click();
   await expect(
-    page.getByRole("row", { name: /Is parking included\?/ }).getByRole("button", { name: "Editar" }),
+    page.getByRole("listitem", { name: /Is parking included\?/ }).getByRole("button", { name: "Editar" }),
   ).toBeDisabled();
   await expect.poll(() => state.knowledge.find((item) => item.id === "kn-2")?.status).toBe(
     "published",
   );
   await expect(
-    page.getByRole("row", { name: /Is parking included\?/ }).getByRole("button", { name: "Editar" }),
+    page.getByRole("listitem", { name: /Is parking included\?/ }).getByRole("button", { name: "Editar" }),
   ).toBeEnabled();
   const publishRequests = state.knowledgeRequests.filter(
     (entry) =>
@@ -819,7 +808,7 @@ test("knowledge route manages FAQ CRUD, publishes drafts and prefills from gaps"
   );
   await expect(page.getByRole("status")).toContainText("Pregunta guardada");
 
-  const editRow = page.getByRole("row", { name: /¿A qué hora es el check-in\?/ });
+  const editRow = page.getByRole("listitem", { name: /¿A qué hora es el check-in\?/ });
   await editRow.getByRole("button", { name: "Editar" }).click();
   await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("¿A qué hora es el check-in?");
   await page.getByLabel("Respuesta aprobada").fill("El check-in es a las 16:00.");
@@ -828,22 +817,25 @@ test("knowledge route manages FAQ CRUD, publishes drafts and prefills from gaps"
     "El check-in es a las 16:00.",
   );
 
-  const archiveRow = page.getByRole("row", { name: /¿Hay kayaks\?/ });
+  const archiveRow = page.getByRole("listitem", { name: /¿Hay kayaks\?/ });
   await archiveRow.getByRole("button", { name: "Archivar" }).click();
   await expect.poll(() => state.knowledge.some((item) => item.question === "¿Hay kayaks?")).toBe(
     false,
   );
   await expect(page.getByRole("status")).toContainText("Pregunta archivada");
 
+  const shellNav = page.getByRole("navigation", { name: "Secciones" });
   await page.getByLabel("Categoría").fill("Borrador temporal");
-  await page.getByRole("tab", { name: "Por enseñar" }).click();
-  await expect(page.getByText("¿Tienen estacionamiento?")).toBeVisible();
-  expect(state.gapsRequests.at(-1)).toContain("days=30");
-  await page.getByRole("button", { name: /Usar como pregunta/ }).click();
+  await shellNav.getByRole("link", { name: "Por enseñar" }).click();
   const replaceDialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
   await expect(replaceDialog).toBeVisible();
   await replaceDialog.getByRole("button", { name: "Descartar y salir" }).click();
   await expect(replaceDialog).toHaveCount(0);
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge?view=gaps`);
+  await expect(page.getByText("¿Tienen estacionamiento?")).toBeVisible();
+  expect(state.gapsRequests.at(-1)).toContain("days=30");
+  await page.getByRole("button", { name: /Usar como pregunta/ }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
   await expect(page.getByLabel("Pregunta", { exact: true })).toHaveValue("¿Tienen estacionamiento?");
   await expect(page.getByLabel("Pregunta", { exact: true })).toBeFocused();
   await expect(page.getByLabel("Categoría")).toHaveValue("");
@@ -852,14 +844,20 @@ test("knowledge route manages FAQ CRUD, publishes drafts and prefills from gaps"
     state.knowledgeRequests.filter((entry) => entry.method === "POST").length,
   ).toBe(1);
 
-  await page.getByRole("tab", { name: "Por enseñar" }).click();
+  await shellNav.getByRole("link", { name: "Por enseñar" }).click();
+  const leaveDialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
+  await expect(leaveDialog).toBeVisible();
+  await leaveDialog.getByRole("button", { name: "Descartar y salir" }).click();
+  await expect(page).toHaveURL(`${BASE_URL}/knowledge?view=gaps`);
   await selectRadixOption(page, "Periodo", "Últimos 7 días");
   await expect.poll(() => state.gapsRequests.at(-1)).toContain("days=7");
   await expect(
     page.getByText("Sin preguntas sin respuesta en los últimos 7 días."),
   ).toBeVisible();
 
-  await page.getByRole("tab", { name: "Preguntas" }).click();
+  await shellNav.getByRole("link", { name: "Preguntas" }).click();
+  await expect(page.getByRole("heading", { name: "Preguntas" })).toBeVisible();
+  await page.getByLabel("Pregunta", { exact: true }).fill("Pregunta tras cambio");
 
   // A stale tab must not save tenant-owned text after the browser session
   // switched to another tenant.
@@ -883,7 +881,7 @@ test("knowledge edit conflict preserves local text and allows loading the curren
   await mockApi(page, state);
   await page.goto("/knowledge");
 
-  const row = page.getByRole("row", { name: /¿A qué hora es el check-in\?/ });
+  const row = page.getByRole("listitem", { name: /¿A qué hora es el check-in\?/ });
   await row.getByRole("button", { name: "Editar" }).click();
   await page.getByLabel("Respuesta aprobada").fill("El check-in es a las 17:00.");
   state.editConflictRemaining = 1;
@@ -920,7 +918,7 @@ test("knowledge edit conflict requires explicit adoption before retrying", async
   await mockApi(page, state);
   await page.goto("/knowledge");
 
-  const row = page.getByRole("row", { name: /¿A qué hora es el check-in\?/ });
+  const row = page.getByRole("listitem", { name: /¿A qué hora es el check-in\?/ });
   await row.getByRole("button", { name: "Editar" }).click();
   await page.getByLabel("Respuesta aprobada").fill("El check-in es a las 17:00.");
   state.editConflictRemaining = 1;
@@ -970,7 +968,7 @@ test("knowledge conflict recovery uses direct id lookup outside the active list"
   await mockApi(page, state);
   await page.goto("/knowledge");
 
-  const row = page.getByRole("row", { name: /¿A qué hora es el check-in\?/ });
+  const row = page.getByRole("listitem", { name: /¿A qué hora es el check-in\?/ });
   await row.getByRole("button", { name: "Editar" }).click();
   await page.getByLabel("Respuesta aprobada").fill("El check-in es a las 17:00.");
   state.editConflictRemaining = 1;
@@ -1008,7 +1006,7 @@ test("knowledge validation errors are visible and accessible", async ({ page }) 
 
   // Archiving must stay available for containment even if the account probe fails.
   state.meStatus = 500;
-  const row = page.getByRole("row", { name: /¿A qué hora es el check-in\?/ });
+  const row = page.getByRole("listitem", { name: /¿A qué hora es el check-in\?/ });
   await row.getByRole("button", { name: "Archivar" }).click();
   await expect.poll(() => state.knowledge.some((item) => item.id === "kn-1")).toBe(false);
   await expect(page.getByRole("status")).toContainText("Pregunta archivada");
@@ -1295,7 +1293,7 @@ test("assistant configuration saves draft, publishes and maps validation errors"
 
   await page.goto("/knowledge");
   await expect(page).toHaveURL(`${BASE_URL}/knowledge`);
-  await expect(page.getByRole("heading", { name: "Conocimiento" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Preguntas" })).toBeVisible();
   await page.goto("/settings");
   await expect(page).toHaveURL(`${BASE_URL}/settings`);
   await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();

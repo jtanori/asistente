@@ -1332,5 +1332,8 @@
   "clients.reservation.panelTitle": "Reservation",
   "clients.captured.title": "Captured details",
   "clients.conversation.title": "Conversation",
-  "clients.conversation.lastMessage": "Last message"
+  "clients.conversation.lastMessage": "Last message",
+  "knowledge.pair.editorTitle": "Edit ES/EN pair",
+  "knowledge.pair.newTitle": "New ES/EN pair",
+  "knowledge.gaps.info": "Questions are grouped by language. If you dismiss one, it may reappear when a customer asks a similar question."
 }

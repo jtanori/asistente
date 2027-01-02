@@ -16,11 +16,11 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { HelpTip } from "@/components/help/help-tip";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SelectField } from "@/components/ui/select-field";
+import { OperationalStatusBadge } from "@/components/ui/status";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import {
@@ -195,6 +195,7 @@ export function KnowledgeScreen() {
   const questionInputRef = useRef<HTMLInputElement>(null);
   const pendingQuestionFocusRef = useRef(false);
   const errorSummaryRef = useRef<HTMLDivElement>(null);
+  const editorPanelRef = useRef<HTMLDivElement>(null);
   const formRef = useRef(form);
   const mountedRef = useRef(true);
   const draftRestoredRef = useRef<string | null>(null);
@@ -595,7 +596,9 @@ export function KnowledgeScreen() {
         answer: item.answer,
         updatedAt: item.updatedAt,
       });
-      window.scrollTo({ top: 0 });
+      requestAnimationFrame(() => {
+        editorPanelRef.current?.scrollIntoView({ block: "start" });
+      });
     };
     if (dirty) confirmDiscard(applyEdit);
     else applyEdit();
@@ -790,8 +793,33 @@ export function KnowledgeScreen() {
     setGapActionNotice(null);
   }
 
+  const activeViewTitle =
+    activeView === "questions"
+      ? t("knowledge.tabs.questions")
+      : activeView === "translations"
+        ? t("knowledge.tabs.translations")
+        : activeView === "gaps"
+          ? t("knowledge.tabs.gaps")
+          : t("knowledge.tabs.information");
+  const activeViewDescription =
+    activeView === "questions"
+      ? t("knowledge.publishedOnly")
+      : activeView === "translations"
+        ? t("knowledge.pair.description")
+        : activeView === "gaps"
+          ? t("knowledge.gaps.description")
+          : t("knowledge.information.help");
+
   if (!items && !error) {
-    return <KnowledgeLoading label={t("knowledge.loading")} block />;
+    return (
+      <PageLayout
+        title={activeViewTitle}
+        description={activeViewDescription}
+        contentClassName="gap-4"
+      >
+        <KnowledgeLoading label={t("knowledge.loading")} block />
+      </PageLayout>
+    );
   }
 
   const issueFor = (path: string) => issues.find((issue) => issue.path === path)?.message;
@@ -880,67 +908,13 @@ export function KnowledgeScreen() {
     );
   }
 
-  function statusVariant(status: string) {
-    if (status === "published") return "successSoft" as const;
-    if (status === "archived") return "secondarySoft" as const;
-    return "warningSoft" as const;
-  }
-
   return (
     <PageLayout
-      title={t("knowledge.title")}
-      description={t("knowledge.publishedOnly")}
+      title={activeViewTitle}
+      description={activeViewDescription}
       contentClassName="gap-4"
     >
       <div className="grid min-w-0 gap-4">
-        <div
-          className="flex flex-wrap gap-1 rounded-lg border border-border bg-muted/40 p-1"
-          role="tablist"
-          aria-label={t("knowledge.tabs.label")}
-        >
-          {(
-            [
-              {
-                id: "questions",
-                label: t("knowledge.tabs.questions"),
-              },
-              {
-                id: "translations",
-                label: t("knowledge.tabs.translations"),
-              },
-              {
-                id: "gaps",
-                label: t("knowledge.tabs.gaps"),
-              },
-              {
-                id: "information",
-                label: t("knowledge.tabs.information"),
-              },
-            ] as const
-          ).map((tab) => {
-            const active = activeView === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                id={`knowledge-tab-${tab.id}`}
-                role="tab"
-                aria-selected={active}
-                aria-controls={`knowledge-panel-${tab.id}`}
-                className={cn(
-                  "inline-flex items-center rounded-md px-3 py-1.5 text-sm transition-colors motion-reduce:transition-none",
-                  active
-                    ? "bg-background font-medium text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-                onClick={() => changeView(tab.id)}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-
         {error ? (
           <KnowledgeErrorState
             message={error}
@@ -965,516 +939,501 @@ export function KnowledgeScreen() {
         {activeView === "questions" ? (
           <section
             id="knowledge-panel-questions"
-            role="tabpanel"
-            aria-labelledby="knowledge-tab-questions"
-            className="grid min-w-0 gap-4 rounded-xl border border-border bg-card p-4"
+            aria-label={t("knowledge.tabs.questions")}
+            className="min-w-0"
           >
-            <div className="grid min-w-0 gap-4">
-              <section className="grid gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-semibold">
-                    {form.id ? t("knowledge.heading.edit") : t("knowledge.heading.new")}
-                  </h2>
-                  <HelpTip
-                    label={t("knowledge.help.faq.label")}
-                    title={t("knowledge.help.faq.title")}
-                    moreHref="/help#knowledge-faq"
-                  >
-                    {t("knowledge.help.faq.body")}
-                  </HelpTip>
-                </div>
-
-                {activeConflict ? (
-                  <div
-                    className="grid gap-3 rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm"
-                    role="alert"
-                    aria-live="assertive"
-                  >
-                    <p className="font-semibold">{t("knowledge.conflict.title")}</p>
-                    <p className="text-muted-foreground">{t("knowledge.conflict.message")}</p>
-                    <div className="grid gap-2">
-                      <p className="text-xs text-muted-foreground">
-                        {t("knowledge.conflict.version", {
-                          date: formatDateTime(
-                            activeConflict.serverItem.updatedAt,
-                            tenantTimezone,
-                            locale,
-                          ),
-                          status: statusLabel(activeConflict.serverItem.status, t),
-                        })}
-                      </p>
-                      <p className="break-words">
-                        <strong>{t("knowledge.conflict.question")}</strong>{" "}
-                        {activeConflict.serverItem.question}
-                      </p>
-                      <p className="break-words">
-                        <strong>{t("knowledge.conflict.answer")}</strong>{" "}
-                        {activeConflict.serverItem.answer}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {t("knowledge.conflict.meta", {
-                          category: activeConflict.serverItem.category,
-                          locale:
-                            activeConflict.serverItem.locale === "en"
-                              ? t("config.locale.en")
-                              : t("config.locale.es"),
-                        })}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
+            <div className="grid min-w-0 gap-4 lg:grid-cols-[24rem_minmax(0,1fr)] lg:items-start">
+              <div className="grid min-w-0 gap-4 rounded-lg border border-border bg-inset p-3">
+                              <section className="grid gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-foreground">
+                        {t("knowledge.tabs.questions")}
+                      </span>
                       <Button
                         type="button"
+                        size="sm"
                         variant="secondary"
-                        size="sm"
                         disabled={pending}
-                        onClick={adoptCurrentRevision}
+                        onClick={() => {
+                          if (dirty) confirmDiscard(discardForm);
+                          else discardForm();
+                        }}
                       >
-                        {t("knowledge.conflict.adopt")}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="link"
-                        size="sm"
-                        className="h-auto p-0"
-                        disabled={pending}
-                        onClick={loadServerVersion}
-                      >
-                        {t("knowledge.conflict.discard")}
+                        {t("knowledge.heading.new")}
                       </Button>
                     </div>
-                  </div>
-                ) : null}
 
-                <form onSubmit={submit} className="grid gap-4">
-                  <KnowledgeErrorSummary innerRef={errorSummaryRef} issues={issues} />
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="knowledge-search" className="text-xs text-muted-foreground">
+                        {t("knowledge.filters.searchLabel")}
+                      </Label>
+                      <Input
+                        id="knowledge-search"
+                        type="search"
+                        value={searchQuery}
+                        placeholder={t("knowledge.filters.searchPlaceholder")}
+                        onChange={(event) => setSearchQuery(event.target.value)}
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="grid min-w-0 gap-1.5">
+                        <Label
+                          htmlFor="knowledge-status-filter"
+                          className="text-xs text-muted-foreground"
+                        >
+                          {t("knowledge.filters.statusLabel")}
+                        </Label>
+                        <SelectField
+                          id="knowledge-status-filter"
+                          className="min-w-0"
+                          value={statusFilter}
+                          options={[
+                            { value: "active", label: t("knowledge.filters.status.active") },
+                            { value: "published", label: t("knowledge.filters.status.published") },
+                            { value: "draft", label: t("knowledge.filters.status.draft") },
+                            { value: "archived", label: t("knowledge.filters.status.archived") },
+                          ]}
+                          onValueChange={(value) => {
+                            const next = value as KnowledgeStatusFilter;
+                            setStatusFilter(next);
+                            setCategoryFilter("all");
+                            if (next === "archived" && archivedItems === null) {
+                              loadArchivedItems();
+                            }
+                          }}
+                        />
+                      </div>
+                      <div className="grid min-w-0 gap-1.5">
+                        <Label
+                          htmlFor="knowledge-locale-filter"
+                          className="text-xs text-muted-foreground"
+                        >
+                          {t("knowledge.filters.localeLabel")}
+                        </Label>
+                        <SelectField
+                          id="knowledge-locale-filter"
+                          className="min-w-0"
+                          value={localeFilter}
+                          options={[
+                            { value: "all", label: t("knowledge.filters.allLocales") },
+                            { value: "es", label: t("config.locale.es") },
+                            { value: "en", label: t("config.locale.en") },
+                          ]}
+                          onValueChange={(value) =>
+                            setLocaleFilter(value as KnowledgeLocaleFilter)
+                          }
+                        />
+                      </div>
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label
+                        htmlFor="knowledge-category-filter"
+                        className="text-xs text-muted-foreground"
+                      >
+                        {t("knowledge.filters.categoryLabel")}
+                      </Label>
+                      <SelectField
+                        id="knowledge-category-filter"
+                        value={categoryFilter}
+                        options={[
+                          { value: "all", label: t("knowledge.filters.allCategories") },
+                          ...categories.map((category) => ({
+                            value: category,
+                            label: category,
+                          })),
+                        ]}
+                        onValueChange={setCategoryFilter}
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs text-muted-foreground" aria-live="polite">
+                        {filteredItems
+                          ? t("knowledge.filters.count", { count: filteredItems.length })
+                          : ""}
+                      </p>
+                      {filtersDirty ? (
+                        <Button
+                          type="button"
+                          variant="link"
+                          size="sm"
+                          className="h-auto p-0"
+                          onClick={resetFilters}
+                        >
+                          {t("knowledge.filters.reset")}
+                        </Button>
+                      ) : null}
+                    </div>
 
-                  {duplicateWarning ? (
-                    <Alert variant="warning">
-                      <AlertTitle>{t("knowledge.duplicate.title")}</AlertTitle>
-                      <AlertDescription className="grid gap-2">
-                        <p>{t("knowledge.duplicate.message")}</p>
-                        <ul className="grid list-disc gap-1 pl-4">
-                          {duplicateWarning.matches.map((match) => (
-                            <li key={match.id} className="break-words">
-                              <span className="font-medium">{match.question}</span>
-                              <span className="text-muted-foreground">
-                                {" · "}
-                                {statusLabel(match.status, t)} · {match.category || "—"}
-                              </span>
+                    {archivedMode && archivedLoading && !archivedItems ? (
+                      <KnowledgeLoading label={t("knowledge.loading")} block />
+                    ) : archivedMode && archivedError ? (
+                      <KnowledgeErrorState
+                        message={archivedError}
+                        onRetry={loadArchivedItems}
+                      />
+                    ) : sourceItems === null ? null : sourceItems.length === 0 ? (
+                      <KnowledgeEmpty
+                        description={
+                          archivedMode
+                            ? t("knowledge.filters.emptyArchived")
+                            : t("knowledge.saved.empty")
+                        }
+                      />
+                    ) : filteredItems && filteredItems.length === 0 ? (
+                      <KnowledgeEmpty description={t("knowledge.filters.emptyFiltered")} />
+                    ) : filteredItems ? (
+                      <ul
+                        data-slot="knowledge-cards"
+                        className="grid gap-0 divide-y divide-border-subtle"
+                        aria-label={t("knowledge.saved.aria")}
+                      >
+                        {filteredItems.map((item) => {
+                          const selected = form.id === item.id;
+                          return (
+                            <li
+                              key={item.id}
+                              aria-label={item.question}
+                              data-selected={selected ? "true" : undefined}
+                              className={cn(
+                                "grid gap-1.5 border-l-[3px] px-2 py-2.5",
+                                selected
+                                  ? "border-l-primary bg-brand-soft"
+                                  : "border-l-transparent hover:bg-hover",
+                              )}
+                            >
+                              <div className="flex flex-wrap items-start justify-between gap-2">
+                                <strong className="break-words text-sm font-medium text-foreground">
+                                  {item.question}
+                                </strong>
+                                <OperationalStatusBadge
+                                  tone={
+                                    item.status === "published"
+                                      ? "success"
+                                      : item.status === "archived"
+                                        ? "neutral"
+                                        : "warning"
+                                  }
+                                >
+                                  {statusLabel(item.status, t)}
+                                </OperationalStatusBadge>
+                              </div>
+                              <p className="line-clamp-2 break-words text-xs text-secondary-text">
+                                {item.answer}
+                              </p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {item.category || "—"} ·{" "}
+                                {item.locale === "en"
+                                  ? t("config.locale.en")
+                                  : t("config.locale.es")}{" "}
+                                · {formatDateTime(item.updatedAt, tenantTimezone, locale)}
+                              </p>
+                              <div className="flex flex-wrap items-center gap-2">
+                                {itemActions(item, archivedMode)}
+                              </div>
                             </li>
-                          ))}
-                        </ul>
+                          );
+                        })}
+                      </ul>
+                    ) : null}
+                  </section>
+              </div>
+              <div className="grid min-w-0 gap-4 rounded-lg border border-border bg-card p-4">
+                              <section className="grid gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-base font-semibold">
+                        {form.id ? t("knowledge.heading.edit") : t("knowledge.heading.new")}
+                      </h2>
+                      <HelpTip
+                        label={t("knowledge.help.faq.label")}
+                        title={t("knowledge.help.faq.title")}
+                        moreHref="/help#knowledge-faq"
+                      >
+                        {t("knowledge.help.faq.body")}
+                      </HelpTip>
+                    </div>
+
+                    {activeConflict ? (
+                      <div
+                        className="grid gap-3 rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm"
+                        role="alert"
+                        aria-live="assertive"
+                      >
+                        <p className="font-semibold">{t("knowledge.conflict.title")}</p>
+                        <p className="text-muted-foreground">{t("knowledge.conflict.message")}</p>
+                        <div className="grid gap-2">
+                          <p className="text-xs text-muted-foreground">
+                            {t("knowledge.conflict.version", {
+                              date: formatDateTime(
+                                activeConflict.serverItem.updatedAt,
+                                tenantTimezone,
+                                locale,
+                              ),
+                              status: statusLabel(activeConflict.serverItem.status, t),
+                            })}
+                          </p>
+                          <p className="break-words">
+                            <strong>{t("knowledge.conflict.question")}</strong>{" "}
+                            {activeConflict.serverItem.question}
+                          </p>
+                          <p className="break-words">
+                            <strong>{t("knowledge.conflict.answer")}</strong>{" "}
+                            {activeConflict.serverItem.answer}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {t("knowledge.conflict.meta", {
+                              category: activeConflict.serverItem.category,
+                              locale:
+                                activeConflict.serverItem.locale === "en"
+                                  ? t("config.locale.en")
+                                  : t("config.locale.es"),
+                            })}
+                          </p>
+                        </div>
                         <div className="flex flex-wrap gap-2">
                           <Button
                             type="button"
                             variant="secondary"
                             size="sm"
                             disabled={pending}
-                            onClick={keepEditingDuplicate}
+                            onClick={adoptCurrentRevision}
                           >
-                            {t("knowledge.duplicate.keepEditing")}
+                            {t("knowledge.conflict.adopt")}
                           </Button>
                           <Button
                             type="button"
+                            variant="link"
                             size="sm"
+                            className="h-auto p-0"
                             disabled={pending}
-                            onClick={confirmDuplicateSave}
+                            onClick={loadServerVersion}
                           >
-                            {t("knowledge.duplicate.saveAnyway")}
+                            {t("knowledge.conflict.discard")}
                           </Button>
                         </div>
-                      </AlertDescription>
-                    </Alert>
-                  ) : null}
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="grid gap-1.5">
-                      <Label htmlFor="categoria">
-                        {t("knowledge.form.category")}
-                      </Label>
-                      <Input
-                        id="categoria"
-                        value={form.category}
-                        placeholder={t("knowledge.form.categoryPlaceholder")}
-                        disabled={pending}
-                        aria-invalid={issueFor("category") ? true : undefined}
-                        aria-describedby={
-                          issueFor("category") ? "err-category" : undefined
-                        }
-                        onChange={(event) =>
-                          setForm({ ...form, category: event.target.value })
-                        }
-                      />
-                      {issueFor("category") ? (
-                        <p id="err-category" className="text-xs text-destructive">
-                          {issueFor("category")}
-                        </p>
-                      ) : null}
-                    </div>
-                    <div className="grid gap-1.5">
-                      <Label htmlFor="idioma">{t("knowledge.form.language")}</Label>
-                      <SelectField
-                        id="idioma"
-                        value={form.locale}
-                        disabled={pending}
-                        options={[
-                          { value: "es", label: t("config.locale.es") },
-                          { value: "en", label: t("config.locale.en") },
-                        ]}
-                        onValueChange={(value) =>
-                          setForm({ ...form, locale: value })
-                        }
-                        aria-invalid={issueFor("locale") ? true : undefined}
-                        aria-describedby={issueFor("locale") ? "err-locale" : undefined}
-                      />
-                      {issueFor("locale") ? (
-                        <p id="err-locale" className="text-xs text-destructive">
-                          {issueFor("locale")}
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="pregunta">{t("knowledge.form.question")}</Label>
-                    <Input
-                      id="pregunta"
-                      ref={questionInputRef}
-                      value={form.question}
-                      placeholder={t("knowledge.form.questionPlaceholder")}
-                      disabled={pending}
-                      aria-invalid={issueFor("question") ? true : undefined}
-                      aria-describedby={
-                        issueFor("question") ? "err-question" : undefined
-                      }
-                      onChange={(event) =>
-                        setForm({ ...form, question: event.target.value })
-                      }
-                    />
-                    {issueFor("question") ? (
-                      <p id="err-question" className="text-xs text-destructive">
-                        {issueFor("question")}
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="respuesta">{t("knowledge.form.answer")}</Label>
-                    <Textarea
-                      id="respuesta"
-                      value={form.answer}
-                      placeholder={t("knowledge.form.answerPlaceholder")}
-                      disabled={pending}
-                      aria-invalid={issueFor("answer") ? true : undefined}
-                      aria-describedby={issueFor("answer") ? "err-answer" : undefined}
-                      onChange={(event) =>
-                        setForm({ ...form, answer: event.target.value })
-                      }
-                    />
-                    {issueFor("answer") ? (
-                      <p id="err-answer" className="text-xs text-destructive">
-                        {issueFor("answer")}
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button type="submit" disabled={pending} loading={pending}>
-                      {pending ? t("knowledge.form.saving") : t("knowledge.form.save")}
-                    </Button>
-                    {form.id ? (
-                      <Button
-                        type="button"
-                        variant="link"
-                        className="h-auto p-0"
-                        disabled={pending}
-                        onClick={discardForm}
-                      >
-                        {t("knowledge.form.cancel")}
-                      </Button>
-                    ) : null}
-                  </div>
-                </form>
-
-                <section
-                  data-slot="knowledge-answer-preview"
-                  aria-labelledby="knowledge-preview-title"
-                  className="grid min-w-0 gap-2 rounded-lg border border-border bg-muted/30 p-3"
-                >
-                  <h3 id="knowledge-preview-title" className="text-sm font-semibold">
-                    {t("knowledge.preview.title")}
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
-                    {t("knowledge.preview.note")}
-                  </p>
-                  {!form.question.trim() && !form.answer.trim() ? (
-                    <p className="text-sm text-muted-foreground">
-                      {t("knowledge.preview.empty")}
-                    </p>
-                  ) : (
-                    <div className="grid min-w-0 gap-2">
-                      <p className="text-xs text-muted-foreground">
-                        {t("knowledge.form.language")}:{" "}
-                        {form.locale === "en"
-                          ? t("config.locale.en")
-                          : t("config.locale.es")}
-                      </p>
-                      <div className="grid gap-1">
-                        <p className="text-xs font-medium text-foreground">
-                          {t("knowledge.form.question")}
-                        </p>
-                        <p className="whitespace-pre-wrap break-words text-sm">
-                          {form.question.trim() ||
-                            t("knowledge.preview.questionEmpty")}
-                        </p>
                       </div>
-                      <div className="grid gap-1">
-                        <p className="text-xs font-medium text-foreground">
-                          {t("knowledge.form.answer")}
-                        </p>
-                        <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
-                          {form.answer.trim() || t("knowledge.preview.answerEmpty")}
-                        </p>
+                    ) : null}
+
+                    <form onSubmit={submit} className="grid gap-4">
+                      <KnowledgeErrorSummary innerRef={errorSummaryRef} issues={issues} />
+
+                      {duplicateWarning ? (
+                        <Alert variant="warning">
+                          <AlertTitle>{t("knowledge.duplicate.title")}</AlertTitle>
+                          <AlertDescription className="grid gap-2">
+                            <p>{t("knowledge.duplicate.message")}</p>
+                            <ul className="grid list-disc gap-1 pl-4">
+                              {duplicateWarning.matches.map((match) => (
+                                <li key={match.id} className="break-words">
+                                  <span className="font-medium">{match.question}</span>
+                                  <span className="text-muted-foreground">
+                                    {" · "}
+                                    {statusLabel(match.status, t)} · {match.category || "—"}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                            <div className="flex flex-wrap gap-2">
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                disabled={pending}
+                                onClick={keepEditingDuplicate}
+                              >
+                                {t("knowledge.duplicate.keepEditing")}
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={pending}
+                                onClick={confirmDuplicateSave}
+                              >
+                                {t("knowledge.duplicate.saveAnyway")}
+                              </Button>
+                            </div>
+                          </AlertDescription>
+                        </Alert>
+                      ) : null}
+
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-1.5">
+                          <Label htmlFor="categoria">
+                            {t("knowledge.form.category")}
+                          </Label>
+                          <Input
+                            id="categoria"
+                            value={form.category}
+                            placeholder={t("knowledge.form.categoryPlaceholder")}
+                            disabled={pending}
+                            aria-invalid={issueFor("category") ? true : undefined}
+                            aria-describedby={
+                              issueFor("category") ? "err-category" : undefined
+                            }
+                            onChange={(event) =>
+                              setForm({ ...form, category: event.target.value })
+                            }
+                          />
+                          {issueFor("category") ? (
+                            <p id="err-category" className="text-xs text-destructive">
+                              {issueFor("category")}
+                            </p>
+                          ) : null}
+                        </div>
+                        <div className="grid gap-1.5">
+                          <Label htmlFor="idioma">{t("knowledge.form.language")}</Label>
+                          <SelectField
+                            id="idioma"
+                            value={form.locale}
+                            disabled={pending}
+                            options={[
+                              { value: "es", label: t("config.locale.es") },
+                              { value: "en", label: t("config.locale.en") },
+                            ]}
+                            onValueChange={(value) =>
+                              setForm({ ...form, locale: value })
+                            }
+                            aria-invalid={issueFor("locale") ? true : undefined}
+                            aria-describedby={issueFor("locale") ? "err-locale" : undefined}
+                          />
+                          {issueFor("locale") ? (
+                            <p id="err-locale" className="text-xs text-destructive">
+                              {issueFor("locale")}
+                            </p>
+                          ) : null}
+                        </div>
                       </div>
-                    </div>
-                  )}
-                </section>
-              </section>
 
-              <hr className="border-border" />
-
-              <section className="grid gap-3">
-                <h2 className="text-base font-semibold">{t("knowledge.saved.title")}</h2>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="knowledge-search">
-                      {t("knowledge.filters.searchLabel")}
-                    </Label>
-                    <Input
-                      id="knowledge-search"
-                      type="search"
-                      value={searchQuery}
-                      placeholder={t("knowledge.filters.searchPlaceholder")}
-                      onChange={(event) => setSearchQuery(event.target.value)}
-                    />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="knowledge-status-filter">
-                      {t("knowledge.filters.statusLabel")}
-                    </Label>
-                    <SelectField
-                      id="knowledge-status-filter"
-                      value={statusFilter}
-                      options={[
-                        { value: "active", label: t("knowledge.filters.status.active") },
-                        { value: "published", label: t("knowledge.filters.status.published") },
-                        { value: "draft", label: t("knowledge.filters.status.draft") },
-                        { value: "archived", label: t("knowledge.filters.status.archived") },
-                      ]}
-                      onValueChange={(value) => {
-                        const next = value as KnowledgeStatusFilter;
-                        setStatusFilter(next);
-                        setCategoryFilter("all");
-                        if (next === "archived" && archivedItems === null) {
-                          loadArchivedItems();
-                        }
-                      }}
-                    />
-                  </div>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="knowledge-locale-filter">
-                      {t("knowledge.filters.localeLabel")}
-                    </Label>
-                    <SelectField
-                      id="knowledge-locale-filter"
-                      value={localeFilter}
-                      options={[
-                        { value: "all", label: t("knowledge.filters.allLocales") },
-                        { value: "es", label: t("config.locale.es") },
-                        { value: "en", label: t("config.locale.en") },
-                      ]}
-                      onValueChange={(value) =>
-                        setLocaleFilter(value as KnowledgeLocaleFilter)
-                      }
-                    />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="knowledge-category-filter">
-                      {t("knowledge.filters.categoryLabel")}
-                    </Label>
-                    <SelectField
-                      id="knowledge-category-filter"
-                      value={categoryFilter}
-                      options={[
-                        { value: "all", label: t("knowledge.filters.allCategories") },
-                        ...categories.map((category) => ({
-                          value: category,
-                          label: category,
-                        })),
-                      ]}
-                      onValueChange={setCategoryFilter}
-                    />
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs text-muted-foreground" aria-live="polite">
-                    {filteredItems
-                      ? t("knowledge.filters.count", { count: filteredItems.length })
-                      : ""}
-                  </p>
-                  {filtersDirty ? (
-                    <Button
-                      type="button"
-                      variant="link"
-                      size="sm"
-                      className="h-auto p-0"
-                      onClick={resetFilters}
-                    >
-                      {t("knowledge.filters.reset")}
-                    </Button>
-                  ) : null}
-                </div>
-
-                {archivedMode && archivedLoading && !archivedItems ? (
-                  <KnowledgeLoading label={t("knowledge.loading")} block />
-                ) : archivedMode && archivedError ? (
-                  <KnowledgeErrorState
-                    message={archivedError}
-                    onRetry={loadArchivedItems}
-                  />
-                ) : sourceItems === null ? null : sourceItems.length === 0 ? (
-                  <KnowledgeEmpty
-                    description={
-                      archivedMode
-                        ? t("knowledge.filters.emptyArchived")
-                        : t("knowledge.saved.empty")
-                    }
-                  />
-                ) : filteredItems && filteredItems.length === 0 ? (
-                  <KnowledgeEmpty description={t("knowledge.filters.emptyFiltered")} />
-                ) : filteredItems ? (
-                  <>
-                    <div className="hidden overflow-x-auto rounded-lg border border-border md:block">
-                      <table className="w-full min-w-[640px] border-collapse text-sm">
-                        <thead className="bg-muted/50">
-                          <tr>
-                            <th scope="col" className="px-3 py-2 text-left font-medium">
-                              {t("knowledge.table.category")}
-                            </th>
-                            <th scope="col" className="px-3 py-2 text-left font-medium">
-                              {t("knowledge.table.language")}
-                            </th>
-                            <th scope="col" className="px-3 py-2 text-left font-medium">
-                              {t("knowledge.table.question")}
-                            </th>
-                            <th scope="col" className="px-3 py-2 text-left font-medium">
-                              {t("knowledge.table.answer")}
-                            </th>
-                            <th scope="col" className="px-3 py-2 text-left font-medium">
-                              {t("knowledge.table.status")}
-                            </th>
-                            <th scope="col" className="px-3 py-2 text-left font-medium">
-                              {t("knowledge.table.actions")}
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {filteredItems.map((item) => (
-                            <tr key={item.id} className="border-t border-border align-top">
-                              <td className="px-3 py-2">{item.category}</td>
-                              <td className="px-3 py-2 text-muted-foreground">
-                                {item.locale === "en"
-                                  ? t("config.locale.en")
-                                  : t("config.locale.es")}
-                              </td>
-                              <td className="px-3 py-2">{item.question}</td>
-                              <td className="px-3 py-2 text-muted-foreground">
-                                {item.answer}
-                              </td>
-                              <td className="px-3 py-2">
-                                <Badge
-                                  variant={statusVariant(item.status)}
-                                  className="rounded-md"
-                                >
-                                  {statusLabel(item.status, t)}
-                                </Badge>
-                              </td>
-                              <td className="px-3 py-2">
-                                {itemActions(item, archivedMode)}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                    <ul
-                      data-slot="knowledge-cards"
-                      className="grid gap-2 md:hidden"
-                      aria-label={t("knowledge.saved.aria")}
-                    >
-                      {filteredItems.map((item) => (
-                        <li
-                          key={item.id}
-                          className="grid gap-1.5 rounded-xl border border-border bg-background/60 p-3"
-                        >
-                          <div className="flex flex-wrap items-start justify-between gap-2">
-                            <strong className="break-words text-sm">
-                              {item.question}
-                            </strong>
-                            <Badge
-                              variant={statusVariant(item.status)}
-                              className="rounded-md"
-                            >
-                              {statusLabel(item.status, t)}
-                            </Badge>
-                          </div>
-                          <p className="break-words text-sm text-muted-foreground">
-                            {item.answer}
+                      <div className="grid gap-1.5">
+                        <Label htmlFor="pregunta">{t("knowledge.form.question")}</Label>
+                        <Input
+                          id="pregunta"
+                          ref={questionInputRef}
+                          value={form.question}
+                          placeholder={t("knowledge.form.questionPlaceholder")}
+                          disabled={pending}
+                          aria-invalid={issueFor("question") ? true : undefined}
+                          aria-describedby={
+                            issueFor("question") ? "err-question" : undefined
+                          }
+                          onChange={(event) =>
+                            setForm({ ...form, question: event.target.value })
+                          }
+                        />
+                        {issueFor("question") ? (
+                          <p id="err-question" className="text-xs text-destructive">
+                            {issueFor("question")}
                           </p>
+                        ) : null}
+                      </div>
+
+                      <div className="grid gap-1.5">
+                        <Label htmlFor="respuesta">{t("knowledge.form.answer")}</Label>
+                        <Textarea
+                          id="respuesta"
+                          value={form.answer}
+                          placeholder={t("knowledge.form.answerPlaceholder")}
+                          disabled={pending}
+                          aria-invalid={issueFor("answer") ? true : undefined}
+                          aria-describedby={issueFor("answer") ? "err-answer" : undefined}
+                          onChange={(event) =>
+                            setForm({ ...form, answer: event.target.value })
+                          }
+                        />
+                        {issueFor("answer") ? (
+                          <p id="err-answer" className="text-xs text-destructive">
+                            {issueFor("answer")}
+                          </p>
+                        ) : null}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button type="submit" disabled={pending} loading={pending}>
+                          {pending ? t("knowledge.form.saving") : t("knowledge.form.save")}
+                        </Button>
+                        {form.id ? (
+                          <Button
+                            type="button"
+                            variant="link"
+                            className="h-auto p-0"
+                            disabled={pending}
+                            onClick={discardForm}
+                          >
+                            {t("knowledge.form.cancel")}
+                          </Button>
+                        ) : null}
+                      </div>
+                    </form>
+
+                    <section
+                      data-slot="knowledge-answer-preview"
+                      aria-labelledby="knowledge-preview-title"
+                      className="grid min-w-0 gap-2 rounded-lg border border-border bg-muted/30 p-3"
+                    >
+                      <h3 id="knowledge-preview-title" className="text-sm font-semibold">
+                        {t("knowledge.preview.title")}
+                      </h3>
+                      <p className="text-xs text-muted-foreground">
+                        {t("knowledge.preview.note")}
+                      </p>
+                      {!form.question.trim() && !form.answer.trim() ? (
+                        <p className="text-sm text-muted-foreground">
+                          {t("knowledge.preview.empty")}
+                        </p>
+                      ) : (
+                        <div className="grid min-w-0 gap-2">
                           <p className="text-xs text-muted-foreground">
-                            {item.category} ·{" "}
-                            {item.locale === "en"
+                            {t("knowledge.form.language")}:{" "}
+                            {form.locale === "en"
                               ? t("config.locale.en")
                               : t("config.locale.es")}
                           </p>
-                          <div className="flex flex-wrap gap-2">
-                            {itemActions(item, archivedMode)}
+                          <div className="grid gap-1">
+                            <p className="text-xs font-medium text-foreground">
+                              {t("knowledge.form.question")}
+                            </p>
+                            <p className="whitespace-pre-wrap break-words text-sm">
+                              {form.question.trim() ||
+                                t("knowledge.preview.questionEmpty")}
+                            </p>
                           </div>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                ) : null}
-              </section>
+                          <div className="grid gap-1">
+                            <p className="text-xs font-medium text-foreground">
+                              {t("knowledge.form.answer")}
+                            </p>
+                            <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
+                              {form.answer.trim() || t("knowledge.preview.answerEmpty")}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </section>
+                  </section>
+
+
+              </div>
             </div>
           </section>
         ) : activeView === "translations" ? (
           <section
             id="knowledge-panel-translations"
-            role="tabpanel"
-            aria-labelledby="knowledge-tab-translations"
-            className="grid min-w-0 gap-4 rounded-xl border border-border bg-card p-4"
+            aria-label={t("knowledge.tabs.translations")}
+            className="min-w-0"
           >
             <KnowledgePairEditor items={items} onChanged={loadItems} />
           </section>
         ) : activeView === "information" ? (
           <section
             id="knowledge-panel-information"
-            role="tabpanel"
-            aria-labelledby="knowledge-tab-information"
-            className="grid min-w-0 gap-4 rounded-xl border border-border bg-card p-4"
+            aria-label={t("knowledge.tabs.information")}
+            className="min-w-0"
           >
             <KnowledgeInformation locale={locale} />
           </section>
         ) : (
           <section
             id="knowledge-panel-gaps"
-            role="tabpanel"
-            aria-labelledby="knowledge-tab-gaps"
-            className="grid min-w-0 gap-4 rounded-xl border border-border bg-card p-4"
+            aria-label={t("knowledge.tabs.gaps")}
+            className="min-w-0"
           >
             <div className="grid min-w-0 gap-4">
               <section className="grid gap-3">
@@ -1492,9 +1451,7 @@ export function KnowledgeScreen() {
                         {t("knowledge.help.gaps.body")}
                       </HelpTip>
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      {t("knowledge.gaps.description")}
-                    </p>
+
                   </div>
                   <div className="flex items-center gap-2">
                     <Label
@@ -1516,6 +1473,9 @@ export function KnowledgeScreen() {
                   </div>
                 </div>
 
+                <Alert variant="info">
+                  <AlertDescription>{t("knowledge.gaps.info")}</AlertDescription>
+                </Alert>
                 {gapsError ? (
                   <KnowledgeErrorState message={gapsError} onRetry={retryGaps} />
                 ) : null}
@@ -1556,7 +1516,7 @@ export function KnowledgeScreen() {
                       return (
                         <li
                           key={`${gap.normalizedQuestion ?? "gap"}:${gap.locale ?? ""}:${index}`}
-                          className="grid gap-3 rounded-xl border border-border bg-background/60 p-3"
+                          className="grid gap-3 border-b border-border-subtle pb-3 last:border-b-0"
                         >
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="grid min-w-0 gap-1">
