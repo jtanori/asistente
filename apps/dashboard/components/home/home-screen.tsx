@@ -160,6 +160,7 @@ export function HomeScreen() {
 
   return (
     <PageLayout
+      contentClassName="gap-6"
       title={t("home.title")}
       description={
         user

@@ -4,7 +4,7 @@ import { GuardedLink as Link } from "@/components/guarded-link";
 import { useShellHealth, useTenantTimezone } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { OperationalStatusBadge } from "@/components/ui/status";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -33,13 +33,10 @@ const REASON_KEYS: Record<HealthReason, MessageKey> = {
   pending_handoffs: "health.card.reason.pending_handoffs",
 };
 
-const STATUS_BADGE_VARIANT: Record<
-  HealthStatus,
-  NonNullable<BadgeProps["variant"]>
-> = {
-  operational: "successSoft",
-  attention: "warningSoft",
-  disconnected: "destructiveSoft",
+const HEALTH_TONE: Record<HealthStatus, "success" | "warning" | "danger"> = {
+  operational: "success",
+  attention: "warning",
+  disconnected: "danger",
 };
 
 export function healthReasonText(
@@ -81,9 +78,9 @@ export function HomeHealthCard() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {health ? (
-            <Badge variant={STATUS_BADGE_VARIANT[health.status]} className="rounded-md">
+            <OperationalStatusBadge tone={HEALTH_TONE[health.status]}>
               {t(HEALTH_STATUS_KEYS[health.status])}
-            </Badge>
+            </OperationalStatusBadge>
           ) : null}
           <Button
             type="button"
