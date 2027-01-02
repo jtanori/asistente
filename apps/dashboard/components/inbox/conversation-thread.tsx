@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTenantTimezone } from "@/components/app-shell-provider";
 import { useI18n } from "@/components/i18n-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -55,11 +55,18 @@ export function ConversationThread({
   const [pending, setPending] = useState<"takeover" | "send" | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const logRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = logRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+  }, [detail?.conversation.id, detail?.messages.length]);
 
   if (error) {
     return (
       <section
-        className="grid min-h-0 content-start gap-4 p-4 md:p-6"
+        className="flex h-full min-h-0 flex-col gap-4 p-4 md:p-6"
         aria-label={t("thread.aria")}
       >
         <Button
@@ -79,7 +86,7 @@ export function ConversationThread({
   if (!detail) {
     return (
       <section
-        className="grid min-h-0 content-start gap-4 p-4 md:p-6"
+        className="flex h-full min-h-0 flex-col gap-4 p-4 md:p-6"
         aria-label={t("thread.aria")}
       >
         <Button
@@ -158,7 +165,7 @@ export function ConversationThread({
 
   return (
     <section
-      className="grid min-h-0 content-start gap-4 p-4 md:p-6"
+      className="flex h-full min-h-0 flex-col gap-4 p-4 md:p-6"
       aria-label={t("thread.aria")}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -231,7 +238,8 @@ export function ConversationThread({
       ) : null}
 
       <div
-        className="flex flex-col gap-4"
+        ref={logRef}
+        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto"
         role="log"
         aria-label={t("thread.logAria")}
         aria-live="polite"
@@ -261,12 +269,13 @@ export function ConversationThread({
                 <div
                   className={`bubble whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-sm ${
                     customer
-                      ? "bg-muted text-foreground"
+                      ? "border border-border-strong bg-card text-foreground"
                       : assistant
-                        ? "border border-info/40 bg-info/10 text-foreground"
+                        ? "border border-brand-soft-border bg-brand-soft text-foreground"
                         : "border border-border bg-card text-card-foreground"
                   }`}
                 >
+                  {assistant ? <span aria-hidden="true">✦ </span> : null}
                   {message.body}
                 </div>
                 <div className="caption mt-1 text-xs text-muted-foreground">

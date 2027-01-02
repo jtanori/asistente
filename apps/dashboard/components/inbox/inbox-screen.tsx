@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n-provider";
-import { PageLayout } from "@/components/acme/page";
 import { MasterDetailBlock } from "@/components/master-detail-block";
 import { ThreeColumnBlock } from "@/components/three-column-block";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -197,6 +196,13 @@ export function InboxScreen() {
   }, [selectedId, loadDetail]);
 
   useEffect(() => {
+    if (!conversations || conversations.length === 0) return;
+    if (selectedId && conversations.some((conversation) => conversation.id === selectedId)) return;
+    if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) return;
+    navigate({ owner, conversationId: conversations[0].id }, "replace");
+  }, [conversations, selectedId, owner, navigate]);
+
+  useEffect(() => {
     if (!contextOpen) return;
     const dialog = dialogRef.current;
     if (dialog && !dialog.open) dialog.showModal();
@@ -258,22 +264,16 @@ export function InboxScreen() {
   );
 
   return (
-    <PageLayout
-      title={t("inbox.title")}
-      description={t("inbox.description")}
-      contentClassName="gap-4"
-    >
-      <div className="grid min-w-0 gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <ConversationFilters owner={owner} onOwnerChange={handleOwnerChange} />
-          {conversations && conversations.length === 100 ? (
-            <p className="text-xs text-muted-foreground">
-              {t("inbox.list.limit")}
-            </p>
-          ) : null}
-        </div>
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-slot="inbox-screen">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-4 py-2">
+        <ConversationFilters owner={owner} onOwnerChange={handleOwnerChange} />
+        {conversations && conversations.length === 100 ? (
+          <p className="text-xs text-muted-foreground">{t("inbox.list.limit")}</p>
+        ) : null}
+      </div>
 
-        {conversationsError ? (
+      {conversationsError ? (
+        <div className="shrink-0 px-4 pt-3">
           <Alert variant="destructive">
             <AlertDescription className="flex flex-wrap items-center gap-2">
               <span>{conversationsError}</span>
@@ -289,83 +289,85 @@ export function InboxScreen() {
               ) : null}
             </AlertDescription>
           </Alert>
-        ) : null}
+        </div>
+      ) : null}
 
-        {conversations === null ? (
-          conversationsError ? null : (
+      {conversations === null ? (
+        conversationsError ? null : (
+          <div className="p-4">
             <InboxLoading label={t("inbox.list.loading")} />
-          )
-        ) : (
-          <div
-            data-has-selection={selectedId ? "true" : "false"}
-            className={cn(
-              "flex min-h-[calc(100svh-10rem)] min-w-0 flex-1 flex-col",
-              selectedId
-                ? "max-md:[&>div>div>aside:first-child]:hidden"
-                : "max-md:[&>div>div>section]:hidden",
-            )}
-          >
-            <ThreeColumnBlock<InboxConversationItem>
-              items={masterItems}
-              status="success"
-              selectedId={selectedId ?? undefined}
-              onSelect={(item) => handleSelectConversation(item.id)}
-              listTitle={t("inbox.list.title")}
-              listCount={conversations.length}
-              messages={{
-                searchPlaceholder: t("inbox.search.placeholder"),
-                searchLabel: t("inbox.search.label"),
-                emptyResultsTitle: t("inbox.search.emptyTitle"),
-                emptyResultsDescription: t("inbox.search.emptyDescription"),
-                clearSearch: t("inbox.search.clear"),
-                selectItem: t("inbox.empty.selectConversationTitle"),
-                selectItemDescription: t("inbox.empty.selectConversation"),
-              }}
-              renderItem={(item) => <ConversationRow item={item} />}
-              renderDetail={(item) => {
-                const currentDetail =
-                  activeDetail && activeDetail.conversation.id === item.id
-                    ? activeDetail
-                    : null;
-                return (
-                  <ConversationThread
-                    key={item.id}
-                    detail={currentDetail}
-                    loading={!currentDetail && !detailError}
-                    error={detailError}
-                    onRetry={() => loadDetail()}
-                    onRefresh={refreshThread}
-                    onBack={handleBackToList}
-                    onOpenContext={() => setContextOpen(true)}
-                  />
-                );
-              }}
-              renderResources={() => (
-                <div
-                  role="complementary"
-                  aria-label={t("inbox.context")}
-                  className="grid gap-3"
-                >
-                  {activeDetail ? (
-                    <ContextPanel
-                      conversation={activeDetail.conversation}
-                      leads={leads}
-                      leadsLoading={leadsLoading}
-                      leadsError={leadsError}
-                      onRetryLeads={retryLeads}
-                      onLeadUpdated={() => loadLeads()}
-                    />
-                  ) : (
-                    <p className="text-sm text-muted-foreground">
-                      {t("inbox.empty.selectContext")}
-                    </p>
-                  )}
-                </div>
-              )}
-            />
           </div>
-        )}
-      </div>
+        )
+      ) : (
+        <div
+          data-has-selection={selectedId ? "true" : "false"}
+          className={cn(
+            "flex min-h-0 min-w-0 flex-1 flex-col",
+            selectedId
+              ? "max-md:[&>div>div>aside:first-child]:hidden"
+              : "max-md:[&>div>div>section]:hidden",
+          )}
+        >
+          <ThreeColumnBlock<InboxConversationItem>
+            items={masterItems}
+            status="success"
+            selectedId={selectedId ?? undefined}
+            onSelect={(item) => handleSelectConversation(item.id)}
+            listTitle={t("inbox.list.title")}
+            listCount={conversations.length}
+            messages={{
+              searchPlaceholder: t("inbox.search.placeholder"),
+              searchLabel: t("inbox.search.label"),
+              emptyResultsTitle: t("inbox.search.emptyTitle"),
+              emptyResultsDescription: t("inbox.search.emptyDescription"),
+              clearSearch: t("inbox.search.clear"),
+              selectItem: t("inbox.empty.selectConversationTitle"),
+              selectItemDescription: t("inbox.empty.selectConversation"),
+            }}
+            renderItem={(item) => <ConversationRow item={item} />}
+            renderDetail={(item) => {
+              const currentDetail =
+                activeDetail && activeDetail.conversation.id === item.id
+                  ? activeDetail
+                  : null;
+              return (
+                <ConversationThread
+                  key={item.id}
+                  detail={currentDetail}
+                  loading={!currentDetail && !detailError}
+                  error={detailError}
+                  onRetry={() => loadDetail()}
+                  onRefresh={refreshThread}
+                  onBack={handleBackToList}
+                  onOpenContext={() => setContextOpen(true)}
+                />
+              );
+            }}
+            renderResources={() => (
+              <div
+                role="complementary"
+                aria-label={t("inbox.context")}
+                className="grid gap-3"
+              >
+                {activeDetail ? (
+                  <ContextPanel
+                    conversation={activeDetail.conversation}
+                    leads={leads}
+                    leadsLoading={leadsLoading}
+                    leadsError={leadsError}
+                    onRetryLeads={retryLeads}
+                    onLeadUpdated={() => loadLeads()}
+                  />
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    {t("inbox.empty.selectContext")}
+                  </p>
+                )}
+              </div>
+            )}
+          />
+        </div>
+      )}
 
       {contextOpen && activeDetail ? (
         <dialog
@@ -403,6 +405,6 @@ export function InboxScreen() {
           />
         </dialog>
       ) : null}
-    </PageLayout>
+    </div>
   );
 }

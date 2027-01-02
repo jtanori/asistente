@@ -22,7 +22,7 @@ export function ConversationFilters({
   const { t } = useI18n();
   return (
     <div
-      className="flex flex-wrap items-center gap-2"
+      className="flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto"
       role="group"
       aria-label={t("inbox.list.filterAria")}
     >
@@ -35,10 +35,10 @@ export function ConversationFilters({
             aria-pressed={active}
             onClick={() => onOwnerChange(filter.value)}
             className={cn(
-              "inline-flex items-center rounded-md border px-2.5 py-1 text-xs font-medium transition-colors motion-reduce:transition-none",
+              "inline-flex shrink-0 items-center whitespace-nowrap rounded-md border px-2 py-1 text-xs font-medium transition-colors motion-reduce:transition-none",
               active
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                ? "border-brand-soft-border bg-brand-soft text-foreground"
+                : "border-border bg-card text-secondary-text hover:bg-hover hover:text-foreground",
             )}
           >
             {t(filter.labelKey)}

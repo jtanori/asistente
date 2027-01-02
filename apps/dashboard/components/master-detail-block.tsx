@@ -195,7 +195,7 @@ export function MasterDetailBlock<T extends MasterDetailItem>({
         </div>
       </aside>
 
-      <section className="min-w-0 overflow-auto bg-card p-6">
+      <section className="min-w-0 overflow-hidden bg-card">
         {selected ? (
           renderDetail(selected)
         ) : (
