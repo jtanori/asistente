@@ -1348,5 +1348,12 @@
   "catalog.allergens.reviewedBadge": "Reviewed",
   "catalog.allergens.pendingReview": "Pending review",
   "catalog.allergens.requiresReview": "Needs review",
-  "catalog.form.allergenNote": "Allergen declaration and review are independent. Marking allergens reviewed does not mean the item is allergen-free."
+  "catalog.form.allergenNote": "Allergen declaration and review are independent. Marking allergens reviewed does not mean the item is allergen-free.",
+  "help.search.label": "Search guides",
+  "help.search.placeholder": "Search a guide or topic",
+  "help.search.count": "{count} guides found",
+  "help.search.none": "No guides found for “{query}”.",
+  "help.search.clear": "Clear search",
+  "help.search.try": "Try:",
+  "help.search.resultsTitle": "Search results"
 }

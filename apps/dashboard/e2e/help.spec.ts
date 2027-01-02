@@ -287,6 +287,28 @@ test("contextual help tips support keyboard, focus, Escape and real links", asyn
   ).toHaveAttribute("href", "/help#settings-integrations");
 });
 
+test("help search shows real filtered results, no-results suggestions and clears", async ({
+  page,
+}) => {
+  await mockApi(page);
+  await page.goto("/help");
+
+  const search = page.getByLabel("Buscar guías");
+  await search.fill("WhatsApp");
+  await expect(page.getByText(/\d+ guías encontradas/)).toBeVisible();
+  await expect(page.locator("#whatsapp")).toBeVisible();
+  await expect(page.locator("#setup")).toHaveCount(0);
+
+  await search.fill("zzz-no-match");
+  await expect(
+    page.getByText("No encontramos guías para «zzz-no-match»."),
+  ).toBeVisible();
+  await expect(page.getByText("Prueba con:")).toBeVisible();
+  await page.getByRole("button", { name: "Limpiar búsqueda" }).click();
+  await expect(search).toHaveValue("");
+  await expect(page.locator("#setup")).toBeVisible();
+});
+
 test("help sections cover shipped guidance anchors with live targets and section links", async ({
   page,
 }) => {

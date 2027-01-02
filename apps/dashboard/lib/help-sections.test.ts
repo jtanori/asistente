@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { HELP_SECTIONS } from "./help-sections";
+import { filterHelpSections, HELP_SECTIONS } from "./help-sections";
+import { createTranslator } from "./i18n";
 import es from "./i18n/messages/es.json";
 
 describe("HELP_SECTIONS", () => {
@@ -20,5 +21,13 @@ describe("HELP_SECTIONS", () => {
       expect(dictionary[section.nextKey]).toBeTruthy();
       expect(dictionary[section.linkKey]).toBeTruthy();
     }
+  });
+
+  it("filters guides using normalized localized content", () => {
+    const t = createTranslator("es");
+    expect(filterHelpSections(HELP_SECTIONS, "  ", t)).toHaveLength(HELP_SECTIONS.length);
+    const matches = filterHelpSections(HELP_SECTIONS, "whatsapp", t);
+    expect(matches.length).toBeGreaterThan(0);
+    expect(filterHelpSections(HELP_SECTIONS, "zzz-no-match", t)).toEqual([]);
   });
 });

@@ -1348,5 +1348,12 @@
   "catalog.allergens.reviewedBadge": "Revisada",
   "catalog.allergens.pendingReview": "Pendiente de revisión",
   "catalog.allergens.requiresReview": "Requiere revisión",
-  "catalog.form.allergenNote": "La declaración de alérgenos y su revisión son independientes. Marcar alérgenos revisados no significa que el elemento esté libre de alérgenos."
+  "catalog.form.allergenNote": "La declaración de alérgenos y su revisión son independientes. Marcar alérgenos revisados no significa que el elemento esté libre de alérgenos.",
+  "help.search.label": "Buscar guías",
+  "help.search.placeholder": "Buscar una guía o tema",
+  "help.search.count": "{count} guías encontradas",
+  "help.search.none": "No encontramos guías para «{query}».",
+  "help.search.clear": "Limpiar búsqueda",
+  "help.search.try": "Prueba con:",
+  "help.search.resultsTitle": "Resultados de búsqueda"
 }
