@@ -534,10 +534,10 @@ test("catalog recovers from load errors and supports create, edit and delete", a
   await expect(itemCard).toContainText("Tacos al pastor");
   await expect(itemCard).toContainText("$125.50");
   await expect(itemCard.locator('[data-slot="catalog-allergens"]')).toContainText(
-    "Alérgenos: Desconocido",
+    "Sin alérgenos declarados",
   );
-  await expect(itemCard).toContainText("Alérgenos revisados");
-  await expect(page.getByText("Sin alérgenos")).toHaveCount(0);
+  await expect(itemCard).toContainText("Revisada");
+  await expect(page.getByText("Sin alérgenos", { exact: true })).toHaveCount(0);
 
   await itemCard.getByRole("button", { name: "Editar" }).click();
   await page.getByLabel("Precio").fill("150");
@@ -550,7 +550,7 @@ test("catalog recovers from load errors and supports create, edit and delete", a
   });
   await expect(itemCard).toContainText("$150.00");
   await expect(itemCard.locator('[data-slot="catalog-allergens"]')).toContainText(
-    "Alérgenos: cacahuates",
+    "Alérgenos declarados: cacahuates",
   );
 
   await itemCard.getByRole("button", { name: "Eliminar" }).click();
@@ -585,6 +585,51 @@ test("catalog validates prices and surfaces API validation errors", async ({ pag
   await expect(page.locator('[data-slot="catalog-item"]')).toHaveCount(0);
 });
 
+test("catalog switches between grid and dense list with separate allergen lines", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.items = [
+    makeItem({
+      id: "cat-1",
+      name: "Pasta Alfredo",
+      category: "mains",
+      price: 210,
+      currency: "MXN",
+      available: true,
+      allergens: [],
+      allergensReviewed: false,
+    }),
+    makeItem({
+      id: "cat-2",
+      name: "Tacos de pescado",
+      category: "mains",
+      price: 240,
+      currency: "MXN",
+      available: true,
+      allergens: ["pescado"],
+      allergensReviewed: true,
+    }),
+  ];
+  await mockApi(page, state);
+  await page.goto("/catalog");
+
+  await expect(page.locator('[data-slot="catalog-item"]')).toHaveCount(2);
+  await expect(page.getByText("Declaración incompleta")).toBeVisible();
+  await expect(page.getByText("Requiere revisión")).toBeVisible();
+  await expect(page.getByText("Alérgenos declarados: pescado")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Lista" }).click();
+  await expect(page.getByRole("table")).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Precio" })).toBeVisible();
+  const row = page.getByRole("row", { name: /Pasta Alfredo/ });
+  await expect(row).toContainText("Declaración incompleta");
+  await expect(row).toContainText("Requiere revisión");
+  await page.getByRole("tab", { name: "Cuadrícula" }).click();
+  await expect(page.getByRole("table")).toHaveCount(0);
+  await expect(page.locator('[data-slot="catalog-item"]')).toHaveCount(2);
+});
+
 test("catalog stays usable on mobile without horizontal overflow", async ({ page }) => {
   const state = initialState();
   state.items = [
@@ -608,7 +653,7 @@ test("catalog stays usable on mobile without horizontal overflow", async ({ page
   const card = page.locator('[data-slot="catalog-item"]');
   await expect(card).toContainText("Tacos de pescado");
   await expect(card.locator('[data-slot="catalog-allergens"]')).toContainText(
-    "Alérgenos: pescado",
+    "Alérgenos declarados: pescado",
   );
   await expect(
     page.getByRole("group", { name: "Filtros de catálogo" }),

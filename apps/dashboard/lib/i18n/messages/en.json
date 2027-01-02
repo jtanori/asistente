@@ -1338,5 +1338,15 @@
   "knowledge.gaps.info": "Questions are grouped by language. If you dismiss one, it may reappear when a customer asks a similar question.",
   "assistant.description.personality": "Define how your assistant communicates with customers.",
   "assistant.description.reservations": "Choose which details the assistant asks for when capturing a request.",
-  "assistant.description.handoff": "Configure when and how conversations are handed to a person."
+  "assistant.description.handoff": "Configure when and how conversations are handed to a person.",
+  "catalog.viewsAria": "Catalog views",
+  "catalog.view.grid": "Grid",
+  "catalog.view.list": "List",
+  "catalog.allergens.noneDeclared": "No allergens declared",
+  "catalog.allergens.declared": "Declared allergens: {value}",
+  "catalog.allergens.incomplete": "Declaration incomplete",
+  "catalog.allergens.reviewedBadge": "Reviewed",
+  "catalog.allergens.pendingReview": "Pending review",
+  "catalog.allergens.requiresReview": "Needs review",
+  "catalog.form.allergenNote": "Allergen declaration and review are independent. Marking allergens reviewed does not mean the item is allergen-free."
 }

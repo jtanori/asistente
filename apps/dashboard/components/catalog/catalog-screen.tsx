@@ -23,6 +23,8 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SelectField } from "@/components/ui/select-field";
+import { Skeleton } from "@/components/ui/skeleton";
+import { OperationalStatusBadge } from "@/components/ui/status";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError, api, issuesFromBody, messageFromBody } from "@/lib/api";
@@ -140,6 +142,7 @@ export function CatalogScreen() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [filters, setFilters] = useState<CatalogFilters>({ ...EMPTY_CATALOG_FILTERS });
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkTarget, setBulkTarget] = useState<boolean | null>(null);
   const [bulkPending, setBulkPending] = useState(false);
@@ -621,6 +624,36 @@ export function CatalogScreen() {
       actions={
         config ? (
           <>
+            <div
+              className="flex items-center gap-1 rounded-md border border-border bg-card p-0.5"
+              role="tablist"
+              aria-label={t("catalog.viewsAria")}
+            >
+              {(
+                [
+                  { id: "grid", label: t("catalog.view.grid") },
+                  { id: "list", label: t("catalog.view.list") },
+                ] as const
+              ).map((tab) => {
+                const active = viewMode === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    className={
+                      active
+                        ? "inline-flex items-center rounded bg-brand-soft px-2.5 py-1 text-xs font-medium text-foreground"
+                        : "inline-flex items-center rounded px-2.5 py-1 text-xs font-medium text-secondary-text hover:bg-hover hover:text-foreground"
+                    }
+                    onClick={() => setViewMode(tab.id)}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
             <Button
               type="button"
               variant="outline"
@@ -1048,6 +1081,9 @@ export function CatalogScreen() {
                 <span>{t("catalog.field.allergensReviewed")}</span>
               </label>
             </div>
+            <p className="text-xs text-muted-foreground">
+              {t("catalog.form.allergenNote")}
+            </p>
 
             <div className="flex flex-wrap gap-2">
               <Button type="submit" loading={pending} disabled={pending}>
@@ -1246,13 +1282,21 @@ export function CatalogScreen() {
       ) : null}
 
       {loading && !items ? (
-        <div
-          role="status"
-          aria-busy="true"
-          className="flex items-center gap-2 text-sm text-muted-foreground"
-        >
-          <Spinner aria-hidden="true" className="size-4" />
-          <span>{t("catalog.loading")}</span>
+        <div role="status" aria-busy="true" className="grid gap-3">
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Spinner aria-hidden="true" className="size-4" />
+            <span>{t("catalog.loading")}</span>
+          </p>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" aria-hidden="true">
+            {[0, 1, 2, 3, 4, 5].map((index) => (
+              <div key={index} className="grid gap-2 rounded-lg border border-border bg-card p-4">
+                <Skeleton className="h-4 w-1/2" />
+                <Skeleton className="h-3 w-1/3" />
+                <Skeleton className="h-16 w-full" />
+                <Skeleton className="h-5 w-20" />
+              </div>
+            ))}
+          </div>
         </div>
       ) : items && items.length === 0 ? (
         <PageCard>
@@ -1281,14 +1325,157 @@ export function CatalogScreen() {
           </div>
         </PageCard>
       ) : items && filteredItems ? (
-        <div className="grid gap-4 md:grid-cols-2">
+        <>
+          {viewMode === "list" ? (
+            <div className="overflow-x-auto rounded-lg border border-border bg-card">
+              <table className="w-full min-w-[760px] border-collapse text-sm">
+                <thead className="bg-inset text-left text-xs text-secondary-text">
+                  <tr>
+                    <th scope="col" className="w-10 px-3 py-2" />
+                    <th scope="col" className="px-3 py-2">{t("catalog.field.name")}</th>
+                    <th scope="col" className="px-3 py-2">{t("catalog.field.price")}</th>
+                    <th scope="col" className="px-3 py-2">{t("catalog.availability.available")}</th>
+                    <th scope="col" className="px-3 py-2">{t("catalog.field.allergens")}</th>
+                    <th scope="col" className="px-3 py-2">{t("catalog.field.allergensReviewed")}</th>
+                    <th scope="col" className="px-3 py-2" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredItems.map((item) => {
+                    const selected = selectedIds.includes(item.id);
+                    const declarationLabel =
+                      item.allergens.length > 0
+                        ? t("catalog.allergens.declared", { value: item.allergens.join(", ") })
+                        : item.allergensReviewed
+                          ? t("catalog.allergens.noneDeclared")
+                          : t("catalog.allergens.incomplete");
+                    const reviewLabel = item.allergensReviewed
+                      ? t("catalog.allergens.reviewedBadge")
+                      : item.allergens.length === 0
+                        ? t("catalog.allergens.requiresReview")
+                        : t("catalog.allergens.pendingReview");
+                    return (
+                      <tr
+                        key={item.id}
+                        data-slot="catalog-item"
+                        className={selected ? "border-t border-border bg-brand-soft" : "border-t border-border align-top"}
+                      >
+                        <td className="px-3 py-2">
+                          <Checkbox
+                            aria-label={t("catalog.bulk.selectItem", { name: item.name })}
+                            checked={selected}
+                            disabled={bulkPending}
+                            onCheckedChange={(value) => toggleSelected(item.id, value === true)}
+                          />
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="grid gap-0.5">
+                            <span className="font-medium text-foreground">{item.name}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {item.category}
+                              {item.dietaryTags.length > 0 ? ` · ${item.dietaryTags.join(", ")}` : ""}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2 text-right">
+                          {formatPrice(item.price, item.currency, locale, t("catalog.priceMissing"))}
+                        </td>
+                        <td className="px-3 py-2">
+                          <OperationalStatusBadge tone={item.available ? "success" : "neutral"}>
+                            {item.available
+                              ? t("catalog.availability.available")
+                              : t("catalog.availability.unavailable")}
+                          </OperationalStatusBadge>
+                        </td>
+                        <td className="px-3 py-2 text-xs text-secondary-text">
+                          {declarationLabel}
+                        </td>
+                        <td className="px-3 py-2">
+                          <OperationalStatusBadge
+                            tone={
+                              item.allergensReviewed
+                                ? "success"
+                                : item.allergens.length === 0
+                                  ? "danger"
+                                  : "warning"
+                            }
+                          >
+                            {reviewLabel}
+                          </OperationalStatusBadge>
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="flex flex-wrap justify-end gap-1">
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              disabled={pending || bulkPending || pendingDeleteId !== null}
+                              onClick={() => openEdit(item)}
+                            >
+                              {t("catalog.edit")}
+                            </Button>
+                            {deleteId === item.id ? (
+                              <>
+                                <Button
+                                  type="button"
+                                  variant="destructive"
+                                  size="sm"
+                                  loading={pendingDeleteId === item.id}
+                                  disabled={pendingDeleteId !== null || bulkPending}
+                                  onClick={() => void deleteItem(item.id)}
+                                >
+                                  {t("catalog.confirmDelete")}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={pendingDeleteId !== null || bulkPending}
+                                  onClick={() => setDeleteId(null)}
+                                >
+                                  {t("catalog.cancel")}
+                                </Button>
+                              </>
+                            ) : (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={pending || bulkPending || pendingDeleteId !== null}
+                                onClick={() => setDeleteId(item.id)}
+                              >
+                                {t("catalog.delete")}
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {filteredItems.map((item) => {
-            const allergensLabel =
-              item.allergens.length === 0
-                ? t("catalog.allergens.unknown")
-                : item.allergens.join(", ");
+            const selected = selectedIds.includes(item.id);
+            const declarationLabel =
+              item.allergens.length > 0
+                ? t("catalog.allergens.declared", { value: item.allergens.join(", ") })
+                : item.allergensReviewed
+                  ? t("catalog.allergens.noneDeclared")
+                  : t("catalog.allergens.incomplete");
+            const reviewLabel = item.allergensReviewed
+              ? t("catalog.allergens.reviewedBadge")
+              : item.allergens.length === 0
+                ? t("catalog.allergens.requiresReview")
+                : t("catalog.allergens.pendingReview");
             return (
-              <PageCard key={item.id} data-slot="catalog-item">
+              <PageCard
+                key={item.id}
+                data-slot="catalog-item"
+                className={selected ? "border-brand-soft-border bg-brand-soft" : undefined}
+              >
                 <div className="grid gap-2">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex min-w-0 items-start gap-2">
@@ -1311,11 +1498,11 @@ export function CatalogScreen() {
                         </p>
                       </div>
                     </div>
-                    <Badge variant={item.available ? "successSoft" : "outline"} className="rounded-md">
+                    <OperationalStatusBadge tone={item.available ? "success" : "neutral"}>
                       {item.available
                         ? t("catalog.availability.available")
                         : t("catalog.availability.unavailable")}
-                    </Badge>
+                    </OperationalStatusBadge>
                   </div>
                   {item.description ? (
                     <p className="text-sm text-muted-foreground">
@@ -1349,14 +1536,22 @@ export function CatalogScreen() {
                       ))}
                     </div>
                   ) : null}
-                  <p className="text-xs text-muted-foreground" data-slot="catalog-allergens">
-                    {t("catalog.allergens.label", { value: allergensLabel })}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {item.allergensReviewed
-                      ? t("catalog.allergens.reviewed")
-                      : t("catalog.allergens.unreviewed")}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-secondary-text" data-slot="catalog-allergens">
+                      {declarationLabel}
+                    </span>
+                    <OperationalStatusBadge
+                      tone={
+                        item.allergensReviewed
+                          ? "success"
+                          : item.allergens.length === 0
+                            ? "danger"
+                            : "warning"
+                      }
+                    >
+                      {reviewLabel}
+                    </OperationalStatusBadge>
+                  </div>
                   {item.seasonalUntil ? (
                     <p className="text-xs text-muted-foreground">
                       {t("catalog.seasonalUntilValue", {
@@ -1413,6 +1608,8 @@ export function CatalogScreen() {
             );
           })}
         </div>
+          )}
+        </>
       ) : null}
 
       <AlertDialog
