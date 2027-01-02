@@ -65,6 +65,19 @@ interface MockState {
     createdAt: string;
     contactName: string;
     phone: string;
+    complete?: boolean;
+    statusHistory?: Array<Record<string, unknown>>;
+    reservation?: {
+      name: string | null;
+      date: string | null;
+      time: string | null;
+      partySize: number | null;
+      service: string | null;
+      area: string | null;
+      notes: string | null;
+      proposedTime: string | null;
+      complete: boolean;
+    };
   }>;
   lastConversationsUrl?: string;
   lastLeadPatch?: { id: string; body: unknown };
@@ -77,6 +90,7 @@ interface MockState {
   leadsFailRemaining?: number;
   conversationsFailRemaining?: number;
   conversationsDelayMs?: number;
+  leadsDelayMs?: number;
 }
 
 function initialState(): MockState {
@@ -322,6 +336,9 @@ async function mockApi(page: Page, state: MockState): Promise<void> {
     }
 
     if (path === "leads" && method === "GET") {
+      if (state.leadsDelayMs) {
+        await new Promise((resolve) => setTimeout(resolve, state.leadsDelayMs));
+      }
       if ((state.leadsFailRemaining ?? 0) > 0) {
         state.leadsFailRemaining = (state.leadsFailRemaining ?? 0) - 1;
         await route.fulfill({
@@ -721,6 +738,150 @@ test("inbox context updates lead status optimistically and blocks overlapping wr
   await expect(status).toBeEnabled();
   await expect(status).toHaveText("Contactado");
   expect(state.leadPatchRequests).toHaveLength(1);
+});
+
+test("leads shows full-height master-detail, real reservation actions and badges", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.conversations = [];
+  state.leads = [
+    {
+      id: "lead-res",
+      status: "new",
+      payload: {
+        intent: "booking_request",
+        date: "Viernes 20",
+        time: "20:30",
+        partySize: 4,
+        area: "Terraza",
+        notes: "Cumpleaños, mesa junto al patio",
+      },
+      reservation: {
+        name: "Ana López",
+        date: "Viernes 20",
+        time: "20:30",
+        partySize: 4,
+        service: null,
+        area: "Terraza",
+        notes: "Cumpleaños, mesa junto al patio",
+        proposedTime: null,
+        complete: true,
+      },
+      statusHistory: [{ status: "new" }, { status: "contacted" }],
+      complete: true,
+      createdAt: NOW,
+      contactName: "Ana López",
+      phone: "+5215550000100",
+    },
+  ];
+  await mockApi(page, state);
+  await page.goto("/leads");
+
+  await expect(page.getByRole("heading", { name: "Clientes" })).toBeVisible();
+  await expect(page.getByText("1 cliente")).toBeVisible();
+  await expect(page.getByText("Completa")).toBeVisible();
+  await expect(page.getByText("Por confirmar")).toBeVisible();
+
+  await page.getByRole("button", { name: "Ver cliente Ana López" }).click();
+  const detail = page.getByRole("complementary", { name: "Detalle del cliente" });
+  await expect(detail.getByRole("heading", { name: "Ana López" })).toBeVisible();
+  await expect(detail.getByRole("heading", { name: "Reserva" })).toBeVisible();
+  await expect(detail).toContainText("Solicitud recibida, no confirmada");
+  await expect(detail).toContainText("Viernes 20");
+  await expect(detail).toContainText("20:30");
+  await expect(detail).toContainText("Terraza");
+  await expect(detail).toContainText("Cumpleaños, mesa junto al patio");
+  await expect(detail).toContainText("2 cambios registrados");
+  await expect(detail.getByRole("button", { name: "Confirmar" })).toBeVisible();
+  await expect(
+    detail.getByRole("button", { name: "Proponer otra hora" }),
+  ).toBeVisible();
+  await expect(detail.getByRole("button", { name: "Sin lugar" })).toBeVisible();
+
+  const mainContained = await page
+    .locator("#contenido")
+    .evaluate((element) => element.scrollHeight <= element.clientHeight + 1);
+  expect(mainContained).toBe(true);
+  await expect(page.locator('[data-slot="leads-list"]')).toHaveCSS(
+    "overflow-y",
+    "auto",
+  );
+  await expect(detail).toHaveCSS("overflow-y", "auto");
+
+  await detail.getByRole("button", { name: "Confirmar" }).click();
+  await expect.poll(() => state.lastLeadPatch).toEqual({
+    id: "lead-res",
+    body: { action: "confirm" },
+  });
+  await expect(
+    page.getByRole("status").filter({ hasText: "Estado del cliente actualizado." }),
+  ).toBeVisible();
+  await expect.poll(() => state.leads[0]?.status).toBe("converted");
+  await expect(detail).toContainText("Solicitud confirmada");
+});
+
+test("leads board cards show states and open the selected detail", async ({
+  page,
+}) => {
+  const state = initialState();
+  state.conversations = [];
+  state.leads = [
+    {
+      id: "lead-complete",
+      status: "new",
+      payload: {
+        intent: "booking_request",
+        date: "2026-05-15",
+        time: "20:00",
+        partySize: 4,
+        service: "Cena privada",
+      },
+      complete: true,
+      createdAt: NOW,
+      contactName: "Ana López",
+      phone: "+5215550000100",
+    },
+    {
+      id: "lead-incomplete",
+      status: "contacted",
+      payload: { intent: "service_inquiry", service: "Tour de kayak" },
+      createdAt: NOW,
+      contactName: "Carlos Ruiz",
+      phone: "+5215550000002",
+    },
+  ];
+  await mockApi(page, state);
+  await page.goto("/leads");
+
+  await expect(page.getByText("Incompleta")).toBeVisible();
+  await expect(page.getByText("Faltan datos")).toBeVisible();
+  await expect(page.getByText("En seguimiento")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Tablero" }).click();
+  const board = page.getByRole("tabpanel", { name: "Tablero" });
+  await expect(board.getByRole("region", { name: "Nuevo" })).toContainText(
+    "Completa",
+  );
+  await board.getByRole("button", { name: /Ana López/ }).click();
+  const detail = page.getByRole("complementary", { name: "Detalle del cliente" });
+  await expect(detail.getByRole("heading", { name: "Ana López" })).toBeVisible();
+  await expect(detail.getByRole("heading", { name: "Reserva" })).toBeVisible();
+});
+
+test("leads shows loading skeletons while loading", async ({ page }) => {
+  const state = initialState();
+  state.leadsDelayMs = 1000;
+  await mockApi(page, state);
+  await page.goto("/leads");
+
+  await expect(
+    page.getByRole("status").filter({ hasText: "Cargando clientes…" }),
+  ).toBeVisible();
+  await expect(
+    page.locator('[data-slot="leads-list-states"] [data-slot="skeleton"]').first(),
+  ).toBeVisible();
+  await expect(page.getByLabel("Estado de María López")).toBeVisible();
 });
 
 test("leads page recovers from failed load with retry", async ({ page }) => {

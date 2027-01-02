@@ -402,7 +402,7 @@ export function WasistantShell({
               }}
             />
             <Separator orientation="vertical" className="h-5" />
-            {pathname === "/inbox" ? (
+            {pathname === "/inbox" || pathname === "/leads" ? (
               <h1
                 data-slot="shell-page-title"
                 className="min-w-0 flex-1 truncate text-lg font-semibold leading-7 text-foreground"
