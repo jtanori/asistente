@@ -1338,5 +1338,15 @@
   "knowledge.gaps.info": "Las preguntas se agrupan por idioma. Si descartas una, puede volver a aparecer cuando un cliente haga una pregunta similar.",
   "assistant.description.personality": "Define cómo se comunica tu asistente con los clientes.",
   "assistant.description.reservations": "Elige qué datos pide el asistente al registrar una solicitud.",
-  "assistant.description.handoff": "Configura cuándo y cómo pasar conversaciones a una persona."
+  "assistant.description.handoff": "Configura cuándo y cómo pasar conversaciones a una persona.",
+  "catalog.viewsAria": "Vistas de catálogo",
+  "catalog.view.grid": "Cuadrícula",
+  "catalog.view.list": "Lista",
+  "catalog.allergens.noneDeclared": "Sin alérgenos declarados",
+  "catalog.allergens.declared": "Alérgenos declarados: {value}",
+  "catalog.allergens.incomplete": "Declaración incompleta",
+  "catalog.allergens.reviewedBadge": "Revisada",
+  "catalog.allergens.pendingReview": "Pendiente de revisión",
+  "catalog.allergens.requiresReview": "Requiere revisión",
+  "catalog.form.allergenNote": "La declaración de alérgenos y su revisión son independientes. Marcar alérgenos revisados no significa que el elemento esté libre de alérgenos."
 }
