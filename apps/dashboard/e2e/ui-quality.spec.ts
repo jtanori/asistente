@@ -524,6 +524,7 @@ test("ACME theme tokens meet Warm Coral contrast for key text, status and focus 
 test("production focus rings use 2px outline/ring geometry with full-opacity Warm Coral ring", async ({
   page,
 }) => {
+  await page.context().clearCookies();
   await page.goto("/login");
   const input = page.locator("input").first();
   await input.focus();
