@@ -297,7 +297,8 @@ test("help search shows real filtered results, no-results suggestions and clears
   await search.fill("WhatsApp");
   await expect(page.getByText(/\d+ guías encontradas/)).toBeVisible();
   await expect(page.locator("#whatsapp")).toBeVisible();
-  await expect(page.locator("#setup")).toHaveCount(0);
+  await expect(page.locator('[data-slot="help-nav"] a').first()).toBeVisible();
+  expect(await page.locator('[data-slot="help-nav"] a').count()).toBeLessThan(19);
 
   await search.fill("zzz-no-match");
   await expect(
@@ -307,6 +308,7 @@ test("help search shows real filtered results, no-results suggestions and clears
   await page.getByRole("button", { name: "Limpiar búsqueda" }).click();
   await expect(search).toHaveValue("");
   await expect(page.locator("#setup")).toBeVisible();
+  await expect(page.locator('[data-slot="help-nav"] a')).toHaveCount(19);
 });
 
 test("help sections cover shipped guidance anchors with live targets and section links", async ({

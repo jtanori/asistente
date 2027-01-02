@@ -1355,5 +1355,8 @@
   "help.search.none": "No encontramos guías para «{query}».",
   "help.search.clear": "Limpiar búsqueda",
   "help.search.try": "Prueba con:",
-  "help.search.resultsTitle": "Resultados de búsqueda"
+  "help.search.resultsTitle": "Resultados de búsqueda",
+  "help.search.suggestion.whatsapp": "WhatsApp",
+  "help.search.suggestion.status": "Estado del servicio",
+  "help.search.suggestion.integrations": "Integraciones"
 }

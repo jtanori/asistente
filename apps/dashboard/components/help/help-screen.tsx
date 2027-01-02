@@ -58,7 +58,7 @@ export function HelpScreen() {
           data-slot="help-nav"
           className="flex gap-1 overflow-x-auto lg:sticky lg:top-4 lg:flex-col lg:overflow-visible"
         >
-          {HELP_SECTIONS.map((section) => (
+          {visibleSections.map((section) => (
             <a
               key={section.id}
               href={`#${section.id}`}
@@ -80,15 +80,21 @@ export function HelpScreen() {
                 </p>
                 <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                   <span>{t("help.search.try")}</span>
-                  {["WhatsApp", "Estado del servicio", "Integraciones"].map((term) => (
+                  {(
+                    [
+                      "help.search.suggestion.whatsapp",
+                      "help.search.suggestion.status",
+                      "help.search.suggestion.integrations",
+                    ] as const
+                  ).map((key) => (
                     <Button
-                      key={term}
+                      key={key}
                       type="button"
                       variant="secondary"
                       size="sm"
-                      onClick={() => setQuery(term)}
+                      onClick={() => setQuery(t(key))}
                     >
-                      {term}
+                      {t(key)}
                     </Button>
                   ))}
                 </div>
