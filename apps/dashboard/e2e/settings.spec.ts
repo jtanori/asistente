@@ -714,7 +714,7 @@ test("account section switches language, opens legal shell and logs out", async 
   );
 
   const shellNav = page.getByRole("navigation", { name: "Sections" });
-  await expect(shellNav.getByRole("link", { name: "Legal" })).toHaveAttribute(
+  await expect(shellNav.getByRole("link", { name: "Legal", exact: true })).toHaveAttribute(
     "href",
     "/settings/legal",
   );
@@ -793,7 +793,7 @@ test("legal content links stay hidden for non-platform roles", async ({ page }) 
 
   await expect(page.getByRole("heading", { name: "Sistema" })).toBeVisible();
   const shellNav = page.getByRole("navigation", { name: "Secciones" });
-  await expect(shellNav.getByRole("link", { name: "Legal" })).toHaveCount(0);
+  await expect(shellNav.getByRole("link", { name: "Legal", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Contenido legal" })).toHaveCount(0);
 });
 

@@ -200,7 +200,7 @@ test("legal editor renders ACME shell, fields, document/locale tabs, placeholder
     "href",
     "/settings",
   );
-  await expect(shellNav.getByRole("link", { name: "Legal" })).toHaveAttribute(
+  await expect(shellNav.getByRole("link", { name: "Legal", exact: true })).toHaveAttribute(
     "aria-current",
     "page",
   );
@@ -508,7 +508,7 @@ test("settings and legal settings share page layout width and section navigation
     "page",
   );
   await expect(
-    shellNav.getByRole("link", { name: "Legal" }),
+    shellNav.getByRole("link", { name: "Legal", exact: true }),
   ).toHaveAttribute("href", "/settings/legal");
 
   await page.goto("/settings/legal");
@@ -520,7 +520,7 @@ test("settings and legal settings share page layout width and section navigation
 
   await expect(page.locator('[data-slot="settings-tabs-nav"]')).toHaveCount(0);
   const legalShellNav = page.getByRole("navigation", { name: "Secciones" });
-  await expect(legalShellNav.getByRole("link", { name: "Legal" })).toHaveAttribute(
+  await expect(legalShellNav.getByRole("link", { name: "Legal", exact: true })).toHaveAttribute(
     "aria-current",
     "page",
   );

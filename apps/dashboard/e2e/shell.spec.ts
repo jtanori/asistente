@@ -337,7 +337,7 @@ test("sidebar settings submenu hides Legal for non-platform roles", async ({ pag
   const nav = page.getByRole("navigation", { name: "Secciones" });
   await nav.getByRole("button", { name: "Ajustes" }).click();
   await expect(nav.getByRole("link", { name: "Sistema" })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Legal" })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Legal", exact: true })).toHaveCount(0);
 });
 
 test("sidebar knowledge submenu guards unsaved form changes before navigating", async ({

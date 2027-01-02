@@ -293,7 +293,7 @@ test("settings legal route loads ACME theme without legacy globals", async ({
   expect(tokens.legacyAccent).toBe("");
   expect(tokens.bodyFont).toContain("Plus Jakarta Sans");
   const shellNav = page.getByRole("navigation", { name: "Secciones" });
-  await expect(shellNav.getByRole("link", { name: "Legal" })).toHaveAttribute(
+  await expect(shellNav.getByRole("link", { name: "Legal", exact: true })).toHaveAttribute(
     "aria-current",
     "page",
   );

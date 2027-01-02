@@ -49,7 +49,7 @@ export function SettingsLayout({
   saveLabel = "Guardar cambios",
   discardLabel = "Descartar",
   dirtyLabel = "Cambios sin guardar",
-  navLabel = "Secciones",
+  navLabel = "Secciones de ajustes",
   headerAside,
   feedback,
   className,
