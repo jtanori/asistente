@@ -1300,7 +1300,7 @@ test("assistant configuration saves draft, publishes and maps validation errors"
   await expect(page.getByRole("heading", { name: "Preguntas" })).toBeVisible();
   await page.goto("/settings");
   await expect(page).toHaveURL(`${BASE_URL}/settings`);
-  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sistema" })).toBeVisible();
   await expect(page.getByLabel("Nombre del negocio")).toBeVisible();
   await page.goto("/settings/legal");
   await expect(page).toHaveURL(/\/settings\/legal$/);

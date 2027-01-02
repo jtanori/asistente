@@ -596,7 +596,7 @@ test("critical routes do not overflow and keep actions usable at 360 and 390 px"
     {
       path: "/settings",
       ready: async () => {
-        await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Sistema" })).toBeVisible();
         await expect(page.getByLabel("Nombre del negocio")).toBeVisible();
         await expect(page.getByRole("button", { name: "Publicar" })).toBeVisible();
       },

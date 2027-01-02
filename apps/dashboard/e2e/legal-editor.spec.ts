@@ -195,12 +195,12 @@ test("legal editor renders ACME shell, fields, document/locale tabs, placeholder
   await expect(
     legalSections.getByRole("link", { name: "Documentos legales" }),
   ).toHaveAttribute("href", "#legal-documents");
-  const shellNav = page.getByRole("navigation", { name: "Navegación de ajustes" });
-  await expect(shellNav.getByRole("link", { name: "Ajustes" })).toHaveAttribute(
+  const shellNav = page.getByRole("navigation", { name: "Secciones" });
+  await expect(shellNav.getByRole("link", { name: "Sistema" })).toHaveAttribute(
     "href",
     "/settings",
   );
-  await expect(shellNav.getByRole("link", { name: "Contenido legal" })).toHaveAttribute(
+  await expect(shellNav.getByRole("link", { name: "Legal" })).toHaveAttribute(
     "aria-current",
     "page",
   );
@@ -442,8 +442,8 @@ test("legal editor guards unsaved changes on shell navigation and can save draft
 
   await page.getByLabel("Razón social completa").fill("Cambio sin guardar");
   await page
-    .getByRole("navigation", { name: "Navegación de ajustes" })
-    .getByRole("link", { name: "Ajustes" })
+    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("link", { name: "Sistema" })
     .click();
   const dialog = page.getByRole("dialog", { name: "Cambios sin guardar" });
   await expect(dialog).toBeVisible();
@@ -456,8 +456,8 @@ test("legal editor guards unsaved changes on shell navigation and can save draft
   expect(state.lastPut).toBeUndefined();
 
   await page
-    .getByRole("navigation", { name: "Navegación de ajustes" })
-    .getByRole("link", { name: "Ajustes" })
+    .getByRole("navigation", { name: "Secciones" })
+    .getByRole("link", { name: "Sistema" })
     .click();
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Guardar borrador y salir" }).click();
@@ -466,7 +466,7 @@ test("legal editor guards unsaved changes on shell navigation and can save draft
     (state.lastPut as { settings: Record<string, string> }).settings.entityName,
   ).toBe("Cambio sin guardar");
   await expect(page).toHaveURL(`${BASE_URL}/settings`);
-  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sistema" })).toBeVisible();
 });
 
 test("legal editor session guard blocks saving after a session switch", async ({
@@ -497,17 +497,18 @@ test("settings and legal settings share page layout width and section navigation
   await mockApi(page, state);
 
   await page.goto("/settings");
-  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sistema" })).toBeVisible();
   const rootLayout = page.locator('[data-slot="page-layout"]');
   await expect(rootLayout).toBeVisible();
   const rootBox = await rootLayout.boundingBox();
-  const rootTabs = page.getByRole("navigation", { name: "Navegación de ajustes" });
-  await expect(rootTabs.getByRole("link", { name: "Ajustes" })).toHaveAttribute(
+  await expect(page.locator('[data-slot="settings-tabs-nav"]')).toHaveCount(0);
+  const shellNav = page.getByRole("navigation", { name: "Secciones" });
+  await expect(shellNav.getByRole("link", { name: "Sistema" })).toHaveAttribute(
     "aria-current",
     "page",
   );
   await expect(
-    rootTabs.getByRole("link", { name: "Contenido legal" }),
+    shellNav.getByRole("link", { name: "Legal" }),
   ).toHaveAttribute("href", "/settings/legal");
 
   await page.goto("/settings/legal");
@@ -517,14 +518,15 @@ test("settings and legal settings share page layout width and section navigation
   const legalBox = await legalLayout.boundingBox();
   expect(Math.round(legalBox?.width ?? 0)).toBe(Math.round(rootBox?.width ?? 0));
 
-  const legalTabs = page.getByRole("navigation", { name: "Navegación de ajustes" });
-  await expect(
-    legalTabs.getByRole("link", { name: "Contenido legal" }),
-  ).toHaveAttribute("aria-current", "page");
-  await expect(legalTabs.getByRole("link", { name: "Ajustes" })).toHaveAttribute(
-    "href",
-    "/settings",
+  await expect(page.locator('[data-slot="settings-tabs-nav"]')).toHaveCount(0);
+  const legalShellNav = page.getByRole("navigation", { name: "Secciones" });
+  await expect(legalShellNav.getByRole("link", { name: "Legal" })).toHaveAttribute(
+    "aria-current",
+    "page",
   );
+  await expect(
+    legalShellNav.getByRole("link", { name: "Sistema" }),
+  ).toHaveAttribute("href", "/settings");
   await expect(page.locator('[data-slot="page-card"]')).toHaveCount(2);
 });
 

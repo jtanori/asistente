@@ -3,7 +3,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { PageCard, PageLayout } from "@/components/acme/page";
 import { cn } from "@/lib/utils";
-import { SettingsTabsNav } from "./settings-tabs-nav";
 
 export interface SettingsLayoutSection {
   id: string;
@@ -95,7 +94,6 @@ export function SettingsLayout({
       title={title}
       description={description}
       actions={headerAside}
-      subNav={<SettingsTabsNav />}
       className={className}
       contentClassName="gap-4"
     >
@@ -126,7 +124,7 @@ export function SettingsLayout({
                 className={cn(
                   "whitespace-nowrap rounded-md px-3 py-2 text-sm transition-colors motion-reduce:transition-none",
                   active
-                    ? "bg-accent font-semibold text-accent-foreground"
+                    ? "bg-brand-soft font-semibold text-foreground"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
@@ -171,7 +169,7 @@ export function SettingsLayout({
       {dirty ? (
         <div
           data-slot="settings-layout-savebar"
-          className="sticky bottom-[calc(72px+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-lg md:bottom-3"
+          className="sticky bottom-[calc(72px+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-lg md:bottom-3"
         >
           <span className="text-sm text-muted-foreground">{dirtyLabel}</span>
           <div className="flex flex-wrap items-center gap-2">

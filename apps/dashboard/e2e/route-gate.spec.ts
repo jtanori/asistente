@@ -166,7 +166,6 @@ test("settings/legal denies non-platform roles", async ({ page }) => {
   await expect(
     page.getByRole("alert").filter({ hasText: "Tu cuenta no tiene permiso" }),
   ).toContainText("Tu cuenta no tiene permiso para editar el contenido legal.");
-  const shellNav = page.getByRole("navigation", { name: "Navegación de ajustes" });
-  await expect(shellNav.getByRole("link")).toHaveCount(1);
-  await expect(shellNav.getByRole("link", { name: "Contenido legal" })).toHaveCount(0);
+  const shellNav = page.getByRole("navigation", { name: "Secciones" });
+  await expect(shellNav.getByRole("link", { name: "Legal" })).toHaveCount(0);
 });

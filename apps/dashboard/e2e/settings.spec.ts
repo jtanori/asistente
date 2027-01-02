@@ -197,7 +197,7 @@ test("settings route renders all target sections with supported fields", async (
   await mockApi(page, state);
   await page.goto("/settings");
 
-  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sistema" })).toBeVisible();
   const sectionNav = page.getByRole("navigation", { name: "Secciones de ajustes" });
   await expect(sectionNav.getByRole("link")).toHaveCount(7);
   for (const [label, href] of [
@@ -693,7 +693,7 @@ test("account section switches language, opens legal shell and logs out", async 
   await mockApi(page, state);
   await page.goto("/settings#cuenta");
 
-  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sistema" })).toBeVisible();
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -705,7 +705,7 @@ test("account section switches language, opens legal shell and logs out", async 
   const account = page.locator("#cuenta");
   await account.getByRole("group", { name: "Idioma", exact: true }).getByRole("button", { name: "English" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "System" })).toBeVisible();
   await expect(
     page.locator("#cuenta").getByRole("link", { name: "Change password" }),
   ).toHaveAttribute(
@@ -713,8 +713,8 @@ test("account section switches language, opens legal shell and logs out", async 
     `/cambiar-password?email=${encodeURIComponent("owner@demo.local")}`,
   );
 
-  const shellNav = page.getByRole("navigation", { name: "Settings navigation" });
-  await expect(shellNav.getByRole("link", { name: "Legal content" })).toHaveAttribute(
+  const shellNav = page.getByRole("navigation", { name: "Sections" });
+  await expect(shellNav.getByRole("link", { name: "Legal" })).toHaveAttribute(
     "href",
     "/settings/legal",
   );
@@ -725,12 +725,12 @@ test("account section switches language, opens legal shell and logs out", async 
   await expect(page).toHaveURL(`${BASE_URL}/settings/legal`);
   await expect(page.getByRole("heading", { name: "Legal content" })).toBeVisible();
   await expect(
-    page.getByRole("navigation", { name: "Settings navigation" }),
+    page.getByRole("navigation", { name: "Sections" }),
   ).toBeVisible();
 
   await page
-    .getByRole("navigation", { name: "Settings navigation" })
-    .getByRole("link", { name: "Settings" })
+    .getByRole("navigation", { name: "Sections" })
+    .getByRole("link", { name: "System" })
     .click();
   await expect(page).toHaveURL(`${BASE_URL}/settings`);
   await page.locator("#cuenta").getByRole("button", { name: "Sign out" }).click();
@@ -747,7 +747,7 @@ test("account controls remain available when settings and profile fail to load",
   await mockApi(page, state);
   await page.goto("/settings");
 
-  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sistema" })).toBeVisible();
   await expect(
     page.getByRole("alert").filter({ hasText: "No se pudo cargar la configuración." }),
   ).toBeVisible();
@@ -791,10 +791,9 @@ test("legal content links stay hidden for non-platform roles", async ({ page }) 
   await mockApi(page, state);
   await page.goto("/settings");
 
-  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
-  await expect(
-    page.getByRole("navigation", { name: "Navegación de ajustes" }).getByRole("link"),
-  ).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Sistema" })).toBeVisible();
+  const shellNav = page.getByRole("navigation", { name: "Secciones" });
+  await expect(shellNav.getByRole("link", { name: "Legal" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Contenido legal" })).toHaveCount(0);
 });
 

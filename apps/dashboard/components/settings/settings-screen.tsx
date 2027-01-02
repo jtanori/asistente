@@ -134,7 +134,7 @@ function SettingsErrorState({
 
 function SettingsEmptyState({ description }: { description: string }) {
   return (
-    <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+    <div className="rounded-lg border border-dashed border-border-subtle bg-inset p-5 text-center text-sm text-muted-foreground">
       {description}
     </div>
   );
@@ -1226,7 +1226,7 @@ export function SettingsScreen() {
     <>
     <SettingsLayout
       scrollKey={config ? "loaded" : "loading"}
-      title={t("settings.title")}
+      title={t("nav.settingsSystem")}
       description={t("settings.pageDescription")}
       sections={sections}
       dirty={dirty}

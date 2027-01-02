@@ -273,7 +273,7 @@ test("contextual help tips support keyboard, focus, Escape and real links", asyn
   ).toHaveAttribute("href", "/help#knowledge-gaps");
 
   await page.goto("/settings#integraciones");
-  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sistema" })).toBeVisible();
   const integrationsTrigger = page.getByRole("button", {
     name: "Ayuda sobre integraciones",
   });
