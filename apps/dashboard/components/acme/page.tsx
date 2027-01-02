@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 const PAGE_CONTAINER_CLASS =
-  "mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:p-6";
+  "mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:p-6";
 
 function PageContainer({ className, ...props }: React.ComponentProps<"div">) {
   return (
